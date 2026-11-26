@@ -28,9 +28,9 @@ class MediaSyncer {
     if (resp.statusCode == 200) {
       final data = jsonDecode(resp.body);
       if (type == MappingType.anilist) {
-        return data['malId'].toString();
+        return data['malId']?.toString();
       } else {
-        return data['aniId'].toString();
+        return data['aniId']?.toString();
       }
     } else {
       Logger.i("URL => $url");
@@ -45,9 +45,9 @@ class MediaSyncer {
     if (resp.statusCode == 200) {
       final data = jsonDecode(resp.body);
       if (type == MappingType.anilist) {
-        return data['malId'].toString();
+        return data['malId']?.toString();
       } else {
-        return data['aniId'].toString();
+        return data['aniId']?.toString();
       }
     } else {
       Logger.i('Error While Mapping Id => ${resp.body}');

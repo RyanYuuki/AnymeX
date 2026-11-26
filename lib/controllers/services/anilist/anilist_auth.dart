@@ -2510,6 +2510,7 @@ class AnilistAuth extends GetxController {
     DateTime? startedAt,
     DateTime? completedAt,
     bool? isPrivate,
+    bool crossSync = true,
   }) async {
     final token = AuthKeys.authToken.get<String?>();
     if (token == null || !isLoggedIn.value) {
@@ -2588,7 +2589,10 @@ class AnilistAuth extends GetxController {
       final matched = targetList.firstWhereOrNull((m) => m.id == listId || m.mediaListId == listId);
       final effectiveMalId = malId ?? matched?.idMal;
 
-      if (effectiveMalId != null && effectiveMalId.isNotEmpty && serviceHandler.malService.isLoggedIn.value) {
+      if (crossSync &&
+          effectiveMalId != null &&
+          effectiveMalId.isNotEmpty &&
+          serviceHandler.malService.isLoggedIn.value) {
         try {
           await serviceHandler.malService.updateListEntry(UpdateListEntryParams(
               listId: effectiveMalId,
@@ -2603,7 +2607,9 @@ class AnilistAuth extends GetxController {
         }
       }
 
-      if (isAnime && serviceHandler.simklService.isLoggedIn.value) {
+      if (crossSync &&
+          isAnime &&
+          serviceHandler.simklService.isLoggedIn.value) {
         try {
           await serviceHandler.simklService.updateListEntryFromExternalId(
             anilistId: listId,
