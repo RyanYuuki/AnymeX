@@ -106,6 +106,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
           height: widget.height,
           fit: widget.fit,
           alignment: widget.alignment,
+          isAntiAlias: false,
           enableLoadState: true,
           loadStateChanged: (ext.ExtendedImageState state) {
             if (state.extendedImageLoadState == ext.LoadState.loading) {
@@ -133,6 +134,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
             height: widget.height,
             fit: widget.fit,
             alignment: widget.alignment,
+            isAntiAlias: false,
             enableLoadState: true,
             clearMemoryCacheWhenDispose: true,
             loadStateChanged: (ext.ExtendedImageState state) {

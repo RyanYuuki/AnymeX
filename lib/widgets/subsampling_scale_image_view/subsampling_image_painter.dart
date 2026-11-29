@@ -208,7 +208,7 @@ class RenderSubsamplingImage extends RenderBox {
     }
 
     final paint = Paint()
-      ..isAntiAlias = true
+      ..isAntiAlias = false
       ..filterQuality = _filterQuality;
 
     // Applies color blending if requested
