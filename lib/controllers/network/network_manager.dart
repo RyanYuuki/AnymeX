@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -102,6 +103,35 @@ class NetworkManager extends GetxController {
     try {
       AnymeXExtensionBridge.updateHttpClient(_delegatingClient);
     } catch (_) {}
+    unawaited(syncBridgeDns());
+  }
+
+  Future<void> syncBridgeDns() async {
+    try {
+      if (!enableDoh) {
+        await AnymeXExtensionBridge.setDns(mode: 'system');
+        return;
+      }
+
+      final dns = dnsUrl.trim();
+      if (InternetAddress.tryParse(dns) != null) {
+        await AnymeXExtensionBridge.setDns(mode: 'ip', ip: dns);
+        return;
+      }
+
+      switch (DohProvider.forUrl(dns)) {
+        case DohProvider.cloudflare:
+          await AnymeXExtensionBridge.setDns(mode: 'cloudflare');
+        case DohProvider.google:
+          await AnymeXExtensionBridge.setDns(mode: 'google');
+        case DohProvider.adguard:
+          await AnymeXExtensionBridge.setDns(mode: 'adguard');
+        case DohProvider.quad9:
+          await AnymeXExtensionBridge.setDns(mode: 'quad9');
+        default:
+          await AnymeXExtensionBridge.setDns(mode: 'custom', url: dns);
+      }
+    } catch (_) {}
   }
 
   RhttpClient _initClient() {
@@ -125,7 +155,7 @@ class NetworkManager extends GetxController {
           connectTimeout: Duration(seconds: 15),
           timeout: Duration(seconds: 30),
         ),
-        dnsSettings: enableDoh
+        dnsSettings: (enableDoh && InternetAddress.tryParse(dns) == null)
             ? DnsSettings.dynamic(
                 resolver: (host) async {
                   try {

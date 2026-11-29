@@ -118,6 +118,7 @@ class Database {
       if (!isBridgeBlocked) {
         _scheduleBridgeLoadCompletion();
       }
+      await networkManager.syncBridgeDns();
       AnymeXExtensionBridge.onLog = (log, show) {
         if (show) {
           snackBar(log);

@@ -1,4 +1,6 @@
 
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/network/dns_manager.dart';
 import 'package:anymex/controllers/network/network_manager.dart';
@@ -379,7 +381,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                   _buildSearchStyleInputBar(
                     ctx,
                     controller: controller,
-                    hintText: 'https://cloudflare-dns.com/dns-query',
+                    hintText: 'https://cloudflare-dns.com/dns-query or 192.168.1.50',
                     prefixIcon: Icons.link_rounded,
                     suffixIcon: controller.text.isNotEmpty
                         ? IconButton(
@@ -941,6 +943,17 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
   static Future<(bool, String)> _testDns(String url) async {
     final sw = Stopwatch()..start();
     try {
+      final parsedIp = InternetAddress.tryParse(url.trim());
+      if (parsedIp != null) {
+        final socket = await Socket.connect(
+          parsedIp,
+          53,
+          timeout: const Duration(seconds: 3),
+        );
+        socket.destroy();
+        sw.stop();
+        return (true, '${parsedIp.address}:53 · ${sw.elapsedMilliseconds} ms');
+      }
       final addrs = await DnsManager.resolveWithDoh(
         'google.com',
         url,
