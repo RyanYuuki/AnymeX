@@ -587,6 +587,10 @@ class DownloadController extends GetxController {
           }
         } else if (type == 'NOTIFICATION_TAPPED') {
           _handleNotificationTap();
+        } else if (type == 'SERVICE_STOPPING') {
+          // The task handler shuts itself down when downloads drain. Drop the
+          // dead port so the next download transparently restarts the service.
+          _bgSendPort = null;
         }
       } catch (e) {
         debugPrint(e.toString());
@@ -666,6 +670,8 @@ class DownloadController extends GetxController {
   }
 
   final List<String> _pendingPayloads = [];
+  Timer? _pendingSendRetry;
+
   void _processPendingPayloads() {
     for (var p in _pendingPayloads) {
       _bgSendPort?.send(p);
@@ -679,9 +685,30 @@ class DownloadController extends GetxController {
     if (_bgSendPort == null) {
       _pendingPayloads.add(str);
       _startBackgroundServiceIfNotRunning();
+      _schedulePendingSendRetry();
     } else {
       _bgSendPort?.send(str);
     }
+  }
+
+  /// Keeps queued payloads from getting stuck when the service is mid-restart
+  /// (e.g. the task handler stopped itself right as a new download started).
+  void _schedulePendingSendRetry() {
+    if (_pendingSendRetry?.isActive ?? false) return;
+    var attempts = 0;
+    _pendingSendRetry =
+        Timer.periodic(const Duration(seconds: 3), (timer) async {
+      if (_pendingPayloads.isEmpty || attempts++ >= 20) {
+        timer.cancel();
+        return;
+      }
+      if (_bgSendPort != null) {
+        _processPendingPayloads();
+        timer.cancel();
+        return;
+      }
+      await _startBackgroundServiceIfNotRunning();
+    });
   }
 
   Future<void> _onTaskFinished(ActiveDownloadTask task, String fileName) async {
