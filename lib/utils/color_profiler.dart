@@ -234,6 +234,20 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   late bool _experimentalEnabled;
   bool _isComparing = false;
   bool _isFullFramePreview = false;
+  final ValueNotifier<bool> _isDraggingDivider = ValueNotifier<bool>(false);
+  bool _isCapturingBaseline = false;
+  final ValueNotifier<double> _dividerRatio = ValueNotifier<double>(0.5);
+  Uint8List? _unfilteredFrameBytes;
+  List<PillItem>? _cachedShaderPills;
+  List<PillItem>? _cachedPresetPills;
+  String? _lastPillShader;
+  bool? _lastPillShadersOn;
+  String? _lastPillProfile;
+
+  static const Color _baselineOverlayColor = Color(0x8C000000);
+  static const Color _dividerLineColor = Color(0xE6FFFFFF);
+  static const Color _handleShadowColor = Color(0x59000000);
+  static const Color _badgeBgColor = Color(0xA6000000);
   bool _resetDone = false;
   Timer? _resetTimer;
   Timer? _holdTimer;
@@ -309,6 +323,8 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   void dispose() {
     _resetTimer?.cancel();
     _holdTimer?.cancel();
+    _isDraggingDivider.dispose();
+    _dividerRatio.dispose();
     _dio?.close(force: true);
     super.dispose();
   }
@@ -450,15 +466,51 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     if (!_isComparing) return;
     setState(() => _isComparing = false);
     HapticFeedback.lightImpact();
+    _restorePreviewEffects();
+  }
+
+  void _restorePreviewEffects() {
     if (_shadersOn &&
         _selectedShader.isNotEmpty &&
         _selectedShader != 'Default') {
       _applyCurrentShaderMode();
+    } else {
+      PlayerShaders.setShaders(widget.player, "Default");
     }
     if (_selectedProfile == 'custom') {
       ColorProfileManager().applyCustomSettings(_customSettings, widget.player);
     } else {
       ColorProfileManager().applyColorProfile(_selectedProfile, widget.player);
+    }
+  }
+
+  Future<void> _captureUnfilteredFrame() async {
+    if (widget.player == null || _isCapturingBaseline) return;
+    if (mounted) setState(() => _isCapturingBaseline = true);
+    final needsReset = (_shadersOn &&
+            _selectedShader.isNotEmpty &&
+            _selectedShader != 'Default') ||
+        _selectedProfile != 'natural';
+    try {
+      if (needsReset) {
+        await PlayerShaders.setShaders(widget.player, "Default");
+        await ColorProfileManager().applyColorProfile('natural', widget.player);
+        await Future.delayed(const Duration(milliseconds: 120));
+      }
+      final dynamic p = widget.player;
+      final bytes = await p.screenshot(
+        includeLibassSubtitles: false,
+        format: 'image/jpeg',
+      );
+      if (bytes != null && mounted) {
+        setState(() => _unfilteredFrameBytes = bytes);
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _isCapturingBaseline = false);
+      if (needsReset && mounted) {
+        _restorePreviewEffects();
+      }
     }
   }
 
@@ -653,6 +705,9 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                 Get.find<PlayerController>().showControls.value = false;
               }
               setState(() => _isFullFramePreview = true);
+              if (_unfilteredFrameBytes == null) {
+                _captureUnfilteredFrame();
+              }
             },
             style: IconButton.styleFrom(
               backgroundColor: colors.surfaceContainerHigh,
@@ -2280,14 +2335,59 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     );
   }
 
-  Widget _buildFullFramePreview() {
-    if (Get.isRegistered<PlayerController>()) {
-      final pc = Get.find<PlayerController>();
-      if (pc.showControls.value) {
-        pc.showControls.value = false;
-      }
+  List<PillItem> _getPreviewShaderPills(List<String> shaderModes) {
+    if (_cachedShaderPills == null ||
+        _lastPillShader != _selectedShader ||
+        _lastPillShadersOn != _shadersOn) {
+      _lastPillShader = _selectedShader;
+      _lastPillShadersOn = _shadersOn;
+      _cachedShaderPills = shaderModes.map((mode) {
+        final isSelected = mode == 'Default'
+            ? (!_shadersOn ||
+                _selectedShader == 'Default' ||
+                _selectedShader.isEmpty)
+            : (_shadersOn &&
+                _selectedShader.isNotEmpty &&
+                _selectedShader != 'Default' &&
+                _extractModeFromShader(_selectedShader) ==
+                    mode.replaceFirst('Mode ', ''));
+        return PillItem(
+          label: mode,
+          isSelected: isSelected,
+          onTap: () {
+            if (mode == 'Default') {
+              setState(() => _shadersOn = false);
+              _setShader('Default');
+            } else {
+              final cleanMode = mode.replaceFirst('Mode ', '');
+              setState(() {
+                _selectedMode = cleanMode;
+                _shadersOn = true;
+              });
+              _applyCurrentShaderMode();
+            }
+          },
+        );
+      }).toList();
     }
+    return _cachedShaderPills!;
+  }
 
+  List<PillItem> _getPreviewPresetPills() {
+    if (_cachedPresetPills == null || _lastPillProfile != _selectedProfile) {
+      _lastPillProfile = _selectedProfile;
+      _cachedPresetPills = _presetDefs.map((p) {
+        return PillItem(
+          label: p.title,
+          isSelected: _selectedProfile == p.key,
+          onTap: () => _selectProfile(p.key),
+        );
+      }).toList();
+    }
+    return _cachedPresetPills!;
+  }
+
+  Widget _buildFullFramePreview() {
     final theme = context.theme;
     final colors = theme.colorScheme;
     final padding = MediaQuery.paddingOf(context);
@@ -2297,6 +2397,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final safeTop = (padding.top + titleBarHeight + (isDesktop ? 16.0 : 10.0))
         .clamp(16.0, 120.0);
     final safeBottom = math.max(padding.bottom, 16.0);
+    final summaryText = _summaryText;
 
     const shaderModes = [
       'Default',
@@ -2308,18 +2409,290 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       'Mode C+A',
     ];
 
+    final shaderPills = _getPreviewShaderPills(shaderModes);
+    final presetPills = _getPreviewPresetPills();
+
+    final topBarContent = Row(
+      children: [
+        InkWell(
+          onTap: () => setState(() => _isFullFramePreview = false),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: colors.surface.withValues(alpha: 0.90),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.tune_rounded, size: 18, color: colors.onSurface),
+                const SizedBox(width: 8),
+                AnymeXText(
+                  'Controls',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const Spacer(),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: colors.surface.withValues(alpha: 0.90),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: colors.outlineVariant.withValues(alpha: 0.3),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 7,
+                height: 7,
+                decoration: BoxDecoration(
+                  color: colors.primary,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              AnymeXText.semiBold(
+                summaryText,
+                style: TextStyle(
+                  color: colors.primary,
+                  fontSize: 12,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const Spacer(),
+        IconButton(
+          onPressed: () => Navigator.pop(context),
+          style: IconButton.styleFrom(
+            backgroundColor: colors.surfaceContainerHigh,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+          icon: Icon(Icons.close_rounded, color: colors.onSurface),
+        ),
+      ],
+    );
+
+    final bottomBarContent = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.surface.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.3),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: 0.35),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SizedBox(
+                width: 60,
+                child: AnymeXText.semiBold(
+                  context.l10n.shadersLabel,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: AnymeXPills(
+                  items: shaderPills,
+                  style: PillStyle.connective,
+                  scrollable: true,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox(
+                width: 60,
+                child: AnymeXText.semiBold(
+                  context.l10n.presetsLabel,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: AnymeXPills(
+                  items: presetPills,
+                  style: PillStyle.connective,
+                  scrollable: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+
     return Stack(
       children: [
         Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {
-              if (Get.isRegistered<PlayerController>()) {
-                Get.find<PlayerController>().showControls.value = false;
-              }
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final maxWidth = constraints.maxWidth;
+              final maxHeight = constraints.maxHeight;
+              final unfilteredImage = _unfilteredFrameBytes != null
+                  ? Image.memory(
+                      _unfilteredFrameBytes!,
+                      fit: BoxFit.contain,
+                      width: maxWidth,
+                      height: maxHeight,
+                      gaplessPlayback: true,
+                      filterQuality: FilterQuality.medium,
+                    )
+                  : null;
+
+              return GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  if (Get.isRegistered<PlayerController>()) {
+                    Get.find<PlayerController>().showControls.value = false;
+                  }
+                },
+                onHorizontalDragStart: (_) {
+                  _isDraggingDivider.value = true;
+                },
+                onHorizontalDragUpdate: (details) {
+                  _dividerRatio.value =
+                      (details.localPosition.dx / maxWidth).clamp(0.0, 1.0);
+                },
+                onHorizontalDragEnd: (_) {
+                  _isDraggingDivider.value = false;
+                },
+                onHorizontalDragCancel: () {
+                  _isDraggingDivider.value = false;
+                },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ValueListenableBuilder<double>(
+                      valueListenable: _dividerRatio,
+                      child: unfilteredImage,
+                      builder: (context, ratio, child) {
+                        final handleOffset = maxWidth * ratio;
+                        return Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (child != null)
+                              ClipRect(
+                                clipper: _BeforeFrameClipper(ratio),
+                                child: child,
+                              ),
+                            Positioned(
+                              left: handleOffset - 1,
+                              top: 0,
+                              bottom: 0,
+                              child: const ColoredBox(
+                                color: _dividerLineColor,
+                                child: SizedBox(width: 2),
+                              ),
+                            ),
+                            Positioned(
+                              left: handleOffset - 20,
+                              top: maxHeight / 2 - 20,
+                              child: Listener(
+                                onPointerDown: (_) =>
+                                    _isDraggingDivider.value = true,
+                                onPointerUp: (_) =>
+                                    _isDraggingDivider.value = false,
+                                onPointerCancel: (_) =>
+                                    _isDraggingDivider.value = false,
+                                child: Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: const BoxDecoration(
+                                    color: Colors.white,
+                                    shape: BoxShape.circle,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: _handleShadowColor,
+                                        blurRadius: 8,
+                                        offset: Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: const Icon(
+                                    Icons.swap_horiz_rounded,
+                                    color: Colors.black,
+                                    size: 22,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _isDraggingDivider,
+                      builder: (context, isDragging, _) {
+                        if (!isDragging) return const SizedBox.shrink();
+                        return Stack(
+                          children: [
+                            Positioned(
+                              left: 16,
+                              top: safeTop,
+                              child: _buildComparisonBadge('Original'),
+                            ),
+                            Positioned(
+                              right: 16,
+                              top: safeTop,
+                              child: _buildComparisonBadge(summaryText),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              );
             },
           ),
         ),
+        if (_isCapturingBaseline)
+          const Positioned.fill(
+            child: ColoredBox(
+              color: _baselineOverlayColor,
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 3,
+                ),
+              ),
+            ),
+          ),
         if (_isComparing)
           Positioned(
             top: safeTop,
@@ -2343,7 +2716,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   ],
                 ),
                 child: AnymeXText.semiBold(
-                  Get.context!.l10n.originalShadersOff,
+                  context.l10n.originalShadersOff,
                   style: TextStyle(
                     color: colors.onPrimary,
                     fontSize: 14,
@@ -2356,232 +2729,71 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           top: safeTop,
           left: 16,
           right: 16,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 100),
-            opacity: _isComparing ? 0.0 : 1.0,
-            child: Row(
-              children: [
-                InkWell(
-                  onTap: () => setState(() => _isFullFramePreview = false),
-                  borderRadius: BorderRadius.circular(16),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: colors.surface.withValues(alpha: 0.90),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: colors.outlineVariant.withValues(alpha: 0.3),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.tune_rounded,
-                            size: 18, color: colors.onSurface),
-                        const SizedBox(width: 8),
-                        AnymeXText(
-                          'Controls',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w500,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _isDraggingDivider,
+            child: topBarContent,
+            builder: (context, isDragging, child) {
+              final hide = _isComparing || isDragging;
+              return IgnorePointer(
+                ignoring: hide,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 150),
+                  opacity: hide ? 0.0 : 1.0,
+                  child: child,
                 ),
-                const Spacer(),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: colors.surface.withValues(alpha: 0.90),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: colors.outlineVariant.withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      AnymeXText.semiBold(
-                        _summaryText,
-                        style: TextStyle(
-                          color: colors.primary,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () => Navigator.pop(context),
-                  style: IconButton.styleFrom(
-                    backgroundColor: colors.surfaceContainerHigh,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  icon: Icon(Icons.close_rounded, color: colors.onSurface),
-                ),
-              ],
-            ),
+              );
+            },
           ),
         ),
         Positioned(
           bottom: safeBottom,
           left: 16,
           right: 16,
-          child: AnimatedOpacity(
-            duration: const Duration(milliseconds: 100),
-            opacity: _isComparing ? 0.0 : 1.0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: colors.surface.withValues(alpha: 0.94),
-                borderRadius: BorderRadius.circular(24),
-                border: Border.all(
-                  color: colors.outlineVariant.withValues(alpha: 0.3),
+          child: ValueListenableBuilder<bool>(
+            valueListenable: _isDraggingDivider,
+            child: bottomBarContent,
+            builder: (context, isDragging, child) {
+              final hide = _isComparing || isDragging;
+              return IgnorePointer(
+                ignoring: hide,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 150),
+                  opacity: hide ? 0.0 : 1.0,
+                  child: child,
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: colors.shadow.withValues(alpha: 0.35),
-                    blurRadius: 20,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 60,
-                        child: AnymeXText.semiBold(
-                          'Profile',
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: AnymeXSegmentedButtonGroup<String>(
-                          selected: _selectedTier,
-                          items: const [
-                            (value: 'mid', title: 'Mid-range', icon: null),
-                            (value: 'high', title: 'High-end', icon: null),
-                          ],
-                          height: 38,
-                          selectedRadius: 19,
-                          unselectedRadius: 10,
-                          onSelected: (tier) {
-                            setState(() {
-                              _selectedTier = tier;
-                              settingsController.selectedProfile =
-                                  tier == 'high' ? 'HIGH-END' : 'MID-END';
-                            });
-                            if (_shadersOn) _applyCurrentShaderMode();
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 60,
-                        child: AnymeXText.semiBold(
-                          Get.context!.l10n.shadersLabel,
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: AnymeXPills(
-                          items: shaderModes.map((mode) {
-                            final isSelected = mode == 'Default'
-                                ? (!_shadersOn ||
-                                    _selectedShader == 'Default' ||
-                                    _selectedShader.isEmpty)
-                                : (_shadersOn &&
-                                    _selectedShader.contains(mode));
-                            return PillItem(
-                              label: mode,
-                              isSelected: isSelected,
-                              onTap: () {
-                                if (mode == 'Default') {
-                                  setState(() => _shadersOn = false);
-                                  _setShader('Default');
-                                } else {
-                                  final cleanMode =
-                                      mode.replaceFirst('Mode ', '');
-                                  setState(() {
-                                    _selectedMode = cleanMode;
-                                    _shadersOn = true;
-                                  });
-                                  _applyCurrentShaderMode();
-                                }
-                              },
-                            );
-                          }).toList(),
-                          style: PillStyle.connective,
-                          scrollable: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      SizedBox(
-                        width: 60,
-                        child: AnymeXText.semiBold(
-                          Get.context!.l10n.presetsLabel,
-                          style: TextStyle(
-                            color: colors.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: AnymeXPills(
-                          items: _presetDefs.map((p) {
-                            return PillItem(
-                              label: p.title,
-                              isSelected: _selectedProfile == p.key,
-                              onTap: () => _selectProfile(p.key),
-                            );
-                          }).toList(),
-                          style: PillStyle.connective,
-                          scrollable: true,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+              );
+            },
           ),
         ),
       ],
     );
   }
+
+  Widget _buildComparisonBadge(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: _badgeBgColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: AnymeXText.semiBold(
+        text,
+        style: const TextStyle(color: Colors.white, fontSize: 12),
+      ),
+    );
+  }
+}
+
+class _BeforeFrameClipper extends CustomClipper<Rect> {
+  final double ratio;
+
+  const _BeforeFrameClipper(this.ratio);
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * ratio, size.height);
+
+  @override
+  bool shouldReclip(_BeforeFrameClipper oldClipper) =>
+      oldClipper.ratio != ratio;
 }
