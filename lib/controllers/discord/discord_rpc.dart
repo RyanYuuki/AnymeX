@@ -118,6 +118,8 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
   bool _heartbeatAckReceived = true;
   Completer<void>? _connectCompleter;
+  Completer<void>? _readyCompleter;
+  Future<void> Function()? _lastPresenceReplay;
 
   final _isConnected = false.obs;
   final _isMobile = (Platform.isAndroid || Platform.isIOS).obs;
@@ -171,13 +173,10 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     if (!_enabled.value || _token.value.isEmpty || !isMobile) return;
 
     if (state == AppLifecycleState.resumed) {
-      print('App resumed: Reconnecting to Discord RPC');
-      _reconnect();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden ||
-        state == AppLifecycleState.detached) {
-      print('App backgrounded/screen off/detached: Clearing RPC connection');
+      if (!_isConnected.value || _gatewaySocket == null) {
+        _reconnect();
+      }
+    } else if (state == AppLifecycleState.detached) {
       _cleanBackgroundDisconnect();
     }
   }
@@ -188,8 +187,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> _cleanBackgroundDisconnect() async {
-    await clearPresence();
-    await Future.delayed(const Duration(milliseconds: 150));
+    await _clearPresenceInternal();
     await _disconnect();
   }
 
@@ -324,10 +322,14 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       _isConnected.value = true;
       print('Initialized Discord RPC (Desktop)');
 
-      await updateBrowsingPresence(
-        activity: kDebugMode ? 'Working on the App' : 'Browsing Stuff',
-        details: kDebugMode ? "Coding" : 'Idle',
-      );
+      if (_lastPresenceReplay != null) {
+        await _lastPresenceReplay!();
+      } else {
+        await updateBrowsingPresence(
+          activity: kDebugMode ? 'Working on the App' : null,
+          details: kDebugMode ? 'Coding' : null,
+        );
+      }
     } catch (e) {
       print('Failed to connect to Discord RPC: $e');
       _isConnected.value = false;
@@ -353,6 +355,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _connectMobileGateway() async {
     try {
+      _readyCompleter = Completer<void>();
       _gatewaySocket = await WebSocket.connect(_gatewayUrl);
 
       _gatewaySocket!.listen(
@@ -360,18 +363,31 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         onError: (error) {
           print('Gateway error: $error');
           _isConnected.value = false;
+          if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
+            _readyCompleter!.complete();
+          }
         },
         onDone: () {
           print('Gateway connection closed');
           _isConnected.value = false;
           _heartbeatTimer?.cancel();
+          if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
+            _readyCompleter!.complete();
+          }
         },
       );
 
+      await _readyCompleter!.future.timeout(
+        const Duration(seconds: 10),
+        onTimeout: () {},
+      );
       print('Connected to Discord Gateway (Mobile)');
     } catch (e) {
       print('Failed to connect to Discord Gateway: $e');
       _isConnected.value = false;
+      if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
+        _readyCompleter!.complete();
+      }
     }
   }
 
@@ -382,24 +398,31 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     _sequenceNumber = data['s'];
 
     switch (op) {
-      case 10: // Hello
+      case 10:
         _heartbeatInterval = data['d']['heartbeat_interval'];
         _heartbeatAckReceived = true;
         _identify();
         _startHeartbeat();
         break;
-      case 0: // Dispatch
+      case 0:
         final event = data['t'];
         if (event == 'READY') {
           _isConnected.value = true;
+          if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
+            _readyCompleter!.complete();
+          }
           print('Discord Gateway Ready (Mobile)');
-          updateBrowsingPresence(
-            activity: kDebugMode ? 'Working on the App' : 'Browsing Stuff',
-            details: kDebugMode ? "Coding" : 'Idle',
-          );
+          if (_lastPresenceReplay != null) {
+            _lastPresenceReplay!();
+          } else {
+            updateBrowsingPresence(
+              activity: kDebugMode ? 'Working on the App' : null,
+              details: kDebugMode ? 'Coding' : null,
+            );
+          }
         }
         break;
-      case 11: // Heartbeat ACK
+      case 11:
         _heartbeatAckReceived = true;
         print('Heartbeat acknowledged');
         break;
@@ -549,10 +572,16 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     required Episode episode,
     required String totalEpisodes,
   }) async {
+    _lastPresenceReplay = () => updateAnimePresence(
+          anime: anime,
+          episode: episode,
+          totalEpisodes: totalEpisodes,
+        );
     return _enqueuePresenceUpdate(() async {
       if (!isEnabled) return;
       if (shouldHideNsfw(anime)) {
-        await clearPresence();
+        _lastPresenceReplay = null;
+        await _clearPresenceInternal();
         return;
       }
       if (!_isConnected.value) await connect();
@@ -700,10 +729,16 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     required Episode episode,
     required String totalEpisodes,
   }) async {
+    _lastPresenceReplay = () => updateAnimePresencePaused(
+          anime: anime,
+          episode: episode,
+          totalEpisodes: totalEpisodes,
+        );
     return _enqueuePresenceUpdate(() async {
       if (!isEnabled) return;
       if (shouldHideNsfw(anime)) {
-        await clearPresence();
+        _lastPresenceReplay = null;
+        await _clearPresenceInternal();
         return;
       }
       if (!_isConnected.value) await connect();
@@ -807,10 +842,18 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     int currentPage = 1,
     int? totalPages,
   }) async {
+    _lastPresenceReplay = () => updateMangaPresence(
+          manga: manga,
+          chapter: chapter,
+          totalChapters: totalChapters,
+          currentPage: currentPage,
+          totalPages: totalPages,
+        );
     return _enqueuePresenceUpdate(() async {
       if (!isEnabled) return;
       if (shouldHideNsfw(manga)) {
-        await clearPresence();
+        _lastPresenceReplay = null;
+        await _clearPresenceInternal();
         return;
       }
       if (!_isConnected.value) await connect();
@@ -930,10 +973,12 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> updateMediaPresence({required Media media}) async {
+    _lastPresenceReplay = () => updateMediaPresence(media: media);
     return _enqueuePresenceUpdate(() async {
       if (!isEnabled) return;
       if (shouldHideNsfw(media)) {
-        await clearPresence();
+        _lastPresenceReplay = null;
+        await _clearPresenceInternal();
         return;
       }
       if (!_isConnected.value) await connect();
@@ -1064,6 +1109,10 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     String? activity,
     String? details,
   }) async {
+    _lastPresenceReplay = () => updateBrowsingPresence(
+          activity: activity,
+          details: details,
+        );
     return _enqueuePresenceUpdate(() async {
       if (!isEnabled) return;
       if (!_isConnected.value) await connect();
@@ -1074,19 +1123,24 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
       final template =
           DiscordRpcKeys.idleFormat.get<String>('Browsing \$status');
-      final formattedState = await formatPresenceStringAsync(
-        template,
-        {
-          '\$status': details ?? activity ?? 'AnymeX',
-          '\$title': activity ?? 'Using AnymeX',
-        },
-      );
+      final isDefaultIdle =
+          activity == null && details == null && template == 'Browsing \$status';
 
-      final detailsText = activity ?? 'Using AnymeX';
-      var stateText = formattedState;
-      if (detailsText.trim().toLowerCase() ==
-          stateText.trim().toLowerCase()) {
-        stateText = 'Idle';
+      final detailsText = activity ?? 'Browsing AnymeX';
+      String? stateText;
+      if (!isDefaultIdle) {
+        final formattedState = await formatPresenceStringAsync(
+          template,
+          {
+            '\$status': details ?? activity ?? 'AnymeX',
+            '\$title': activity ?? 'Using AnymeX',
+          },
+        );
+        if (detailsText.trim().toLowerCase() !=
+                formattedState.trim().toLowerCase() &&
+            formattedState.trim().isNotEmpty) {
+          stateText = formattedState;
+        }
       }
 
       final iconImg = await _processImageUrl(_getAppIconUrl());
@@ -1102,7 +1156,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
                 'name': 'AnymeX',
                 'type': 0,
                 'details': detailsText,
-                'state': stateText,
+                if (stateText != null) 'state': stateText,
                 'assets': {
                   'large_image': iconImg,
                   'large_text': 'AnymeX - Anime & Manga',
@@ -1145,6 +1199,11 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> clearPresence() async {
+    _lastPresenceReplay = null;
+    return _enqueuePresenceUpdate(_clearPresenceInternal);
+  }
+
+  Future<void> _clearPresenceInternal() async {
     if (!_isConnected.value) return;
 
     if (isMobile) {
@@ -1181,6 +1240,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> _disconnect() async {
+    if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
+      _readyCompleter!.complete();
+    }
     if (isMobile) {
       _heartbeatTimer?.cancel();
       await _gatewaySocket?.close();
