@@ -1505,6 +1505,19 @@ class DownloadController extends GetxController {
       activeMangaTasks.refresh();
     }
 
+    // Also stop the copy running in the background service, otherwise a
+    // "paused" download keeps going and its notification never clears (#621).
+    bool isRunning = false;
+    if (Platform.isAndroid || Platform.isIOS) {
+      isRunning = await FlutterForegroundTask.isRunningService;
+    }
+    if (isRunning) {
+      _sendToBackground({
+        'type': 'CANCEL_TASK',
+        'taskId': taskId,
+      });
+    }
+
     _saveActiveTasks();
     _saveMangaActiveTasks();
   }

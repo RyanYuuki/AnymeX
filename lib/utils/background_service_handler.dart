@@ -103,14 +103,18 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
 
       if (type == 'ADD_HLS') {
         _onNewWork();
+        _cancelledTasks.remove(taskId);
         _hlsQueue.add(payload);
         _processHlsQueue();
       } else if (type == 'ADD_MANGA') {
         _onNewWork();
+        _cancelledTasks.remove(taskId);
         _mangaQueue.add(payload);
         _processMangaQueue();
       } else if (type == 'CANCEL_TASK') {
         _cancelledTasks.add(taskId);
+        _hlsQueue.removeWhere((t) => t['taskId'] == taskId);
+        _mangaQueue.removeWhere((t) => t['taskId'] == taskId);
         dl.DownloadIsolatePool.instance.cancelTask(taskId);
         _uiSendPort?.send(jsonEncode({
           'type': 'TASK_CANCELLED',

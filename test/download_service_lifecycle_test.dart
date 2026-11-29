@@ -158,4 +158,33 @@ void main() {
     await handler.onRepeatEvent(DateTime.now(), null);
     await pumpUntil(() async => calls.contains('stopService'));
   });
+
+  test('pausing/cancelling mid-download clears the service; resume is not swallowed',
+      () async {
+    final hangServer = await startServer(respond: false);
+    final okServer = await startServer(respond: true);
+
+    // Start a download that stays in flight, then cancel it (#621: pause/fail
+    // must make the notification go away, not stick forever).
+    bgPort.send(jsonEncode(mangaTask('t1', [
+      'http://127.0.0.1:${hangServer.port}/slow.jpg',
+    ])));
+    await pumpUntil(() async => decoded().any((m) => m['type'] == 'MANGA_TASK_UPDATE' && m['status'] == 'downloading'));
+
+    bgPort.send(jsonEncode({'type': 'CANCEL_TASK', 'taskId': 't1'}));
+    await pumpUntil(() async => decoded().any((m) => m['type'] == 'TASK_CANCELLED'));
+
+    // The cancelled download drains the queue, so the service must stop.
+    await pumpUntil(() async => calls.contains('stopService'));
+
+    // Re-enqueueing the same taskId after the cancel must actually run
+    // (stale cancellation flags must not swallow a resumed download).
+    bgPort.send(jsonEncode(mangaTask('t1', [
+      'http://127.0.0.1:${okServer.port}/p1.jpg',
+    ])));
+    await pumpUntil(() async => decoded().any((m) =>
+        m['type'] == 'MANGA_TASK_UPDATE' &&
+        m['taskId'] == 't1' &&
+        m['status'] == 'completed'));
+  });
 }
