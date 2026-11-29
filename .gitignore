@@ -18,7 +18,8 @@
 *.ipr
 *.iws
 .idea/
-test/
+# Ignore build artifacts accidentally dropped in test/, but keep tests tracked.
+test/*.apk
 # Visual Studio Code related
 .classpath
 .project
