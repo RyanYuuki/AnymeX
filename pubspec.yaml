@@ -136,6 +136,7 @@ dependencies:
 #    liquid_glass_widgets: ^1.16.1
     flutter_animate: ^4.5.2
     material_3_expressive: ^1.2.1
+    better_native_video_player: ^1.10.0
 
 dev_dependencies:
     build_runner: ^2.4.11

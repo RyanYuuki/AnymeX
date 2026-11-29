@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/settings/sub_settings/card_customizer_page.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_ui_blur.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_components.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_details.dart';
 import 'package:anymex/utils/function.dart';
@@ -91,6 +92,14 @@ class _SettingsUiState extends State<SettingsUi> {
                                 context.l10n.configurePosterBlurScopeTintBackdrop,
                             onTap: () =>
                                 navigate(() => const SettingsUiDetails()),
+                          ),
+                          AnymeXTile(
+                            icon: Icons.blur_on_rounded,
+                            title: 'Blur Control',
+                            subtitle:
+                                'Enable, disable, and adjust dialog and sheet blur',
+                            onTap: () =>
+                                navigate(() => const SettingsUiBlur()),
                           ),
                         ],
                       ),

@@ -1,4 +1,8 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'dart:async';
+import 'dart:ui';
+
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -39,7 +43,7 @@ class AnymeXSheetFooterCard {
   });
 }
 
-class AnymeXSheet extends StatelessWidget {
+class AnymeXSheet extends StatefulWidget {
   final Widget? headerIcon;
   final String? heroTitle;
   final String? heroSubtitle;
@@ -139,120 +143,167 @@ class AnymeXSheet extends StatelessWidget {
   }
 
   @override
+  State<AnymeXSheet> createState() => _AnymeXSheetState();
+}
+
+class _AnymeXSheetState extends State<AnymeXSheet> {
+  Animation<double>? _routeAnimation;
+  bool _isRouteAnimating = false;
+  bool _isLayoutMoving = false;
+  double? _lastBottomInset;
+  Size? _lastScreenSize;
+  Timer? _layoutSettleTimer;
+
+  bool get _isMoving => _isRouteAnimating || _isLayoutMoving;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+
+    final routeAnim = ModalRoute.of(context)?.animation;
+    if (routeAnim != _routeAnimation) {
+      _routeAnimation?.removeStatusListener(_onRouteStatusChanged);
+      _routeAnimation = routeAnim;
+      if (routeAnim != null) {
+        _isRouteAnimating =
+            routeAnim.status == AnimationStatus.forward ||
+            routeAnim.status == AnimationStatus.reverse;
+        routeAnim.addStatusListener(_onRouteStatusChanged);
+      } else {
+        _isRouteAnimating = false;
+      }
+    }
+
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final screenSize = MediaQuery.sizeOf(context);
+    if ((_lastBottomInset != null && _lastBottomInset != bottomInset) ||
+        (_lastScreenSize != null && _lastScreenSize != screenSize)) {
+      _markLayoutMoving();
+    }
+    _lastBottomInset = bottomInset;
+    _lastScreenSize = screenSize;
+  }
+
+  void _onRouteStatusChanged(AnimationStatus status) {
+    final animating =
+        status == AnimationStatus.forward || status == AnimationStatus.reverse;
+    if (animating != _isRouteAnimating && mounted) {
+      setState(() => _isRouteAnimating = animating);
+    }
+  }
+
+  void _markLayoutMoving() {
+    _layoutSettleTimer?.cancel();
+    if (!_isLayoutMoving && mounted) {
+      setState(() => _isLayoutMoving = true);
+    }
+    _layoutSettleTimer = Timer(const Duration(milliseconds: 180), () {
+      if (mounted && _isLayoutMoving) {
+        setState(() => _isLayoutMoving = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _routeAnimation?.removeStatusListener(_onRouteStatusChanged);
+    _layoutSettleTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    final sheetBg = backgroundColor ?? colors.surface;
+    final sheetBlurEnabled = UISettingsKeys.sheetBlurEnabled.get<bool>(false);
+    final sheetBlurAmount = UISettingsKeys.sheetBlurAmount.get<double>(20.0);
+    final enableBlur = !_isMoving && sheetBlurEnabled && sheetBlurAmount > 0;
+
+    final baseBg = widget.backgroundColor ?? colors.surface;
+    final sheetBg = enableBlur ? baseBg.withValues(alpha: 0.72) : baseBg;
     final primaryTextColor = colors.onSurface;
     final secondaryTextColor =
         colors.onSurface.opaque(0.6, iReallyMeanIt: true);
     final cardBg = colors.surfaceContainer;
-    final buttonBg = primaryButtonColor ?? colors.primary;
-    final buttonFg = primaryButtonTextColor ?? colors.onPrimary;
+    final buttonBg = widget.primaryButtonColor ?? colors.primary;
+    final buttonFg = widget.primaryButtonTextColor ?? colors.onPrimary;
 
-    return SafeArea(
-      top: false,
-      child: AnimatedPadding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-          ),
-          decoration: BoxDecoration(
-            color: sheetBg,
-            borderRadius: BorderRadius.circular(borderRadius),
-            border: Border.all(
-              color: colors.outline.opaque(0.1, iReallyMeanIt: true),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
-                blurRadius: 30,
-                offset: const Offset(0, 10),
-                spreadRadius: -2,
+    final sheetContent = SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (widget.showDragHandle)
+            Center(
+              child: Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: secondaryTextColor.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (showDragHandle)
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: 14),
-                      decoration: BoxDecoration(
-                        color: secondaryTextColor.withValues(alpha: 0.35),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                if (headerIcon != null) ...[
-                  headerIcon!,
+            ),
+                if (widget.headerIcon != null) ...[
+                  widget.headerIcon!,
                   const SizedBox(height: 12),
                 ],
-                if (heroTitle != null && heroTitle!.isNotEmpty) ...[
+                if (widget.heroTitle != null &&
+                    widget.heroTitle!.isNotEmpty) ...[
                   AnymeXText(
-                    heroTitle!,
+                    widget.heroTitle!,
                     size: 24,
                     variant: TextVariant.bold,
                     color: primaryTextColor,
                   ),
                 ],
-                if (heroSubtitle != null && heroSubtitle!.isNotEmpty) ...[
+                if (widget.heroSubtitle != null &&
+                    widget.heroSubtitle!.isNotEmpty) ...[
                   const SizedBox(height: 3),
                   AnymeXText(
-                    heroSubtitle!,
+                    widget.heroSubtitle!,
                     size: 13,
                     variant: TextVariant.regular,
                     color: secondaryTextColor,
                   ),
                 ],
-                if (title != null && heroTitle == null) ...[
+                if (widget.title != null && widget.heroTitle == null) ...[
                   AnymeXText(
-                    title!,
+                    widget.title!,
                     size: 18,
                     variant: TextVariant.bold,
                     color: primaryTextColor,
                   ),
                   const SizedBox(height: 10),
                 ],
-                if (customWidget != null) ...[
-                  if (heroTitle != null || headerIcon != null)
+                if (widget.customWidget != null) ...[
+                  if (widget.heroTitle != null || widget.headerIcon != null)
                     const SizedBox(height: 16),
-                  customWidget!,
+                  widget.customWidget!,
                 ],
-                if (contentWidget != null) ...[
-                  if (heroTitle != null || headerIcon != null)
+                if (widget.contentWidget != null) ...[
+                  if (widget.heroTitle != null || widget.headerIcon != null)
                     const SizedBox(height: 16),
-                  contentWidget!,
+                  widget.contentWidget!,
                 ],
-                if (message != null &&
-                    customWidget == null &&
-                    contentWidget == null) ...[
+                if (widget.message != null &&
+                    widget.customWidget == null &&
+                    widget.contentWidget == null) ...[
                   const SizedBox(height: 10),
                   AnymeXText(
-                    message!,
+                    widget.message!,
                     textAlign: TextAlign.center,
                     size: 14,
                     color: secondaryTextColor,
                   ),
                 ],
-                if (rows.isNotEmpty) ...[
+                if (widget.rows.isNotEmpty) ...[
                   const SizedBox(height: 22),
-                  ...rows.map((row) {
+                  ...widget.rows.map((row) {
                     return Padding(
                       padding: const EdgeInsets.symmetric(vertical: 7),
                       child: Row(
@@ -281,10 +332,10 @@ class AnymeXSheet extends StatelessWidget {
                     );
                   }),
                 ],
-                if (footerCard != null) ...[
+                if (widget.footerCard != null) ...[
                   const SizedBox(height: 14),
                   AnymexOnTap(
-                    onTap: footerCard!.onTap,
+                    onTap: widget.footerCard!.onTap,
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(
@@ -292,7 +343,7 @@ class AnymeXSheet extends StatelessWidget {
                         vertical: 14,
                       ),
                       decoration: BoxDecoration(
-                        color: footerCard!.backgroundColor ?? cardBg,
+                        color: widget.footerCard!.backgroundColor ?? cardBg,
                         borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
@@ -302,14 +353,14 @@ class AnymeXSheet extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 AnymeXText(
-                                  footerCard!.overline.toUpperCase(),
+                                  widget.footerCard!.overline.toUpperCase(),
                                   size: 10,
                                   variant: TextVariant.bold,
                                   color: secondaryTextColor,
                                 ),
                                 const SizedBox(height: 4),
                                 AnymeXText(
-                                  footerCard!.title,
+                                  widget.footerCard!.title,
                                   size: 14,
                                   variant: TextVariant.bold,
                                   color: primaryTextColor,
@@ -317,20 +368,22 @@ class AnymeXSheet extends StatelessWidget {
                               ],
                             ),
                           ),
-                          if (footerCard!.trailing != null)
-                            footerCard!.trailing!,
+                          if (widget.footerCard!.trailing != null)
+                            widget.footerCard!.trailing!,
                         ],
                       ),
                     ),
                   ),
                 ],
-                if (primaryButtonText != null) ...[
+                if (widget.primaryButtonText != null) ...[
                   const SizedBox(height: 22),
                   SizedBox(
                     width: double.infinity,
                     height: 54,
                     child: ElevatedButton(
-                      onPressed: isPrimaryLoading ? null : onPrimaryPressed,
+                      onPressed: widget.isPrimaryLoading
+                          ? null
+                          : widget.onPrimaryPressed,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: buttonBg,
                         foregroundColor: buttonFg,
@@ -341,11 +394,11 @@ class AnymeXSheet extends StatelessWidget {
                         elevation: 0,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(
-                            borderRadius.clamp(18.0, 36.0),
+                            widget.borderRadius.clamp(18.0, 36.0),
                           ),
                         ),
                       ),
-                      child: isPrimaryLoading
+                      child: widget.isPrimaryLoading
                           ? SizedBox(
                               width: 22,
                               height: 22,
@@ -355,7 +408,7 @@ class AnymeXSheet extends StatelessWidget {
                               ),
                             )
                           : AnymeXText(
-                              primaryButtonText!,
+                              widget.primaryButtonText!,
                               size: 16,
                               variant: TextVariant.bold,
                               color: buttonFg,
@@ -363,12 +416,12 @@ class AnymeXSheet extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (disclaimerText != null &&
-                    disclaimerText!.isNotEmpty) ...[
+                if (widget.disclaimerText != null &&
+                    widget.disclaimerText!.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   Center(
                     child: AnymeXText(
-                      disclaimerText!,
+                      widget.disclaimerText!,
                       size: 12,
                       color: secondaryTextColor,
                       textAlign: TextAlign.center,
@@ -377,7 +430,46 @@ class AnymeXSheet extends StatelessWidget {
                 ],
               ],
             ),
+          );
+
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        padding:
+            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
           ),
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: BorderRadius.circular(widget.borderRadius),
+            border: Border.all(
+              color: colors.outline.opaque(0.1, iReallyMeanIt: true),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+                spreadRadius: -2,
+              ),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: enableBlur
+              ? BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: sheetBlurAmount,
+                    sigmaY: sheetBlurAmount,
+                  ),
+                  child: sheetContent,
+                )
+              : sheetContent,
         ),
       ),
     );

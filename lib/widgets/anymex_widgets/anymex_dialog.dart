@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -148,7 +149,12 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
   Widget build(BuildContext context) {
     final radius = 50.multiplyRadius();
     final buttonRadius = 30.multiplyRadius();
-    final enableBlur = widget.translucent && !_isMoving;
+    final dialogBlurEnabled = UISettingsKeys.dialogBlurEnabled.get<bool>(true);
+    final dialogBlurAmount = UISettingsKeys.dialogBlurAmount.get<double>(20.0);
+    final enableBlur = widget.translucent &&
+        !_isMoving &&
+        dialogBlurEnabled &&
+        dialogBlurAmount > 0;
 
     final isLandscape =
         MediaQuery.orientationOf(context) == Orientation.landscape;
@@ -338,8 +344,8 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                   child: enableBlur
                       ? BackdropFilter(
                           filter: ImageFilter.blur(
-                            sigmaX: 20,
-                            sigmaY: 20,
+                            sigmaX: dialogBlurAmount,
+                            sigmaY: dialogBlurAmount,
                           ),
                           child: dialogBody,
                         )
