@@ -121,12 +121,10 @@ class CommentumService extends GetxController {
   void _loadLocalRenderPrefs() {
     renderAvatarDecorations.value =
         CommentKeys.renderAvatarDecorations.get<bool>(true);
-    renderNameplates.value =
-        CommentKeys.renderNameplates.get<bool>(true);
+    renderNameplates.value = CommentKeys.renderNameplates.get<bool>(true);
     renderProfileEffects.value =
         CommentKeys.renderProfileEffects.get<bool>(true);
-    renderBanners.value =
-        CommentKeys.renderBanners.get<bool>(true);
+    renderBanners.value = CommentKeys.renderBanners.get<bool>(true);
   }
 
   void saveRenderPref(CommentKeys key, bool value) {
@@ -1394,8 +1392,6 @@ class CommentumService extends GetxController {
         }),
       );
 
-      Logger.i('getUserRole response: ${response.statusCode} ${response.body}');
-
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final role = data['role'] ?? data['moderator']?['role'];
@@ -1520,7 +1516,8 @@ class CommentumService extends GetxController {
       if (bannerUrl != null) body['banner_url'] = bannerUrl;
       if (bannerTheme != null) body['banner_theme'] = bannerTheme;
       if (nameplateTheme != null) body['nameplate_theme'] = nameplateTheme;
-      if (profileEffectUrl != null) body['profile_effect_url'] = profileEffectUrl;
+      if (profileEffectUrl != null)
+        body['profile_effect_url'] = profileEffectUrl;
 
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
@@ -1549,8 +1546,10 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<Map<String, dynamic>> unlockCustomization(String customizationId) async {
-    if (currentUserId == null) return {'success': false, 'error': 'Not logged in'};
+  Future<Map<String, dynamic>> unlockCustomization(
+      String customizationId) async {
+    if (currentUserId == null)
+      return {'success': false, 'error': 'Not logged in'};
     try {
       final token = await _authToken;
       if (token == null) return {'success': false, 'error': 'No auth token'};
@@ -1654,7 +1653,8 @@ class CommentumService extends GetxController {
 
   Future<bool> isModerator() async {
     final role = await getUserRole();
-    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner'].contains(role);
+    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner']
+        .contains(role);
   }
 
   Future<bool> isAdmin() async {

@@ -244,7 +244,9 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   void _recomputeFilteredAndChunks() {
     final scanIndex = selectedScanlatorIndex.value;
     _cachedScanIndex = scanIndex;
-    _cachedFilteredChapters = (scanIndex == 0 || _cachedScanlatorsList.isEmpty)
+    _cachedFilteredChapters = (scanIndex == 0 ||
+            _cachedScanlatorsList.isEmpty ||
+            scanIndex - 1 >= _cachedScanlatorsList.length)
         ? widget.chapterList
         : widget.chapterList
             .where((c) => c.scanlator == _cachedScanlatorsList[scanIndex - 1])
@@ -555,37 +557,64 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 if (scanlatorsList.length > 1) ...[
-                                  AnymeXPopupMenuButton<int>(
-                                    title: context.l10n.scanlators,
-                                    theme: Theme.of(context),
-                                    items: List.generate(scanlatorsList.length,
-                                        (i) {
-                                      final isSelected =
-                                          selectedScanlatorIndex.value == i;
-                                      return AnymeXMenuItem<int>(
-                                        title: scanlatorsList[i],
-                                        value: i,
-                                        trailing: isSelected
-                                            ? Icon(Icons.check_rounded,
-                                                size: 16,
-                                                color: context.colors.primary)
-                                            : null,
-                                        color: isSelected
-                                            ? context.colors.primary
-                                            : null,
-                                        onTap: () {
-                                          selectedScanlatorIndex.value = i;
-                                          selectedChunkIndex.value = 0;
-                                        },
-                                      );
-                                    }),
-                                    child: _buildDropdownPill(
-                                      context: context,
-                                      label: scanlatorsList[
-                                          selectedScanlatorIndex.value.clamp(
-                                              0, scanlatorsList.length - 1)],
-                                    ),
-                                  ),
+                                  Builder(builder: (context) {
+                                    final safeScanIndex = selectedScanlatorIndex
+                                        .value
+                                        .clamp(0, scanlatorsList.length);
+                                    final scanlatorLabel = safeScanIndex == 0
+                                        ? context.l10n.all
+                                        : scanlatorsList[safeScanIndex - 1];
+                                    return AnymeXPopupMenuButton<int>(
+                                      title: context.l10n.scanlators,
+                                      theme: Theme.of(context),
+                                      items: [
+                                        AnymeXMenuItem<int>(
+                                          title: context.l10n.all,
+                                          value: 0,
+                                          trailing: safeScanIndex == 0
+                                              ? Icon(Icons.check_rounded,
+                                                  size: 16,
+                                                  color: context.colors.primary)
+                                              : null,
+                                          color: safeScanIndex == 0
+                                              ? context.colors.primary
+                                              : null,
+                                          onTap: () {
+                                            selectedScanlatorIndex.value = 0;
+                                            selectedChunkIndex.value = 0;
+                                          },
+                                        ),
+                                        ...List.generate(scanlatorsList.length,
+                                            (i) {
+                                          final menuIndex = i + 1;
+                                          final isSelected =
+                                              safeScanIndex == menuIndex;
+                                          return AnymeXMenuItem<int>(
+                                            title: scanlatorsList[i],
+                                            value: menuIndex,
+                                            trailing: isSelected
+                                                ? Icon(Icons.check_rounded,
+                                                    size: 16,
+                                                    color:
+                                                        context.colors.primary)
+                                                : null,
+                                            color: isSelected
+                                                ? context.colors.primary
+                                                : null,
+                                            onTap: () {
+                                              selectedScanlatorIndex.value =
+                                                  menuIndex;
+                                              selectedChunkIndex.value = 0;
+                                            },
+                                          );
+                                        }),
+                                      ],
+                                      child: _buildDropdownPill(
+                                        context: context,
+                                        label: scanlatorLabel,
+                                      ),
+                                    );
+                                  }),
                                   const SizedBox(width: 8),
                                 ],
                                 if (chunks.isNotEmpty) ...[
