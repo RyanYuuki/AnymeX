@@ -461,15 +461,22 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             ],
           ),
           clipBehavior: Clip.antiAlias,
-          child: enableBlur
-              ? BackdropFilter(
-                  filter: ImageFilter.blur(
-                    sigmaX: sheetBlurAmount,
-                    sigmaY: sheetBlurAmount,
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              if (enableBlur)
+                Positioned.fill(
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(
+                      sigmaX: sheetBlurAmount,
+                      sigmaY: sheetBlurAmount,
+                    ),
+                    child: const SizedBox.expand(),
                   ),
-                  child: sheetContent,
-                )
-              : sheetContent,
+                ),
+              sheetContent,
+            ],
+          ),
         ),
       ),
     );

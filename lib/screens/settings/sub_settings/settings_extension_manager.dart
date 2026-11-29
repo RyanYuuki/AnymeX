@@ -159,7 +159,18 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
     final bridge = AnymeXRuntimeBridge.controller;
     if (bridge.isDownloading.value) return;
     try {
-      await AnymeXRuntimeBridge.setupRuntime(force: true);
+      final isBeta = await _pluginManager.isBetaChannel();
+      final release = await _pluginManager.fetchLatestRelease(isBeta: isBeta);
+      await AnymeXRuntimeBridge.setupRuntime(
+        customDownloadUrl: release?.asset.downloadUrl.isNotEmpty == true
+            ? release!.asset.downloadUrl
+            : null,
+        force: true,
+        isBeta: isBeta,
+      );
+      if (release != null) {
+        _pluginManager.persistInstalledRelease(release);
+      }
       _checkStorageStatus();
       if (mounted) {
         setState(() {

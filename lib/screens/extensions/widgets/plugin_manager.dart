@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -11,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class PluginManager {
@@ -105,14 +107,54 @@ class PluginManager {
     );
   }
 
-  Future<PluginRelease?> fetchLatestRelease() async {
+  Future<bool> isBetaChannel() async {
     try {
+      if (Get.isRegistered<Settings>() &&
+          Get.find<Settings>().enableBetaUpdates.value) {
+        return true;
+      }
+      final packageInfo = await PackageInfo.fromPlatform();
+      return packageInfo.packageName == 'com.ryan.anymexbeta';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<PluginRelease?> fetchLatestRelease({bool? isBeta}) async {
+    try {
+      final resolvedBeta = isBeta ?? await isBetaChannel();
+      final channelMetadata =
+          await AnymeXRuntimeBridge.fetchChannelMetadata(isBeta: resolvedBeta);
+
+      final releaseApiUrl = (channelMetadata != null &&
+              channelMetadata.version.isNotEmpty)
+          ? 'https://api.github.com/repos/RyanYuuki/AnymeXExtensionRuntimeBridge/releases/tags/${Uri.encodeComponent(channelMetadata.version)}'
+          : _latestReleaseUrl;
+
       final response = await http.get(
-        Uri.parse(_latestReleaseUrl),
+        Uri.parse(releaseApiUrl),
         headers: const {'Accept': 'application/vnd.github+json'},
       );
 
       if (response.statusCode != 200) {
+        if (channelMetadata != null && channelMetadata.version.isNotEmpty) {
+          final fallbackUrl = Platform.isAndroid
+              ? channelMetadata.apkUrl
+              : channelMetadata.jarUrl;
+          return PluginRelease(
+            tagName: channelMetadata.version,
+            title: channelMetadata.title,
+            body: '',
+            publishedAt: null,
+            asset: PluginAsset(
+              name: Platform.isAndroid
+                  ? 'anymex_runtime_host.apk'
+                  : 'anymex_desktop_runtime.jar',
+              downloadUrl: fallbackUrl,
+              sizeBytes: 0,
+            ),
+          );
+        }
         Logger.e(
           'Failed to fetch runtime host release: ${response.statusCode}',
         );
@@ -131,22 +173,49 @@ class PluginManager {
             (asset['name'] as String? ?? '').toLowerCase().endsWith(extension),
       );
 
+      final preferredDownloadUrl = channelMetadata != null
+          ? (Platform.isAndroid ? channelMetadata.apkUrl : channelMetadata.jarUrl)
+          : '';
+
       if (assetJson == null) {
+        if (preferredDownloadUrl.isNotEmpty && channelMetadata != null) {
+          return PluginRelease(
+            tagName: channelMetadata.version,
+            title: ((json['name'] as String?)?.trim().isNotEmpty ?? false)
+                ? (json['name'] as String).trim()
+                : channelMetadata.title,
+            body: (json['body'] as String? ?? '').trim(),
+            publishedAt: DateTime.tryParse(json['published_at'] as String? ?? ''),
+            asset: PluginAsset(
+              name: Platform.isAndroid
+                  ? 'anymex_runtime_host.apk'
+                  : 'anymex_desktop_runtime.jar',
+              downloadUrl: preferredDownloadUrl,
+              sizeBytes: 0,
+            ),
+          );
+        }
         Logger.e('Runtime host release has no compatible asset.');
         return null;
       }
 
+      final apiDownloadUrl =
+          (assetJson['browser_download_url'] as String? ?? '').trim();
+
       return PluginRelease(
-        tagName: (json['tag_name'] as String? ?? '').trim(),
+        tagName: (json['tag_name'] as String? ?? channelMetadata?.version ?? '').trim(),
         title: ((json['name'] as String?)?.trim().isNotEmpty ?? false)
             ? (json['name'] as String).trim()
-            : (json['tag_name'] as String? ?? 'Latest Plugin Release').trim(),
+            : (json['tag_name'] as String? ??
+                    channelMetadata?.title ??
+                    'Latest Plugin Release')
+                .trim(),
         body: (json['body'] as String? ?? '').trim(),
         publishedAt: DateTime.tryParse(json['published_at'] as String? ?? ''),
         asset: PluginAsset(
           name: (assetJson['name'] as String? ?? 'anymex_bridge').trim(),
           downloadUrl:
-              (assetJson['browser_download_url'] as String? ?? '').trim(),
+              preferredDownloadUrl.isNotEmpty ? preferredDownloadUrl : apiDownloadUrl,
           sizeBytes: (assetJson['size'] as num?)?.toInt() ?? 0,
         ),
       );
@@ -406,8 +475,13 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
     if (bridge.isDownloading.value) return;
 
     try {
+      final isBeta = await widget.manager.isBetaChannel();
       await AnymeXRuntimeBridge.setupRuntime(
+        customDownloadUrl: _release!.asset.downloadUrl.isNotEmpty
+            ? _release!.asset.downloadUrl
+            : null,
         force: widget.mode == _PluginSheetMode.update,
+        isBeta: isBeta,
       );
 
       if (bridge.isReady.value) {

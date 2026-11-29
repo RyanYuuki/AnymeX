@@ -341,15 +341,22 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(radius),
-                  child: enableBlur
-                      ? BackdropFilter(
-                          filter: ImageFilter.blur(
-                            sigmaX: dialogBlurAmount,
-                            sigmaY: dialogBlurAmount,
+                  child: Stack(
+                    fit: StackFit.passthrough,
+                    children: [
+                      if (enableBlur)
+                        Positioned.fill(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(
+                              sigmaX: dialogBlurAmount,
+                              sigmaY: dialogBlurAmount,
+                            ),
+                            child: const SizedBox.expand(),
                           ),
-                          child: dialogBody,
-                        )
-                      : dialogBody,
+                        ),
+                      dialogBody,
+                    ],
+                  ),
                 ),
               ),
             ),
