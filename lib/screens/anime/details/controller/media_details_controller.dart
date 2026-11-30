@@ -944,6 +944,18 @@ class MediaDetailsController extends GetxController {
             if (meta.isFiller != null) {
               ep.filler = meta.isFiller!;
             }
+            if (meta.airDate != null && meta.airDate!.isNotEmpty) {
+              ep.dateUpload = meta.airDate!;
+            }
+            if (meta.runtimeMinutes != null && meta.runtimeMinutes! > 0) {
+              ep.runtimeMinutes = meta.runtimeMinutes!;
+            }
+            if (meta.rating != null && meta.rating! > 0) {
+              ep.rating = meta.rating!;
+            }
+            if (meta.isRecap != null) {
+              ep.isRecap = meta.isRecap!;
+            }
             if (ep.title?.toLowerCase().contains('[filler]') ?? false) {
               ep.filler = true;
             }

@@ -1,8 +1,8 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/screens/anime/widgets/episode/episode_tile_helpers.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 
@@ -32,47 +32,46 @@ class MinimalEpisodeWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isFiller = episode.filler ?? false;
-    final epNum = formatEpisodeNumberLabel(episode.number, title: episode.title);
-    final raw = episode.title?.trim();
-    final isGeneric = raw == null ||
-        raw.isEmpty ||
-        raw.toLowerCase() == 'movie' ||
-        raw.toLowerCase() == 'full movie';
-    final epTitle = (isGeneric && media?.title != null && media!.title.trim().isNotEmpty)
-        ? media!.title.trim()
-        : ((raw != null && raw.isNotEmpty) ? raw : 'Episode $epNum');
+    final epNum = resolveEpisodeNumber(episode);
+    final bgColor = resolveEpisodeBackgroundColor(
+      context,
+      isSelected: isSelected,
+      isFiller: isFiller,
+      normalOpacity: 0.35,
+      fillerOpacity: 0.12,
+      usePrimaryContainerOnSelected: true,
+      useSurfaceContainerHighest: true,
+    );
+    final metaRow = buildEpisodeMetaRow(
+      context,
+      episode,
+      singleLine: true,
+      fontSize: 10,
+    );
 
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Opacity(
         opacity: isWatched ? 0.5 : 1.0,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? colors.primaryContainer.opaque(0.4, iReallyMeanIt: true)
-                : (isFiller
-                    ? Colors.orange.withOpacity(0.12)
-                    : colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true)),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isSelected
-                  ? colors.primary.opaque(0.5, iReallyMeanIt: true)
-                  : (isFiller
-                      ? Colors.orange.withOpacity(0.3)
-                      : colors.onSurface.opaque(0.08, iReallyMeanIt: true)),
-            ),
-          ),
+        child: buildEpisodeCardContainer(
+          context,
+          color: bgColor,
+          radius: 16,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           child: Row(
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
+                clipBehavior: Clip.antiAlias,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: AnymeXBorder.decoration(
+                  context,
                   color: isSelected
                       ? colors.primary
-                      : colors.primaryContainer.opaque(0.3, iReallyMeanIt: true),
-                  borderRadius: BorderRadius.circular(8),
+                      : colors.primaryContainer
+                          .opaque(0.3, iReallyMeanIt: true),
+                  radius: 9,
                 ),
                 child: AnymeXText(
                   epNum,
@@ -88,20 +87,15 @@ class MinimalEpisodeWidget extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     AnymeXText(
-                      epTitle,
-                      size: 13,
+                      resolveEpisodeTitle(episode, media),
+                      size: 13.5,
                       variant: TextVariant.semiBold,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (isFiller) ...[
-                      const SizedBox(height: 2),
-                      AnymeXText(
-                        context.l10n.filler,
-                        size: 10,
-                        variant: TextVariant.bold,
-                        color: Colors.orange,
-                      ),
+                    if (metaRow is! SizedBox) ...[
+                      const SizedBox(height: 4),
+                      metaRow,
                     ],
                   ],
                 ),
@@ -114,7 +108,7 @@ class MinimalEpisodeWidget extends StatelessWidget {
                   child: CircularProgressIndicator(
                     value: progress,
                     strokeWidth: 2.0,
-                    backgroundColor: colors.primary.withOpacity(0.15),
+                    backgroundColor: colors.primary.opaque(0.15, iReallyMeanIt: true),
                     color: colors.primary,
                   ),
                 ),

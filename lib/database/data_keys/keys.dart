@@ -264,6 +264,7 @@ enum DynamicKeys {
   offlineVideoProgress,
   stickySource,
   stickyServer,
+  legacyVideoFetcher,
   trackBindings;
 
   T get<T>(dynamic id, [T? defaultValue]) {

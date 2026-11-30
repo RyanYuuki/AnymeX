@@ -23,6 +23,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
@@ -30,6 +31,8 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex_extension_runtime_bridge/Services/Aniyomi/Models/Source.dart';
 import 'package:anymex/widgets/animation/widget_animations.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -565,7 +568,11 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     ),
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    mainAxisExtent: currentStyle.id == 'minimal' ? 65 : 100,
+                    mainAxisExtent: switch (currentStyle.id) {
+                      'minimal' => 82,
+                      'compact' => 112,
+                      _ => 196,
+                    },
                   ),
                   itemCount: downloadedEpisodes.length,
                   itemBuilder: (context, index) {
@@ -651,7 +658,11 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   ),
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: currentStyle.id == 'minimal' ? 65 : 100,
+                  mainAxisExtent: switch (currentStyle.id) {
+                    'minimal' => 82,
+                    'compact' => 112,
+                    _ => 196,
+                  },
                 ),
                 itemCount: selectedEpisodes.length,
                 itemBuilder: (context, index) {
@@ -1229,15 +1240,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   snackBar(context.l10n.episodeIsDownloaded(episode.number.toString()));
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.primary.opaque(0.15, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.primary.opaque(0.35, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.check_rounded,
@@ -1261,15 +1270,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.primary.opaque(0.1, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.primary.opaque(0.25, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Stack(
                     alignment: Alignment.center,
@@ -1298,16 +1305,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           return Tooltip(
             message: context.l10n.queuedForDownload,
             child: Container(
+              clipBehavior: Clip.antiAlias,
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
+              decoration: AnymeXBorder.decoration(
+                context,
                 color: colors.surfaceContainerHighest
                     .opaque(0.3, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: colors.outline.opaque(0.12, iReallyMeanIt: true),
-                  width: 0.8,
-                ),
+                radius: 10,
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -1348,15 +1353,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.error.opaque(0.15, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.error.opaque(0.35, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.refresh_rounded,
@@ -1386,16 +1389,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.surfaceContainerHighest
                         .opaque(0.3, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.outline.opaque(0.12, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.download_rounded,
@@ -1763,9 +1764,23 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   final sourceController = Get.find<SourceController>();
   final RxnString streamError = RxnString();
   late final RxBool rememberServer;
+  late final RxBool useLegacyFetcher;
   StreamSubscription? streamSubscription;
   String? scrapeToken;
   bool _hasAutoSelected = false;
+
+  bool get _isAniyomiSource {
+    final source = sourceController.activeSource.value;
+    if (source == null) return false;
+    return source is ASource ||
+        source.extensionType.toLowerCase().contains('aniyomi') ||
+        sourceTypeName(source).toLowerCase().contains('aniyomi');
+  }
+
+  String get _activeSourceKey =>
+      sourceController.activeSource.value?.id?.toString() ??
+      sourceController.activeSource.value?.name ??
+      'default';
 
   @override
   void initState() {
@@ -1773,6 +1788,8 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     final savedSticky =
         DynamicKeys.stickyServer.get<String?>(widget.anilistData.id.toString());
     rememberServer = (savedSticky != null && savedSticky.isNotEmpty).obs;
+    useLegacyFetcher =
+        DynamicKeys.legacyVideoFetcher.get<bool>(_activeSourceKey, false).obs;
     fetchServers();
   }
 
@@ -1829,6 +1846,12 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   }
 
   Future<void> fetchServers() async {
+    await streamSubscription?.cancel();
+    streamSubscription = null;
+    if (scrapeToken != null) {
+      sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+    }
+    streamError.value = null;
     streamList.clear();
     isServerStreamLoading.value = true;
     final ep = widget.episode;
@@ -1843,16 +1866,19 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
 
     final activeSource = sourceController.activeSource.value;
     if (activeSource == null) {
+      isServerStreamLoading.value = false;
       errorSnackBar(context.l10n.noActiveSourceSelected);
       return;
     }
 
     final methods = activeSource.methods;
-    print('getVideoList with episode => ${sourceEpisode.toJson()}');
-    final videoStream = methods.getVideoListStream(
-      sourceEpisode,
-      parameters: SourceParams(cancelToken: scrapeToken),
-    );
+    final useLegacy = _isAniyomiSource && useLegacyFetcher.value;
+    final videoStream = useLegacy
+        ? null
+        : methods.getVideoListStream(
+            sourceEpisode,
+            parameters: SourceParams(cancelToken: scrapeToken),
+          );
     final videoFuture = videoStream == null
         ? methods.getVideoList(
             sourceEpisode,

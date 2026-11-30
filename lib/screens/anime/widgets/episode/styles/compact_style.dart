@@ -1,8 +1,6 @@
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/utils/function.dart';
-import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/screens/anime/widgets/episode/episode_tile_helpers.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 
@@ -28,172 +26,66 @@ class CompactEpisodeWidget extends StatelessWidget {
     this.downloadButton,
   });
 
-  String get episodeNumber =>
-      formatEpisodeNumberLabel(episode.number, title: episode.title);
-
-  String get episodeTitle {
-    final raw = episode.title?.trim();
-    final isGeneric = raw == null ||
-        raw.isEmpty ||
-        raw.toLowerCase() == 'movie' ||
-        raw.toLowerCase() == 'full movie';
-    if (isGeneric && media?.title != null && media!.title.trim().isNotEmpty) {
-      return media!.title.trim();
-    }
-    return (raw != null && raw.isNotEmpty) ? raw : 'Episode $episodeNumber';
-  }
-
-  String get _imageUrl {
-    final fallback = media != null ? ((media!.cover?.isNotEmpty ?? false) ? media!.cover! : media!.poster) : '';
-    return (episode.thumbnail?.isNotEmpty ?? false) ? episode.thumbnail! : fallback;
-  }
-
-  Color _getBackgroundColor(BuildContext context, bool isFiller) {
-    final theme = Theme.of(context);
-    if (isSelected) {
-      return theme.colorScheme.primary.opaque(0.4, iReallyMeanIt: true);
-    } else if (isFiller) {
-      return Colors.orange.withOpacity(0.15);
-    } else {
-      return theme.colorScheme.secondaryContainer.opaque(0.4);
-    }
-  }
-
-  Widget _buildImageSection(
-    BuildContext context,
-    String episodeNumber,
-    String imageUrl,
-    String? fallbackUrl,
-  ) {
-    final theme = Theme.of(context);
-    const imageWidth = 170.0;
-    final hasProgress = progress > 0.0 && progress <= 1.0;
-
-    return Stack(
-      children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: AnymeXImage(
-            imageUrl: imageUrl,
-            width: imageWidth,
-            height: double.infinity,
-            radius: 0,
-            errorImage: fallbackUrl,
-          ),
-        ),
-        if (hasProgress) ...[
-          Positioned(
-            bottom: 0,
-            left: 0,
-            child: Container(
-              margin: const EdgeInsets.symmetric(horizontal: 4),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              height: 4,
-              width: imageWidth * progress,
-            ),
-          ),
-          Positioned(
-            top: 5,
-            right: 5,
-            child: Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                color: theme.colorScheme.primary,
-              ),
-              child: Icon(
-                Icons.remove_red_eye,
-                color: theme.colorScheme.onPrimary,
-                size: 16,
-              ),
-            ),
-          ),
-        ],
-        Positioned(
-          bottom: 8,
-          left: 8,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(8),
-              color: Colors.black.withValues(alpha: 0.75),
-              border: Border.all(
-                width: 1.5,
-                color: theme.colorScheme.primary,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.3),
-                  blurRadius: 6,
-                  spreadRadius: 1,
-                ),
-              ],
-            ),
-            child: AnymeXText(
-              "EP $episodeNumber",
-              variant: TextVariant.bold,
-              color: Colors.white,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final isFiller = episode.filler ?? false;
-    final fallbackUrl = media != null ? ((media!.cover?.isNotEmpty ?? false) ? media!.cover! : media!.poster) : '';
+    final bgColor = resolveEpisodeBackgroundColor(
+      context,
+      isSelected: isSelected,
+      isFiller: isFiller,
+      normalOpacity: 0.4,
+    );
+    final metaRow = buildEpisodeMetaRow(
+      context,
+      episode,
+      singleLine: true,
+      fontSize: 10.5,
+    );
 
     return GestureDetector(
       onTap: onTap,
       onLongPress: onLongPress,
       child: Opacity(
         opacity: isWatched ? 0.5 : 1.0,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          height: 100,
-          decoration: BoxDecoration(
-            color: _getBackgroundColor(context, isFiller),
-            borderRadius: BorderRadius.circular(12),
-            border: isFiller ? Border.all(color: Colors.orange.withOpacity(0.3)) : null,
-          ),
+        child: buildEpisodeCardContainer(
+          context,
+          color: bgColor,
+          radius: 16,
+          padding: const EdgeInsets.all(6),
           child: Row(
             children: [
-              _buildImageSection(context, episodeNumber, _imageUrl, fallbackUrl),
-              const SizedBox(width: 10),
+              buildEpisodeThumbnail(
+                context,
+                episode: episode,
+                progress: progress,
+                media: media,
+                width: 156,
+                height: 92,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (isFiller)
-                      const Padding(
-                        padding: EdgeInsets.only(bottom: 2.0),
-                        child: AnymeXText(
-                          "[Filler]",
-                          size: 10,
-                          color: Colors.orange,
-                          variant: TextVariant.bold,
-                        ),
-                      ),
                     AnymeXText(
-                      episodeTitle,
+                      resolveEpisodeTitle(episode, media),
                       variant: TextVariant.bold,
+                      size: 14,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       isMarquee: true,
                     ),
+                    if (metaRow is! SizedBox) ...[
+                      const SizedBox(height: 6),
+                      metaRow,
+                    ],
                   ],
                 ),
               ),
               if (downloadButton != null) ...[
                 const SizedBox(width: 4),
                 downloadButton!,
-                const SizedBox(width: 4),
               ],
             ],
           ),

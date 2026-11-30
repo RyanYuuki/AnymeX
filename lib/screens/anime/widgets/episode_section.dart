@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
@@ -12,7 +13,10 @@ import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/no_source.dart';
+import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex_extension_runtime_bridge/Services/Aniyomi/Models/Source.dart';
 import 'package:anymex_extension_runtime_bridge/Services/CloudStream/CloudStreamSourceMethods.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -73,6 +77,16 @@ class EpisodeSection extends StatelessWidget {
 
   void _showEpisodeSettingsDialog(BuildContext context) {
     final metaService = EpisodeMetadataService.instance;
+    final activeSource = Get.find<SourceController>().activeSource.value;
+    final isAniyomiSource = activeSource != null &&
+        (activeSource is ASource ||
+            activeSource.extensionType.toLowerCase().contains('aniyomi') ||
+            sourceTypeName(activeSource).toLowerCase().contains('aniyomi'));
+    final activeSourceKey =
+        activeSource?.id?.toString() ?? activeSource?.name ?? 'default';
+    final useLegacyFetcher =
+        DynamicKeys.legacyVideoFetcher.get<bool>(activeSourceKey, false).obs;
+
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -247,6 +261,28 @@ class EpisodeSection extends StatelessWidget {
                         ],
                       );
                     }(),
+                    if (isAniyomiSource) ...[
+                      const SizedBox(height: 16),
+                      const AnymeXText(
+                        'Stream Fetching',
+                        variant: TextVariant.bold,
+                        size: 14,
+                      ),
+                      const SizedBox(height: 8),
+                      AnymeXTile.toggle(
+                        style: TileStyle.modern,
+                        icon: Icons.history_rounded,
+                        title: 'Legacy Stream Fetcher',
+                        subtitle:
+                            'Use getVideoList if streaming fails or throws an error',
+                        value: useLegacyFetcher.value,
+                        onChanged: (val) {
+                          useLegacyFetcher.value = val;
+                          DynamicKeys.legacyVideoFetcher
+                              .set(activeSourceKey, val);
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),
