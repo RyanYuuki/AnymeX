@@ -927,6 +927,13 @@ class Settings extends GetxController {
     PlayerSettingsKeys.relativeHoldSpeed.set(value);
   }
 
+  bool get pauseOnPaneOpen =>
+      _getPlayerSetting((s) => s.pauseOnPaneOpen);
+  set pauseOnPaneOpen(bool value) {
+    playerSettings.update((s) => s?.pauseOnPaneOpen = value);
+    PlayerSettingsKeys.pauseOnPaneOpen.set(value);
+  }
+
   bool get enableSlideToSeek => _getPlayerSetting((s) => s.enableSlideToSeek);
   set enableSlideToSeek(bool value) {
     playerSettings.update((s) => s?.enableSlideToSeek = value);

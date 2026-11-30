@@ -1289,6 +1289,14 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                   });
                 },
               ),
+              AnymeXTile.toggle(
+                icon: Icons.pause_circle_outline_rounded,
+                title: 'Pause on Pane Open',
+                subtitle:
+                    'Automatically pause video when opening any player pane or menu',
+                value: settings.pauseOnPaneOpen,
+                onChanged: (val) => settings.pauseOnPaneOpen = val,
+              ),
             ],
           ),
           AnymeXSectionBuilder(

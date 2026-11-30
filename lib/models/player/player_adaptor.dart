@@ -42,6 +42,7 @@ class PlayerSettings {
   bool enableSlideToSeek;
   bool useMediaSession;
   bool relativeHoldSpeed;
+  bool pauseOnPaneOpen;
 
   PlayerSettings({
     this.speed = 1.0,
@@ -85,6 +86,7 @@ class PlayerSettings {
     this.enableSlideToSeek = true,
     this.useMediaSession = false,
     this.relativeHoldSpeed = false,
+    this.pauseOnPaneOpen = true,
   });
 
   factory PlayerSettings.fromDB() {
@@ -175,6 +177,8 @@ class PlayerSettings {
           .get<bool>(defaults.useMediaSession),
       relativeHoldSpeed: PlayerSettingsKeys.relativeHoldSpeed
           .get<bool>(defaults.relativeHoldSpeed),
+      pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
+          .get<bool>(defaults.pauseOnPaneOpen),
     );
   }
 }

@@ -223,6 +223,20 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   String get formattedCurrentPosition =>
       PlayerUtils.formatDuration(currentPosition.value);
 
+  final RxBool showRemainingTime = false.obs;
+
+  String get formattedRemainingTime {
+    final remaining = episodeDuration.value - currentPosition.value;
+    final clamped = remaining.isNegative ? Duration.zero : remaining;
+    return '-${PlayerUtils.formatDuration(clamped)}';
+  }
+
+  String get formattedPlaybackTime =>
+      showRemainingTime.value ? formattedRemainingTime : formattedCurrentPosition;
+
+  void toggleTimestampMode() =>
+      showRemainingTime.value = !showRemainingTime.value;
+
   final Rx<Duration> episodeDuration = Rx<Duration>(Duration.zero);
   String get formattedEpisodeDuration =>
       PlayerUtils.formatDuration(episodeDuration.value);
@@ -309,6 +323,21 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   bool _autoSkipCancelledForCurrentSegment = false;
 
   Worker? _subSyncWorker;
+  Worker? _panePauseWorker;
+  bool _pausedByPane = false;
+
+  bool get isAnyPaneOpened =>
+      isSourcePaneOpened.value ||
+      isTracksPaneOpened.value ||
+      isAudioPaneOpened.value ||
+      isSyncSubsPaneOpened.value ||
+      isEpisodePaneOpened.value ||
+      isChaptersPaneOpened.value ||
+      isTorrentFilesPaneOpened.value ||
+      isWatchTogetherPaneOpened.value ||
+      isSpeedPaneOpened.value ||
+      isSettingsPaneOpened.value ||
+      isCastPaneOpened.value;
 
   bool get isAutoSkipCountdownActive => autoSkipCountdownRemaining.value > 0;
 
@@ -850,6 +879,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         if (targetOrientation != null) {
           physicalOrientation.value = targetOrientation;
           if (!isOrientationLocked.value &&
+              !isLocked.value &&
               currentOrientation.value != targetOrientation) {
             _applyOrientation(targetOrientation);
           }
@@ -1398,6 +1428,38 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         parsedSubtitleCues.clear();
       }
     });
+
+    _panePauseWorker = everAll([
+      isSourcePaneOpened,
+      isTracksPaneOpened,
+      isAudioPaneOpened,
+      isSyncSubsPaneOpened,
+      isSettingsPaneOpened,
+      isCastPaneOpened,
+      isEpisodePaneOpened,
+      isChaptersPaneOpened,
+      isSpeedPaneOpened,
+      isWatchTogetherPaneOpened,
+      isTorrentFilesPaneOpened,
+    ], (_) => _handlePaneVisibilityChanged());
+  }
+
+  void _handlePaneVisibilityChanged() {
+    if (!playerSettings.pauseOnPaneOpen) return;
+    if (isAnyPaneOpened) {
+      if (isPlaying.value) {
+        _pausedByPane = true;
+        _basePlayer.pause();
+      }
+    } else if (_pausedByPane) {
+      Future.microtask(() {
+        if (isClosed) return;
+        if (!isAnyPaneOpened && _pausedByPane) {
+          _pausedByPane = false;
+          _basePlayer.play();
+        }
+      });
+    }
   }
 
   void _bindPlayerStreams() {
@@ -1792,17 +1854,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         if (!isMouseHovering.value &&
             !isSeeking.value &&
             scrubbingPosition.value == null &&
-            !isSourcePaneOpened.value &&
-            !isTracksPaneOpened.value &&
-            !isAudioPaneOpened.value &&
-            !isSyncSubsPaneOpened.value &&
-            !isEpisodePaneOpened.value &&
-            !isChaptersPaneOpened.value &&
-            !isTorrentFilesPaneOpened.value &&
-            !isWatchTogetherPaneOpened.value &&
-            !isSpeedPaneOpened.value &&
-            !isSettingsPaneOpened.value &&
-            !isCastPaneOpened.value) {
+            !isAnyPaneOpened) {
           showControls.value = false;
         } else if (isSeeking.value || scrubbingPosition.value != null) {
           _resetAutoHideTimer();
@@ -2266,6 +2318,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     await _deactivateMediaSession();
     await _basePlayer.pause();
     _subSyncWorker?.dispose();
+    _panePauseWorker?.dispose();
     _seekDebounce?.cancel();
     _rpcSeekDebounceTimer?.cancel();
     _brightnessTimer?.cancel();
@@ -2407,16 +2460,21 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   void _seekTo(Duration pos) async => await _basePlayer.seek(pos);
 
   void play() {
+    _pausedByPane = false;
     _basePlayer.play();
     onUserInteraction();
   }
 
   void pause() {
+    _pausedByPane = false;
     _basePlayer.pause();
     onUserInteraction();
   }
 
   Future<T?> showSheetWithPause<T>(Future<T?> Function() openSheet) async {
+    if (!playerSettings.pauseOnPaneOpen) {
+      return await openSheet();
+    }
     final wasPlaying = isPlaying.value;
     if (wasPlaying) _basePlayer.pause();
     try {
@@ -3059,17 +3117,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
     _basePlayer.pause();
     unawaited(_basePlayer.stop());
-    isEpisodePaneOpened.value = false;
-    isChaptersPaneOpened.value = false;
-    isSourcePaneOpened.value = false;
-    isTracksPaneOpened.value = false;
-    isAudioPaneOpened.value = false;
-    isSyncSubsPaneOpened.value = false;
-    isSpeedPaneOpened.value = false;
-    isWatchTogetherPaneOpened.value = false;
-    isTorrentFilesPaneOpened.value = false;
-    isSettingsPaneOpened.value = false;
-    isCastPaneOpened.value = false;
+    _pausedByPane = false;
+    closePanes();
     resetListeners();
     fetchEpisode(episode);
     _updateMediaSessionMetadata();

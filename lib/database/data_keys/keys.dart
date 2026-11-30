@@ -321,6 +321,7 @@ enum PlayerSettingsKeys {
   useMediaSession,
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
+  pauseOnPaneOpen,
 }
 
 enum UISettingsKeys {
