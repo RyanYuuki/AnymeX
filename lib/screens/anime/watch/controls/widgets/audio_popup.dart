@@ -84,11 +84,12 @@ class _AudioPopupContentState extends State<_AudioPopupContent> {
         tabBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Obx(() => DelayRow(
-                  label: context.l10n.audioDelay,
-                  delay: widget.controller.audioDelay.value,
-                  onChange: widget.controller.setAudioDelay,
-                )),
+            if (!widget.controller.isNativePlayer)
+              Obx(() => DelayRow(
+                    label: context.l10n.audioDelay,
+                    delay: widget.controller.audioDelay.value,
+                    onChange: widget.controller.setAudioDelay,
+                  )),
             _buildTabBar(cs, theme,
                 hasSource: hasSource, hasInbuilt: hasInbuilt),
           ],
@@ -235,28 +236,30 @@ class _AudioPopupContentState extends State<_AudioPopupContent> {
                 widget.controller.selectedAudioTrack.value = t;
               },
             ),
-            Padding(
-              padding: const EdgeInsets.only(top: 20, bottom: 10, left: 4),
-              child: AnymeXText(
-                context.l10n.audioChannelsLayout,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                  color: cs.primary,
+            if (!widget.controller.isNativePlayer) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 20, bottom: 10, left: 4),
+                child: AnymeXText(
+                  context.l10n.audioChannelsLayout,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                    color: cs.primary,
+                  ),
                 ),
               ),
-            ),
-            AnymeXTileBuilder<(String, String, String)>(
-              items: layouts,
-              selectedItem:
-                  layouts.firstWhereOrNull((l) => l.$1 == selectedLayout),
-              getTitle: (l) => l.$2,
-              getSubtitle: (l) => l.$3,
-              getIcon: (l) => Icons.speaker_group_rounded,
-              onItemPressed: (l) {
-                widget.controller.setAudioChannelLayout(l.$1);
-              },
-            ),
+              AnymeXTileBuilder<(String, String, String)>(
+                items: layouts,
+                selectedItem:
+                    layouts.firstWhereOrNull((l) => l.$1 == selectedLayout),
+                getTitle: (l) => l.$2,
+                getSubtitle: (l) => l.$3,
+                getIcon: (l) => Icons.speaker_group_rounded,
+                onItemPressed: (l) {
+                  widget.controller.setAudioChannelLayout(l.$1);
+                },
+              ),
+            ],
           ],
         ),
       ),

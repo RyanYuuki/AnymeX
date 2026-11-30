@@ -826,7 +826,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (widget.controller.isLocked.value) return KeyEventResult.ignored;
     if (event is KeyDownEvent) {
       final isControlPressed = HardwareKeyboard.instance.isControlPressed;
-      if (isControlPressed) {
+      if (isControlPressed && !widget.controller.isNativePlayer) {
         if (event.logicalKey == LogicalKeyboardKey.digit1) {
           widget.controller.applyShaderByIndex(0);
           return KeyEventResult.handled;

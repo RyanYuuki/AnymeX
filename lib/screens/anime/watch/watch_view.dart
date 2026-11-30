@@ -201,7 +201,8 @@ class _WatchScreenState extends State<WatchScreen> {
                         key: ValueKey(controller.playerReloadVersion.value),
                         child: controller.videoWidget,
                       )),
-                  if (!PlayerKeys.useLibass.get<bool>(false))
+                  if (!PlayerKeys.useLibass.get<bool>(false) &&
+                      !controller.isNativePlayer)
                     SubtitleText(controller: controller),
                   if (!isPip) ...[
                     PlayerOverlay(controller: controller),

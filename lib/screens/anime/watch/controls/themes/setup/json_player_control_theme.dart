@@ -581,6 +581,7 @@ class ThemeRenderer {
         return _makeBadgeThing(label, item);
 
       case 'decoder_button':
+        if (controller.isNativePlayer) return null;
         return _makeDecoderThing(item);
 
       case 'label_stack':
@@ -1205,7 +1206,9 @@ class ThemeRenderer {
             !controller.isEpisodePaneOpened.value;
         break;
       case 'shaders':
-        controller.openColorProfileBottomSheet(context);
+        if (!controller.isNativePlayer) {
+          controller.openColorProfileBottomSheet(context);
+        }
         break;
       case 'subtitles':
       case 'source':
@@ -1224,8 +1227,15 @@ class ThemeRenderer {
         }
         break;
       case 'sync_subs':
-        controller.isSyncSubsPaneOpened.value =
-            !controller.isSyncSubsPaneOpened.value;
+        if (!controller.isNativePlayer) {
+          controller.isSyncSubsPaneOpened.value =
+              !controller.isSyncSubsPaneOpened.value;
+        }
+        break;
+      case 'airplay':
+        if (Platform.isIOS && controller.isNativePlayer) {
+          controller.showAirPlayPicker();
+        }
         break;
       case 'tracks':
         controller.isTracksPaneOpened.value =

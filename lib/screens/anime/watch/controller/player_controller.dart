@@ -32,6 +32,8 @@ import 'package:anymex/screens/anime/watch/chapters/services/intro_db_service.da
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
 import 'package:anymex/screens/anime/watch/player/media_kit_player.dart';
+import 'package:anymex/screens/anime/watch/player/native_player.dart';
+import 'package:better_native_video_player/better_native_video_player.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:flutter_media_session/flutter_media_session.dart';
 import 'package:file_picker/file_picker.dart';
@@ -190,9 +192,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   late BasePlayer _basePlayer;
   final RxBool _isPlayerInitialized = false.obs;
   final RxBool isPipMode = false.obs;
+  final RxBool isAirplayAvailable = false.obs;
+  final RxBool isAirplayConnected = false.obs;
+  final RxnString airPlayDeviceName = RxnString();
+
+  bool get isNativePlayer => _basePlayer is NativePlayer;
 
   Widget get videoWidget {
-    if (_isReloadingPlayer.value || !_isPlayerInitialized.value) {
+    if (!_isPlayerInitialized.value ||
+        (_isReloadingPlayer.value && !isNativePlayer)) {
       return Container(
         color: Colors.black,
         child: const Center(
@@ -364,17 +372,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> applyShader(String shaderName) async {
+    if (_basePlayer is! MediaKitPlayer) return;
     final cleanShaderName = shaderName == "Default" ? "" : shaderName;
     settingsController.selectedShader = cleanShaderName;
     PlayerUiKeys.selectedShader.set(cleanShaderName);
 
-    if (_basePlayer is MediaKitPlayer) {
-      final nativePlayer = (_basePlayer as MediaKitPlayer).nativePlayer;
-      try {
-        await PlayerShaders.setShaders(nativePlayer, shaderName);
-      } catch (e) {
-        Logger.e('Failed to apply shader: $e');
-      }
+    final nativePlayer = (_basePlayer as MediaKitPlayer).nativePlayer;
+    try {
+      await PlayerShaders.setShaders(nativePlayer, shaderName);
+    } catch (e) {
+      Logger.e('Failed to apply shader: $e');
     }
 
     activeShaderName.value = shaderName;
@@ -608,7 +615,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> _initMediaSession() async {
-    if (!playerSettings.useMediaSession) return;
+    if (!playerSettings.useMediaSession || isNativePlayer) return;
     try {
       await _mediaSession.activate();
       _isMediaSessionActive = true;
@@ -717,12 +724,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     if (state == AppLifecycleState.resumed) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
-      isPipMode.value = false;
+      if (!isNativePlayer) {
+        isPipMode.value = false;
+      }
     }
 
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive) {
-      isPipMode.value = true;
+      if (!isNativePlayer) {
+        isPipMode.value = true;
+      }
       if (!kDebugMode) {
         _trackLocally();
       }
@@ -1043,7 +1054,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return true;
     }
 
-    return PlayerKeys.useMediaKit.get<bool>(false);
+    return PlayerKeys.useMediaKit.get<bool>(true);
   }
 
   Future<void> _initializePlayer({
@@ -1066,15 +1077,28 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       hwdec: decoderHwdec,
       videoOutput: settings.videoOutput,
       audioOutput: settings.audioOutput,
-      playerType: useMediaKit ? PlayerType.mediaKit : PlayerType.betterPlayer,
+      playerType: useMediaKit ? PlayerType.mediaKit : PlayerType.nativePlayer,
       autoPlay: (betterCore['autoPlay'] as bool?) ?? true,
       useBuffering: (betterCore['useBuffering'] as bool?) ?? true,
     );
     _activeUseLibass = config.useLibass;
 
-    _basePlayer = MediaKitPlayer(
-      configuration: config,
-    );
+    if (useMediaKit) {
+      _basePlayer = MediaKitPlayer(
+        configuration: config,
+      );
+    } else {
+      final epTitle = currentEpisode.value.title ?? 'Episode ${currentEpisode.value.number}';
+      _basePlayer = NativePlayer(
+        configuration: config,
+        mediaInfo: NativeVideoPlayerMediaInfo(
+          title: epTitle,
+          album: anilistData.title,
+          subtitle: 'Episode ${currentEpisode.value.number}',
+          artworkUrl: anilistData.poster,
+        ),
+      );
+    }
 
     await _basePlayer.initialize();
     _isPlayerInitialized.value = true;
@@ -1382,6 +1406,25 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
     _playerSubscriptions.clear();
 
+    if (_basePlayer is NativePlayer) {
+      final native = _basePlayer as NativePlayer;
+      isAirplayAvailable.value = native.isAirplayAvailable;
+      isAirplayConnected.value = native.isAirplayConnected;
+      _playerSubscriptions.add(native.isPipEnabledStream.listen((active) {
+        if (_isReloadingPlayer.value) return;
+        isPipMode.value = active;
+      }));
+      _playerSubscriptions.add(native.isAirplayAvailableStream.listen((avail) {
+        isAirplayAvailable.value = avail;
+      }));
+      _playerSubscriptions.add(native.isAirplayConnectedStream.listen((conn) {
+        isAirplayConnected.value = conn;
+      }));
+      _playerSubscriptions.add(native.airPlayDeviceNameStream.listen((name) {
+        airPlayDeviceName.value = name;
+      }));
+    }
+
     _playerSubscriptions.add(_basePlayer.positionStream
         .throttleTime(const Duration(seconds: 1))
         .listen((pos) {
@@ -1530,7 +1573,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       if (_isReloadingPlayer.value) return;
       Logger.i('$e => ${selectedVideo.value?.headers}');
       final errorStr = e.toString();
-      if (errorStr.contains('Failed to open') &&
+      if ((errorStr.contains('Failed to open') || isNativePlayer) &&
           !errorStr.contains('.glsl') &&
           !errorStr.contains('Cannot open file')) {
         snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
@@ -2808,9 +2851,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     await reloadActivePlayer();
   }
 
+  Future<void> switchPlayerEngine(bool useMediaKit) async {
+    PlayerKeys.useMediaKit.set<bool>(useMediaKit);
+    await reloadActivePlayer();
+  }
+
   Future<void> reloadActivePlayer({SubtitleTrack? subtitleOverride}) async {
     if (_isReloadingPlayer.value) return;
     _isReloadingPlayer.value = true;
+    _isPlayerInitialized.value = false;
     playerReloadVersion.value++;
     refresh();
 
@@ -2923,7 +2972,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   bool _shouldReloadForSubtitle(SubtitleTrack track) {
-    if (track.id == 'no') return false;
+    if (isNativePlayer || track.id == 'no') return false;
     return _isAssSubtitleTrack(track);
   }
 
@@ -3088,9 +3137,24 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> enterPip() async {
+    if (_basePlayer is NativePlayer && Platform.isIOS) {
+      final native = _basePlayer as NativePlayer;
+      isPipMode.value = true;
+      final entered = await native.enterPictureInPicture();
+      if (!entered) {
+        isPipMode.value = false;
+      }
+      return;
+    }
     isPipMode.value = true;
     await Future.delayed(const Duration(milliseconds: 100));
     await PipController.enter();
+  }
+
+  Future<void> showAirPlayPicker() async {
+    if (_basePlayer is NativePlayer) {
+      await (_basePlayer as NativePlayer).showAirPlayPicker();
+    }
   }
 
   Future<void> launchExternalPlayer() async {

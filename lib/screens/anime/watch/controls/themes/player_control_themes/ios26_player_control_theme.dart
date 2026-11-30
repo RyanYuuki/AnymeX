@@ -96,6 +96,19 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                               onPressed: () => controller.enterPip(),
                             ),
                           ],
+                          if (Platform.isIOS && controller.isNativePlayer)
+                            Obx(() => controller.isAirplayAvailable.value
+                                ? Padding(
+                                    padding: const EdgeInsets.only(left: 4),
+                                    child: _Ios26CapsuleIconButton(
+                                      icon: Icons.airplay_rounded,
+                                      tooltip: controller.airPlayDeviceName.value ??
+                                          'AirPlay',
+                                      onPressed: () =>
+                                          controller.showAirPlayPicker(),
+                                    ),
+                                  )
+                                : const SizedBox.shrink()),
                           const SizedBox(width: 4),
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.arrow_up_right_square,
@@ -464,19 +477,27 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      _Ios26CapsuleIconButton(
-                                        icon: CupertinoIcons.timer,
-                                        tooltip: context.l10n.syncSubtitles,
-                                        onPressed: () {
-                                          controller.isEpisodePaneOpened.value = false;
-                                          controller.isTracksPaneOpened.value = false;
-                                          controller.isSpeedPaneOpened.value = false;
-                                          controller.isSourcePaneOpened.value = false;
-                                          controller.isSyncSubsPaneOpened.value =
-                                              !controller.isSyncSubsPaneOpened.value;
-                                        },
-                                      ),
-                                      const SizedBox(width: 4),
+                                      if (!controller.isNativePlayer) ...[
+                                        _Ios26CapsuleIconButton(
+                                          icon: CupertinoIcons.timer,
+                                          tooltip: context.l10n.syncSubtitles,
+                                          onPressed: () {
+                                            controller.isEpisodePaneOpened.value =
+                                                false;
+                                            controller.isTracksPaneOpened.value =
+                                                false;
+                                            controller.isSpeedPaneOpened.value =
+                                                false;
+                                            controller.isSourcePaneOpened.value =
+                                                false;
+                                            controller.isSyncSubsPaneOpened
+                                                    .value =
+                                                !controller.isSyncSubsPaneOpened
+                                                    .value;
+                                          },
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
                                       _Ios26CapsuleIconButton(
                                         icon: CupertinoIcons.speaker_2_fill,
                                         tooltip: context.l10n.audioTracks,
@@ -504,15 +525,17 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                         onPressed: () =>
                                             CastDeviceDialog.show(context, controller),
                                       ),
-                                      const SizedBox(width: 4),
-                                      _Ios26CapsuleIconButton(
-                                        icon:
-                                            CupertinoIcons.slider_horizontal_3,
-                                        tooltip: context.l10n.shadersColors,
-                                        onPressed: () => controller
-                                            .openColorProfileBottomSheet(
-                                                context),
-                                      ),
+                                      if (!controller.isNativePlayer) ...[
+                                        const SizedBox(width: 4),
+                                        _Ios26CapsuleIconButton(
+                                          icon:
+                                              CupertinoIcons.slider_horizontal_3,
+                                          tooltip: context.l10n.shadersColors,
+                                          onPressed: () => controller
+                                              .openColorProfileBottomSheet(
+                                                  context),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

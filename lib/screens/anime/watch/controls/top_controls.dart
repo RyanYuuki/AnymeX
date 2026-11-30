@@ -440,6 +440,19 @@ class TopControls extends StatelessWidget {
                 compact: true,
               ),
               const SizedBox(width: 8),
+              if (Platform.isIOS && controller.isNativePlayer)
+                Obx(() => controller.isAirplayAvailable.value
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ControlButton(
+                          icon: Icons.airplay_rounded,
+                          onPressed: () => controller.showAirPlayPicker(),
+                          tooltip: controller.airPlayDeviceName.value ?? 'AirPlay',
+                          isPrimary: controller.isAirplayConnected.value,
+                          compact: true,
+                        ),
+                      )
+                    : const SizedBox.shrink()),
               if (Platform.isAndroid || Platform.isIOS)
                 ControlButton(
                   icon: Icons.picture_in_picture_rounded,

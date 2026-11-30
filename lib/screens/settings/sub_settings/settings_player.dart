@@ -263,19 +263,42 @@ class _SettingsPlayerState extends State<SettingsPlayer> {
                       onTap: () =>
                           _openSubPage(const SettingsPlayerSubtitles()),
                     ),
-                    AnymeXTile(
-                      icon: Icons.auto_awesome_rounded,
-                      title: context.l10n.anime4kShaders,
-                      subtitle: shadersOn
-                          ? context.l10n.enabledProfile(settings.selectedProfile)
-                          : context.l10n.upscalingShadersKeybindings,
-                      onTap: () => _openSubPage(const SettingsPlayerShaders()),
+                    Builder(
+                      builder: (context) {
+                        final isNative =
+                            (Platform.isAndroid || Platform.isIOS) &&
+                                !PlayerKeys.useMediaKit.get<bool>(true);
+                        return IgnorePointer(
+                          ignoring: isNative,
+                          child: Opacity(
+                            opacity: isNative ? 0.45 : 1.0,
+                            child: AnymeXTile(
+                              icon: Icons.auto_awesome_rounded,
+                              title: context.l10n.anime4kShaders,
+                              subtitle: isNative
+                                  ? 'Requires MediaKit (mpv) engine'
+                                  : (shadersOn
+                                      ? context.l10n.enabledProfile(
+                                          settings.selectedProfile)
+                                      : context
+                                          .l10n.upscalingShadersKeybindings),
+                              onTap: () =>
+                                  _openSubPage(const SettingsPlayerShaders()),
+                            ),
+                          ),
+                        );
+                      },
                     ),
                     AnymeXTile(
                       icon: Icons.memory_rounded,
                       title: context.l10n.engineAdvanced,
-                      subtitle:
-                          context.l10n.decoderRendererMpvConf(settings.hardwareDecoder.toUpperCase()),
+                      subtitle: (Platform.isAndroid || Platform.isIOS) &&
+                              !PlayerKeys.useMediaKit.get<bool>(true)
+                          ? (Platform.isIOS
+                              ? 'Native Player (AVPlayer)'
+                              : 'Native Player (ExoPlayer)')
+                          : context.l10n.decoderRendererMpvConf(
+                              settings.hardwareDecoder.toUpperCase()),
                       onTap: () => _openSubPage(const SettingsPlayerEngine()),
                     ),
                   ],

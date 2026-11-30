@@ -190,15 +190,23 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  AnymeXExpansionTile(
-                    title: context.l10n.anime4kShaders,
-                    subtitle: context.l10n.upscalingShadersPresetsProfiles,
-                    icon: Icons.auto_awesome_rounded,
-                    initialExpanded: false,
-                    useContentContainer: false,
-                    content: const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: SettingsPlayerShaders(isEmbedded: true),
+                  IgnorePointer(
+                    ignoring: widget.controller.isNativePlayer,
+                    child: Opacity(
+                      opacity: widget.controller.isNativePlayer ? 0.45 : 1.0,
+                      child: AnymeXExpansionTile(
+                        title: context.l10n.anime4kShaders,
+                        subtitle: widget.controller.isNativePlayer
+                            ? 'Requires MediaKit (mpv) engine'
+                            : context.l10n.upscalingShadersPresetsProfiles,
+                        icon: Icons.auto_awesome_rounded,
+                        initialExpanded: false,
+                        useContentContainer: false,
+                        content: const Padding(
+                          padding: EdgeInsets.only(top: 8),
+                          child: SettingsPlayerShaders(isEmbedded: true),
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),

@@ -1,5 +1,7 @@
 // netflix_playerNFColorsontrol_theme_mobile.dart
 
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/netflix_shared.dart';
@@ -82,6 +84,19 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                       padding: EdgeInsets.only(top: 5),
                       child: DecoderQuickButton.netflix(isMobile: true),
                     ),
+                    if (Platform.isIOS && controller.isNativePlayer)
+                      Obx(() => controller.isAirplayAvailable.value
+                          ? NFRawButton(
+                              onTap: () => controller.showAirPlayPicker(),
+                              child: Icon(
+                                Icons.airplay_rounded,
+                                color: controller.isAirplayConnected.value
+                                    ? const Color(0xFFE50914)
+                                    : NFColors.white,
+                                size: 24,
+                              ),
+                            )
+                          : const SizedBox.shrink()),
                     const SizedBox(width: 4),
                     NFRawButton(
                       onTap: () => showNFMoreSheet(context, controller),

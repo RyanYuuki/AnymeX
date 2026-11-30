@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -48,6 +49,10 @@ class DecoderQuickButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (Get.isRegistered<PlayerController>() &&
+        Get.find<PlayerController>().isNativePlayer) {
+      return const SizedBox.shrink();
+    }
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final settings = Get.find<Settings>();

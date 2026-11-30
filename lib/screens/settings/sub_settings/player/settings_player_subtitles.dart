@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:anymex/constants/contants.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -402,22 +403,37 @@ class _SettingsPlayerSubtitlesState extends State<SettingsPlayerSubtitles> {
           AnymeXSectionBuilder(
             title: context.l10n.renderingBehavior,
             children: [
-              AnymeXTile.toggle(
-                icon: Icons.subtitles,
-                title: context.l10n.useLibassForSubtitles,
-                subtitle: context.l10n.betterSubtitleRenderingUsingLibassLibrary,
-                value: _useLibass,
-                onChanged: (val) async {
-                  setState(() {
-                    _useLibass = val;
-                  });
-                  PlayerKeys.useLibass.set<bool>(val);
-                  if (Get.isRegistered<PlayerController>()) {
-                    final controller = Get.find<PlayerController>();
-                    if (!controller.isClosed) {
-                      await controller.onLibassPreferenceChanged(val);
-                    }
-                  }
+              Builder(
+                builder: (context) {
+                  final isNative = (Platform.isAndroid || Platform.isIOS) &&
+                      !PlayerKeys.useMediaKit.get<bool>(true);
+                  return IgnorePointer(
+                    ignoring: isNative,
+                    child: Opacity(
+                      opacity: isNative ? 0.45 : 1.0,
+                      child: AnymeXTile.toggle(
+                        icon: Icons.subtitles,
+                        title: context.l10n.useLibassForSubtitles,
+                        subtitle: isNative
+                            ? 'Requires MediaKit (mpv) engine'
+                            : context
+                                .l10n.betterSubtitleRenderingUsingLibassLibrary,
+                        value: _useLibass,
+                        onChanged: (val) async {
+                          setState(() {
+                            _useLibass = val;
+                          });
+                          PlayerKeys.useLibass.set<bool>(val);
+                          if (Get.isRegistered<PlayerController>()) {
+                            final controller = Get.find<PlayerController>();
+                            if (!controller.isClosed) {
+                              await controller.onLibassPreferenceChanged(val);
+                            }
+                          }
+                        },
+                      ),
+                    ),
+                  );
                 },
               ),
               AnymeXTile.toggle(

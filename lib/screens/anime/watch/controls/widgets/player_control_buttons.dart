@@ -322,6 +322,12 @@ Map<String, Widget> buildPlayerControlButtonMap(
       tooltip: context.l10n.pictureInPicture,
       compact: true,
     ),
+    'airplay': ControlButton(
+      icon: Icons.airplay_rounded,
+      onPressed: () => controller.showAirPlayPicker(),
+      tooltip: 'AirPlay',
+      compact: true,
+    ),
     'settings': ControlButton(
       icon: Icons.settings_rounded,
       onPressed: () {
@@ -340,6 +346,15 @@ bool shouldDisplayPlayerControl(String id, PlayerController controller) {
     return false;
   }
   if (id == 'pip' && !(Platform.isAndroid || Platform.isIOS)) {
+    return false;
+  }
+  if (id == 'airplay' && (!Platform.isIOS || !controller.isNativePlayer)) {
+    return false;
+  }
+  if (id == 'shaders' && controller.isNativePlayer) {
+    return false;
+  }
+  if (id == 'sync_subs' && controller.isNativePlayer) {
     return false;
   }
   if (id == 'watch_together' && controller.isOffline.value) {

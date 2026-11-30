@@ -251,6 +251,7 @@ class VideoTrack {
 enum PlayerType {
   mediaKit,
   betterPlayer,
+  nativePlayer,
 }
 
 class PlayerConfiguration {

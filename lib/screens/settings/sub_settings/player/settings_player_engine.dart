@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:anymex/utils/shaders.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -69,11 +70,47 @@ class SettingsPlayerEngine extends StatefulWidget {
 class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
   final settings = Get.find<Settings>();
   late bool _useMpvConf;
+  late bool _useMediaKit;
 
   @override
   void initState() {
     super.initState();
     _useMpvConf = PlayerUiKeys.useMpvConf.get<bool>(false);
+    _useMediaKit = PlayerKeys.useMediaKit.get<bool>(true);
+  }
+
+  bool get _isMobile => Platform.isAndroid || Platform.isIOS;
+
+  bool get _isNativePlayer => _isMobile && !_useMediaKit;
+
+  void _showEngineSelectionDialog() {
+    final options = {
+      'mediakit': 'MediaKit (mpv)',
+      'native': Platform.isIOS
+          ? 'Native Player (AVPlayer)'
+          : 'Native Player (ExoPlayer)',
+    };
+    final current = _useMediaKit ? 'mediakit' : 'native';
+    showSelectionDialog<String>(
+      title: 'Player Engine',
+      items: options.keys.toList(),
+      selectedItem: current.obs,
+      getTitle: (v) => options[v] ?? v,
+      onItemSelected: (value) async {
+        final nextUseMediaKit = value == 'mediakit';
+        setState(() {
+          _useMediaKit = nextUseMediaKit;
+        });
+        PlayerKeys.useMediaKit.set<bool>(nextUseMediaKit);
+        if (Get.isRegistered<PlayerController>()) {
+          final controller = Get.find<PlayerController>();
+          if (!controller.isClosed) {
+            await controller.switchPlayerEngine(nextUseMediaKit);
+          }
+        }
+      },
+      leadingIcon: Icons.play_circle_outline_rounded,
+    );
   }
 
   bool get _supportsDecoderSelection =>
@@ -548,6 +585,17 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
     );
   }
 
+  Widget _gateForMediaKit(Widget child) {
+    if (!_isNativePlayer) return child;
+    return IgnorePointer(
+      ignoring: true,
+      child: Opacity(
+        opacity: 0.45,
+        child: child,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final experimentalEnabled =
@@ -559,9 +607,28 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
       () => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (_supportsDecoderSelection)
+          if (_isMobile)
             AnymeXSectionBuilder(
-              title: context.l10n.hardwareDrivers,
+              title: 'Playback Engine',
+              children: [
+                AnymeXTile(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: 'Player Engine',
+                  subtitle: _useMediaKit
+                      ? 'MediaKit (mpv) — ASS subtitles, MKV, Anime4K shaders'
+                      : (Platform.isIOS
+                          ? 'Native Player (AVPlayer) — AirPlay, native PiP, HDR'
+                          : 'Native Player (ExoPlayer) — Native PiP, HDR'),
+                  onTap: _showEngineSelectionDialog,
+                ),
+              ],
+            ),
+          if (_supportsDecoderSelection)
+            _gateForMediaKit(
+              AnymeXSectionBuilder(
+                title: _isNativePlayer
+                    ? '${context.l10n.hardwareDrivers} (MediaKit only)'
+                    : context.l10n.hardwareDrivers,
                     children: [
                       AnymeXTile(
                         icon: Icons.memory_rounded,
@@ -583,29 +650,39 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                       ),
                     ],
                   ),
+            ),
                 AnymeXSectionBuilder(
                   title: context.l10n.systemIntegrations,
                   children: [
-                    AnymeXTile.toggle(
-                      icon: Icons.screenshot_rounded,
-                      title: context.l10n.saveLastFrame,
-                      subtitle:
-                          context.l10n.saveAScreenshotOfThe,
-                      value: settings.enableScreenshot,
-                      onChanged: (val) => settings.enableScreenshot = val,
+                    _gateForMediaKit(
+                      AnymeXTile.toggle(
+                        icon: Icons.screenshot_rounded,
+                        title: context.l10n.saveLastFrame,
+                        subtitle: _isNativePlayer
+                            ? 'Requires MediaKit (mpv) engine'
+                            : context.l10n.saveAScreenshotOfThe,
+                        value: settings.enableScreenshot,
+                        onChanged: (val) => settings.enableScreenshot = val,
+                      ),
                     ),
-                    AnymeXTile.toggle(
-                      icon: Icons.bluetooth_audio_rounded,
-                      title: context.l10n.mediaSessionBluetoothSupport,
-                      subtitle:
-                          context.l10n.enableBackgroundMediaControlsFor,
-                      value: settings.useMediaSession,
-                      onChanged: (val) => settings.useMediaSession = val,
+                    _gateForMediaKit(
+                      AnymeXTile.toggle(
+                        icon: Icons.bluetooth_audio_rounded,
+                        title: context.l10n.mediaSessionBluetoothSupport,
+                        subtitle: _isNativePlayer
+                            ? 'Handled natively by Native Player'
+                            : context.l10n.enableBackgroundMediaControlsFor,
+                        value: settings.useMediaSession,
+                        onChanged: (val) => settings.useMediaSession = val,
+                      ),
                     ),
                   ],
                 ),
-                AnymeXSectionBuilder(
-                  title: context.l10n.experimentalMpvTuning,
+                _gateForMediaKit(
+                  AnymeXSectionBuilder(
+                    title: _isNativePlayer
+                        ? '${context.l10n.experimentalMpvTuning} (MediaKit only)'
+                        : context.l10n.experimentalMpvTuning,
                   children: [
                     AnymeXTile.toggle(
                       icon: Icons.science_outlined,
@@ -832,8 +909,12 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                     ],
                   ],
                 ),
+              ),
+              _gateForMediaKit(
                 AnymeXSectionBuilder(
-                  title: context.l10n.mpvConfiguration,
+                  title: _isNativePlayer
+                      ? '${context.l10n.mpvConfiguration} (MediaKit only)'
+                      : context.l10n.mpvConfiguration,
                   children: [
                     AnymeXTile.toggle(
                       icon: Icons.description_rounded,
@@ -856,6 +937,7 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                     ),
                   ],
                 ),
+              ),
               ],
             ),
           );

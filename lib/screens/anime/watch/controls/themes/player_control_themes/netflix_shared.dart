@@ -325,14 +325,26 @@ class NFMoreSheet extends StatelessWidget {
                 PlayerBottomSheets.showAudioTracks(ctx, controller);
               },
             ),
-            NFSheetTile(
-              icon: Icons.tune_rounded,
-              label: context.l10n.pictureShaders,
-              onTap: () {
-                Get.back();
-                controller.openColorProfileBottomSheet(ctx);
-              },
-            ),
+            if (!controller.isNativePlayer)
+              NFSheetTile(
+                icon: Icons.tune_rounded,
+                label: context.l10n.pictureShaders,
+                onTap: () {
+                  Get.back();
+                  controller.openColorProfileBottomSheet(ctx);
+                },
+              ),
+            if (Platform.isIOS &&
+                controller.isNativePlayer &&
+                controller.isAirplayAvailable.value)
+              NFSheetTile(
+                icon: Icons.airplay_rounded,
+                label: controller.airPlayDeviceName.value ?? 'AirPlay',
+                onTap: () {
+                  Get.back();
+                  controller.showAirPlayPicker();
+                },
+              ),
             NFSheetTile(
               icon: Icons.cast_rounded,
               label: context.l10n.castToDevice2,

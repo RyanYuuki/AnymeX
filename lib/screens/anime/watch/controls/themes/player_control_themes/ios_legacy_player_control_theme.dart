@@ -380,10 +380,18 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
 
-    bool isVisible(String id) => id == 'torrent'
-        ? (controller.isTorrentStream.value &&
-            ((buttonConfigs[id]?['visible'] as bool?) ?? true))
-        : ((buttonConfigs[id]?['visible'] as bool?) ?? true);
+    bool isVisible(String id) {
+      if ((id == 'shaders' || id == 'sync_subs') && controller.isNativePlayer) {
+        return false;
+      }
+      if (id == 'airplay' && (!Platform.isIOS || !controller.isNativePlayer)) {
+        return false;
+      }
+      return id == 'torrent'
+          ? (controller.isTorrentStream.value &&
+              ((buttonConfigs[id]?['visible'] as bool?) ?? true))
+          : ((buttonConfigs[id]?['visible'] as bool?) ?? true);
+    }
 
     final Map<String, Widget> buttonWidgets = {
       'playlist': ControlButton(
@@ -406,6 +414,13 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         icon: Icons.tune_rounded,
         onPressed: () => controller.openColorProfileBottomSheet(context),
         tooltip: context.l10n.shadersColorProfiles,
+        compact: true,
+      ),
+      'airplay': ControlButton(
+        icon: Icons.airplay_rounded,
+        onPressed: () => controller.showAirPlayPicker(),
+        tooltip: controller.airPlayDeviceName.value ?? 'AirPlay',
+        isPrimary: controller.isAirplayConnected.value,
         compact: true,
       ),
       'source': ControlButton(
