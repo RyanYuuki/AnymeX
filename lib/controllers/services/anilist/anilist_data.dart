@@ -1757,7 +1757,8 @@ averageScore
           isAnime: params.isAnime,
           startedAt: params.startedAt,
           completedAt: params.completedAt,
-          isPrivate: params.isPrivate);
+          isPrivate: params.isPrivate,
+          crossSync: params.crossSync);
 
   @override
   Future<void> deleteListEntry(String listId, {bool isAnime = true}) async =>

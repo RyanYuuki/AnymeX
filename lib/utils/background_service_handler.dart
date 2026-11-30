@@ -36,6 +36,18 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
   final Set<String> _cancelledTasks = {};
   final Map<String, Map<String, dynamic>> _completedResults = {};
 
+  Timer? _idleStopTimer;
+  bool _isStopping = false;
+
+  /// How long the service waits with empty queues before shutting down.
+  @visibleForTesting
+  static Duration idleStopGrace = const Duration(seconds: 30);
+
+  /// Grace phase between announcing the shutdown and stopping the service,
+  /// so in-flight enqueues can abort it.
+  @visibleForTesting
+  static Duration stopConfirmGrace = const Duration(seconds: 3);
+
   @override
   Future<void> onStart(DateTime timestamp, SendPort? sendPort) async {
     WidgetsFlutterBinding.ensureInitialized();
@@ -56,7 +68,11 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
   }
 
   @override
-  Future<void> onRepeatEvent(DateTime timestamp, SendPort? sendPort) async {}
+  Future<void> onRepeatEvent(DateTime timestamp, SendPort? sendPort) async {
+    // Self-healing fallback: no matter how we got here, once everything has
+    // been idle for the grace period the service shuts itself down.
+    _refreshIdleState();
+  }
 
   @override
   void onNotificationPressed() {
@@ -74,7 +90,9 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
 
   @override
   Future<void> onDestroy(DateTime timestamp, SendPort? sendPort) async {
+    _idleStopTimer?.cancel();
     _bgReceivePort?.close();
+    IsolateNameServer.removePortNameMapping('anymex_bg_port');
   }
 
   void _handleIncomingData(String data) {
@@ -84,13 +102,19 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
       final taskId = payload['taskId'];
 
       if (type == 'ADD_HLS') {
+        _onNewWork();
+        _cancelledTasks.remove(taskId);
         _hlsQueue.add(payload);
         _processHlsQueue();
       } else if (type == 'ADD_MANGA') {
+        _onNewWork();
+        _cancelledTasks.remove(taskId);
         _mangaQueue.add(payload);
         _processMangaQueue();
       } else if (type == 'CANCEL_TASK') {
         _cancelledTasks.add(taskId);
+        _hlsQueue.removeWhere((t) => t['taskId'] == taskId);
+        _mangaQueue.removeWhere((t) => t['taskId'] == taskId);
         dl.DownloadIsolatePool.instance.cancelTask(taskId);
         _uiSendPort?.send(jsonEncode({
           'type': 'TASK_CANCELLED',
@@ -214,7 +238,7 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
       }
     } finally {
       _isProcessingManga = false;
-      _updateIdleNotification();
+      _refreshIdleState();
     }
   }
 
@@ -238,7 +262,7 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
       }
     } finally {
       _isProcessingHls = false;
-      _updateIdleNotification();
+      _refreshIdleState();
     }
   }
 
@@ -327,13 +351,57 @@ class BackgroundDownloadTaskHandler extends TaskHandler {
     }
   }
 
-  void _updateIdleNotification() {
-    if (!_isProcessingHls && !_isProcessingManga) {
-      FlutterForegroundTask.updateService(
-        notificationTitle: 'AnymeX Downloads',
-        notificationText: 'Running in background...',
-      );
+  bool get _isIdle =>
+      !_isProcessingHls &&
+      !_isProcessingManga &&
+      _hlsQueue.isEmpty &&
+      _mangaQueue.isEmpty &&
+      _activeHlsTask == null &&
+      _activeMangaTask == null;
+
+  void _onNewWork() {
+    _idleStopTimer?.cancel();
+    _idleStopTimer = null;
+  }
+
+  /// Called whenever the queues may have drained, and once per tick from
+  /// [onRepeatEvent] as a fallback. When nothing is left to do, the service
+  /// stops itself after a grace period so the persistent notification goes
+  /// away and the app stops keeping the process alive in the background.
+  /// Stopping from this side also covers the case where the UI isolate is
+  /// already gone (user swiped the app away mid-batch).
+  void _refreshIdleState() {
+    if (_isStopping) return;
+    if (!_isIdle) {
+      _onNewWork();
+      return;
     }
+    if (_idleStopTimer?.isActive ?? false) return;
+    FlutterForegroundTask.updateService(
+      notificationTitle: 'AnymeX Downloads',
+      notificationText: 'All downloads complete',
+    );
+    _idleStopTimer = Timer(idleStopGrace, _beginStopSequence);
+  }
+
+  Future<void> _beginStopSequence() async {
+    if (!_isIdle) return;
+    _isStopping = true;
+    _uiSendPort?.send(jsonEncode({'type': 'SERVICE_STOPPING'}));
+    FlutterForegroundTask.updateService(
+      notificationTitle: 'AnymeX Downloads',
+      notificationText: 'Stopping...',
+    );
+    // Give in-flight enqueues a chance to abort the shutdown.
+    await Future.delayed(stopConfirmGrace);
+    if (!_isIdle) {
+      // New work arrived while we were stopping; keep the service alive and
+      // hand the UI our port again since it dropped it on SERVICE_STOPPING.
+      _isStopping = false;
+      _uiSendPort?.send(_bgReceivePort?.sendPort);
+      return;
+    }
+    await FlutterForegroundTask.stopService();
   }
 
   void _sendStatusUpdate() {
