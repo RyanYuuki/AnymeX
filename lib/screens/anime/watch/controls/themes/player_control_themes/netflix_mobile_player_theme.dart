@@ -209,19 +209,23 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: Row(
                             children: [
-                              Obx(() => AnymeXText(
-                                    controller.formattedCurrentPosition,
-                                    style: const TextStyle(
-                                      color: NFColors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      shadows: [
-                                        Shadow(
-                                            color: Colors.black87,
-                                            blurRadius: 2)
-                                      ],
-                                    ),
-                                  )),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: controller.toggleTimestampMode,
+                                child: Obx(() => AnymeXText(
+                                      controller.formattedPlaybackTime,
+                                      style: const TextStyle(
+                                        color: NFColors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        shadows: [
+                                          Shadow(
+                                              color: Colors.black87,
+                                              blurRadius: 2)
+                                        ],
+                                      ),
+                                    )),
+                              ),
                               const SizedBox(width: 12),
                               const Expanded(
                                 child: ProgressSlider(style: SliderStyle.ios),

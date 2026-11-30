@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
-import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
@@ -329,31 +328,41 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            Obx(() {
-                                              final pos = PlayerUtils.formatDuration(
-                                                  controller.currentPosition.value);
-                                              final dur = PlayerUtils.formatDuration(
-                                                  controller.episodeDuration.value);
-                                              return Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black.withOpacity(0.35),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                      color: Colors.white.withOpacity(0.15)),
-                                                ),
-                                                child: AnymeXText(
-                                                  '$pos / $dur',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    letterSpacing: 0.2,
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap:
+                                                  controller.toggleTimestampMode,
+                                              child: Obx(() {
+                                                final pos =
+                                                    controller.formattedPlaybackTime;
+                                                final dur =
+                                                    controller.formattedEpisodeDuration;
+                                                return Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black
+                                                        .withOpacity(0.35),
+                                                    borderRadius:
+                                                        BorderRadius.circular(8),
+                                                    border: Border.all(
+                                                        color: Colors.white
+                                                            .withOpacity(0.15)),
                                                   ),
-                                                ),
-                                              );
-                                            }),
+                                                  child: AnymeXText(
+                                                    '$pos / $dur',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      letterSpacing: 0.2,
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ),
                                           ],
                                         ),
                                       ],

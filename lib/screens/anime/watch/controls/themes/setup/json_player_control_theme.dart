@@ -550,7 +550,11 @@ class ThemeRenderer {
         );
 
       case 'time_current':
-        return _makeChipThing(controller.formattedCurrentPosition, item);
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: controller.toggleTimestampMode,
+          child: _makeChipThing(controller.formattedPlaybackTime, item),
+        );
 
       case 'time_duration':
         return _makeChipThing(controller.formattedEpisodeDuration, item);
@@ -1525,7 +1529,7 @@ class ThemeRenderer {
       case 'quality_label':
         return _heightToQuality(controller.videoHeight.value);
       case 'current_time':
-        return controller.formattedCurrentPosition;
+        return controller.formattedPlaybackTime;
       case 'duration':
         return controller.formattedEpisodeDuration;
       case 'remaining':

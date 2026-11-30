@@ -144,14 +144,18 @@ class NetflixDesktopPlayerControlTheme extends PlayerControlTheme {
                           },
                         ),
                         const SizedBox(width: 24),
-                        Obx(() => AnymeXText(
-                              '${controller.formattedCurrentPosition} / ${controller.formattedEpisodeDuration}',
-                              style: const TextStyle(
-                                color: NFColors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: controller.toggleTimestampMode,
+                          child: Obx(() => AnymeXText(
+                                '${controller.formattedPlaybackTime} / ${controller.formattedEpisodeDuration}',
+                                style: const TextStyle(
+                                  color: NFColors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              )),
+                        ),
                         const Spacer(),
                         Obx(() => NFDesktopButton(
                               icon: Icons.skip_next_rounded,
