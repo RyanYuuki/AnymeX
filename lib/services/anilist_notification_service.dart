@@ -6,6 +6,7 @@ import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/models/Anilist/anilist_notification.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
 import 'package:get/get.dart';
@@ -27,6 +28,7 @@ class AnilistNotificationService extends GetxService {
         restartPolling();
       } else {
         stopPolling();
+        AnilistBackgroundSync.cancel();
       }
     });
 
@@ -51,10 +53,16 @@ class AnilistNotificationService extends GetxService {
     stopPolling();
     final enabled =
         KvHelper.get<bool>('anilist_notifications_enabled', defaultVal: true);
-    if (!enabled) return;
+    if (!enabled) {
+      AnilistBackgroundSync.cancel();
+      return;
+    }
 
-    final mins =
-        KvHelper.get<int>('anilist_polling_interval_minutes', defaultVal: 30);
+    final mins = AnilistBackgroundSync.effectiveIntervalMinutes;
+
+    AnilistBackgroundSync.schedule(
+        intervalMinutes: KvHelper.get<int>('anilist_polling_interval_minutes',
+            defaultVal: 30));
 
     Future.delayed(const Duration(seconds: 4), () {
       pollNotifications();
@@ -93,13 +101,15 @@ class AnilistNotificationService extends GetxService {
 
       if (items.isEmpty) return;
 
-      final lastSeen = KvHelper.get<int>(
+      var lastSeen = KvHelper.get<int>(
           'last_seen_anilist_notification_timestamp',
           defaultVal: 0);
+      lastSeen = max(lastSeen, await AnilistBackgroundSync.getLastSeen());
 
       if (lastSeen == 0) {
         KvHelper.set(
             'last_seen_anilist_notification_timestamp', items.first.createdAt);
+        await AnilistBackgroundSync.setLastSeen(items.first.createdAt);
         return;
       }
 
@@ -111,6 +121,7 @@ class AnilistNotificationService extends GetxService {
           newItems.map((e) => e.createdAt).reduce(max);
       KvHelper.set(
           'last_seen_anilist_notification_timestamp', maxTimestamp);
+      await AnilistBackgroundSync.setLastSeen(maxTimestamp);
 
       final allowAiring =
           KvHelper.get<bool>('anilist_notif_airing', defaultVal: true);

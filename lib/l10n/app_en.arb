@@ -8816,5 +8816,11 @@
   "transBouncyScale": "Bouncy Scale",
   "transBouncyScaleDesc": "Scale + slide with bounce effect",
   "transProfessional": "Professional",
-  "transProfessionalDesc": "Quick, clean animation for business apps"
+  "transProfessionalDesc": "Quick, clean animation for business apps",
+  "useAlarmManager": "Use Alarm Manager",
+  "alarmManagerWarning": "Using Alarm Manager can help fight against battery optimization, but may consume more battery. It also requires the Alarm Manager permission.",
+  "alarmManagerPermissionRequired": "Alarm Manager permission is required",
+  "alarmManagerSubtitle": "Fights battery optimization, may use more battery",
+  "alarmInterval": "Alarm interval",
+  "useAction": "Use"
 }
