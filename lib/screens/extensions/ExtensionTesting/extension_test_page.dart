@@ -1,15 +1,20 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/other_features.dart';
-import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
-import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
 
 import 'extension_test_controller.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class ExtensionTestPage extends StatefulWidget {
   const ExtensionTestPage({super.key});
@@ -19,8 +24,8 @@ class ExtensionTestPage extends StatefulWidget {
 }
 
 class _ExtensionTestPageState extends State<ExtensionTestPage> {
-  late ExtensionTestController controller;
-  late TextEditingController searchController;
+  late final ExtensionTestController controller;
+  late final TextEditingController searchController;
 
   @override
   void initState() {
@@ -37,442 +42,362 @@ class _ExtensionTestPageState extends State<ExtensionTestPage> {
     super.dispose();
   }
 
+  List<Source> _installedExtensions(SourceController sourceController) {
+    return switch (controller.extensionType.value) {
+      ItemType.anime => sourceController.installedExtensions,
+      ItemType.manga => sourceController.installedMangaExtensions,
+      ItemType.novel => sourceController.installedNovelExtensions,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
-    final theme = context.colors;
+    final colors = context.colors;
     final sourceController = Get.find<SourceController>();
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 88;
 
     return AnymeXScaffold(
-  body: Column(
-          children: [
-            NestedHeader(title: context.l10n.extensionTesting),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildExtensionTypeSection(theme),
-                    const SizedBox(height: 20),
-                    _buildTestTypeSection(theme),
-                    const SizedBox(height: 20),
-                    _buildSearchQuerySection(theme),
-                    const SizedBox(height: 20),
-                    _buildExtensionsSection(theme, sourceController),
-                    const SizedBox(height: 24),
-                    _buildStartButton(theme),
-                    const SizedBox(height: 32),
-                    _buildTestResults(theme),
-                  ],
+      body: Stack(
+        children: [
+          Column(
+            children: [
+              NestedHeader(title: context.l10n.extensionTesting),
+              Expanded(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildExtensionTypeSection(),
+                      const SizedBox(height: 14),
+                      _buildTestTypeSection(colors),
+                      const SizedBox(height: 16),
+                      _buildSearchQuerySection(),
+                      const SizedBox(height: 18),
+                      _buildExtensionsSection(colors, sourceController),
+                      const SizedBox(height: 20),
+                      _buildTestResults(colors),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
-        )
-);
-  }
-
-  Widget _buildExtensionTypeSection(ColorScheme theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnymeXText(
-          context.l10n.extensionType,
-          style: TextStyle(
-            fontFamily: 'Linotte',
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: theme.onSurface,
+            ],
           ),
-        ),
-        const SizedBox(height: 12),
-        Obx(() => Row(
-              children: [
-                Expanded(
-                  child: _buildTypeButton(
-                    'Anime',
-                    ItemType.anime,
-                    controller.extensionType.value == ItemType.anime,
-                    theme,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTypeButton(
-                    'Manga',
-                    ItemType.manga,
-                    controller.extensionType.value == ItemType.manga,
-                    theme,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTypeButton(
-                    'Novel',
-                    ItemType.novel,
-                    controller.extensionType.value == ItemType.novel,
-                    theme,
-                  ),
-                ),
-              ],
-            )),
-      ],
-    );
-  }
-
-  Widget _buildTypeButton(
-      String label, ItemType type, bool isSelected, ColorScheme theme) {
-    return GestureDetector(
-      onTap: () {
-        controller.extensionType.value = type;
-        controller.selectedExtensions.clear();
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.primary.withValues(alpha: 0.3)
-              : theme.surfaceContainer.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected
-                ? theme.primary.withValues(alpha: 0.5)
-                : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Center(
-          child: AnymeXText(
-            label,
-            style: TextStyle(
-              fontFamily: 'Linotte',
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-              color: isSelected ? theme.primary : theme.onSurface,
-            ),
-          ),
-        ),
+          _buildFloatingStartButton(colors),
+        ],
       ),
     );
   }
 
-  Widget _buildTestTypeSection(ColorScheme theme) {
+  Widget _buildExtensionTypeSection() {
+    const types = [ItemType.anime, ItemType.manga, ItemType.novel];
+    const icons = [
+      Icons.movie_creation_outlined,
+      Icons.menu_book_outlined,
+      Icons.auto_stories_outlined,
+    ];
+    final labels = [
+      context.l10n.anime,
+      context.l10n.manga,
+      context.l10n.novel,
+    ];
+
+    return Obx(() {
+      final selectedIndex =
+          types.indexOf(controller.extensionType.value).clamp(0, 2);
+      return AnymeXTabBar(
+        selectTabs: labels,
+        icons: icons,
+        selectedIndex: selectedIndex,
+        onTabSelected: (index) {
+          controller.extensionType.value = types[index];
+          controller.selectedExtensions.clear();
+        },
+      );
+    });
+  }
+
+  Widget _buildTestTypeSection(ColorScheme colors) {
+    final testModes = [
+      (
+        id: 'ping',
+        label: context.l10n.pingLabel,
+        icon: Icons.network_ping_rounded
+      ),
+      (id: 'basic', label: context.l10n.basicLabel, icon: Icons.speed_rounded),
+      (id: 'full', label: 'Full', icon: Icons.fact_check_outlined),
+    ];
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnymeXText(
+        AnymeXText.semiBold(
           context.l10n.testType,
-          style: TextStyle(
-            fontFamily: 'Linotte',
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: theme.onSurface,
+          size: 13,
+          color: colors.onSurfaceVariant,
+        ),
+        const SizedBox(height: 8),
+        Obx(
+          () => AnymeXPills(
+            expandEqually: true,
+            scrollPadding: EdgeInsets.zero,
+            items: testModes
+                .map(
+                  (mode) => PillItem(
+                    label: mode.label,
+                    icon: mode.icon,
+                    isSelected: controller.testType.value == mode.id,
+                    onTap: () => controller.testType.value = mode.id,
+                  ),
+                )
+                .toList(),
           ),
         ),
-        const SizedBox(height: 12),
-        Obx(() => Row(
-              children: [
-                Expanded(
-                  child: _buildTestButton(context.l10n.pingLabel, 'ping', theme),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTestButton(context.l10n.basicLabel, 'basic', theme),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _buildTestButton('Full', 'full', theme),
-                ),
-              ],
-            )),
       ],
     );
   }
 
-  Widget _buildTestButton(String label, String type, ColorScheme theme) {
-    final isSelected = controller.testType.value == type;
-    return GestureDetector(
-      onTap: () => controller.testType.value = type,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? theme.primary.withValues(alpha: 0.3)
-              : theme.surfaceContainer.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected
-                ? theme.primary.withValues(alpha: 0.5)
-                : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Center(
-          child: AnymeXText(
-            label,
-            style: TextStyle(
-              fontFamily: 'Linotte',
-              fontWeight: FontWeight.w600,
-              fontSize: 14,
-              color: isSelected ? theme.primary : theme.onSurface,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSearchQuerySection(ColorScheme theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnymeXText(
-          context.l10n.searchQuery,
-          style: TextStyle(
-            fontFamily: 'Linotte',
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: theme.onSurface,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: theme.surfaceContainer.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: TextField(
-            controller: searchController,
-            style: TextStyle(
-              fontFamily: 'Linotte',
-              color: theme.onSurface,
-            ),
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: theme.surfaceContainer.withValues(alpha: 0.2),
-              hintText: context.l10n.enterSearchQuery,
-              hintStyle: TextStyle(
-                fontFamily: 'Linotte',
-                color: theme.onSurface.withValues(alpha: 0.4),
-              ),
-              border: InputBorder.none,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            ),
-            onChanged: (value) => controller.searchQuery.value = value,
-          ),
-        ),
-      ],
+  Widget _buildSearchQuerySection() {
+    return AnymeXSearchBar(
+      controller: searchController,
+      hintText: context.l10n.enterSearchQuery,
+      onChanged: (value) => controller.searchQuery.value = value,
+      onClear: () => controller.searchQuery.value = '',
     );
   }
 
   Widget _buildExtensionsSection(
-      ColorScheme theme, SourceController sourceController) {
+    ColorScheme colors,
+    SourceController sourceController,
+  ) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            AnymeXText(
+            AnymeXText.bold(
               context.l10n.selectExtensions,
-              style: TextStyle(
-                fontFamily: 'Linotte',
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-                color: theme.onSurface,
-              ),
+              size: 15,
+              color: colors.onSurface,
             ),
+            const Spacer(),
             Obx(() {
-              final extensions = _getInstalledExtensions(sourceController);
+              final extensions = _installedExtensions(sourceController);
               if (extensions.isEmpty) return const SizedBox.shrink();
               final names =
                   extensions.map((s) => s.name).whereType<String>().toList();
-              final allSelected = names.length ==
-                      controller.selectedExtensions.length &&
-                  names.every((n) => controller.selectedExtensions.contains(n));
-              return TextButton(
-                onPressed: () => controller.toggleSelectAll(names),
-                child: AnymeXText(
-                  allSelected ? 'Deselect all' : 'Select all',
-                  style: TextStyle(
-                    fontFamily: 'Linotte',
-                    fontSize: 14,
-                    color: theme.primary,
+              final allSelected =
+                  names.length == controller.selectedExtensions.length &&
+                      names.every(
+                        (n) => controller.selectedExtensions.contains(n),
+                      );
+              return GestureDetector(
+                onTap: () => controller.toggleSelectAll(names),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: colors.primary.opaque(0.16, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(50),
+                  ),
+                  child: AnymeXText.semiBold(
+                    allSelected ? 'Deselect all' : 'Select all',
+                    size: 12,
+                    color: colors.primary,
                   ),
                 ),
               );
             }),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         Obx(() {
-          final extensions = _getInstalledExtensions(sourceController);
+          final extensions = _installedExtensions(sourceController);
           if (extensions.isEmpty) {
             return Container(
+              width: double.infinity,
               padding: const EdgeInsets.all(24),
               decoration: BoxDecoration(
-                color: theme.surfaceContainer.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
+                color:
+                    colors.surfaceContainer.opaque(0.42, iReallyMeanIt: true),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Center(
-                child: AnymeXText(
+                child: AnymeXText.regular(
                   context.l10n.noExtensionsInstalled,
-                  style: TextStyle(
-                    color: theme.onSurface.withValues(alpha: 0.6),
-                    fontFamily: 'Linotte',
-                  ),
+                  size: 13.5,
+                  color: colors.onSurfaceVariant,
                 ),
               ),
             );
           }
-          return Container(
-            decoration: BoxDecoration(
-              color: theme.surfaceContainer.withValues(alpha: 0.2),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Column(
-              children: extensions.map((source) {
-                return Obx(() => _buildExtensionTile(source, theme));
-              }).toList(),
-            ),
+
+          return Column(
+            children: [
+              for (int i = 0; i < extensions.length; i++) ...[
+                _buildExtensionTile(
+                  extensions[i],
+                  colors,
+                  isFirst: i == 0,
+                  isLast: i == extensions.length - 1,
+                ),
+                if (i < extensions.length - 1) const SizedBox(height: 2),
+              ],
+            ],
           );
         }),
       ],
     );
   }
 
-  Widget _buildExtensionTile(Source source, ColorScheme theme) {
-    final isSelected = controller.selectedExtensions.contains(source.name);
-    return InkWell(
-      onTap: () => controller.toggleExtension(source.name ?? '', !isSelected),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-        child: Row(
-          children: [
-            _buildExtensionIcon(source, theme),
-            const SizedBox(width: 12),
-            Expanded(
-              child: AnymeXText(
-                source.name ?? 'Unknown',
-                style: TextStyle(
-                  fontFamily: 'Linotte',
-                  fontSize: 14,
-                  color: theme.onSurface,
-                ),
-              ),
+  Widget _buildExtensionTile(
+    Source source,
+    ColorScheme colors, {
+    required bool isFirst,
+    required bool isLast,
+  }) {
+    return Obx(() {
+      final isSelected = controller.selectedExtensions.contains(source.name);
+      final radius = BorderRadius.vertical(
+        top: Radius.circular(isFirst ? 18 : 4),
+        bottom: Radius.circular(isLast ? 18 : 4),
+      );
+
+      return AnymeXTile(
+        style: TileStyle.modern,
+        borderRadius: radius,
+        backgroundColor: isSelected
+            ? colors.primary.opaque(0.14, iReallyMeanIt: true)
+            : colors.surfaceContainer.opaque(0.5, iReallyMeanIt: true),
+        leading: _buildExtensionIcon(source, colors),
+        title: source.name ?? 'Unknown',
+        subtitle: source.lang?.toUpperCase(),
+        showChevron: false,
+        onTap: () => controller.toggleExtension(source.name ?? '', !isSelected),
+        trailing: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 22,
+          height: 22,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: isSelected
+                ? colors.primary
+                : colors.surfaceContainerHighest
+                    .opaque(0.5, iReallyMeanIt: true),
+            border: Border.all(
+              color: isSelected
+                  ? colors.primary
+                  : colors.outline.opaque(0.3, iReallyMeanIt: true),
+              width: 1.5,
             ),
-            Container(
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isSelected
-                    ? theme.primary.withValues(alpha: 0.3)
-                    : theme.surfaceContainer.withValues(alpha: 0.3),
-                border: Border.all(
-                  color: isSelected
-                      ? theme.primary
-                      : theme.outline.withValues(alpha: 0.3),
-                  width: 2,
-                ),
-              ),
-              child: isSelected
-                  ? Icon(Icons.check, size: 14, color: theme.primary)
-                  : null,
-            ),
-          ],
+          ),
+          child: isSelected
+              ? Icon(Icons.check_rounded, size: 14, color: colors.onPrimary)
+              : null,
         ),
-      ),
-    );
+      );
+    });
   }
 
-  Widget _buildExtensionIcon(Source source, ColorScheme theme) {
+  Widget _buildExtensionIcon(Source source, ColorScheme colors) {
     if (source.iconUrl == null || source.iconUrl!.isEmpty) {
       return Container(
-        width: 40,
-        height: 40,
+        width: 36,
+        height: 36,
         decoration: BoxDecoration(
-          color: theme.primary.withValues(alpha: 0.2),
-          borderRadius: BorderRadius.circular(8),
+          color: colors.primary.opaque(0.16, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(10),
         ),
-        child: Icon(Icons.extension, color: theme.primary, size: 24),
+        child: Icon(Icons.extension_rounded, color: colors.primary, size: 20),
       );
     }
 
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(10),
       child: AnymeXImage(
         imageUrl: source.iconUrl!,
-        width: 40,
-        height: 40,
+        width: 36,
+        height: 36,
         fit: BoxFit.cover,
         radius: 0,
       ),
     );
   }
 
-  Widget _buildStartButton(ColorScheme theme) {
-    return Obx(() => SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: controller.selectedExtensions.isEmpty
-                ? null
-                : () => controller.startTests(),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.primary.withValues(alpha: 0.3),
-              foregroundColor: theme.primary,
-              disabledBackgroundColor:
-                  theme.surfaceContainer.withValues(alpha: 0.2),
-              disabledForegroundColor: theme.onSurface.withValues(alpha: 0.3),
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              elevation: 0,
-            ),
-            child: AnymeXText(
-              context.l10n.startTest,
-              style: const TextStyle(
-                fontFamily: 'Linotte',
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+  Widget _buildFloatingStartButton(ColorScheme colors) {
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 14;
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: bottomInset,
+      child: Obx(() {
+        final count = controller.selectedExtensions.length;
+        final enabled = count > 0;
+        final label = enabled
+            ? '${context.l10n.startTest} ($count)'
+            : context.l10n.startTest;
+
+        return AnymeXBorder(
+          radius: 50,
+          child: Material(
+            color: enabled ? colors.primary : colors.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(50),
+            child: InkWell(
+              onTap: enabled ? () => controller.startTests() : null,
+              borderRadius: BorderRadius.circular(50),
+              child: SizedBox(
+                height: 48,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.play_arrow_rounded,
+                      size: 20,
+                      color:
+                          enabled ? colors.onPrimary : colors.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    AnymeXText.semiBold(
+                      label,
+                      size: 14,
+                      color:
+                          enabled ? colors.onPrimary : colors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ));
+        );
+      }),
+    );
   }
 
-  Widget _buildTestResults(ColorScheme theme) {
+  Widget _buildTestResults(ColorScheme colors) {
     return Obx(() {
       if (controller.testResults.isEmpty) {
         return Container(
-          padding: const EdgeInsets.all(48),
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
           decoration: BoxDecoration(
-            color: theme.surfaceContainer.withValues(alpha: 0.2),
-            borderRadius: BorderRadius.circular(12),
+            color: colors.surfaceContainer.opaque(0.42, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(18),
           ),
-          child: Center(
-            child: Column(
-              children: [
-                Icon(
-                  Icons.science_outlined,
-                  size: 48,
-                  color: theme.onSurface.withValues(alpha: 0.3),
-                ),
-                const SizedBox(height: 16),
-                AnymeXText(
-                  context.l10n.noTestsRunning,
-                  style: TextStyle(
-                    color: theme.onSurface.withValues(alpha: 0.6),
-                    fontFamily: 'Linotte',
-                    fontSize: 16,
-                  ),
-                ),
-              ],
-            ),
+          child: Column(
+            children: [
+              Icon(
+                Icons.science_outlined,
+                size: 40,
+                color: colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
+              ),
+              const SizedBox(height: 12),
+              AnymeXText(
+                context.l10n.noTestsRunning,
+                size: 14,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
           ),
         );
       }
@@ -480,33 +405,19 @@ class _ExtensionTestPageState extends State<ExtensionTestPage> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AnymeXText(
+          AnymeXText.bold(
             context.l10n.testResults,
-            style: TextStyle(
-              fontFamily: 'Linotte',
-              fontWeight: FontWeight.bold,
-              fontSize: 16,
-              color: theme.onSurface,
-            ),
+            size: 15,
+            color: colors.onSurface,
           ),
-          const SizedBox(height: 12),
-          ...controller.testResults.map((result) => Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: result,
-              )),
+          const SizedBox(height: 10),
+          for (final result in controller.testResults)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: result,
+            ),
         ],
       );
     });
-  }
-
-  List<Source> _getInstalledExtensions(SourceController sourceController) {
-    switch (controller.extensionType.value) {
-      case ItemType.anime:
-        return sourceController.installedExtensions;
-      case ItemType.manga:
-        return sourceController.installedMangaExtensions;
-      case ItemType.novel:
-        return sourceController.installedNovelExtensions;
-    }
   }
 }
