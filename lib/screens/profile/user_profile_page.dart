@@ -123,11 +123,6 @@ class _UserProfilePageState extends State<UserProfilePage>
     ));
     _fetchProfile();
     _fetchActivities();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Platform.isWindows && mounted) {
-        AnymeXTitleBar.isTransparent.value = true;
-      }
-    });
   }
 
   List<TypeStat> _animeStatuses = [];
@@ -227,11 +222,6 @@ class _UserProfilePageState extends State<UserProfilePage>
 
   @override
   void dispose() {
-    if (Platform.isWindows) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        AnymeXTitleBar.isTransparent.value = false;
-      });
-    }
     _bannerController.dispose();
 
     super.dispose();

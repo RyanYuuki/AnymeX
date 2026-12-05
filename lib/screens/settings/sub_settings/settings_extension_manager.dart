@@ -138,6 +138,8 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
 
     setState(() => _isSyncingLocalApk = true);
     try {
+      await CrashDetector.setBridgeBlocked(false);
+      await CrashDetector.restoreRuntimeHostApk();
       final oldVersion = _installedVersion;
       final synced = await _pluginManager.syncLocalApk(apkPath);
       if (mounted && synced) {
@@ -159,6 +161,8 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
     final bridge = AnymeXRuntimeBridge.controller;
     if (bridge.isDownloading.value) return;
     try {
+      await CrashDetector.setBridgeBlocked(false);
+      await CrashDetector.restoreRuntimeHostApk();
       final isBeta = await _pluginManager.isBetaChannel();
       final release = await _pluginManager.fetchLatestRelease(isBeta: isBeta);
       await AnymeXRuntimeBridge.setupRuntime(

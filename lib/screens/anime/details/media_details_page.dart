@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui';
-import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/utils/media_share.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -33,6 +32,7 @@ import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/widgets/anime/media_header.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/baked_blur_image.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
@@ -84,6 +84,8 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   late final Animation<double> _tabOpacityAnimation;
   double _dragDistanceX = 0.0;
   int _lastTrackpadScrollTime = 0;
+  final ScrollController _scrollController = ScrollController();
+  final ValueNotifier<bool> _showScrolledTitle = ValueNotifier(false);
 
   static final Map<String, ColorScheme> _posterSchemeCache = {};
   static ColorScheme? _getPosterScheme(Color? seed, Brightness brightness) {
@@ -169,6 +171,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(_onScroll);
     _tabTransitionController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 320),
@@ -208,9 +211,6 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Platform.isWindows && mounted) {
-        AnymeXTitleBar.isTransparent.value = true;
-      }
       final route = ModalRoute.of(context);
       if (route != null && route.animation != null) {
         if (route.animation!.isCompleted) {
@@ -233,8 +233,20 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     });
   }
 
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final threshold = MediaQuery.sizeOf(context).width > 700 ? 250.0 : 210.0;
+    final shouldShow = _scrollController.offset > threshold;
+    if (_showScrolledTitle.value != shouldShow) {
+      _showScrolledTitle.value = shouldShow;
+    }
+  }
+
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    _showScrolledTitle.dispose();
     _tabTransitionController.dispose();
     _mediaColorWorker?.dispose();
     Get.delete<MediaDetailsController>(tag: widget.tag);
@@ -243,11 +255,6 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         Get.isRegistered<CommentSectionController>(
             tag: widget.media.uniqueId)) {
       Get.delete<CommentSectionController>(tag: widget.media.uniqueId);
-    }
-    if (Platform.isWindows) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        AnymeXTitleBar.isTransparent.value = false;
-      });
     }
     super.dispose();
   }
@@ -386,6 +393,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                       _dragDistanceX = 0.0;
                     },
                     child: CustomScrollView(
+                      controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
@@ -398,7 +406,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                                 userStatus: controller.mediaStatus.value,
                                 userProgress:
                                     '${controller.mediaProgress.value}',
-                                extendBehindTitleBar: Platform.isWindows,
+                                extendBehindTitleBar:
+                                    AnymeXTitleBar.isSupported,
+                                showTopControls: false,
                                 quickActions: buildMediaQuickActions(
                                   themedContext,
                                   controller,
@@ -610,6 +620,26 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                   ),
                 ),
                 scrollView,
+                Positioned(
+                  top: MediaQuery.paddingOf(themedContext).top + 12,
+                  left: 16,
+                  right: 16,
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _showScrolledTitle,
+                    builder: (_, showTitle, __) => Obx(
+                      () => MediaHeaderTopBar(
+                        data: controller.media.value,
+                        showTitle: showTitle,
+                        onShare: () => MediaShare.showOptions(
+                          context: themedContext,
+                          baseMedia: controller.media.value,
+                          hydratedMedia: controller.media.value,
+                          isManga: controller.isManga || controller.isNovel,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               ],
             );
           }),
