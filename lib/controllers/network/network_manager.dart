@@ -23,11 +23,18 @@ class DelegatingHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    try {
-      return await _manager._compatibleClient.send(request);
-    } on RhttpClientDisposedException {
-      return await _manager._compatibleClient.send(request);
+    Future<http.StreamedResponse> execute() async {
+      try {
+        return await _manager._compatibleClient.send(request);
+      } on RhttpClientDisposedException {
+        return await _manager._compatibleClient.send(request);
+      }
     }
+
+    if (kDebugMode && request.url.host.contains('anilist.co')) {
+      return AnilistDebugLogger.trace(request, execute);
+    }
+    return execute();
   }
 
   @override
