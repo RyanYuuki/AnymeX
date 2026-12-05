@@ -109,15 +109,8 @@ class _MangaHomePageState extends State<MangaHomePage> {
                             type: ItemType.anime,
                           ));
                     } else {
-                      final hasNovelExts = Get.find<SourceController>()
-                          .installedNovelExtensions
-                          .isNotEmpty;
-                      if (hasNovelExts) {
-                        searchTypeSheet(context);
-                      } else {
-                        navigate(() =>
-                            const SearchPage(searchTerm: '', isManga: true));
-                      }
+                      navigate(() =>
+                          const SearchPage(searchTerm: '', isManga: true));
                     }
                   },
                 ),
