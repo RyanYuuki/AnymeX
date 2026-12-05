@@ -98,25 +98,28 @@ class Database {
         await Logger.flush();
       }
       final networkManager = Get.put(NetworkManager());
-      await AnymeXExtensionBridge.init(
-        isarInstance: isar,
-        http: networkManager.compatibleClient,
-        getDirectory: ({
-          String? subPath,
-          bool useCustomPath = false,
-          bool useSystemPath = false,
-        }) async {
-          final d = Directory(path.join(dir!.path, subPath ?? ''));
+      try {
+        await AnymeXExtensionBridge.init(
+          isarInstance: isar,
+          http: networkManager.compatibleClient,
+          getDirectory: ({
+            String? subPath,
+            bool useCustomPath = false,
+            bool useSystemPath = false,
+          }) async {
+            final d = Directory(path.join(dir!.path, subPath ?? ''));
 
-          if (!await d.exists()) {
-            await d.create(recursive: true);
-          }
+            if (!await d.exists()) {
+              await d.create(recursive: true);
+            }
 
-          return d;
-        },
-      );
-      if (!isBridgeBlocked) {
-        _scheduleBridgeLoadCompletion();
+            return d;
+          },
+        );
+      } finally {
+        if (!isBridgeBlocked) {
+          await CrashDetector.markBridgeLoadComplete();
+        }
       }
       await networkManager.syncBridgeDns();
       AnymeXExtensionBridge.onLog = (log, show) {
@@ -138,28 +141,6 @@ class Database {
       Logger.e(e.toString(), loggerName: 'BRIDGE_INIT');
       await Logger.flush();
     }
-  }
-
-  void _scheduleBridgeLoadCompletion() {
-    if (!Platform.isAndroid) return;
-    if (AnymeXRuntimeBridge.controller.isReady.value) {
-      CrashDetector.markBridgeLoadComplete();
-      return;
-    }
-    Worker? readyWorker;
-    Timer? fallbackTimer;
-    void complete() {
-      readyWorker?.dispose();
-      readyWorker = null;
-      fallbackTimer?.cancel();
-      fallbackTimer = null;
-      CrashDetector.markBridgeLoadComplete();
-    }
-
-    readyWorker = ever<bool>(AnymeXRuntimeBridge.controller.isReady, (ready) {
-      if (ready) complete();
-    });
-    fallbackTimer = Timer(const Duration(seconds: 6), complete);
   }
 
   Future<void> _deleteLockFiles(Directory dir) async {
