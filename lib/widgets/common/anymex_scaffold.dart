@@ -192,12 +192,7 @@ class AnymeXScaffold extends StatelessWidget {
       restorationId: restorationId,
     );
 
-    final ch = (isDesktop && !disabled && !extendBehindTitleBar)
-        ? Container(
-            margin: const EdgeInsets.only(top: 40),
-            child: scaffold,
-          )
-        : scaffold;
+    final ch = scaffold;
 
     return Obx(() {
       settings.liquidBackgroundPath;

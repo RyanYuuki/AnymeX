@@ -23,13 +23,11 @@ class ReaderTopControls extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final isDesktop = Platform.isWindows;
       final statusBarHeight = MediaQuery.paddingOf(context).top;
       const topControlsHeight = 50.0;
       const gapBetweenControls = 8.0;
 
-      final topControlsVisiblePosition =
-          statusBarHeight + 8 + (isDesktop ? 40 : 0);
+      final topControlsVisiblePosition = statusBarHeight + 8;
       final topControlsHiddenPosition =
           -(statusBarHeight + topControlsHeight + gapBetweenControls + 20);
 

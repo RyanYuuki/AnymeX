@@ -41,10 +41,7 @@ class IOSReaderControlTheme extends ReaderControlTheme {
 
 Widget _buildLiquidTopBar(BuildContext context, ReaderController controller) {
   final topInset = MediaQuery.paddingOf(context).top;
-  final isDesktop =
-      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-  final extraTop = isDesktop ? 12.0 : 0.0;
-  final visY = topInset + extraTop + 10;
+  final visY = topInset + 10;
   final hidY = -(topInset + 100);
 
   return Obx(() {

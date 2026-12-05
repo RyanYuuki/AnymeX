@@ -8,9 +8,8 @@ import 'package:anymex/screens/manga/widgets/reader/themes/setup/reader_control_
 import 'package:anymex/screens/settings/sub_settings/settings_tap_zones.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -115,23 +114,21 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
           const SizedBox(height: 10),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 8.0),
-            child: AnymeXSegmentedButtonGroup<int>(
-              selected: _selectedIndex,
-              height: 44,
-              scrollable: true,
-              items: [
-                (value: 0, title: context.l10n.readingMode, icon: null),
-                (value: 1, title: context.l10n.general, icon: null),
-                (value: 2, title: context.l10n.colorFilter, icon: null),
-                (value: 3, title: context.l10n.upscale, icon: null),
+            child: AnymeXTabBar(
+              selectTabs: [
+                context.l10n.readingMode,
+                context.l10n.general,
+                context.l10n.colorFilter,
+                context.l10n.upscale,
               ],
-              badgeBuilder: (context, index, isSelected) {
-                if (index == 2 || index == 3) {
-                  return AnymeXBadge.newBadge(context, inverted: isSelected);
-                }
-                return null;
-              },
-              onSelected: (index) {
+              icons: const [
+                Icons.chrome_reader_mode_outlined,
+                Icons.tune_rounded,
+                Icons.palette_outlined,
+                Icons.auto_awesome_rounded,
+              ],
+              selectedIndex: _selectedIndex,
+              onTabSelected: (index) {
                 setState(() {
                   _selectedIndex = index;
                   _tabController.animateTo(index);
