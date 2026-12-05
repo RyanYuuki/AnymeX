@@ -1,13 +1,28 @@
+import 'dart:math' as math;
+
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:anymex/utils/theme_extensions.dart';
+
+enum AnymeXTabBarTheme { shapeMorph, expandingCapsule }
+
+enum AnymeXTabBarSize { s, m, l }
+
+typedef _TabPalette = ({
+  Color active,
+  Color onActive,
+  Color inactive,
+  Color onInactive,
+});
 
 class AnymeXTabBar extends StatelessWidget {
   final List<String> selectTabs;
   final int selectedIndex;
   final ValueChanged<int> onTabSelected;
-  final double height;
+  final AnymeXTabBarTheme theme;
+  final AnymeXTabBarSize size;
+  final double? height;
   final Color? activeColor;
   final Color? inactiveColor;
   final Color? activeTextColor;
@@ -20,7 +35,9 @@ class AnymeXTabBar extends StatelessWidget {
     required this.selectTabs,
     required this.selectedIndex,
     required this.onTabSelected,
-    this.height = 46.0,
+    this.theme = AnymeXTabBarTheme.expandingCapsule,
+    this.size = AnymeXTabBarSize.m,
+    this.height,
     this.activeColor,
     this.inactiveColor,
     this.activeTextColor,
@@ -29,136 +46,443 @@ class AnymeXTabBar extends StatelessWidget {
     this.minTabWidth,
   });
 
+  bool get _isMorph => theme == AnymeXTabBarTheme.shapeMorph;
+
+  double get _scale => switch (size) {
+        AnymeXTabBarSize.s => 0.68,
+        AnymeXTabBarSize.m => _isMorph ? 0.95 : 0.78,
+        AnymeXTabBarSize.l => _isMorph ? 1.05 : 0.92,
+      };
+
+  double get _fontSize => switch (size) {
+        AnymeXTabBarSize.s => 10.5,
+        AnymeXTabBarSize.m => _isMorph ? 12.5 : 11.5,
+        AnymeXTabBarSize.l => 13.0,
+      };
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final total = selectTabs.length;
-    final alignX = total > 1 ? -1.0 + (2.0 * selectedIndex / (total - 1)) : 0.0;
+    final palette = (
+      active: activeColor ?? colors.secondary,
+      onActive: activeTextColor ?? colors.onSecondary,
+      inactive:
+          inactiveColor ?? colors.surfaceContainerHighest.withOpacity(0.4),
+      onInactive: inactiveTextColor ?? colors.onSurfaceVariant,
+    );
 
     Widget buildBar(double width) {
+      final gap = (_isMorph ? 5.0 : 6.0) * _scale;
       return Container(
-        height: height,
+        height: height ?? (_isMorph ? 52 : 46) * _scale,
         width: width,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color:
-              inactiveColor ?? colors.surfaceContainerHighest.withOpacity(0.4),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: colors.outline.withOpacity(0.1)),
-        ),
-        child: Stack(
+        padding: _isMorph ? EdgeInsets.all(5 * _scale) : EdgeInsets.zero,
+        decoration: _isMorph
+            ? BoxDecoration(
+                color: palette.inactive,
+                borderRadius: BorderRadius.circular(32 * _scale),
+              )
+            : null,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AnimatedAlign(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutQuint,
-              alignment: Alignment(alignX, 0),
-              child: FractionallySizedBox(
-                widthFactor: total > 0 ? 1 / total : 1,
-                heightFactor: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: activeColor ?? colors.secondary,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color:
-                            (activeColor ?? colors.secondary).withOpacity(0.3),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2),
-                      )
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: selectTabs.asMap().entries.map((e) {
-                final selected = selectedIndex == e.key;
-                final icon = (icons != null && e.key < icons!.length)
-                    ? icons![e.key]
-                    : null;
-
-                return Expanded(
-                  child: Builder(
-                    builder: (tabContext) => GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () {
-                        if (!selected) {
-                          HapticFeedback.lightImpact();
-                          onTabSelected(e.key);
-                          Scrollable.ensureVisible(
-                            tabContext,
-                            duration: const Duration(milliseconds: 250),
-                            curve: Curves.easeInOut,
-                            alignment: 0.5,
-                          );
-                        }
-                      },
-                      child: AnimatedScale(
-                      scale: selected ? 1.03 : 1.0,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
-                      child: AnimatedOpacity(
-                        opacity: selected ? 1.0 : 0.6,
-                        duration: const Duration(milliseconds: 200),
-                        child: SizedBox.expand(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (icon != null) ...[
-                                Icon(
-                                  icon,
-                                  size: 15,
-                                  color: selected
-                                      ? (activeTextColor ?? colors.onSecondary)
-                                      : (inactiveTextColor ??
-                                          colors.onSurfaceVariant),
-                                ),
-                                const SizedBox(width: 6),
-                              ],
-                              Flexible(
-                                child: AnymeXText(e.value,
-                                  overflow: TextOverflow.ellipsis,
-                                  maxLines: 1,
-                                  size: 13,
-                                  variant: selected
-                                      ? TextVariant.semiBold
-                                      : TextVariant.regular,
-                                  color: selected
-                                      ? (activeTextColor ?? colors.onSecondary)
-                                      : (inactiveTextColor ??
-                                          colors.onSurfaceVariant),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-              }).toList(),
-            ),
+            for (var i = 0; i < total; i++) ...[
+              if (i > 0) SizedBox(width: gap),
+              _buildTab(context, i, palette),
+            ],
           ],
         ),
       );
     }
 
     if (minTabWidth != null) {
-      return LayoutBuilder(builder: (context, constraints) {
-        final naturalTabWidth = constraints.maxWidth / total;
-        final tabWidth =
-            naturalTabWidth < minTabWidth! ? minTabWidth! : naturalTabWidth;
-        final totalWidth = tabWidth * total;
-
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: buildBar(totalWidth),
-        );
-      });
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final naturalTabWidth = constraints.maxWidth / total;
+          final tabWidth = math.max(naturalTabWidth, minTabWidth!);
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: buildBar(tabWidth * total),
+          );
+        },
+      );
     }
 
     return buildBar(double.infinity);
   }
+
+  Widget _animatedValue(
+    BuildContext context, {
+    required double value,
+    required Duration duration,
+    required Curve curve,
+    required Widget Function(double value) builder,
+  }) {
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(end: value),
+      duration: reduceMotion ? Duration.zero : duration,
+      curve: curve,
+      builder: (context, current, _) => builder(current),
+    );
+  }
+
+  Widget _buildPressable({
+    required VoidCallback onTap,
+    required bool enabled,
+    required Widget child,
+  }) {
+    bool pressed = false;
+    return StatefulBuilder(
+      builder: (context, setState) {
+        void setPressed(bool value) {
+          if (enabled) setState(() => pressed = value);
+        }
+
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapDown: (_) => setPressed(true),
+            onTapUp: (_) => setPressed(false),
+            onTapCancel: () => setPressed(false),
+            onTap: onTap,
+            child: AnimatedScale(
+              scale: pressed ? 0.94 : 1,
+              duration: const Duration(milliseconds: 200),
+              curve: const Cubic(0.3, 1.6, 0.5, 1),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTab(BuildContext context, int index, _TabPalette palette) {
+    final selected = selectedIndex == index;
+    final label = selectTabs[index];
+    final icon = icons != null && index < icons!.length ? icons![index] : null;
+
+    return _animatedValue(
+      context,
+      value: selected ? (_isMorph ? 1.45 : 1.85) : 1.0,
+      duration: Duration(milliseconds: _isMorph ? 450 : 350),
+      curve: _isMorph ? const Cubic(0.3, 1.5, 0.5, 1) : Curves.ease,
+      builder: (grow) => Expanded(
+        flex: math.max(1, (grow * 1000).round()),
+        child: Builder(
+          builder: (tabContext) {
+            void select() {
+              if (selected) return;
+              HapticFeedback.lightImpact();
+              onTabSelected(index);
+              Scrollable.ensureVisible(
+                tabContext,
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: 0.5,
+              );
+            }
+
+            return Semantics(
+              button: true,
+              selected: selected,
+              label: label,
+              onTap: select,
+              excludeSemantics: true,
+              child: _buildPressable(
+                onTap: select,
+                enabled: _isMorph,
+                child: _isMorph
+                    ? _buildMorph(context, selected, label, icon, palette)
+                    : _buildCapsule(context, selected, label, icon, palette),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMorph(
+    BuildContext context,
+    bool selected,
+    String label,
+    IconData? icon,
+    _TabPalette palette,
+  ) {
+    final accent = palette.active;
+    final textColor = selected ? palette.onActive : palette.onInactive;
+    final iconColor = selected ? accent : palette.onInactive;
+    final hasIcon = icon != null || _TabGlyph.supports(label);
+
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: selected ? accent : accent.withOpacity(0)),
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.ease,
+      builder: (context, color, child) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(26 * _scale),
+        ),
+        child: child,
+      ),
+      child: _content(
+        radius: 26 * _scale,
+        children: [
+          if (hasIcon) ...[
+            _animatedValue(
+              context,
+              value: (selected ? 40 : 22) * _scale,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.ease,
+              builder: (badgeWidth) => SizedBox(
+                width: badgeWidth,
+                height: 40 * _scale,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned(
+                      left: 0,
+                      top: 0,
+                      width: 40 * _scale,
+                      height: 40 * _scale,
+                      child: _buildShape(context, selected, palette.onActive),
+                    ),
+                    Center(child: _icon(label, icon, 20 * _scale, iconColor)),
+                  ],
+                ),
+              ),
+            ),
+            SizedBox(width: 8 * _scale),
+          ],
+          AnymeXText(
+            label,
+            maxLines: 1,
+            size: _fontSize,
+            variant: selected ? TextVariant.bold : TextVariant.regular,
+            color: textColor,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildShape(BuildContext context, bool selected, Color color) {
+    return AnimatedOpacity(
+      opacity: selected ? 1 : 0,
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.ease,
+      child: _animatedValue(
+        context,
+        value: selected ? 1 : 0,
+        duration: const Duration(milliseconds: 600),
+        curve: const Cubic(0.3, 1.4, 0.5, 1),
+        builder: (t) => Transform.rotate(
+          angle: t * math.pi / 2,
+          child: Transform.scale(
+            scale: 0.4 + 0.6 * t,
+            child: CustomPaint(
+              size: Size.square(40 * _scale),
+              painter: _ScallopPainter(color),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCapsule(
+    BuildContext context,
+    bool selected,
+    String label,
+    IconData? icon,
+    _TabPalette palette,
+  ) {
+    final background = selected ? palette.active : palette.inactive;
+    final foreground = selected ? palette.onActive : palette.onInactive;
+    final hasIcon = icon != null || _TabGlyph.supports(label);
+
+    return _animatedValue(
+      context,
+      value: (selected ? 24 : 16) * _scale,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.ease,
+      builder: (radius) => TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: background),
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.ease,
+        builder: (context, color, child) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: child,
+        ),
+        child: _content(
+          radius: radius,
+          children: [
+            if (hasIcon) _icon(label, icon, 19 * _scale, foreground),
+            _animatedValue(
+              context,
+              value: selected || !hasIcon ? 1 : 0,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.ease,
+              builder: (t) => Padding(
+                padding: EdgeInsets.only(left: hasIcon ? 8 * _scale * t : 0),
+                child: ClipRect(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: 84 * _scale * t),
+                    child: AnymeXText(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      size: _fontSize,
+                      variant: TextVariant.semiBold,
+                      color: foreground,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _content({required double radius, required List<Widget> children}) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: OverflowBox(
+        minWidth: 0,
+        maxWidth: double.infinity,
+        child: Row(mainAxisSize: MainAxisSize.min, children: children),
+      ),
+    );
+  }
+
+  Widget _icon(String label, IconData? icon, double size, Color color) {
+    if (_TabGlyph.supports(label)) {
+      return CustomPaint(
+        size: Size.square(size),
+        painter: _TabGlyph(label.toLowerCase(), color),
+      );
+    }
+    return Icon(icon, size: size, color: color);
+  }
+}
+
+class _ScallopPainter extends CustomPainter {
+  final Color color;
+
+  const _ScallopPainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..isAntiAlias = true;
+
+    canvas.scale(size.width / 40);
+    canvas.translate(20, 20);
+    canvas.drawCircle(Offset.zero, 15, paint);
+
+    const petals = [
+      Offset(13, 0),
+      Offset(-13, 0),
+      Offset(0, 13),
+      Offset(0, -13),
+      Offset(9.2, 9.2),
+      Offset(-9.2, 9.2),
+      Offset(9.2, -9.2),
+      Offset(-9.2, -9.2),
+    ];
+
+    for (final petal in petals) {
+      canvas.drawCircle(petal, 6, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScallopPainter oldDelegate) => oldDelegate.color != color;
+}
+
+class _TabGlyph extends CustomPainter {
+  final String name;
+  final Color color;
+
+  const _TabGlyph(this.name, this.color);
+
+  static bool supports(String label) =>
+      const {'anime', 'manga', 'novel'}.contains(label.toLowerCase());
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+
+    final path = Path();
+    const corner = Radius.circular(2);
+
+    switch (name) {
+      case 'anime':
+        path
+          ..addRect(const Rect.fromLTWH(3, 9, 18, 11))
+          ..moveTo(3, 9)
+          ..lineTo(4, 4)
+          ..lineTo(20, 4)
+          ..lineTo(21, 9)
+          ..moveTo(9, 4)
+          ..lineTo(7, 9)
+          ..moveTo(15, 4)
+          ..lineTo(13, 9);
+        break;
+      case 'manga':
+        path
+          ..moveTo(12, 6)
+          ..cubicTo(10, 4, 6, 4, 3, 5)
+          ..lineTo(3, 19)
+          ..cubicTo(6, 18, 10, 18, 12, 20)
+          ..cubicTo(14, 18, 18, 18, 21, 19)
+          ..lineTo(21, 5)
+          ..cubicTo(18, 4, 14, 4, 12, 6)
+          ..close()
+          ..moveTo(12, 6)
+          ..lineTo(12, 20);
+        break;
+      case 'novel':
+        path
+          ..moveTo(6, 3)
+          ..lineTo(19, 3)
+          ..lineTo(19, 21)
+          ..lineTo(6, 21)
+          ..arcToPoint(const Offset(4, 19), radius: corner)
+          ..lineTo(4, 5)
+          ..arcToPoint(const Offset(6, 3), radius: corner)
+          ..close()
+          ..moveTo(4, 19)
+          ..arcToPoint(const Offset(6, 17), radius: corner)
+          ..lineTo(19, 17)
+          ..moveTo(11, 3)
+          ..lineTo(11, 11)
+          ..lineTo(13.5, 9)
+          ..lineTo(16, 11)
+          ..lineTo(16, 3);
+        break;
+    }
+
+    canvas.scale(size.width / 24);
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(_TabGlyph oldDelegate) =>
+      oldDelegate.name != name || oldDelegate.color != color;
 }
