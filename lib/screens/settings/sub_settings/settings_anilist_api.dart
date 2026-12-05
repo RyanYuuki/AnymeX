@@ -1,3 +1,4 @@
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
@@ -15,6 +16,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/services/anilist_notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
@@ -689,6 +691,45 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     );
   }
 
+  Future<void> _toggleAlarmManager(bool value) async {
+    if (!value) {
+      KvHelper.set(kUseAlarmKey, false);
+      await AnilistBackgroundSync.syncSettings();
+      AnilistNotificationService.instance.restartPolling();
+      setState(() {});
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.useAlarmManager),
+        content: Text(ctx.l10n.alarmManagerWarning),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.l10n.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.l10n.useAction)),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    var status = await Permission.scheduleExactAlarm.status;
+    if (!status.isGranted) {
+      status = await Permission.scheduleExactAlarm.request();
+    }
+    if (!status.isGranted) {
+      if (mounted) snackBar(context.l10n.alarmManagerPermissionRequired);
+      return;
+    }
+    KvHelper.set(kUseAlarmKey, true);
+    await AnilistBackgroundSync.syncSettings();
+    AnilistNotificationService.instance.restartPolling();
+    if (mounted) setState(() {});
+  }
+
   Widget _buildNotificationSection() {
     final enabled =
         KvHelper.get<bool>('anilist_notifications_enabled', defaultVal: true);
@@ -706,6 +747,16 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       30: context.l10n.minutesCount(30),
       60: context.l10n.hoursCount(1),
       180: context.l10n.hoursCount(3),
+    };
+
+    final useAlarm = AnilistBackgroundSync.useAlarm;
+    final alarmInterval = AnilistBackgroundSync.alarmInterval;
+    final alarmLabels = {
+      1: context.l10n.minutesCount(1),
+      5: context.l10n.minutesCount(5),
+      10: context.l10n.minutesCount(10),
+      15: context.l10n.minutesCount(15),
+      30: context.l10n.minutesCount(30),
     };
 
     return AnymeXSectionBuilder(
@@ -731,6 +782,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             value: airing,
             onChanged: (v) {
               KvHelper.set('anilist_notif_airing', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
@@ -741,6 +793,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             value: social,
             onChanged: (v) {
               KvHelper.set('anilist_notif_social', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
@@ -752,25 +805,55 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             value: activity,
             onChanged: (v) {
               KvHelper.set('anilist_notif_activity', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
-          AnymeXTile(
-            icon: Icons.timer_outlined,
-            title: context.l10n.syncInterval,
-            subtitle: intervalLabels[interval] ?? '$interval Minutes',
-            onTap: () => _showOptionPicker<int>(
-              title: context.l10n.syncInterval,
-              items: intervalLabels.keys.toList(),
-              value: interval,
-              itemLabel: (v) => intervalLabels[v] ?? '$v Minutes',
-              onChanged: (v) {
-                KvHelper.set('anilist_polling_interval_minutes', v);
-                AnilistNotificationService.instance.restartPolling();
-                setState(() {});
-              },
+          if (AnilistBackgroundSync.supported)
+            AnymeXTile.toggle(
+              icon: Icons.alarm_rounded,
+              title: context.l10n.useAlarmManager,
+              subtitle: context.l10n.alarmManagerSubtitle,
+              value: useAlarm,
+              onChanged: (v) => _toggleAlarmManager(v),
             ),
-          ),
+          if (useAlarm)
+            AnymeXTile(
+              icon: Icons.alarm_on_rounded,
+              title: context.l10n.alarmInterval,
+              subtitle: alarmLabels[alarmInterval] ??
+                  context.l10n.minutesCount(alarmInterval),
+              onTap: () => _showOptionPicker<int>(
+                title: context.l10n.alarmInterval,
+                items: alarmLabels.keys.toList(),
+                value: alarmInterval,
+                itemLabel: (v) =>
+                    alarmLabels[v] ?? context.l10n.minutesCount(v),
+                onChanged: (v) {
+                  KvHelper.set(kAlarmIntervalKey, v);
+                  AnilistBackgroundSync.syncSettings();
+                  AnilistNotificationService.instance.restartPolling();
+                  setState(() {});
+                },
+              ),
+            )
+          else
+            AnymeXTile(
+              icon: Icons.timer_outlined,
+              title: context.l10n.syncInterval,
+              subtitle: intervalLabels[interval] ?? '$interval Minutes',
+              onTap: () => _showOptionPicker<int>(
+                title: context.l10n.syncInterval,
+                items: intervalLabels.keys.toList(),
+                value: interval,
+                itemLabel: (v) => intervalLabels[v] ?? '$v Minutes',
+                onChanged: (v) {
+                  KvHelper.set('anilist_polling_interval_minutes', v);
+                  AnilistNotificationService.instance.restartPolling();
+                  setState(() {});
+                },
+              ),
+            ),
         ],
       ],
     );

@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:get/get.dart';
 
 /// Controller for managing the app's locale/language.
@@ -263,6 +264,7 @@ class LocaleController extends GetxController {
     Get.updateLocale(locale);
     General.appLanguageCode.set(locale.languageCode);
     General.appCountryCode.set(locale.countryCode ?? '');
+    AnilistBackgroundSync.syncSettings();
   }
 
   /// Returns the display name for the currently selected language.

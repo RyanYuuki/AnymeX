@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:rhttp/rhttp.dart';
@@ -216,6 +217,9 @@ void main(List<String> args) async {
         errorMessage: 'Failed to migrate novel reader settings');
 
     HttpOverrides.global = MyHttpoverrides();
+
+    await safeCall(() => AnilistBackgroundSync.init(),
+        errorMessage: 'Failed to initialize background sync');
 
     _initializeGetxController();
 
