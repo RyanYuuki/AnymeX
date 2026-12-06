@@ -78,7 +78,6 @@ object CrashDetector {
         if (bridgeLoadingWasActive) {
             prefs.edit()
                 .putBoolean(KEY_BRIDGE_LOADING, false)
-                .putBoolean(KEY_BRIDGE_BLOCKED, true)
                 .commit()
         }
 
@@ -116,7 +115,7 @@ object CrashDetector {
                             latest.reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
                             latest.reason == ApplicationExitInfo.REASON_ANR ||
                             latest.reason == ApplicationExitInfo.REASON_INITIALIZATION_FAILURE ||
-                            latest.reason == ApplicationExitInfo.REASON_LOW_MEMORY
+                            latest.reason == ApplicationExitInfo.REASON_SIGNALED
                         if (exitIsCrash) {
                             try {
                                 latest.traceInputStream?.use { stream ->
@@ -136,7 +135,14 @@ object CrashDetector {
             }
         }
 
-        val hasCrash = bridgeLoadingWasActive || uncaughtCrashText != null || exitIsCrash
+        val confirmedCrashDuringBridgeLoad = bridgeLoadingWasActive && (uncaughtCrashText != null || exitIsCrash)
+        if (confirmedCrashDuringBridgeLoad) {
+            prefs.edit()
+                .putBoolean(KEY_BRIDGE_BLOCKED, true)
+                .commit()
+        }
+
+        val hasCrash = confirmedCrashDuringBridgeLoad || uncaughtCrashText != null || exitIsCrash
         if (!hasCrash) {
             return null
         }

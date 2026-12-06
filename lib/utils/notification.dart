@@ -26,7 +26,8 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 
   final data = message.data;
-  final title = data['title'] as String? ?? Get.context!.l10n.notificationLabel;
+  final title =
+      data['title'] as String? ?? Get.context?.l10n.notificationLabel ?? 'Notification';
   final body = data['body'] as String? ?? '';
   final actorAvatar = data['actor_avatar'] as String?;
   final channelId = data['channel_id'] as String? ?? 'comments';
@@ -96,15 +97,15 @@ String _getChannelName(String channelId) {
     case 'moderation':
       return 'Moderation';
     case 'reports':
-      return Get.context!.l10n.reportsLabel;
+      return Get.context?.l10n.reportsLabel ?? 'Reports';
     case 'announcements':
       return 'Announcements';
     case 'mentions':
       return 'Mentions';
     case 'anilist_airing':
-      return Get.context!.l10n.airingAnime;
+      return Get.context?.l10n.airingAnime ?? 'Airing Anime';
     case 'anilist_social':
-      return Get.context!.l10n.socialAndActivity;
+      return Get.context?.l10n.socialAndActivity ?? 'Social & Activity';
     case 'downloads':
       return 'Downloads';
     default:
@@ -144,6 +145,9 @@ class NotificationService extends GetxController {
 
   Future<void> _init() async {
     try {
+      if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) {
+        return;
+      }
       if (Firebase.apps.isEmpty) {
         Logger.i('NotificationService: Firebase not initialized, skipping');
         return;
@@ -185,67 +189,76 @@ class NotificationService extends GetxController {
           AndroidFlutterLocalNotificationsPlugin>();
       if (androidPlugin == null) return;
 
+      final l10n = Get.context?.l10n;
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'comments',
         'Comments',
-        description: Get.context!.l10n.newCommentsRepliesAndEdits,
+        description: l10n?.newCommentsRepliesAndEdits ??
+            'New comments, replies, and edits',
         importance: Importance.high,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'votes',
         'Votes',
-        description: Get.context!.l10n.upvotesAndDownvotesOnYourComments,
+        description: l10n?.upvotesAndDownvotesOnYourComments ??
+            'Upvotes and downvotes on your comments',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'moderation',
         'Moderation',
-        description: Get.context!.l10n.warningsMutesBansAndModerationActions,
+        description: l10n?.warningsMutesBansAndModerationActions ??
+            'Warnings, mutes, bans, and moderation actions',
         importance: Importance.high,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'reports',
-        Get.context!.l10n.reportsLabel,
-        description: Get.context!.l10n.reportFiledResolvedDismissed,
+        l10n?.reportsLabel ?? 'Reports',
+        description: l10n?.reportFiledResolvedDismissed ??
+            'Report filed, resolved, or dismissed',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'announcements',
         'Announcements',
-        description: Get.context!.l10n.officialAnnouncements,
+        description: l10n?.officialAnnouncements ?? 'Official announcements',
         importance: Importance.high,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'mentions',
         'Mentions',
-        description: Get.context!.l10n.whenSomeoneMentionsYouInA,
+        description: l10n?.whenSomeoneMentionsYouInA ??
+            'When someone mentions you in a comment',
         importance: Importance.high,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'anilist_airing',
-        Get.context!.l10n.airingAnime,
-        description: Get.context!.l10n.notificationsForNewAnimeEpisodeReleases,
+        l10n?.airingAnime ?? 'Airing Anime',
+        description: l10n?.notificationsForNewAnimeEpisodeReleases ??
+            'Notifications for new anime episode releases',
         importance: Importance.high,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'anilist_social',
-        Get.context!.l10n.socialAndActivity,
-        description: Get.context!.l10n.notificationsForFollowsMentionsAndLikes,
+        l10n?.socialAndActivity ?? 'Social & Activity',
+        description: l10n?.notificationsForFollowsMentionsAndLikes ??
+            'Notifications for follows, mentions, and likes',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
           .createNotificationChannel(AndroidNotificationChannel(
         'downloads',
         'Downloads',
-        description: Get.context!.l10n.notificationsForCompletedEpisodeAndChapter,
+        description: l10n?.notificationsForCompletedEpisodeAndChapter ??
+            'Notifications for completed episode and chapter downloads',
         importance: Importance.defaultImportance,
       ));
     }

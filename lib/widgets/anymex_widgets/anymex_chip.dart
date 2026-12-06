@@ -3,6 +3,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class AnymeXChip extends StatelessWidget {
@@ -39,30 +40,36 @@ class AnymeXChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [glowingShadow(context)]),
-      child: FilterChip(
-        selected: isSelected,
-        onSelected: onSelected,
-        avatar: avatar,
-        label: AnymeXText(label),
-        labelStyle: TextStyle(
-          color: isSelected
+    return AnymeXBorder(
+      radius: 20,
+      specularColor: isSelected
+          ? context.colors.onPrimary.withValues(alpha: 0.45)
+          : null,
+      child: Container(
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            boxShadow: [glowingShadow(context)]),
+        child: FilterChip(
+          selected: isSelected,
+          onSelected: onSelected,
+          avatar: avatar,
+          label: AnymeXText(label),
+          labelStyle: TextStyle(
+            color: isSelected
+                ? context.colors.onPrimary
+                : context.colors.onSurfaceVariant,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+          checkmarkColor: isSelected
               ? context.colors.onPrimary
               : context.colors.onSurfaceVariant,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-        checkmarkColor: isSelected
-            ? context.colors.onPrimary
-            : context.colors.onSurfaceVariant,
-        backgroundColor: context.colors.secondaryContainer,
-        selectedColor: context.colors.primary,
-        side: BorderSide.none,
-        showCheckmark: showCheck,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          backgroundColor: context.colors.secondaryContainer,
+          selectedColor: context.colors.primary,
+          side: BorderSide.none,
+          showCheckmark: showCheck,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
         ),
       ),
     );

@@ -1422,11 +1422,38 @@ averageScore
   static Map<String, dynamic>? _cachedAnimeFilterData;
   static Map<String, dynamic>? _cachedMangaFilterData;
 
+  static Future<Map<String, dynamic>>? _pendingAnimeFilterData;
+  static Future<Map<String, dynamic>>? _pendingMangaFilterData;
+
   static Future<Map<String, dynamic>> fetchFilterData({
     bool isManga = false,
-  }) async {
+  }) {
     final cached = isManga ? _cachedMangaFilterData : _cachedAnimeFilterData;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+
+    final pending =
+        isManga ? _pendingMangaFilterData : _pendingAnimeFilterData;
+    if (pending != null) return pending;
+
+    final future = _fetchFilterDataInternal(isManga: isManga).whenComplete(() {
+      if (isManga) {
+        _pendingMangaFilterData = null;
+      } else {
+        _pendingAnimeFilterData = null;
+      }
+    });
+
+    if (isManga) {
+      _pendingMangaFilterData = future;
+    } else {
+      _pendingAnimeFilterData = future;
+    }
+    return future;
+  }
+
+  static Future<Map<String, dynamic>> _fetchFilterDataInternal({
+    bool isManga = false,
+  }) async {
 
     const url = 'https://graphql.anilist.co/';
     final headers = {
@@ -1693,13 +1720,40 @@ averageScore
 
   static Map<String, dynamic>? _cachedMalAnimeFilterData;
   static Map<String, dynamic>? _cachedMalMangaFilterData;
+  static Future<Map<String, dynamic>>? _pendingMalAnimeFilterData;
+  static Future<Map<String, dynamic>>? _pendingMalMangaFilterData;
 
   static Future<Map<String, dynamic>> fetchMalFilterData({
     bool isManga = false,
-  }) async {
+  }) {
     final cached =
         isManga ? _cachedMalMangaFilterData : _cachedMalAnimeFilterData;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+
+    final pending =
+        isManga ? _pendingMalMangaFilterData : _pendingMalAnimeFilterData;
+    if (pending != null) return pending;
+
+    final future =
+        _fetchMalFilterDataInternal(isManga: isManga).whenComplete(() {
+      if (isManga) {
+        _pendingMalMangaFilterData = null;
+      } else {
+        _pendingMalAnimeFilterData = null;
+      }
+    });
+
+    if (isManga) {
+      _pendingMalMangaFilterData = future;
+    } else {
+      _pendingMalAnimeFilterData = future;
+    }
+    return future;
+  }
+
+  static Future<Map<String, dynamic>> _fetchMalFilterDataInternal({
+    bool isManga = false,
+  }) async {
 
     List<String> genres = [];
 

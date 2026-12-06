@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:rhttp/rhttp.dart';
 import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
 import 'package:anymex_extension_runtime_bridge/ExtensionBridge.dart';
+import 'package:anymex_extension_runtime_bridge/Runtime/Bridge/BridgeDispatcher.dart';
 
 import 'package:anymex/database/data_keys/keys.dart';
 
@@ -22,11 +23,18 @@ class DelegatingHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    try {
-      return await _manager._compatibleClient.send(request);
-    } on RhttpClientDisposedException {
-      return await _manager._compatibleClient.send(request);
+    Future<http.StreamedResponse> execute() async {
+      try {
+        return await _manager._compatibleClient.send(request);
+      } on RhttpClientDisposedException {
+        return await _manager._compatibleClient.send(request);
+      }
     }
+
+    if (kDebugMode && request.url.host.contains('anilist.co')) {
+      return AnilistDebugLogger.trace(request, execute);
+    }
+    return execute();
   }
 
   @override
@@ -84,7 +92,11 @@ class NetworkManager extends GetxController {
         NetworkKeys.fetchedUserAgent.set(ua);
         reinitialize();
         try {
-          await AnymeXRuntimeBridge.setUserAgent('', ua);
+          if (Platform.isAndroid ||
+              Platform.isIOS ||
+              BridgeDispatcher().isInitialized) {
+            await AnymeXRuntimeBridge.setUserAgent('', ua);
+          }
         } catch (_) {}
       }
     } catch (e) {
@@ -108,6 +120,11 @@ class NetworkManager extends GetxController {
 
   Future<void> syncBridgeDns() async {
     try {
+      if (!Platform.isAndroid &&
+          !Platform.isIOS &&
+          !BridgeDispatcher().isInitialized) {
+        return;
+      }
       if (!enableDoh) {
         await AnymeXExtensionBridge.setDns(mode: 'system');
         return;

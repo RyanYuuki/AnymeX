@@ -10,6 +10,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
+import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -279,7 +280,22 @@ Header _buildHeaderFromType({
         leading: const HeaderLogoButton(),
         titleWidget: const HeaderHomeTitle(),
         subtitleWidget: const HeaderHomeSubtitle(),
-        actions: const [HeaderProfileAvatar()],
+        actions: [
+          Builder(
+            builder: (ctx) {
+              final isDesktop = MediaQuery.sizeOf(ctx).width > 600;
+              if (isDesktop) {
+                return HeaderActionButton(
+                  icon: IconlyLight.search,
+                  onTap: () => navigate(
+                    () => const SearchPage(searchTerm: '', isManga: false),
+                  ),
+                );
+              }
+              return const HeaderProfileAvatar();
+            },
+          ),
+        ],
         bottom: bottom,
       );
     case PageType.anime:

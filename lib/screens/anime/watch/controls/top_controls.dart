@@ -94,7 +94,7 @@ class TopControls extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: isDesktop ? 32 : 20,
-          vertical: isDesktop ? 24 : 8,
+          vertical: isDesktop ? 10 : 8,
         ),
         child: isDesktop ? _buildLayout(theme) : _buildMobileLayout(theme),
       ),

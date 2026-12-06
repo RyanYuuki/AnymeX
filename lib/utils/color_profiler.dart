@@ -16,6 +16,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
@@ -661,12 +662,9 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final theme = context.theme;
     final colors = theme.colorScheme;
     final isDesktop = !Platform.isAndroid && !Platform.isIOS;
-    final titleBarHeight =
-        (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value) ? 40.0 : 0.0;
-    final topPadding = (MediaQuery.paddingOf(context).top +
-            titleBarHeight +
-            (isDesktop ? 16.0 : 10.0))
-        .clamp(16.0, 120.0);
+    final topPadding =
+        (MediaQuery.paddingOf(context).top + (isDesktop ? 12.0 : 10.0))
+            .clamp(12.0, 80.0);
 
     return Padding(
       padding: EdgeInsets.fromLTRB(20, topPadding, 16, 10),
@@ -747,9 +745,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final size = MediaQuery.sizeOf(context);
     final isDesktop = !Platform.isAndroid && !Platform.isIOS;
     final panelWidth = size.width * (isDesktop ? 0.4 : 0.6);
-    final titleBarHeight =
-        (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value) ? 40.0 : 0.0;
-    final topSafe = MediaQuery.paddingOf(context).top + titleBarHeight;
+    final topSafe = MediaQuery.paddingOf(context).top;
 
     return Material(
       type: MaterialType.transparency,
@@ -864,33 +860,30 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         _buildPaneHeader(),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-          child: Container(
-            height: 60,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(30),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child:
-                      _buildDesktopTabButton('shaders', Get.context!.l10n.shadersLabel, Iconsax.eye),
-                ),
-                Expanded(
-                  child: _buildDesktopTabButton(
-                      'presets', Get.context!.l10n.presetsLabel, Icons.dashboard_customize_rounded),
-                ),
-                Expanded(
-                  child: _buildDesktopTabButton(
-                      'custom', 'Custom', Icons.tune_rounded),
-                ),
-                Expanded(
-                  child: _buildDesktopTabButton(
-                      'visual', Get.context!.l10n.visualLabel, Icons.movie_filter_rounded),
-                ),
-              ],
-            ),
+          child: AnymeXTabBar(
+            selectTabs: [
+              Get.context!.l10n.shadersLabel,
+              Get.context!.l10n.presetsLabel,
+              'Custom',
+              Get.context!.l10n.visualLabel,
+            ],
+            icons: const [
+              Iconsax.eye,
+              Icons.dashboard_customize_rounded,
+              Icons.tune_rounded,
+              Icons.movie_filter_rounded,
+            ],
+            selectedIndex: const ['shaders', 'presets', 'custom', 'visual']
+                .indexOf(_selectedTab)
+                .clamp(0, 3),
+            onTabSelected: (index) {
+              const tabIds = ['shaders', 'presets', 'custom', 'visual'];
+              final tabId = tabIds[index];
+              setState(() => _selectedTab = tabId);
+              if (tabId == 'presets' && _capturedFrame == null) {
+                _captureCurrentFrame();
+              }
+            },
           ),
         ),
         Expanded(
@@ -2392,10 +2385,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final colors = theme.colorScheme;
     final padding = MediaQuery.paddingOf(context);
     final isDesktop = !Platform.isAndroid && !Platform.isIOS;
-    final titleBarHeight =
-        (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value) ? 40.0 : 0.0;
-    final safeTop = (padding.top + titleBarHeight + (isDesktop ? 16.0 : 10.0))
-        .clamp(16.0, 120.0);
+    final safeTop = (padding.top + (isDesktop ? 12.0 : 10.0)).clamp(12.0, 80.0);
     final safeBottom = math.max(padding.bottom, 16.0);
     final summaryText = _summaryText;
 

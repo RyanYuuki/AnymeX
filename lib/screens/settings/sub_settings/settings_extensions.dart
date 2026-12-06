@@ -20,6 +20,7 @@ import 'package:get/get.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class SettingsExtensions extends StatefulWidget {
@@ -299,116 +300,18 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   Widget _buildTypeBar() {
     final colors = context.colors;
     final tabs = _typeTabs;
-    final total = tabs.length;
     final currentIndex = tabs.indexWhere((t) => t.type == _tab);
-    final alignX = -1.0 + (2.0 * currentIndex / (total - 1));
 
-    return LayoutBuilder(builder: (context, constraints) {
-      const minTabWidth = 100.0;
-      final naturalTabWidth = constraints.maxWidth / total;
-      final tabWidth =
-          naturalTabWidth < minTabWidth ? minTabWidth : naturalTabWidth;
-      final totalWidth = tabWidth * total;
-
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: SizedBox(
-          width: totalWidth,
-          child: Container(
-            height: 52,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerHighest.withOpacity(0.35),
-              borderRadius: BorderRadius.circular(18.multiplyRoundness()),
-              border: Border.all(
-                  color: colors.outlineVariant.withOpacity(0.35), width: 1),
-            ),
-            child: Stack(children: [
-              AnimatedAlign(
-                duration: const Duration(milliseconds: 280),
-                curve: Curves.easeOutQuint,
-                alignment: Alignment(alignX, 0),
-                child: FractionallySizedBox(
-                  widthFactor: 1 / total,
-                  heightFactor: 1,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius:
-                          BorderRadius.circular(14.multiplyRoundness()),
-                      boxShadow: [
-                        BoxShadow(
-                          color: colors.primary.withOpacity(0.35),
-                          blurRadius: 10,
-                          offset: const Offset(0, 3),
-                        )
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              Row(
-                children: tabs.map((t) {
-                  final selected = _tab == t.type;
-                  return Expanded(
-                    child: HighlightDecorator(
-                      title: t.label,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: () {
-                          if (!selected) {
-                            HapticFeedback.lightImpact();
-                            setState(() => _tab = t.type);
-                          }
-                        },
-                        child: AnimatedScale(
-                          scale: selected ? 1.03 : 1.0,
-                          duration: const Duration(milliseconds: 220),
-                          curve: Curves.easeInOut,
-                          child: AnimatedOpacity(
-                            opacity: selected ? 1.0 : 0.7,
-                            duration: const Duration(milliseconds: 200),
-                            child: SizedBox.expand(
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    t.icon,
-                                    size: 16,
-                                    color: selected
-                                        ? colors.onPrimary
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: AnymeXText(
-                                      t.label,
-                                      variant: selected
-                                          ? TextVariant.bold
-                                          : TextVariant.regular,
-                                      size: 13,
-                                      color: selected
-                                          ? colors.onPrimary
-                                          : colors.onSurfaceVariant,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-            ]),
-          ),
-        ),
-      );
-    });
+    return AnymeXTabBar(
+      selectTabs: tabs.map((t) => t.label).toList(),
+      icons: tabs.map((t) => t.icon).toList(),
+      selectedIndex: currentIndex,
+      activeColor: colors.primary,
+      activeTextColor: colors.onPrimary,
+      inactiveTextColor: colors.onSurfaceVariant,
+      minTabWidth: 100.0,
+      onTabSelected: (index) => setState(() => _tab = tabs[index].type),
+    );
   }
 
   Widget _buildBody(double hPad) {

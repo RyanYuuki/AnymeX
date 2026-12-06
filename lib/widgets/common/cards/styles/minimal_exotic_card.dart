@@ -7,6 +7,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/cards/base_card.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/cards/media_card_registry.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
@@ -83,9 +84,10 @@ class MinimalExoticCard extends CarouselCard {
             child: Container(
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(12.toDouble().multiplyRoundness()),
-                border: Border.all(
-                  color: primaryColor.opaque(0.3, iReallyMeanIt: true),
-                  width: 2,
+                border: AnymeXBorder.boxBorder(
+                  context,
+                  width: 1.5,
+                  specularColor: primaryColor.opaque(0.7, iReallyMeanIt: true),
                 ),
               ),
               child: ClipRRect(

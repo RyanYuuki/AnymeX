@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/cards/base_card.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
@@ -86,7 +87,7 @@ class DefaultCard extends CarouselCard {
       decoration: BoxDecoration(
         color: theme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.outline.opaque(0.15, iReallyMeanIt: true)),
+        border: AnymeXBorder.boxBorder(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

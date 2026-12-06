@@ -14,6 +14,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/common/source_selector.dart';
 import 'package:anymex/widgets/header/header.dart';
@@ -94,7 +95,7 @@ class _ExtensionScreenState extends State<ExtensionScreen>
       children: [
         if (widget.isTabScreen) ...[
           if (isDesktop) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: statusBarHeight + 10),
             Header(
               title: context.l10n.extensions,
               subtitle: context.l10n.managePluginsSources,
@@ -239,7 +240,6 @@ class _ExtensionScreenState extends State<ExtensionScreen>
         selectTabs: tabs.map((t) => t.label).toList(),
         selectedIndex: selectedIndex,
         icons: tabs.map((t) => t.icon).toList(),
-        height: 54,
         minTabWidth: 100.0,
         activeColor: context.colors.primary,
         activeTextColor: context.colors.onPrimary,
@@ -264,7 +264,6 @@ class _ExtensionScreenState extends State<ExtensionScreen>
       return AnymeXTabBar(
         selectTabs: tabs,
         selectedIndex: currentIndex,
-        height: 46,
         activeColor: context.colors.secondary,
         activeTextColor: context.colors.onSecondary,
         inactiveTextColor: context.colors.onSurfaceVariant,
@@ -280,96 +279,47 @@ class _ExtensionScreenState extends State<ExtensionScreen>
   Widget _buildSearchRow() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _textEditingController,
-              onChanged: _onSearchChanged,
-              decoration: InputDecoration(
-                hintText: context.l10n.searchExtensionsEllipsis,
-                hintStyle: TextStyle(
-                  color: context.colors.onSurface.withOpacity(0.4),
-                  fontSize: 14,
-                  fontFamily: 'Linotte',
-                ),
-                prefixIcon: Icon(
-                  Icons.search_rounded,
-                  color: context.colors.onSurface.withOpacity(0.45),
-                  size: 20,
-                ),
-                filled: true,
-                fillColor:
-                    context.colors.surfaceContainerHighest.withOpacity(0.4),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                      color: context.colors.outline.withOpacity(0.1)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                      color: context.colors.outline.withOpacity(0.15)),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(
-                      color: context.colors.primary.withOpacity(0.5),
-                      width: 1.5),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
+      child: AnymeXSearchBar(
+        controller: _textEditingController,
+        hintText: context.l10n.searchExtensionsEllipsis,
+        onChanged: _onSearchChanged,
+        onClear: () {
+          _searchDebounce?.cancel();
+          _searchQuery.value = '';
+        },
+        trailing: [
           Obx(() {
             final active = _selectedLanguage.value != 'all';
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  height: 48,
-                  width: 48,
-                  decoration: BoxDecoration(
+            return IconButton(
+              onPressed: () => _showLanguageSelector(context),
+              visualDensity: VisualDensity.compact,
+              tooltip: context.l10n.selectLanguage,
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    Icons.translate_rounded,
+                    size: 19,
                     color: active
-                        ? context.colors.primary.withOpacity(0.12)
-                        : context.colors.surfaceContainerHighest
-                            .withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: active
-                          ? context.colors.primary.withOpacity(0.35)
-                          : context.colors.outline.withOpacity(0.15),
-                    ),
+                        ? context.colors.primary
+                        : context.colors.onSurface
+                            .opaque(0.7, iReallyMeanIt: true),
                   ),
-                  child: IconButton(
-                    onPressed: () => _showLanguageSelector(context),
-                    icon: Icon(
-                      Icons.translate_rounded,
-                      size: 20,
-                      color: active
-                          ? context.colors.primary
-                          : context.colors.onSurface.withOpacity(0.55),
-                    ),
-                    tooltip: context.l10n.selectLanguage,
-                    padding: EdgeInsets.zero,
-                  ),
-                ),
-                if (active)
-                  Positioned(
-                    top: -3,
-                    right: -3,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: context.colors.primary,
-                        shape: BoxShape.circle,
+                  if (active)
+                    Positioned(
+                      top: -2,
+                      right: -3,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: context.colors.primary,
+                          shape: BoxShape.circle,
+                        ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             );
           }),
         ],

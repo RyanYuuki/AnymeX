@@ -116,9 +116,6 @@ class _ProfilePageState extends State<ProfilePage>
     _fetchActivities();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Platform.isWindows && mounted) {
-        AnymeXTitleBar.isTransparent.value = true;
-      }
       if (paletteUrl.isNotEmpty && !_paletteCache.containsKey(paletteUrl)) {
         _extractDominantColor(paletteUrl);
       }
@@ -127,11 +124,6 @@ class _ProfilePageState extends State<ProfilePage>
 
   @override
   void dispose() {
-    if (Platform.isWindows) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        AnymeXTitleBar.isTransparent.value = false;
-      });
-    }
     _bannerController.dispose();
 
     super.dispose();

@@ -1,9 +1,13 @@
 import 'dart:io';
+import 'dart:ui';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_animated_logo.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/theme.dart';
@@ -18,36 +22,36 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 class AnymeXTitleBar {
   static final ValueNotifier<bool> isFullScreen = ValueNotifier(false);
   static final ValueNotifier<bool> isMaximized = ValueNotifier(false);
-  static final ValueNotifier<bool> isTransparent = ValueNotifier(false);
+  static final ValueNotifier<bool> isFocused = ValueNotifier(true);
+
+  static bool get isSupported =>
+      Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
+  static final _WindowListener _listener = _WindowListener();
 
   static Future<void> initialize() async {
-    if (kDebugMode && !Platform.isWindows) return;
-    if (!Platform.isWindows) {
-      await windowManager.waitUntilReadyToShow(
-        const WindowOptions(
-          backgroundColor: null,
-          titleBarStyle: TitleBarStyle.normal,
-          skipTaskbar: null,
-        ),
-      );
-      await windowManager.setPreventClose(true);
-      windowManager.addListener(_WindowListener());
-      return;
-    }
+    if (!isSupported) return;
 
-    const windowOptions = WindowOptions(
+    final showNativeButtons = Platform.isMacOS;
+    final windowOptions = WindowOptions(
       backgroundColor: null,
       skipTaskbar: false,
       titleBarStyle: TitleBarStyle.hidden,
+      windowButtonVisibility: showNativeButtons,
     );
 
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
       await windowManager.show();
+      await windowManager.setTitleBarStyle(
+        TitleBarStyle.hidden,
+        windowButtonVisibility: showNativeButtons,
+      );
       await windowManager.focus();
 
       AnymeXTitleBar.isMaximized.value = await windowManager.isMaximized();
       await windowManager.setPreventClose(true);
-      windowManager.addListener(_WindowListener());
+      windowManager.removeListener(_listener);
+      windowManager.addListener(_listener);
     });
   }
 
@@ -82,6 +86,8 @@ class AnymeXTitleBar {
 }
 
 class _WindowListener extends WindowListener {
+  bool _isClosing = false;
+
   Future<void> _sync() async {
     AnymeXTitleBar.isMaximized.value = await windowManager.isMaximized();
   }
@@ -93,6 +99,12 @@ class _WindowListener extends WindowListener {
   void onWindowUnmaximize() => _sync();
 
   @override
+  void onWindowFocus() => AnymeXTitleBar.isFocused.value = true;
+
+  @override
+  void onWindowBlur() => AnymeXTitleBar.isFocused.value = false;
+
+  @override
   void onWindowResized() async {
     if (Platform.isWindows) {
       AnymeXTitleBar.listenToWin32();
@@ -101,32 +113,65 @@ class _WindowListener extends WindowListener {
 
   @override
   void onWindowClose() async {
+    if (_isClosing) return;
+    _isClosing = true;
+
     try {
-      if (Get.isRegistered<DiscordRPCController>()) {
-        await DiscordRPCController.instance.clearPresence();
-        await DiscordRPCController.instance.pause();
-      }
-    } catch (e) {
-      debugPrint('Error clearing Discord presence on close: $e');
-    }
+      await windowManager.hide();
+      await windowManager.setSkipTaskbar(true);
+    } catch (_) {}
+
     try {
-      AnymeXExtensionBridge.dispose();
-    } catch (e) {
-      debugPrint('Error disposing AnymeXExtensionBridge: $e');
+      await Future.wait([
+        () async {
+          try {
+            if (Get.isRegistered<DiscordRPCController>()) {
+              await DiscordRPCController.instance
+                  .pause()
+                  .timeout(const Duration(seconds: 1));
+            }
+          } catch (e) {
+            debugPrint('Error clearing Discord presence on close: $e');
+          }
+        }(),
+        () async {
+          try {
+            AnymeXExtensionBridge.dispose();
+          } catch (e) {
+            debugPrint('Error disposing AnymeXExtensionBridge: $e');
+          }
+        }(),
+        () async {
+          try {
+            if (Get.isRegistered<AddonManager>()) {
+              await Get.find<AddonManager>()
+                  .get<TorrServerAddon>()
+                  .stop()
+                  .timeout(const Duration(seconds: 1));
+            }
+          } catch (e) {
+            debugPrint('Error disposing TorrServerAddon: $e');
+          }
+        }(),
+      ]);
+    } finally {
+      try {
+        await windowManager.setPreventClose(false);
+      } catch (_) {}
+      await windowManager.destroy();
     }
-    try {
-      if (Get.isRegistered<AddonManager>()) {
-        await Get.find<AddonManager>().get<TorrServerAddon>().stop();
-      }
-    } catch (e) {
-      debugPrint('Error disposing TorrServerAddon: $e');
-    }
-    await windowManager.destroy();
   }
 }
 
-class _TitleBarWidget extends StatelessWidget {
+class _TitleBarWidget extends StatefulWidget {
   const _TitleBarWidget();
+
+  @override
+  State<_TitleBarWidget> createState() => _TitleBarWidgetState();
+}
+
+class _TitleBarWidgetState extends State<_TitleBarWidget> {
+  bool _trafficLightsHovered = false;
 
   Future<void> _toggleMaximize() async {
     final maximized = await windowManager.isMaximized();
@@ -139,184 +184,229 @@ class _TitleBarWidget extends StatelessWidget {
     AnymeXTitleBar.isMaximized.value = await windowManager.isMaximized();
   }
 
+  Widget _buildTrafficLight({
+    required Color color,
+    required IconData icon,
+    required VoidCallback onPressed,
+    required bool isFocused,
+    required bool isDark,
+  }) {
+    final active = isFocused || _trafficLightsHovered;
+    final dotColor = active
+        ? color
+        : (isDark
+            ? Colors.white.withValues(alpha: 0.22)
+            : Colors.black.withValues(alpha: 0.18));
+
+    return GestureDetector(
+      onTap: onPressed,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 10),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 140),
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(
+            color: dotColor,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: Colors.black.withValues(alpha: active ? 0.18 : 0.08),
+              width: 0.5,
+            ),
+            boxShadow: _trafficLightsHovered
+                ? [
+                    BoxShadow(
+                      color: color.withValues(alpha: 0.35),
+                      blurRadius: 4,
+                    ),
+                  ]
+                : null,
+          ),
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 120),
+            opacity: _trafficLightsHovered ? 1.0 : 0.0,
+            child: Center(
+              child: Icon(
+                icon,
+                size: 8.5,
+                color: Colors.black.withValues(alpha: 0.72),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isOled = Get.find<ThemeController>().isOled;
     final defaultColor = context.colors.onSurface;
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: AnymeXTitleBar.isTransparent,
-      builder: (context, transparent, _) {
-        return Material(
-          color: Colors.transparent,
-          child: Container(
-            height: 40,
-            decoration: BoxDecoration(
-              color: transparent
-                  ? Colors.transparent
-                  : (isOled
-                      ? (isDark ? Colors.black : Colors.white)
-                      : (isDark
-                          ? Colors.black.withValues(alpha: 0.15)
-                          : Colors.white.withValues(alpha: 0.35))),
-              border: transparent
-                  ? null
-                  : Border(
-                      bottom: BorderSide(
-                        color: isOled
-                            ? Colors.transparent
-                            : defaultColor.withValues(alpha: 0.08),
-                        width: 0.5,
-                      ),
-                    ),
+    final barContent = Container(
+      height: 40,
+      decoration: BoxDecoration(
+        color: isDark
+            ? Colors.black.withValues(alpha: isOled ? 0.42 : 0.22)
+            : Colors.white.withValues(alpha: 0.35),
+        border: Border(
+          bottom: BorderSide(
+            color: isOled
+                ? Colors.transparent
+                : defaultColor.withValues(alpha: isDark ? 0.06 : 0.08),
+            width: 0.5,
+          ),
+        ),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onPanStart: (_) {
+                windowManager.startDragging();
+              },
+              onDoubleTap: _toggleMaximize,
             ),
-            child: Row(
-          children: [
-            const SizedBox(width: 16),
-            Container(
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(
-                color: defaultColor.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: AnymeXAnimatedLogo(
-                size: 18,
-                autoPlay: true,
-                color: defaultColor,
-              ),
-            ),
-            const SizedBox(width: 10),
-            AnymeXText(
+          ),
+          IgnorePointer(
+            child: AnymeXText(
               'AnymeX',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: defaultColor,
-                letterSpacing: 0.5,
-              ),
-            ),
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onPanStart: (_) {
-                  windowManager.startDragging();
-                },
-                onDoubleTap: _toggleMaximize,
-              ),
-            ),
-            _WindowButton(
-              icon: Icons.remove,
-              onPressed: () => windowManager.minimize(),
-              buttonColor: defaultColor,
-            ),
-            ValueListenableBuilder<bool>(
-              valueListenable: AnymeXTitleBar.isMaximized,
-              builder: (_, isMaximized, __) {
-                return _WindowButton(
-                  icon: isMaximized
-                      ? Icons.filter_none_rounded
-                      : Icons.crop_square_rounded,
-                  onPressed: _toggleMaximize,
-                  buttonColor: defaultColor,
-                );
-              },
-            ),
-            _WindowButton(
-              icon: Icons.close_rounded,
-              onPressed: () => windowManager.close(),
-              isClose: true,
-              buttonColor: defaultColor,
-            ),
-          ],
-        ),
-      ),
-    );
-      },
-    );
-  }
-}
-
-class _WindowButton extends StatefulWidget {
-  final IconData icon;
-  final VoidCallback onPressed;
-  final bool isClose;
-  final Color buttonColor;
-
-  const _WindowButton({
-    required this.icon,
-    required this.onPressed,
-    this.isClose = false,
-    required this.buttonColor,
-  });
-
-  @override
-  State<_WindowButton> createState() => _WindowButtonState();
-}
-
-class _WindowButtonState extends State<_WindowButton>
-    with SingleTickerProviderStateMixin {
-  bool isHovered = false;
-  late final AnimationController _controller;
-  late final Animation<double> _scaleAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 150),
-      vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.95).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    return MouseRegion(
-      onEnter: (_) => setState(() => isHovered = true),
-      onExit: (_) => setState(() => isHovered = false),
-      child: GestureDetector(
-        onTapDown: (_) => _controller.forward(),
-        onTapUp: (_) {
-          _controller.reverse();
-          widget.onPressed();
-        },
-        onTapCancel: () => _controller.reverse(),
-        child: ScaleTransition(
-          scale: _scaleAnimation,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeInOut,
-            width: 46,
-            height: 40,
-            decoration: BoxDecoration(
-              color: isHovered
-                  ? (widget.isClose
-                      ? Colors.red.withValues(alpha: 0.9)
-                      : widget.buttonColor
-                          .withValues(alpha: isDark ? 0.15 : 0.08))
-                  : Colors.transparent,
-            ),
-            child: Center(
-              child: Icon(
-                widget.icon,
-                size: widget.isClose ? 18 : 16,
-                color: isHovered && widget.isClose
-                    ? Colors.white
-                    : widget.buttonColor.withValues(alpha: 0.9),
+                color: defaultColor.withValues(alpha: 0.88),
+                letterSpacing: 0.3,
               ),
             ),
           ),
+          if (!Platform.isMacOS)
+            Positioned(
+              left: 14,
+              child: IgnorePointer(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnymeXAnimatedLogo(
+                      size: 26,
+                      autoPlay: true,
+                      color: defaultColor.withValues(alpha: 0.85),
+                    ),
+                    if (Get.isRegistered<Settings>())
+                      Obx(() {
+                        final isIncognito =
+                            Get.find<Settings>().isIncognito.value;
+                        return AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          transitionBuilder: (child, anim) => FadeTransition(
+                            opacity: anim,
+                            child: ScaleTransition(scale: anim, child: child),
+                          ),
+                          child: isIncognito
+                              ? Container(
+                                  key: const ValueKey('incognito_pill'),
+                                  margin: const EdgeInsets.only(left: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 8, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: context.colors.error
+                                        .withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: AnymeXBorder.boxBorder(
+                                      context,
+                                      specularColor: context.colors.error
+                                          .withValues(alpha: 0.45),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Iconsax.eye_slash,
+                                        size: 11,
+                                        color: context.colors.error,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      AnymeXText(
+                                        'Incognito',
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w600,
+                                          color: context.colors.error,
+                                          letterSpacing: 0.2,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : const SizedBox.shrink(
+                                  key: ValueKey('no_incognito'),
+                                ),
+                        );
+                      }),
+                  ],
+                ),
+              ),
+            ),
+          if (!Platform.isMacOS)
+            Positioned(
+              right: 10,
+              child: MouseRegion(
+                onEnter: (_) => setState(() => _trafficLightsHovered = true),
+                onExit: (_) => setState(() => _trafficLightsHovered = false),
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: AnymeXTitleBar.isFocused,
+                  builder: (_, isFocused, __) {
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildTrafficLight(
+                          color: const Color(0xFFFEBC2E),
+                          icon: Icons.remove_rounded,
+                          onPressed: () => windowManager.minimize(),
+                          isFocused: isFocused,
+                          isDark: isDark,
+                        ),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: AnymeXTitleBar.isMaximized,
+                          builder: (_, isMaximized, __) {
+                            return _buildTrafficLight(
+                              color: const Color(0xFF28C840),
+                              icon: isMaximized
+                                  ? Icons.close_fullscreen_rounded
+                                  : Icons.open_in_full_rounded,
+                              onPressed: _toggleMaximize,
+                              isFocused: isFocused,
+                              isDark: isDark,
+                            );
+                          },
+                        ),
+                        _buildTrafficLight(
+                          color: const Color(0xFFFF5F57),
+                          icon: Icons.close_rounded,
+                          onPressed: () => windowManager.close(),
+                          isFocused: isFocused,
+                          isDark: isDark,
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+          child: barContent,
         ),
       ),
     );

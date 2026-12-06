@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -121,8 +122,7 @@ class SourceSelectorWidget extends StatelessWidget {
           color:
               colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-              color: colors.outline.opaque(0.12, iReallyMeanIt: true)),
+          border: AnymeXBorder.boxBorder(context),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -390,8 +390,7 @@ class _EmptySourceState extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
-        border:
-            Border.all(color: colors.outline.opaque(0.15, iReallyMeanIt: true)),
+        border: AnymeXBorder.boxBorder(context),
       ),
       child: Row(
         children: [

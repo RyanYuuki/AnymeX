@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:ui';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/settings/methods.dart';
@@ -10,7 +9,9 @@ import 'package:anymex/screens/settings/sub_settings/settings_ui_details.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anime/visuals/visuals_popup.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/baked_blur_image.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -32,6 +33,7 @@ class MediaHeader extends StatelessWidget {
     this.userStatus,
     this.userProgress,
     this.extendBehindTitleBar = false,
+    this.showTopControls = true,
     this.quickActions,
   });
 
@@ -42,18 +44,21 @@ class MediaHeader extends StatelessWidget {
   final String? userStatus;
   final String? userProgress;
   final bool extendBehindTitleBar;
+  final bool showTopControls;
   final Widget? quickActions;
 
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width > 700;
     final colors = context.colors;
-    final desktopTopPad =
-        (Platform.isWindows && extendBehindTitleBar) ? 40.0 : 0.0;
     final topPad = MediaQuery.paddingOf(context).top;
+    final desktopTopPad =
+        (AnymeXTitleBar.isSupported && extendBehindTitleBar && topPad == 0.0)
+            ? 40.0
+            : 0.0;
     final effectiveTopPad = topPad + desktopTopPad;
     final headerHeight = isDesktop
-        ? (340.0 + desktopTopPad)
+        ? (340.0 + effectiveTopPad)
         : (effectiveTopPad + (quickActions != null ? 340.0 : 290.0));
 
     final posterWidth = isDesktop ? 158.0 : 122.0;
@@ -405,97 +410,16 @@ class MediaHeader extends StatelessWidget {
               ],
             ),
           ),
-          Positioned(
-            top: effectiveTopPad + 12,
-            left: 16,
-            child: AnymexOnTap(
-              onTap: () {
-                Navigator.of(context, rootNavigator: true)
-                    .popUntil((route) => route.isFirst);
-              },
-              margin: 0,
-              child: Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainerHighest
-                      .opaque(0.4, iReallyMeanIt: true),
-                  borderRadius: BorderRadius.circular(50),
-                  border: Border.all(
-                    color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-                    width: 0.8,
-                  ),
-                ),
-                child: Icon(
-                  Iconsax.home_2,
-                  size: 16,
-                  color: colors.onSurface,
-                ),
+          if (showTopControls)
+            Positioned(
+              top: effectiveTopPad + 12,
+              left: 16,
+              right: 16,
+              child: MediaHeaderTopBar(
+                data: data,
+                onShare: onShare,
               ),
             ),
-          ),
-          Positioned(
-            top: effectiveTopPad + 12,
-            right: 16,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest
-                    .opaque(0.4, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(30),
-                border: Border.all(
-                  color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-                  width: 0.8,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (onShare != null)
-                    AnymexOnTap(
-                      onTap: onShare,
-                      margin: 0,
-                      child: SizedBox(
-                        width: 34,
-                        height: 32,
-                        child: Icon(
-                          Icons.ios_share_rounded,
-                          size: 17,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                    ),
-                  AnymexOnTap(
-                    onTap: () => navigateWithAnimation(
-                        () => SettingsUiDetails(media: data)),
-                    margin: 0,
-                    child: SizedBox(
-                      width: 34,
-                      height: 32,
-                      child: Icon(
-                        Iconsax.brush_4,
-                        size: 16,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                  AnymexOnTap(
-                    onTap: Get.back,
-                    margin: 0,
-                    child: SizedBox(
-                      width: 34,
-                      height: 32,
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 17,
-                        color: colors.onSurface,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ],
       ),
     );
@@ -564,5 +488,182 @@ class MediaHeader extends StatelessWidget {
       );
     }
     return chip;
+  }
+}
+
+class MediaHeaderTopBar extends StatelessWidget {
+  final Media? data;
+  final VoidCallback? onShare;
+  final bool showTitle;
+
+  const MediaHeaderTopBar({
+    super.key,
+    this.data,
+    this.onShare,
+    this.showTitle = false,
+  });
+
+  Widget _buildFrostedPill(
+    BuildContext context, {
+    required BorderRadius borderRadius,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    double? width,
+    double? height,
+  }) {
+    final colors = context.colors;
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          width: width,
+          height: height,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest
+                .opaque(0.45, iReallyMeanIt: true),
+            borderRadius: borderRadius,
+            border: AnymeXBorder.boxBorder(context),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final isDesktop = MediaQuery.sizeOf(context).width > 700;
+    final title = data?.displayTitle ?? data?.title ?? '';
+
+    return Row(
+      children: [
+        AnymexOnTap(
+          onTap: () {
+            Navigator.of(context, rootNavigator: true)
+                .popUntil((route) => route.isFirst);
+          },
+          margin: 0,
+          child: _buildFrostedPill(
+            context,
+            width: 38,
+            height: 38,
+            borderRadius: BorderRadius.circular(50),
+            child: Icon(
+              Iconsax.home_2,
+              size: 16,
+              color: colors.onSurface,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: Alignment.centerLeft,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            ),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(-0.25, 0),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
+              ),
+            ),
+            child: showTitle && title.isNotEmpty
+                ? Align(
+                    key: ValueKey(title),
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: isDesktop ? 360 : double.infinity,
+                      ),
+                      child: _buildFrostedPill(
+                        context,
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
+                        borderRadius: BorderRadius.circular(50),
+                        child: Center(
+                          widthFactor: 1,
+                          child: AnymeXText(
+                            title,
+                            variant: TextVariant.semiBold,
+                            size: 13,
+                            color: colors.onSurface,
+                            maxLines: 1,
+                            isMarquee: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ),
+        const SizedBox(width: 10),
+        _buildFrostedPill(
+          context,
+          borderRadius: BorderRadius.circular(30),
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (onShare != null)
+                AnymexOnTap(
+                  onTap: onShare,
+                  margin: 0,
+                  child: SizedBox(
+                    width: 34,
+                    height: 32,
+                    child: Icon(
+                      Icons.ios_share_rounded,
+                      size: 17,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              AnymexOnTap(
+                onTap: () => navigateWithAnimation(
+                    () => SettingsUiDetails(media: data)),
+                margin: 0,
+                child: SizedBox(
+                  width: 34,
+                  height: 32,
+                  child: Icon(
+                    Iconsax.brush_4,
+                    size: 16,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+              AnymexOnTap(
+                onTap: Get.back,
+                margin: 0,
+                child: SizedBox(
+                  width: 34,
+                  height: 32,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 17,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }

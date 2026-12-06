@@ -63,8 +63,10 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHeaderTitle(),
-          const SizedBox(height: 10),
+          if (widget.title.trim().isNotEmpty) ...[
+            _buildHeaderTitle(),
+            const SizedBox(height: 10),
+          ],
           widget.isLoading
               ? const Center(child: AnymeXProgressIndicator())
               : _buildCarouselList(),

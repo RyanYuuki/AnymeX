@@ -51,9 +51,6 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (Platform.isWindows) {
-        AnymeXTitleBar.isTransparent.value = false;
-      }
       final route = ModalRoute.of(context);
       if (route != null && route.animation != null) {
         if (route.animation!.isCompleted) {
@@ -73,11 +70,6 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
 
   @override
   void dispose() {
-    if (Platform.isWindows && widget.media != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        AnymeXTitleBar.isTransparent.value = true;
-      });
-    }
     _blurDebounceTimer?.cancel();
     _brightnessDebounceTimer?.cancel();
     super.dispose();

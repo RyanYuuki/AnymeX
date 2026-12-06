@@ -13,6 +13,7 @@ class AnymeXMenuItem<T> extends AnymeXMenuEntry<T> {
   final T? value;
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final IconData? leadingIcon;
   final IconData? trailingIcon;
   final Widget? trailing;
@@ -25,6 +26,7 @@ class AnymeXMenuItem<T> extends AnymeXMenuEntry<T> {
     this.value,
     required this.title,
     this.subtitle,
+    this.leading,
     this.leadingIcon,
     this.trailingIcon,
     this.trailing,
@@ -494,13 +496,20 @@ class _AnymeXPopupMenuOverlay<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8.5),
           child: Row(
             children: [
-              if (item.leadingIcon != null) ...[
+              if (item.leading != null) ...[
+                Opacity(
+                  opacity: item.enabled ? 1.0 : 0.38,
+                  child: item.leading!,
+                ),
+                const SizedBox(width: 10),
+              ] else if (item.leadingIcon != null) ...[
                 Icon(
                   item.leadingIcon,
                   size: 16,
-                  color: item.isDestructive
-                      ? theme.colorScheme.error
-                      : (item.color ?? theme.colorScheme.primary),
+                  color: (item.isDestructive
+                          ? theme.colorScheme.error
+                          : (item.color ?? theme.colorScheme.primary))
+                      .opaque(item.enabled ? 1.0 : 0.38, iReallyMeanIt: true),
                 ),
                 const SizedBox(width: 10),
               ],
