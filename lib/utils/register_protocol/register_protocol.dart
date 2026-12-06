@@ -40,6 +40,25 @@ import 'package:win32/win32.dart';
 
 /// Escaping the `%s` as an unprocessed literal is currently unsupported.
 
+const List<String> kDeepLinkSchemes = [
+  'dar',
+  'anymex',
+  'sugoireads',
+  'mangayomi',
+  'cloudstreamrepo',
+  'sora',
+  'tachiyomi',
+  'mihon',
+  'aniyomi',
+  'kotatsu',
+  'lnreader',
+  'legado',
+  'tsundoku',
+  'ireader',
+  'stremio',
+  'nuvio',
+];
+
 void registerProtocolHandler(
   String scheme, {
   String? executable,
@@ -56,6 +75,29 @@ void registerProtocolHandler(
       scheme,
       executable: executable,
       arguments: arguments,
+    );
+  }
+}
+
+/// Registers all [schemes] as URL protocol handlers on the current desktop platform.
+void registerProtocolHandlers(
+  Iterable<String> schemes, {
+  String? executable,
+  List<String>? arguments,
+}) {
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    final handler = WindowsProtocolHandler();
+    for (final scheme in schemes) {
+      handler.register(
+        scheme,
+        executable: executable,
+        arguments: arguments,
+      );
+    }
+  } else if (defaultTargetPlatform == TargetPlatform.linux) {
+    LinuxProtocolHandler().registerAll(
+      schemes,
+      executable: executable,
     );
   }
 }
@@ -169,6 +211,12 @@ abstract class ProtocolHandler {
 class LinuxProtocolHandler extends ProtocolHandler {
   @override
   void register(String scheme, {String? executable, List<String>? arguments}) {
+    final schemes = {scheme, ...kDeepLinkSchemes};
+    registerAll(schemes, executable: executable);
+  }
+
+  /// Writes the Linux desktop entry and registers all [schemes] via `xdg-mime`.
+  void registerAll(Iterable<String> schemes, {String? executable}) {
     if (defaultTargetPlatform != TargetPlatform.linux) return;
 
     try {
@@ -182,19 +230,8 @@ class LinuxProtocolHandler extends ProtocolHandler {
 
       final desktopFile = File('${appDir.path}/anymex.desktop');
       final execPath = executable ?? Platform.resolvedExecutable;
-
-      final schemes = [
-        'dar',
-        'anymex',
-        'sugoireads',
-        'mangayomi',
-        'cloudstreamrepo',
-        'sora',
-        'tachiyomi',
-        'aniyomi'
-      ];
-
-      final mimeTypes = schemes.map((s) => 'x-scheme-handler/$s').join(';');
+      final schemeList = schemes.toSet().toList();
+      final mimeTypes = schemeList.map((s) => 'x-scheme-handler/$s').join(';');
 
       final desktopContent = '''
 [Desktop Entry]
@@ -209,7 +246,7 @@ MimeType=$mimeTypes;
 
       desktopFile.writeAsStringSync(desktopContent);
 
-      for (final s in schemes) {
+      for (final s in schemeList) {
         Process.runSync('xdg-mime', ['default', 'anymex.desktop', 'x-scheme-handler/$s']);
       }
 

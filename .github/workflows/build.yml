@@ -254,8 +254,9 @@ jobs:
           cat > AppDir/anymex.desktop << 'EOF'
           [Desktop Entry]
           Name=AnymeX
-          Exec=usr/bin/anymex
+          Exec=usr/bin/anymex %u
           Icon=anymex
+          MimeType=x-scheme-handler/anymex;x-scheme-handler/dar;x-scheme-handler/sugoireads;x-scheme-handler/mangayomi;x-scheme-handler/cloudstreamrepo;x-scheme-handler/sora;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;x-scheme-handler/aniyomi;x-scheme-handler/kotatsu;x-scheme-handler/lnreader;x-scheme-handler/legado;x-scheme-handler/tsundoku;x-scheme-handler/ireader;x-scheme-handler/stremio;x-scheme-handler/nuvio;
           Type=Application
           Categories=Utility;
           EOF
@@ -297,8 +298,9 @@ jobs:
           cat > %{buildroot}/usr/share/applications/anymex.desktop << 'EOL'
           [Desktop Entry]
           Name=AnymeX
-          Exec=/usr/bin/anymex
+          Exec=/usr/bin/anymex %u
           Icon=anymex
+          MimeType=x-scheme-handler/anymex;x-scheme-handler/dar;x-scheme-handler/sugoireads;x-scheme-handler/mangayomi;x-scheme-handler/cloudstreamrepo;x-scheme-handler/sora;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;x-scheme-handler/aniyomi;x-scheme-handler/kotatsu;x-scheme-handler/lnreader;x-scheme-handler/legado;x-scheme-handler/tsundoku;x-scheme-handler/ireader;x-scheme-handler/stremio;x-scheme-handler/nuvio;
           Type=Application
           Categories=Utility;
           EOL
@@ -489,12 +491,13 @@ jobs:
           Name=\${_PkgName}
           GenericName=\${_PkgName}
           Comment=\${pkgdesc}
-          Exec=\${_pkgname}
+          Exec=\${_pkgname} %u
           Icon=\${_pkgname}
           Terminal=false
           Categories=Utility;Application;
           Keywords=\${_pkgname};anime
           StartupNotify=true
+          MimeType=x-scheme-handler/anymex;x-scheme-handler/dar;x-scheme-handler/sugoireads;x-scheme-handler/mangayomi;x-scheme-handler/cloudstreamrepo;x-scheme-handler/sora;x-scheme-handler/tachiyomi;x-scheme-handler/mihon;x-scheme-handler/aniyomi;x-scheme-handler/kotatsu;x-scheme-handler/lnreader;x-scheme-handler/legado;x-scheme-handler/tsundoku;x-scheme-handler/ireader;x-scheme-handler/stremio;x-scheme-handler/nuvio;
           DESKTOP
           }
           EOF
