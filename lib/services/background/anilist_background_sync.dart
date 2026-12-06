@@ -3,9 +3,17 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show Locale;
 
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/l10n/app_localizations.dart';
+import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/details/media_details_page.dart';
+import 'package:anymex/screens/notifications/notification_screen.dart';
+import 'package:anymex/screens/profile/user_profile_page.dart';
+import 'package:anymex/utils/function.dart';
+import 'package:flutter/widgets.dart';
+import 'package:get/get.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -24,6 +32,7 @@ const int kAnilistAlarmId = 7421;
 
 const String kUseAlarmKey = 'anilist_use_alarm_manager';
 const String kAlarmIntervalKey = 'anilist_alarm_interval_minutes';
+const String kSeparateNotificationsKey = 'anilist_separate_notifications';
 const int kDefaultAlarmInterval = 5;
 
 class _Store {
@@ -78,10 +87,29 @@ Future<void> anilistAlarmCallback() async {
 class AnilistBackgroundSync {
   AnilistBackgroundSync._();
 
+  static String? _pendingPayload;
+
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
   static Future<void> init() async {
     if (!supported) return;
+    try {
+      final plugin = FlutterLocalNotificationsPlugin();
+      await plugin.initialize(
+        const InitializationSettings(
+          android: AndroidInitializationSettings('@drawable/ic_stat_anymex'),
+        ),
+        onDidReceiveNotificationResponse: (resp) {
+          _handleNotificationPayload(resp.payload);
+        },
+      );
+      final launchDetails = await plugin.getNotificationAppLaunchDetails();
+      if (launchDetails?.didNotificationLaunchApp == true) {
+        _pendingPayload = launchDetails?.notificationResponse?.payload;
+      }
+    } catch (e) {
+      debugPrint('Notification tap init failed: $e');
+    }
     try {
       await Workmanager().initialize(anilistCallbackDispatcher);
     } catch (e) {
@@ -96,6 +124,9 @@ class AnilistBackgroundSync {
 
   static bool get useAlarm =>
       supported && KvHelper.get<bool>(kUseAlarmKey, defaultVal: false);
+
+  static bool get separateNotifications =>
+      KvHelper.get<bool>(kSeparateNotificationsKey, defaultVal: true);
 
   static int get alarmInterval =>
       KvHelper.get<int>(kAlarmIntervalKey, defaultVal: kDefaultAlarmInterval);
@@ -163,6 +194,7 @@ class AnilistBackgroundSync {
           'country': General.appCountryCode.get<String>('US'),
           'useAlarm': useAlarm,
           'alarmInterval': alarmInterval,
+          'separate': separateNotifications,
         }),
       );
     } catch (e) {
@@ -608,7 +640,8 @@ class AnilistBackgroundSync {
       importance: Importance.defaultImportance,
     ));
 
-    if (eligible.length <= 3) {
+    final separate = settings['separate'] != false;
+    if (separate || eligible.length <= 3) {
       for (final item in eligible) {
         await _show(plugin, l10n, item);
       }
@@ -667,6 +700,52 @@ class AnilistBackgroundSync {
     if (type.contains('MENTION')) return l10n.notifMentionedYou(who);
     if (type.contains('MESSAGE')) return l10n.notifSentMessage(who);
     return l10n.notifNewUpdate;
+  }
+
+  static void consumePendingNotification() {
+    final payload = _pendingPayload;
+    if (payload == null) return;
+    _pendingPayload = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _handleNotificationPayload(payload);
+    });
+  }
+
+  static void _handleNotificationPayload(String? payload) {
+    if (payload == null || payload.isEmpty) return;
+    try {
+      final data = jsonDecode(payload) as Map<String, dynamic>;
+      if (data['source'] != 'anilist') return;
+      if (Get.context == null) {
+        _pendingPayload = payload;
+        return;
+      }
+      final mediaId = data['media_id'];
+      final userId = data['user_id'];
+      if (mediaId != null) {
+        navigate(() => MediaDetailsPage(
+              media: Media(
+                id: mediaId.toString(),
+                title: 'Anime',
+                poster: '',
+                serviceType: ServicesType.anilist,
+              ),
+              tag: 'notif_$mediaId',
+            ));
+      } else if (userId != null) {
+        final parsedUserId =
+            userId is int ? userId : int.tryParse(userId.toString());
+        if (parsedUserId != null) {
+          navigate(() => UserProfilePage(userId: parsedUserId));
+          return;
+        }
+        navigate(() => const NotificationScreen());
+      } else {
+        navigate(() => const NotificationScreen());
+      }
+    } catch (e) {
+      debugPrint('Failed to handle notification payload: $e');
+    }
   }
 
   static Future<void> _show(FlutterLocalNotificationsPlugin plugin,

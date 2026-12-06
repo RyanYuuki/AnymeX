@@ -145,7 +145,8 @@ class AnilistNotificationService extends GetxService {
 
       if (eligible.isEmpty) return;
 
-      if (eligible.length <= 3) {
+      final separate = AnilistBackgroundSync.separateNotifications;
+      if (separate || eligible.length <= 3) {
         for (final item in eligible) {
           NotificationService.instance.showRichNotification(
             id: item.id != 0
