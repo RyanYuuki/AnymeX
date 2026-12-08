@@ -37,6 +37,8 @@ import 'package:anymex/screens/home_page.dart';
 import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
+import 'package:anymex/screens/manga/widgets/search_selector.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
@@ -546,8 +548,14 @@ class FilterScreen extends StatefulWidget {
 }
 
 class _FilterScreenState extends State<FilterScreen> {
+  static const Duration _doubleTapWindow = Duration(milliseconds: 350);
+
   int _selectedIndex = 1;
   int _mobileSelectedIndex = 0;
+  int? _lastDesktopTapIndex;
+  DateTime? _lastDesktopTapTime;
+  int? _lastMobileTapIndex;
+  DateTime? _lastMobileTapTime;
 
   @override
   void initState() {
@@ -576,13 +584,87 @@ class _FilterScreenState extends State<FilterScreen> {
     KvHelper.set('last_seen_app_version', current);
   }
 
+  bool _handleTabDoubleTap(String tabKey) {
+    switch (tabKey) {
+      case 'Home':
+      case 'Discover':
+        showMediaSearchPickerSheet(context, autoFocus: true);
+        return true;
+      case 'Anime':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: false,
+              type: ItemType.anime,
+              autoFocus: true,
+            ));
+        return true;
+      case 'Manga':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: true,
+              type: ItemType.manga,
+              autoFocus: true,
+            ));
+        return true;
+      case 'Novel':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: false,
+              type: ItemType.novel,
+              autoFocus: true,
+            ));
+        return true;
+      default:
+        return false;
+    }
+  }
+
   void _onItemTapped(int index) {
+    final now = DateTime.now();
+    final isDoubleTap = _lastDesktopTapIndex == index &&
+        _lastDesktopTapTime != null &&
+        now.difference(_lastDesktopTapTime!) <= _doubleTapWindow;
+
+    if (isDoubleTap) {
+      _lastDesktopTapIndex = null;
+      _lastDesktopTapTime = null;
+      final authService = Get.find<ServiceHandler>();
+      final settings = Get.find<Settings>();
+      final navTabs = _getNavTabs(authService, settings);
+      final tabIdx = index - 1;
+      if (tabIdx >= 0 && tabIdx < navTabs.length) {
+        if (_handleTabDoubleTap(navTabs[tabIdx])) return;
+      }
+    } else {
+      _lastDesktopTapIndex = index;
+      _lastDesktopTapTime = now;
+    }
+
     setState(() {
       _selectedIndex = index;
     });
   }
 
   void _onMobileItemTapped(int index) {
+    final now = DateTime.now();
+    final isDoubleTap = _lastMobileTapIndex == index &&
+        _lastMobileTapTime != null &&
+        now.difference(_lastMobileTapTime!) <= _doubleTapWindow;
+
+    if (isDoubleTap) {
+      _lastMobileTapIndex = null;
+      _lastMobileTapTime = null;
+      final authService = Get.find<ServiceHandler>();
+      final settings = Get.find<Settings>();
+      final navTabs = _getNavTabs(authService, settings);
+      if (index >= 0 && index < navTabs.length) {
+        if (_handleTabDoubleTap(navTabs[index])) return;
+      }
+    } else {
+      _lastMobileTapIndex = index;
+      _lastMobileTapTime = now;
+    }
+
     if (_mobileSelectedIndex == index) {
       PrimaryScrollController.maybeOf(context)?.animateTo(
         0,
