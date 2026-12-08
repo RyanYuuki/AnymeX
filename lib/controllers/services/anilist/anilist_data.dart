@@ -237,8 +237,12 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
           if (!anilistAuth.isLoggedIn.value) return const SizedBox.shrink();
           final animeCustom = anilistAuth.animeCustomLists.value;
           final mangaCustom = anilistAuth.mangaCustomLists.value;
-          final resolved =
-              settings.resolveAnilistCustomListsMap(animeCustom, mangaCustom);
+          final resolved = settings.resolveAnilistCustomListsMap(
+            animeCustom,
+            mangaCustom,
+            extraAnimeNames: anilistAuth.profileAnimeCustomLists,
+            extraMangaNames: anilistAuth.profileMangaCustomLists,
+          );
           final enabledKeys = resolved.entries
               .where((e) => e.value)
               .map((e) => e.key)

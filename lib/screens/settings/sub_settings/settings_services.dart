@@ -522,23 +522,23 @@ class _SettingsServicesState extends State<SettingsServices> {
     return '${parsed.listName} ($typeLabel)';
   }
 
-  void _toggleAnilistHomeCustomList(String key) {
-    final map = settings.resolveAnilistCustomListsMap(
+  Map<String, bool> _resolvedAnilistCustomListsMap() {
+    return settings.resolveAnilistCustomListsMap(
       anilistAuth.animeCustomLists.value,
       anilistAuth.mangaCustomLists.value,
+      extraAnimeNames: anilistAuth.profileAnimeCustomLists,
+      extraMangaNames: anilistAuth.profileMangaCustomLists,
     );
+  }
+
+  void _toggleAnilistHomeCustomList(String key) {
+    final map = _resolvedAnilistCustomListsMap();
     map[key] = !(map[key] ?? false);
     settings.saveAnilistHomeCustomLists(map);
   }
 
   void _reorderAnilistHomeCustomLists(int oldIndex, int newIndex) {
-    final entries = settings
-        .resolveAnilistCustomListsMap(
-          anilistAuth.animeCustomLists.value,
-          anilistAuth.mangaCustomLists.value,
-        )
-        .entries
-        .toList();
+    final entries = _resolvedAnilistCustomListsMap().entries.toList();
     if (oldIndex < newIndex) newIndex -= 1;
     final moved = entries.removeAt(oldIndex);
     entries.insert(newIndex, moved);
@@ -547,10 +547,7 @@ class _SettingsServicesState extends State<SettingsServices> {
   }
 
   void _setAllAnilistHomeCustomLists(bool enabled) {
-    final map = settings.resolveAnilistCustomListsMap(
-      anilistAuth.animeCustomLists.value,
-      anilistAuth.mangaCustomLists.value,
-    );
+    final map = _resolvedAnilistCustomListsMap();
     settings.saveAnilistHomeCustomLists(
         {for (final key in map.keys) key: enabled});
   }
@@ -576,44 +573,6 @@ class _SettingsServicesState extends State<SettingsServices> {
           secondTitle: context.l10n.mangaCarousels,
           secondSection: CarouselSection.anilistManga,
         ),
-        Obx(() {
-          if (!anilistAuth.isLoggedIn.value) {
-            return const SizedBox.shrink();
-          }
-          final hasLists = anilistAuth.animeCustomLists.value.isNotEmpty ||
-              anilistAuth.mangaCustomLists.value.isNotEmpty;
-          if (!hasLists) {
-            return const SizedBox.shrink();
-          }
-          return AnymeXSectionBuilder(
-            title: context.l10n.anilistCustomLists,
-            children: [
-              _buildReorderableChecklistTile(
-                icon: Icons.bookmarks_outlined,
-                title: context.l10n.anilistCustomLists,
-                keyPrefix: 'home-anilist-custom-lists',
-                getItems: () {
-                  final map = settings.resolveAnilistCustomListsMap(
-                    anilistAuth.animeCustomLists.value,
-                    anilistAuth.mangaCustomLists.value,
-                  );
-                  return [
-                    for (final e in map.entries)
-                      (
-                        id: e.key,
-                        label: _anilistCustomListLabel(e.key),
-                        enabled: e.value,
-                      ),
-                  ];
-                },
-                onToggle: _toggleAnilistHomeCustomList,
-                onReorder: _reorderAnilistHomeCustomLists,
-                onSetAll: _setAllAnilistHomeCustomLists,
-                onReset: _resetAnilistHomeCustomLists,
-              ),
-            ],
-          );
-        }),
         Obx(() {
           if (!anilistAuth.isLoggedIn.value) {
             return AnymeXSectionBuilder(
@@ -830,6 +789,27 @@ class _SettingsServicesState extends State<SettingsServices> {
           onSetAll: (v) => _setAllHomeCards(serviceType, v),
           onReset: () => _resetHomeCards(serviceType),
         ),
+        if (serviceType == ServicesType.anilist)
+          _buildReorderableChecklistTile(
+            icon: Icons.bookmarks_outlined,
+            title: context.l10n.anilistCustomLists,
+            keyPrefix: 'home-anilist-custom-lists',
+            getItems: () {
+              final map = _resolvedAnilistCustomListsMap();
+              return [
+                for (final e in map.entries)
+                  (
+                    id: e.key,
+                    label: _anilistCustomListLabel(e.key),
+                    enabled: e.value,
+                  ),
+              ];
+            },
+            onToggle: _toggleAnilistHomeCustomList,
+            onReorder: _reorderAnilistHomeCustomLists,
+            onSetAll: _setAllAnilistHomeCustomLists,
+            onReset: _resetAnilistHomeCustomLists,
+          ),
         _buildCarouselExpansionTile(firstTitle, firstSection),
         _buildCarouselExpansionTile(secondTitle, secondSection),
       ],

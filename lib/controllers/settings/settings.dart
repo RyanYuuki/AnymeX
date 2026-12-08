@@ -552,11 +552,17 @@ class Settings extends GetxController {
 
   Map<String, bool> resolveAnilistCustomListsMap(
     Map<String, List<TrackedMedia>> animeLists,
-    Map<String, List<TrackedMedia>> mangaLists,
-  ) {
+    Map<String, List<TrackedMedia>> mangaLists, {
+    Iterable<String> extraAnimeNames = const [],
+    Iterable<String> extraMangaNames = const [],
+  }) {
     final validKeys = <String>{
       for (final name in animeLists.keys) anilistCustomListKey(false, name),
+      for (final name in extraAnimeNames)
+        if (name.trim().isNotEmpty) anilistCustomListKey(false, name.trim()),
       for (final name in mangaLists.keys) anilistCustomListKey(true, name),
+      for (final name in extraMangaNames)
+        if (name.trim().isNotEmpty) anilistCustomListKey(true, name.trim()),
     };
     final result = <String, bool>{};
     for (final entry in anilistHomeCustomLists.value.entries) {
