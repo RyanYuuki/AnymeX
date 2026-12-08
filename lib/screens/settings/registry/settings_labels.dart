@@ -280,5 +280,6 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
       l10n.themeAndTypographyDesc,
     'Manage Anime, Manga & Novel sources, repos & add-ons' =>
       l10n.extensionsAndAddonsDesc,
+    'Show Repo Creator Badge' => l10n.showRepoCreatorBadge,
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

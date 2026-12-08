@@ -1341,6 +1341,12 @@ abstract final class SettingsRegistry {
           searchTags: ['novel sources', 'lnreader', 'light novels'],
         ),
         SettingItem(
+          title: 'Show Repo Creator Badge',
+          category: 'Extensions',
+          icon: Icons.alternate_email_rounded,
+          searchTags: ['repo', 'creator', 'author', 'badge', 'extensions'],
+        ),
+        SettingItem(
           title: 'Available Add-ons',
           category: 'Extensions',
           icon: HugeIcons.strokeRoundedPlug01,

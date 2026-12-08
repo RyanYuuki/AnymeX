@@ -1182,6 +1182,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                       label:
                           '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
                       iconUrl: src.iconUrl,
+                      badgeIconUrl: src.managerIcon,
                       isSelected: _selectedSource?.id == src.id,
                       onTap: () {
                         setState(() {

@@ -141,6 +141,7 @@ class Settings extends GetxController {
   RxBool enableBetaUpdates = false.obs;
   RxBool writeLogToFile = true.obs;
   RxBool showHomeContinueWatching = true.obs;
+  RxBool showExtensionRepoBadge = false.obs;
   Rxn<DisplayMode> preferredDisplayMode = Rxn<DisplayMode>();
   Rxn<DisplayMode> activeDisplayMode = Rxn<DisplayMode>();
   RxList<DisplayMode> supportedModes = <DisplayMode>[].obs;
@@ -229,6 +230,8 @@ class Settings extends GetxController {
     writeLogToFile.value = General.writeLogToFile.get<bool>(true);
     showHomeContinueWatching.value =
         General.showHomeContinueWatching.get<bool>(true);
+    showExtensionRepoBadge.value =
+        General.showExtensionRepoBadge.get<bool>(false);
     customLogDirectory.value = General.customLogDirectory.get<String>("");
 
     downloadPath.value = DownloadKeys.downloadPath.get<String>("");
@@ -439,6 +442,11 @@ class Settings extends GetxController {
   void saveShowHomeContinueWatching(bool value) {
     showHomeContinueWatching.value = value;
     General.showHomeContinueWatching.set(value);
+  }
+
+  void saveShowExtensionRepoBadge(bool value) {
+    showExtensionRepoBadge.value = value;
+    General.showExtensionRepoBadge.set(value);
   }
 
   void showWelcomeDialog(BuildContext context) {

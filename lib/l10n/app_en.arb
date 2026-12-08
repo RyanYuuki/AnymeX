@@ -7574,6 +7574,16 @@
   "couldNotLoadOptionsApi": "Could not load options from AniList API.\nThe service may be temporarily unavailable or rate-limited.",
   "allLanguages": "All Languages",
   "allRepositories": "All Repositories",
+  "showRepoCreatorBadge": "Show Repo Creator Badge",
+  "showRepoCreatorBadgeDesc": "Display the repository maintainer badge next to extension versions (tap to copy repo URL)",
+  "copiedRepoUrl": "Copied {creator} repository URL",
+  "@copiedRepoUrl": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
   "selectOptionLower": "Select option",
   "selectMultiple": "Select multiple",
   "confirmDeleteCacheCookiesFor": "Are you sure you want to delete cache and cookies for {name}?",
