@@ -35,6 +35,7 @@ enum General {
   joinDialogShowCount,
   wrongTitleIsCardView,
   showHomeContinueWatching,
+  hideWatchedContinueWatching,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,

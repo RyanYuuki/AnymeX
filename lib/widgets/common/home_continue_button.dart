@@ -50,10 +50,8 @@ class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
     final theme = Theme.of(context);
 
     return Obx(() {
-      final validItems = mediaModeController.animeHistory
-          .where((e) => e.currentEpisode != null)
-          .take(10)
-          .toList();
+      final validItems =
+          mediaModeController.continueWatchingAnime.take(10).toList();
 
       if (validItems.isEmpty) return const SizedBox.shrink();
 

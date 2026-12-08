@@ -639,7 +639,7 @@ class _FilterScreenState extends State<FilterScreen> {
     if (tabKey == 'Home') {
       if (!isDesktop &&
           settings.showHomeContinueWatching.value &&
-          mediaModeController.animeHistory.isNotEmpty) {
+          mediaModeController.continueWatchingAnime.isNotEmpty) {
         subWidget = const HomeContinueWatchingBar();
       }
     } else if (!settings.useLegacyNavbar) {
