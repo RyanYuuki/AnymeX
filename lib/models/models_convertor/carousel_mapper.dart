@@ -83,6 +83,8 @@ extension TrackedMediaMapper on TrackedMedia {
         poster: poster,
         servicesType: servicesType,
         extraData: formattedProgress,
+        userScore: score,
+        rating: rating,
         releasing: mediaStatus == "RELEASING");
   }
 }
