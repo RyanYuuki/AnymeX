@@ -12,12 +12,18 @@ import 'package:get/get.dart';
 
 import 'ExtensionItem.dart';
 
+String normalizeExtensionRepoUrl(String? raw) {
+  if (raw == null) return '';
+  return raw.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+}
+
 class ExtensionList extends StatefulWidget {
   final bool installed;
   final ItemType itemType;
   final String query;
   final String selectedLanguage;
   final String selectedSourceType;
+  final String selectedRepo;
   final bool showRecommended;
   final bool isTabScreen;
 
@@ -27,6 +33,7 @@ class ExtensionList extends StatefulWidget {
     required this.itemType,
     required this.selectedLanguage,
     required this.selectedSourceType,
+    this.selectedRepo = 'all',
     this.showRecommended = true,
     this.isTabScreen = false,
     super.key,
@@ -81,7 +88,10 @@ class _ExtensionListState extends State<ExtensionList>
     super.dispose();
   }
 
-  List<Source> _computeRecommended(List<Source> available) {
+  List<Source> _computeRecommended(
+    List<Source> available,
+    Map<String, String> repoLookup,
+  ) {
     const extens = ['anymex'];
     const preferredLangs = {'en', 'all', 'multi'};
 
@@ -92,7 +102,7 @@ class _ExtensionListState extends State<ExtensionList>
           preferredLangs.contains(lang);
     }).toList();
 
-    return _filterData(recommended);
+    return _filterData(recommended, repoLookup: repoLookup);
   }
 
   Future<void> _refreshData() async {
@@ -102,6 +112,7 @@ class _ExtensionListState extends State<ExtensionList>
   List<Source> _buildNotInstalledEntries(
     List<Source> installed,
     List<Source> available,
+    Map<String, String> repoLookup,
   ) {
     final installedIds =
         installed.map((e) => '${e.name}_${e.lang}_${e.extensionType}').toSet();
@@ -111,20 +122,65 @@ class _ExtensionListState extends State<ExtensionList>
       return !installedIds.contains(key);
     }).toList(growable: false);
 
-    return _filterData(notInstalled);
+    return _filterData(notInstalled, repoLookup: repoLookup);
   }
 
-  List<Source> _filterData(List<Source> data) {
+  Map<String, String> _buildAvailableRepoLookup(List<Source> available) {
+    final lookup = <String, String>{};
+    for (final s in available) {
+      final norm = normalizeExtensionRepoUrl(s.repo);
+      if (norm.isEmpty) continue;
+      final id = s.id?.trim() ?? '';
+      if (id.isNotEmpty) {
+        lookup.putIfAbsent('id:$id', () => norm);
+      }
+      final sig =
+          'sig:${(s.name ?? '').toLowerCase()}_${(s.lang ?? '').toLowerCase()}_${(s.managerId ?? '').toLowerCase()}';
+      lookup.putIfAbsent(sig, () => norm);
+    }
+    return lookup;
+  }
+
+  bool _matchesRepo(
+    Source source,
+    String normalizedSelectedRepo,
+    Map<String, String> repoLookup,
+  ) {
+    final direct = normalizeExtensionRepoUrl(source.repo);
+    if (direct.isNotEmpty) {
+      return direct == normalizedSelectedRepo;
+    }
+    final id = source.id?.trim() ?? '';
+    if (id.isNotEmpty) {
+      final byId = repoLookup['id:$id'];
+      if (byId != null) return byId == normalizedSelectedRepo;
+    }
+    final sig =
+        'sig:${(source.name ?? '').toLowerCase()}_${(source.lang ?? '').toLowerCase()}_${(source.managerId ?? '').toLowerCase()}';
+    final bySig = repoLookup[sig];
+    return bySig != null && bySig == normalizedSelectedRepo;
+  }
+
+  List<Source> _filterData(
+    List<Source> data, {
+    Map<String, String> repoLookup = const {},
+  }) {
     if (data.isEmpty) return data;
 
     final lang = widget.selectedLanguage;
     final sourceType = widget.selectedSourceType;
+    final selectedRepoNorm = widget.selectedRepo == 'all'
+        ? ''
+        : normalizeExtensionRepoUrl(widget.selectedRepo);
     final query = widget.query.toLowerCase();
     final hasLangFilter = lang != 'all';
     final hasSourceFilter = sourceType != 'all';
+    final hasRepoFilter = selectedRepoNorm.isNotEmpty;
     final hasQuery = query.isNotEmpty;
 
-    if (!hasLangFilter && !hasQuery && !hasSourceFilter) return data;
+    if (!hasLangFilter && !hasQuery && !hasSourceFilter && !hasRepoFilter) {
+      return data;
+    }
 
     final targetLang = hasLangFilter ? completeLanguageCode(lang) : '';
 
@@ -139,6 +195,10 @@ class _ExtensionListState extends State<ExtensionList>
         }
       }
       if (hasSourceFilter && !_matchesSourceType(element, sourceType)) {
+        return false;
+      }
+      if (hasRepoFilter &&
+          !_matchesRepo(element, selectedRepoNorm, repoLookup)) {
         return false;
       }
       if (hasQuery && !(element.name?.toLowerCase() ?? '').contains(query)) {
@@ -269,7 +329,10 @@ class _ExtensionListState extends State<ExtensionList>
 
   void _onReorder(int oldIndex, int newIndex) {
     final allInstalled = _getInstalledList().toList(growable: false);
-    final visible = _applyOrder(_filterData(allInstalled));
+    final availableSources = _getAvailableList().toList(growable: false);
+    final repoLookup = _buildAvailableRepoLookup(availableSources);
+    final visible =
+        _applyOrder(_filterData(allInstalled, repoLookup: repoLookup));
 
     if (oldIndex < 0 || oldIndex >= visible.length) return;
     if (newIndex > oldIndex) newIndex -= 1;
@@ -318,22 +381,27 @@ class _ExtensionListState extends State<ExtensionList>
         child: Obx(() {
           final installedSources = _getInstalledList().toList(growable: false);
           final availableSources = _getAvailableList().toList(growable: false);
+          final repoLookup = _buildAvailableRepoLookup(availableSources);
 
           final installed = widget.installed
-              ? _applyOrder(_filterData(installedSources))
+              ? _applyOrder(
+                  _filterData(installedSources, repoLookup: repoLookup))
               : const <Source>[];
           final updates = widget.installed
               ? _filterData(
                   installedSources
-                      .where((source) => sourceController.extensionHasUpdate(source))
+                      .where((source) =>
+                          sourceController.extensionHasUpdate(source))
                       .toList(growable: false),
+                  repoLookup: repoLookup,
                 )
               : const <Source>[];
           final notInstalled = widget.installed
               ? const <Source>[]
-              : _buildNotInstalledEntries(installedSources, availableSources);
+              : _buildNotInstalledEntries(
+                  installedSources, availableSources, repoLookup);
           final recommended = !widget.installed && widget.showRecommended
-              ? _computeRecommended(availableSources)
+              ? _computeRecommended(availableSources, repoLookup)
               : const <Source>[];
 
           final isEmpty = widget.installed
