@@ -281,5 +281,15 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
       l10n.themeAndTypographyDesc,
     'Manage Anime, Manga & Novel sources, repos & add-ons' =>
       l10n.extensionsAndAddonsDesc,
+    'Cloud Sync' => l10n.cloudSync,
+    'Cross-device sync via WebDAV & cloud storage' => l10n.cloudSyncDesc,
+    'Sync Automation' => l10n.syncAutomation,
+    'Sync on App Launch' => l10n.syncOnAppLaunch,
+    'Sync on Exit' => l10n.syncOnExit,
+    'Synced Data' => l10n.syncedData,
+    'Library' => l10n.cloudSyncLibrary,
+    'Watch & Reading History' => l10n.watchAndReadingHistory,
+    'App Settings & Preferences' => l10n.appSettingsAndPreferences,
+    'Watch & Read Statistics' => l10n.watchAndReadStatistics,
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'package:anymex/controllers/services/backup_restore/backup_restore_service.dart';
-import 'package:anymex/controllers/sync/progress_sync_section.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/backup_and_restore_widgets.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -845,8 +844,6 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         _buildExportSection(context),
         const SizedBox(height: 24),
         _buildImportSection(context),
-        const SizedBox(height: 24),
-        const ProgressSyncSection(),
       ],
     );
 
