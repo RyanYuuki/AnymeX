@@ -976,6 +976,7 @@ class BackupRestoreService extends GetxController {
     String? password,
     bool requestPath = true,
     required BackupOptions options,
+    Directory? targetDir,
   }) async {
     try {
       if (Platform.isAndroid && requestPath) {
@@ -1095,7 +1096,17 @@ class BackupRestoreService extends GetxController {
           return null;
         }
       } else {
-        if (Platform.isIOS) {
+        if (targetDir != null) {
+          if (!await targetDir.exists()) {
+            await targetDir.create(recursive: true);
+          }
+          final fallbackPath = p.join(targetDir.path, fileName);
+          final fallbackFile = File(fallbackPath);
+          await fallbackFile.writeAsBytes(zipBytes, flush: true);
+          Logger.i('Backup saved to: $fallbackPath');
+          lastBackupPath.value = fallbackPath;
+          return fallbackPath;
+        } else if (Platform.isIOS) {
           try {
             final directory = await getAppDocumentsDirectory();
             final fallbackPath = '${directory.path}/$fileName';
