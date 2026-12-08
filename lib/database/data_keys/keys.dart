@@ -38,6 +38,7 @@ enum General {
   hideWatchedContinueWatching,
   homeCustomLists,
   anilistHomeCustomLists,
+  malHomeTagLists,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,

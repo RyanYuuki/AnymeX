@@ -269,6 +269,7 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Home Custom Lists' => l10n.homeCustomLists,
     'Library Custom Lists' => l10n.libraryCustomLists,
     'AniList Custom Lists' => l10n.anilistCustomLists,
+    'MAL Tag Lists' => l10n.malTagLists,
     'Title Language Override' => l10n.titleLanguageOverride,
     'Browse & Home Carousels' => l10n.browseAndHomeCarousels,
     'Visible Carousels' => l10n.visibleCarousels,

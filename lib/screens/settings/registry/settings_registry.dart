@@ -1068,6 +1068,13 @@ abstract final class SettingsRegistry {
           searchTags: ['anilist', 'custom list', 'home', 'carousel'],
         ),
         SettingItem(
+          title: 'MAL Tag Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['mal', 'myanimelist', 'tags', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
           title: 'Visible Carousels',
           category: 'Service Settings',
           section: 'Browse & Home Carousels',

@@ -146,6 +146,7 @@ class Settings extends GetxController {
   RxBool hideWatchedContinueWatching = true.obs;
   final Rx<Map<String, bool>> homeCustomLists = Rx<Map<String, bool>>({});
   final Rx<Map<String, bool>> anilistHomeCustomLists = Rx<Map<String, bool>>({});
+  final Rx<Map<String, bool>> malHomeTagLists = Rx<Map<String, bool>>({});
   Rxn<DisplayMode> preferredDisplayMode = Rxn<DisplayMode>();
   Rxn<DisplayMode> activeDisplayMode = Rxn<DisplayMode>();
   RxList<DisplayMode> supportedModes = <DisplayMode>[].obs;
@@ -237,7 +238,8 @@ class Settings extends GetxController {
     hideWatchedContinueWatching.value =
         General.hideWatchedContinueWatching.get<bool>(true);
     _loadHomeCustomLists();
-    _loadAnilistHomeCustomLists();
+    _loadBoolMapPref(General.anilistHomeCustomLists, anilistHomeCustomLists);
+    _loadBoolMapPref(General.malHomeTagLists, malHomeTagLists);
     customLogDirectory.value = General.customLogDirectory.get<String>("");
 
     downloadPath.value = DownloadKeys.downloadPath.get<String>("");
@@ -512,8 +514,11 @@ class Settings extends GetxController {
     return result;
   }
 
-  static String anilistCustomListKey(bool isManga, String listName) =>
+  static String scopedHomeListKey(bool isManga, String listName) =>
       '${isManga ? 'manga' : 'anime'}::$listName';
+
+  static String anilistCustomListKey(bool isManga, String listName) =>
+      scopedHomeListKey(isManga, listName);
 
   static ({bool isManga, String listName})? parseAnilistCustomListKey(
       String key) {
@@ -525,47 +530,52 @@ class Settings extends GetxController {
     return (isManga: prefix == 'manga', listName: name);
   }
 
-  void _loadAnilistHomeCustomLists() {
-    final raw = General.anilistHomeCustomLists.get<String>('');
+  void _loadBoolMapPref(General key, Rx<Map<String, bool>> target) {
+    final raw = key.get<String>('');
     if (raw.isEmpty) {
-      anilistHomeCustomLists.value = {};
+      target.value = {};
       return;
     }
     try {
       final decoded = jsonDecode(raw);
       if (decoded is Map) {
-        anilistHomeCustomLists.value = {
+        target.value = {
           for (final entry in decoded.entries)
             entry.key.toString(): entry.value == true,
         };
       }
     } catch (_) {
-      anilistHomeCustomLists.value = {};
+      target.value = {};
     }
   }
 
-  void saveAnilistHomeCustomLists(Map<String, bool> map) {
+  void _saveBoolMapPref(
+    General key,
+    Rx<Map<String, bool>> target,
+    Map<String, bool> map,
+  ) {
     final copy = Map<String, bool>.from(map);
-    anilistHomeCustomLists.value = copy;
-    General.anilistHomeCustomLists.set(jsonEncode(copy));
+    target.value = copy;
+    key.set(jsonEncode(copy));
   }
 
-  Map<String, bool> resolveAnilistCustomListsMap(
+  Map<String, bool> _resolveScopedListsMap(
+    Map<String, bool> stored,
     Map<String, List<TrackedMedia>> animeLists,
     Map<String, List<TrackedMedia>> mangaLists, {
     Iterable<String> extraAnimeNames = const [],
     Iterable<String> extraMangaNames = const [],
   }) {
     final validKeys = <String>{
-      for (final name in animeLists.keys) anilistCustomListKey(false, name),
+      for (final name in animeLists.keys) scopedHomeListKey(false, name),
       for (final name in extraAnimeNames)
-        if (name.trim().isNotEmpty) anilistCustomListKey(false, name.trim()),
-      for (final name in mangaLists.keys) anilistCustomListKey(true, name),
+        if (name.trim().isNotEmpty) scopedHomeListKey(false, name.trim()),
+      for (final name in mangaLists.keys) scopedHomeListKey(true, name),
       for (final name in extraMangaNames)
-        if (name.trim().isNotEmpty) anilistCustomListKey(true, name.trim()),
+        if (name.trim().isNotEmpty) scopedHomeListKey(true, name.trim()),
     };
     final result = <String, bool>{};
-    for (final entry in anilistHomeCustomLists.value.entries) {
+    for (final entry in stored.entries) {
       if (validKeys.contains(entry.key)) {
         result[entry.key] = entry.value;
       }
@@ -574,6 +584,38 @@ class Settings extends GetxController {
       result.putIfAbsent(key, () => false);
     }
     return result;
+  }
+
+  void saveAnilistHomeCustomLists(Map<String, bool> map) =>
+      _saveBoolMapPref(General.anilistHomeCustomLists, anilistHomeCustomLists, map);
+
+  void saveMalHomeTagLists(Map<String, bool> map) =>
+      _saveBoolMapPref(General.malHomeTagLists, malHomeTagLists, map);
+
+  Map<String, bool> resolveAnilistCustomListsMap(
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists, {
+    Iterable<String> extraAnimeNames = const [],
+    Iterable<String> extraMangaNames = const [],
+  }) {
+    return _resolveScopedListsMap(
+      anilistHomeCustomLists.value,
+      animeLists,
+      mangaLists,
+      extraAnimeNames: extraAnimeNames,
+      extraMangaNames: extraMangaNames,
+    );
+  }
+
+  Map<String, bool> resolveMalTagListsMap(
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists,
+  ) {
+    return _resolveScopedListsMap(
+      malHomeTagLists.value,
+      animeLists,
+      mangaLists,
+    );
   }
 
   void showWelcomeDialog(BuildContext context) {

@@ -8872,5 +8872,6 @@
   "networkAndSystem": "Network & Performance",
   "networkAndSystemDesc": "DNS-over-HTTPS, proxy, TLS, refresh rate & FPS",
   "themeAndTypographyDesc": "Colors, Light/Dark, OLED, fonts & logo animations",
-  "extensionsAndAddonsDesc": "Manage Anime, Manga & Novel sources, repos & add-ons"
+  "extensionsAndAddonsDesc": "Manage Anime, Manga & Novel sources, repos & add-ons",
+  "malTagLists": "MAL Tag Lists"
 }

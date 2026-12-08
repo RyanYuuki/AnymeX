@@ -515,7 +515,7 @@ class _SettingsServicesState extends State<SettingsServices> {
     });
   }
 
-  String _anilistCustomListLabel(String key) {
+  String _scopedHomeListLabel(String key) {
     final parsed = Settings.parseAnilistCustomListKey(key);
     if (parsed == null) return key;
     final typeLabel = parsed.isManga ? context.l10n.manga : context.l10n.anime;
@@ -531,29 +531,55 @@ class _SettingsServicesState extends State<SettingsServices> {
     );
   }
 
-  void _toggleAnilistHomeCustomList(String key) {
-    final map = _resolvedAnilistCustomListsMap();
-    map[key] = !(map[key] ?? false);
-    settings.saveAnilistHomeCustomLists(map);
+  Map<String, bool> _resolvedMalTagListsMap() {
+    return settings.resolveMalTagListsMap(
+      malService.animeTagLists.value,
+      malService.mangaTagLists.value,
+    );
   }
 
-  void _reorderAnilistHomeCustomLists(int oldIndex, int newIndex) {
-    final entries = _resolvedAnilistCustomListsMap().entries.toList();
-    if (oldIndex < newIndex) newIndex -= 1;
-    final moved = entries.removeAt(oldIndex);
-    entries.insert(newIndex, moved);
-    settings.saveAnilistHomeCustomLists(
-        {for (final e in entries) e.key: e.value});
-  }
-
-  void _setAllAnilistHomeCustomLists(bool enabled) {
-    final map = _resolvedAnilistCustomListsMap();
-    settings.saveAnilistHomeCustomLists(
-        {for (final key in map.keys) key: enabled});
-  }
-
-  void _resetAnilistHomeCustomLists() {
-    _setAllAnilistHomeCustomLists(false);
+  Widget _buildScopedHomeListsTile({
+    required String title,
+    required String keyPrefix,
+    required Map<String, bool> Function() resolveMap,
+    required void Function(Map<String, bool> map) saveMap,
+  }) {
+    return _buildReorderableChecklistTile(
+      icon: Icons.bookmarks_outlined,
+      title: title,
+      keyPrefix: keyPrefix,
+      getItems: () {
+        final map = resolveMap();
+        return [
+          for (final e in map.entries)
+            (
+              id: e.key,
+              label: _scopedHomeListLabel(e.key),
+              enabled: e.value,
+            ),
+        ];
+      },
+      onToggle: (key) {
+        final map = resolveMap();
+        map[key] = !(map[key] ?? false);
+        saveMap(map);
+      },
+      onReorder: (oldIndex, newIndex) {
+        final entries = resolveMap().entries.toList();
+        if (oldIndex < newIndex) newIndex -= 1;
+        final moved = entries.removeAt(oldIndex);
+        entries.insert(newIndex, moved);
+        saveMap({for (final e in entries) e.key: e.value});
+      },
+      onSetAll: (enabled) {
+        final map = resolveMap();
+        saveMap({for (final key in map.keys) key: enabled});
+      },
+      onReset: () {
+        final map = resolveMap();
+        saveMap({for (final key in map.keys) key: false});
+      },
+    );
   }
 
   Widget _buildAnilistTab() {
@@ -790,25 +816,18 @@ class _SettingsServicesState extends State<SettingsServices> {
           onReset: () => _resetHomeCards(serviceType),
         ),
         if (serviceType == ServicesType.anilist)
-          _buildReorderableChecklistTile(
-            icon: Icons.bookmarks_outlined,
+          _buildScopedHomeListsTile(
             title: context.l10n.anilistCustomLists,
             keyPrefix: 'home-anilist-custom-lists',
-            getItems: () {
-              final map = _resolvedAnilistCustomListsMap();
-              return [
-                for (final e in map.entries)
-                  (
-                    id: e.key,
-                    label: _anilistCustomListLabel(e.key),
-                    enabled: e.value,
-                  ),
-              ];
-            },
-            onToggle: _toggleAnilistHomeCustomList,
-            onReorder: _reorderAnilistHomeCustomLists,
-            onSetAll: _setAllAnilistHomeCustomLists,
-            onReset: _resetAnilistHomeCustomLists,
+            resolveMap: _resolvedAnilistCustomListsMap,
+            saveMap: settings.saveAnilistHomeCustomLists,
+          ),
+        if (serviceType == ServicesType.mal)
+          _buildScopedHomeListsTile(
+            title: context.l10n.malTagLists,
+            keyPrefix: 'home-mal-tag-lists',
+            resolveMap: _resolvedMalTagListsMap,
+            saveMap: settings.saveMalHomeTagLists,
           ),
         _buildCarouselExpansionTile(firstTitle, firstSection),
         _buildCarouselExpansionTile(secondTitle, secondSection),
