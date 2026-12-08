@@ -1054,6 +1054,13 @@ abstract final class SettingsRegistry {
           searchTags: ['english', 'romaji', 'native', 'override', 'mal', 'anilist'],
         ),
         SettingItem(
+          title: 'Library Custom Lists',
+          category: 'Service Settings',
+          section: 'Home Custom Lists',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['custom list', 'home', 'library', 'carousel', 'pin'],
+        ),
+        SettingItem(
           title: 'Visible Carousels',
           category: 'Service Settings',
           section: 'Browse & Home Carousels',

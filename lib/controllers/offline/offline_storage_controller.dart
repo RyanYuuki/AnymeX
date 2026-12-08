@@ -30,12 +30,69 @@ class OfflineStorageController extends GetxController {
       : null;
 
   final Map<String, Future<void>> _activeWrites = {};
+  final RxList<CustomList> allCustomLists = <CustomList>[].obs;
+  final RxInt customListsRevision = 0.obs;
+  StreamSubscription? _allCustomListsSub;
+  StreamSubscription? _offlineMediasChangeSub;
 
   @override
   void onInit() {
     super.onInit();
     _cleanupDuplicateOfflineMedias();
     _ensureDefaultListsExist();
+    _watchCustomListsReactive();
+  }
+
+  void _watchCustomListsReactive() {
+    try {
+      allCustomLists.assignAll(isar.customLists.where().findAllSync());
+      _allCustomListsSub =
+          isar.customLists.where().watch(fireImmediately: false).listen((lists) {
+        allCustomLists.assignAll(lists);
+        customListsRevision.value++;
+      });
+      _offlineMediasChangeSub =
+          isar.offlineMedias.where().watchLazy().listen((_) {
+        customListsRevision.value++;
+      });
+    } catch (e) {
+      Logger.e('Error watching custom lists: $e');
+    }
+  }
+
+  @override
+  void onClose() {
+    _allCustomListsSub?.cancel();
+    _offlineMediasChangeSub?.cancel();
+    super.onClose();
+  }
+
+  List<OfflineMedia> getCustomListMediaSync(CustomList customList) {
+    final ids = customList.mediaIds ?? const <String>[];
+    if (ids.isEmpty) return const <OfflineMedia>[];
+    try {
+      final items = isar.offlineMedias
+          .filter()
+          .anyOf(
+            ids,
+            (q, String id) => q
+                .mediaIdEqualTo(id)
+                .and()
+                .mediaTypeIndexEqualTo(customList.mediaTypeIndex),
+          )
+          .findAllSync();
+      final byId = <String, OfflineMedia>{};
+      for (final item in items) {
+        final mId = item.mediaId;
+        if (mId != null && mId.isNotEmpty) {
+          byId.putIfAbsent(mId, () => item);
+        }
+      }
+      return ids.map((id) => byId[id]).whereType<OfflineMedia>().toList();
+    } catch (e) {
+      Logger.e('Error loading custom list media for ${customList.listName}: $e');
+      return const <OfflineMedia>[];
+    }
   }
 
   Future<void> _ensureDefaultListsExist() async {

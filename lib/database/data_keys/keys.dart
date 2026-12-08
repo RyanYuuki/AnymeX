@@ -36,6 +36,7 @@ enum General {
   wrongTitleIsCardView,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
+  homeCustomLists,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
