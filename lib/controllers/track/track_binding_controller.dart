@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:anymex/controllers/service_handler/params.dart';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
@@ -207,6 +208,7 @@ class TrackBindingController extends GetxController {
     String? status,
     double? score,
     bool? isPrivate,
+    DateTime? completedAt,
   }) async {
     final newProgress = progress ?? binding.progress;
     final newStatus = status ?? binding.status;
@@ -223,6 +225,7 @@ class TrackBindingController extends GetxController {
           score: newScore,
           isAnime: binding.isAnime,
           isPrivate: newPrivate,
+          completedAt: completedAt,
         ));
       } catch (e) {
         Logger.e(

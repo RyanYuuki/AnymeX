@@ -164,6 +164,7 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Anilist Settings' => l10n.anilistSettings2,
     'Ask for tracking permission' => l10n.askForTrackingPermission,
     'Auto switch to complete' => l10n.autoSwitchToComplete,
+    'Rate & complete popup' => l10n.rateAndCompletePopup,
     'Tracking Behavior' => l10n.trackingBehavior,
     'Discord RPC' => l10n.discordRpc,
     'Configure Discord Rich Presence & activity status' => l10n.configureDiscordRichPresenceActivityStatus,

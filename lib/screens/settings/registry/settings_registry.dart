@@ -1054,6 +1054,13 @@ abstract final class SettingsRegistry {
           searchTags: ['complete', 'completed', 'tracking', 'status', 'auto'],
         ),
         SettingItem(
+          title: 'Rate & complete popup',
+          category: 'Service Settings',
+          section: 'Service Overrides',
+          icon: Icons.star_rate_rounded,
+          searchTags: ['rate', 'score', 'popup', 'complete', 'review', 'rating'],
+        ),
+        SettingItem(
           title: 'Title Language Override',
           category: 'Service Settings',
           section: 'Service Overrides',

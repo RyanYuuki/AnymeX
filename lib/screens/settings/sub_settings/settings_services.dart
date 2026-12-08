@@ -359,7 +359,9 @@ class _SettingsServicesState extends State<SettingsServices> {
   Widget _buildGeneralTab() {
     final askForTrack = General.shouldAskForTrack.get<bool>(true);
     final autoSwitchToComplete =
-        General.autoSwitchToComplete.get<bool>(false);
+        General.autoSwitchToComplete.get<bool>(true);
+    final promptToRateOnCompletion =
+        General.promptToRateOnCompletion.get<bool>(true);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -393,6 +395,16 @@ class _SettingsServicesState extends State<SettingsServices> {
               value: autoSwitchToComplete,
               onChanged: (v) {
                 General.autoSwitchToComplete.set(v);
+                setState(() {});
+              },
+            ),
+            AnymeXTile.toggle(
+              icon: Icons.star_rate_rounded,
+              title: context.l10n.rateAndCompletePopup,
+              subtitle: context.l10n.promptToRateAfterFinalEpisode,
+              value: promptToRateOnCompletion,
+              onChanged: (v) {
+                General.promptToRateOnCompletion.set(v);
                 setState(() {});
               },
             ),
