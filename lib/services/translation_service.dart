@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:anymex/database/kv_helper.dart';
@@ -153,8 +154,13 @@ class TranslationService {
 
   static const _endpoint = 'https://translate.googleapis.com/translate_a/single';
   static const int _maxChunkChars = 1200;
+  static const int _maxCacheEntries = 200;
+  static const int _maxConcurrentRequests = 3;
+  static const int _max429Retries = 3;
 
-  final Map<String, String> _cache = {};
+  final Map<String, String> _cache = <String, String>{};
+  int _inFlightRequests = 0;
+  final List<Completer<void>> _requestWaiters = <Completer<void>>[];
 
   static String get targetLanguage =>
       KvHelper.get<String>(kTranslateToLangKey, defaultVal: '');
@@ -201,6 +207,39 @@ class TranslationService {
 
   String _cacheKey(String to, String text) => '$to\u0000$text';
 
+  String? _getCached(String key) {
+    final hit = _cache.remove(key);
+    if (hit != null) {
+      _cache[key] = hit;
+    }
+    return hit;
+  }
+
+  void _putCache(String key, String value) {
+    _cache.remove(key);
+    _cache[key] = value;
+    while (_cache.length > _maxCacheEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+  }
+
+  Future<T> _withConcurrencyLimit<T>(Future<T> Function() task) async {
+    while (_inFlightRequests >= _maxConcurrentRequests) {
+      final waiter = Completer<void>();
+      _requestWaiters.add(waiter);
+      await waiter.future;
+    }
+    _inFlightRequests++;
+    try {
+      return await task();
+    } finally {
+      _inFlightRequests--;
+      if (_requestWaiters.isNotEmpty) {
+        _requestWaiters.removeAt(0).complete();
+      }
+    }
+  }
+
   /// Translates [text] to [to] (defaults to [targetLanguage]).
   /// Automatically splits text longer than [_maxChunkChars] on paragraph/sentence boundaries.
   Future<String> translate(String text, {String? to}) async {
@@ -209,15 +248,25 @@ class TranslationService {
     if (target.isEmpty || trimmed.isEmpty) return text;
 
     final key = _cacheKey(target, trimmed);
-    final cached = _cache[key];
+    final cached = _getCached(key);
     if (cached != null) return cached;
 
     final chunks = _splitIntoChunks(trimmed, _maxChunkChars);
-    final translatedChunks = await Future.wait(
-      chunks.map((chunk) => _translateChunk(chunk, target)),
-    );
-    final result = translatedChunks.join('\n');
-    _cache[key] = result;
+    final translatedChunks = List<String?>.filled(chunks.length, null);
+    for (var offset = 0;
+        offset < chunks.length;
+        offset += _maxConcurrentRequests) {
+      final end = (offset + _maxConcurrentRequests).clamp(0, chunks.length);
+      final batchIndices = List<int>.generate(end - offset, (i) => offset + i);
+      await Future.wait(
+        batchIndices.map((idx) async {
+          translatedChunks[idx] =
+              await _withConcurrencyLimit(() => _translateChunk(chunks[idx], target));
+        }),
+      );
+    }
+    final result = translatedChunks.whereType<String>().join('\n');
+    _putCache(key, result);
     return result;
   }
 
@@ -289,7 +338,24 @@ class TranslationService {
       'dt': 't',
       'q': text,
     });
-    final res = await http.get(uri);
+    http.Response res;
+    var attempt = 0;
+    while (true) {
+      res = await http.get(uri);
+      if (res.statusCode != 429 && res.statusCode != 503) {
+        break;
+      }
+      if (attempt >= _max429Retries) {
+        break;
+      }
+      final retryAfterSec =
+          int.tryParse(res.headers['retry-after'] ?? '') ?? 0;
+      final delayMs = retryAfterSec > 0
+          ? retryAfterSec * 1000
+          : (1000 * (1 << attempt));
+      await Future<void>.delayed(Duration(milliseconds: delayMs.clamp(500, 15000)));
+      attempt++;
+    }
     if (res.statusCode != 200) {
       throw Exception('Translation failed (${res.statusCode})');
     }
