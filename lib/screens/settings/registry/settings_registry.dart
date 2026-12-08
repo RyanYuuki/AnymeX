@@ -211,6 +211,19 @@ abstract final class SettingsRegistry {
           ],
         ),
         SettingItem(
+          title: 'Hide watched from Continue Watching',
+          category: 'Interface & Layout',
+          section: 'Navigation & Home Layout',
+          icon: Icons.visibility_off_outlined,
+          searchTags: [
+            'continue watching',
+            'watched',
+            'percentage',
+            'hide',
+            'mark as watched',
+          ],
+        ),
+        SettingItem(
           title: 'Poster Blur Mode',
           category: 'Interface & Layout',
           section: 'Details Page',
