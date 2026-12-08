@@ -211,6 +211,19 @@ abstract final class SettingsRegistry {
           ],
         ),
         SettingItem(
+          title: 'Hide watched from Continue Watching',
+          category: 'Interface & Layout',
+          section: 'Navigation & Home Layout',
+          icon: Icons.visibility_off_outlined,
+          searchTags: [
+            'continue watching',
+            'watched',
+            'percentage',
+            'hide',
+            'mark as watched',
+          ],
+        ),
+        SettingItem(
           title: 'Poster Blur Mode',
           category: 'Interface & Layout',
           section: 'Details Page',
@@ -1039,6 +1052,27 @@ abstract final class SettingsRegistry {
           section: 'Service Overrides',
           icon: Icons.translate_rounded,
           searchTags: ['english', 'romaji', 'native', 'override', 'mal', 'anilist'],
+        ),
+        SettingItem(
+          title: 'Library Custom Lists',
+          category: 'Service Settings',
+          section: 'Home Custom Lists',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['custom list', 'home', 'library', 'carousel', 'pin'],
+        ),
+        SettingItem(
+          title: 'AniList Custom Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['anilist', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
+          title: 'MAL Tag Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['mal', 'myanimelist', 'tags', 'custom list', 'home', 'carousel'],
         ),
         SettingItem(
           title: 'Visible Carousels',

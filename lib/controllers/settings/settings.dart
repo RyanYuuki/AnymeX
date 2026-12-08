@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/custom_card_style.dart';
 import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/models/ui/ui_adaptor.dart';
@@ -141,6 +143,10 @@ class Settings extends GetxController {
   RxBool enableBetaUpdates = false.obs;
   RxBool writeLogToFile = true.obs;
   RxBool showHomeContinueWatching = true.obs;
+  RxBool hideWatchedContinueWatching = true.obs;
+  final Rx<Map<String, bool>> homeCustomLists = Rx<Map<String, bool>>({});
+  final Rx<Map<String, bool>> anilistHomeCustomLists = Rx<Map<String, bool>>({});
+  final Rx<Map<String, bool>> malHomeTagLists = Rx<Map<String, bool>>({});
   RxBool showExtensionRepoBadge = false.obs;
   Rxn<DisplayMode> preferredDisplayMode = Rxn<DisplayMode>();
   Rxn<DisplayMode> activeDisplayMode = Rxn<DisplayMode>();
@@ -230,6 +236,11 @@ class Settings extends GetxController {
     writeLogToFile.value = General.writeLogToFile.get<bool>(true);
     showHomeContinueWatching.value =
         General.showHomeContinueWatching.get<bool>(true);
+    hideWatchedContinueWatching.value =
+        General.hideWatchedContinueWatching.get<bool>(true);
+    _loadHomeCustomLists();
+    _loadBoolMapPref(General.anilistHomeCustomLists, anilistHomeCustomLists);
+    _loadBoolMapPref(General.malHomeTagLists, malHomeTagLists);
     showExtensionRepoBadge.value =
         General.showExtensionRepoBadge.get<bool>(false);
     customLogDirectory.value = General.customLogDirectory.get<String>("");
@@ -447,6 +458,177 @@ class Settings extends GetxController {
   void saveShowExtensionRepoBadge(bool value) {
     showExtensionRepoBadge.value = value;
     General.showExtensionRepoBadge.set(value);
+  }
+
+  void saveHideWatchedContinueWatching(bool value) {
+    hideWatchedContinueWatching.value = value;
+    General.hideWatchedContinueWatching.set(value);
+  }
+
+  static String homeCustomListKey(int mediaTypeIndex, String listName) =>
+      '$mediaTypeIndex::$listName';
+
+  static ({int mediaTypeIndex, String listName})? parseHomeCustomListKey(
+      String key) {
+    final sep = key.indexOf('::');
+    if (sep <= 0) return null;
+    final idx = int.tryParse(key.substring(0, sep));
+    final name = key.substring(sep + 2);
+    if (idx == null || name.isEmpty) return null;
+    return (mediaTypeIndex: idx, listName: name);
+  }
+
+  void _loadHomeCustomLists() {
+    final raw = General.homeCustomLists.get<String>('');
+    if (raw.isEmpty) {
+      homeCustomLists.value = {};
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        homeCustomLists.value = {
+          for (final entry in decoded.entries)
+            entry.key.toString(): entry.value == true,
+        };
+      }
+    } catch (_) {
+      homeCustomLists.value = {};
+    }
+  }
+
+  void saveHomeCustomLists(Map<String, bool> map) {
+    final copy = Map<String, bool>.from(map);
+    homeCustomLists.value = copy;
+    General.homeCustomLists.set(jsonEncode(copy));
+  }
+
+  Map<String, bool> resolveHomeCustomListsMap(List<CustomList> lists) {
+    final validKeys = <String>{};
+    for (final list in lists) {
+      final name = list.listName?.trim() ?? '';
+      if (name.isEmpty) continue;
+      validKeys.add(homeCustomListKey(list.mediaTypeIndex, name));
+    }
+    final result = <String, bool>{};
+    for (final entry in homeCustomLists.value.entries) {
+      if (validKeys.contains(entry.key)) {
+        result[entry.key] = entry.value;
+      }
+    }
+    for (final key in validKeys) {
+      result.putIfAbsent(key, () => false);
+    }
+    return result;
+  }
+
+  static String scopedHomeListKey(bool isManga, String listName) =>
+      '${isManga ? 'manga' : 'anime'}::$listName';
+
+  static String anilistCustomListKey(bool isManga, String listName) =>
+      scopedHomeListKey(isManga, listName);
+
+  static ({bool isManga, String listName})? parseAnilistCustomListKey(
+      String key) {
+    final sep = key.indexOf('::');
+    if (sep <= 0) return null;
+    final prefix = key.substring(0, sep);
+    final name = key.substring(sep + 2);
+    if ((prefix != 'anime' && prefix != 'manga') || name.isEmpty) return null;
+    return (isManga: prefix == 'manga', listName: name);
+  }
+
+  void _loadBoolMapPref(General key, Rx<Map<String, bool>> target) {
+    final raw = key.get<String>('');
+    if (raw.isEmpty) {
+      target.value = {};
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        target.value = {
+          for (final entry in decoded.entries)
+            entry.key.toString(): entry.value == true,
+        };
+      }
+    } catch (_) {
+      target.value = {};
+    }
+  }
+
+  void _saveBoolMapPref(
+    General key,
+    Rx<Map<String, bool>> target,
+    Map<String, bool> map,
+  ) {
+    final copy = Map<String, bool>.from(map);
+    target.value = copy;
+    key.set(jsonEncode(copy));
+  }
+
+  Map<String, bool> _resolveScopedListsMap(
+    Map<String, bool> stored,
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists, {
+    Iterable<String> extraAnimeNames = const [],
+    Iterable<String> extraMangaNames = const [],
+    bool preferExtraNamesOnly = false,
+  }) {
+    final validKeys = <String>{
+      if (!preferExtraNamesOnly) ...[
+        for (final name in animeLists.keys) scopedHomeListKey(false, name),
+        for (final name in mangaLists.keys) scopedHomeListKey(true, name),
+      ],
+      for (final name in extraAnimeNames)
+        if (name.trim().isNotEmpty) scopedHomeListKey(false, name.trim()),
+      for (final name in extraMangaNames)
+        if (name.trim().isNotEmpty) scopedHomeListKey(true, name.trim()),
+    };
+    final result = <String, bool>{};
+    for (final entry in stored.entries) {
+      if (validKeys.contains(entry.key)) {
+        result[entry.key] = entry.value;
+      }
+    }
+    for (final key in validKeys) {
+      result.putIfAbsent(key, () => false);
+    }
+    return result;
+  }
+
+  void saveAnilistHomeCustomLists(Map<String, bool> map) =>
+      _saveBoolMapPref(General.anilistHomeCustomLists, anilistHomeCustomLists, map);
+
+  void saveMalHomeTagLists(Map<String, bool> map) =>
+      _saveBoolMapPref(General.malHomeTagLists, malHomeTagLists, map);
+
+  Map<String, bool> resolveAnilistCustomListsMap(
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists, {
+    Iterable<String> extraAnimeNames = const [],
+    Iterable<String> extraMangaNames = const [],
+    bool preferExtraNamesOnly = false,
+  }) {
+    return _resolveScopedListsMap(
+      anilistHomeCustomLists.value,
+      animeLists,
+      mangaLists,
+      extraAnimeNames: extraAnimeNames,
+      extraMangaNames: extraMangaNames,
+      preferExtraNamesOnly: preferExtraNamesOnly,
+    );
+  }
+
+  Map<String, bool> resolveMalTagListsMap(
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists,
+  ) {
+    return _resolveScopedListsMap(
+      malHomeTagLists.value,
+      animeLists,
+      mangaLists,
+    );
   }
 
   void showWelcomeDialog(BuildContext context) {

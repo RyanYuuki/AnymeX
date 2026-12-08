@@ -67,6 +67,7 @@ class SearchPage extends StatefulWidget {
   final bool isManga;
   final ItemType? type;
   final Map<String, dynamic>? initialFilters;
+  final bool autoFocus;
 
   const SearchPage({
     super.key,
@@ -75,6 +76,7 @@ class SearchPage extends StatefulWidget {
     this.type,
     this.source,
     this.initialFilters,
+    this.autoFocus = false,
   });
 
   @override
@@ -193,6 +195,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _performSearch();
+      });
+    } else if (widget.autoFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _searchFocusNode.requestFocus();
+        }
       });
     }
   }
