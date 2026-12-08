@@ -1,6 +1,7 @@
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -63,6 +64,12 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
     this.footerChildren,
   });
 
+  bool _isItemChecked(T item) {
+    if (isSelected != null) return isSelected!(item);
+    if (selectedItems != null) return selectedItems!.contains(item);
+    return item == selectedItem;
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasIcons = getIcon != null || getLeading != null;
@@ -77,6 +84,205 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
     final isModern = effectiveStyle == TileStyle.modern;
     final effectiveIconShape =
         iconShape ?? AnymeXTileScope.of(context)?.iconShape;
+
+    if (isSelection &&
+        resolvedHeaderChildren.isEmpty &&
+        footerItems.isEmpty) {
+      final states = [for (final item in items) _isItemChecked(item)];
+      final selectedIndex = isRadio ? states.indexOf(true) : -1;
+
+      Widget buildSelectionTile(int i) {
+        final item = items[i];
+        final on = states[i];
+        final double t;
+        final double b;
+        final EdgeInsets margin;
+
+        if (isRadio) {
+          final topRound =
+              on || i == 0 || (selectedIndex != -1 && i - 1 == selectedIndex);
+          final bottomRound = on ||
+              i == items.length - 1 ||
+              (selectedIndex != -1 && i + 1 == selectedIndex);
+          t = topRound ? 24.0 : 6.0;
+          b = bottomRound ? 24.0 : 6.0;
+          margin = EdgeInsets.only(
+            top: (i == 0 ? 0.0 : 3.0) + (on ? 5.0 : 0.0),
+            bottom: on ? 5.0 : 0.0,
+          );
+        } else {
+          final first = i == 0 || states[i - 1] != on;
+          final last = i == items.length - 1 || states[i + 1] != on;
+          t = first ? 24.0 : 6.0;
+          b = last ? 24.0 : 6.0;
+          margin = EdgeInsets.only(
+            top: i == 0 ? 0.0 : (first ? 9.0 : 3.0),
+          );
+        }
+
+        final bg = on
+            ? colors.primary.opaque(0.18, iReallyMeanIt: true)
+            : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true);
+        final fg = on ? colors.primary : colors.onSurface;
+        final subtitle = getSubtitle?.call(item);
+        final subtitleWidget = getSubtitleWidget?.call(item);
+        final icon = getIcon?.call(item);
+        final leadingWidget = getLeading?.call(item);
+        final hasPrefix = icon != null || leadingWidget != null;
+        final tileRadius = BorderRadius.vertical(
+          top: Radius.circular(t),
+          bottom: Radius.circular(b),
+        );
+        final enabled = isEnabled?.call(item) ?? true;
+
+        return MouseRegion(
+          cursor: enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: enabled ? () => onItemPressed(item) : null,
+            child: AnimatedContainer(
+              duration: Duration(milliseconds: isRadio ? 350 : 300),
+              curve: isRadio
+                  ? const Cubic(0.34, 1.4, 0.64, 1)
+                  : const Cubic(0.34, 1.3, 0.64, 1),
+              margin: margin,
+              padding: EdgeInsets.symmetric(
+                horizontal: 20,
+                vertical:
+                    (subtitle != null || subtitleWidget != null) ? 14 : 16,
+              ),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: tileRadius,
+              ),
+              child: Row(
+                  children: [
+                    if (hasPrefix) ...[
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 350),
+                        curve: const Cubic(0.34, 1.4, 0.64, 1),
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: on
+                              ? colors.primary.opaque(0.22, iReallyMeanIt: true)
+                              : colors.surfaceContainerHighest
+                                  .opaque(0.55, iReallyMeanIt: true),
+                          borderRadius: BorderRadius.circular(on ? 19 : 10),
+                        ),
+                        child: Center(
+                          child: leadingWidget ??
+                              Icon(
+                                icon,
+                                size: 20,
+                                color: on
+                                    ? colors.primary
+                                    : colors.onSurfaceVariant,
+                              ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                    ],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnymeXText.semiBold(
+                            getTitle(item),
+                            size: 16,
+                            color: fg,
+                            maxLines: maxLines ?? 2,
+                            autoResize: autoResize,
+                          ),
+                          if (subtitleWidget != null) ...[
+                            const SizedBox(height: 2),
+                            subtitleWidget,
+                          ] else if (subtitle != null &&
+                              subtitle.isNotEmpty) ...[
+                            const SizedBox(height: 2),
+                            AnymeXText(
+                              subtitle,
+                              size: 13,
+                              color: colors.onSurfaceVariant,
+                              maxLines: maxLines ?? 2,
+                              autoResize: autoResize,
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    if (isRadio)
+                      AnimatedOpacity(
+                        opacity: on ? 1.0 : 0.0,
+                        duration: const Duration(milliseconds: 300),
+                        curve: const Cubic(0.34, 1.6, 0.64, 1),
+                        child: AnimatedScale(
+                          scale: on ? 1.0 : 0.3,
+                          duration: const Duration(milliseconds: 300),
+                          curve: const Cubic(0.34, 1.6, 0.64, 1),
+                          child: Icon(
+                            Icons.check_rounded,
+                            size: 24,
+                            color: colors.primary,
+                          ),
+                        ),
+                      )
+                    else
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: on ? colors.primary : Colors.transparent,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            width: 2,
+                            color: on ? colors.primary : colors.outline,
+                          ),
+                        ),
+                        child: Center(
+                          child: AnimatedOpacity(
+                            opacity: on ? 1.0 : 0.0,
+                            duration: const Duration(milliseconds: 300),
+                            curve: const Cubic(0.34, 1.7, 0.64, 1),
+                            child: AnimatedScale(
+                              scale: on ? 1.0 : 0.0,
+                              duration: const Duration(milliseconds: 300),
+                              curve: const Cubic(0.34, 1.7, 0.64, 1),
+                              child: Icon(
+                                Icons.check_rounded,
+                                size: 18,
+                                color: colors.onPrimary,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+      }
+
+      if (lazy) {
+        return ListView.builder(
+          shrinkWrap: true,
+          physics: const BouncingScrollPhysics(),
+          itemCount: items.length,
+          itemBuilder: (context, index) => buildSelectionTile(index),
+        );
+      }
+
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < items.length; i++) buildSelectionTile(i),
+        ],
+      );
+    }
 
     if (lazy) {
       final totalCount =
