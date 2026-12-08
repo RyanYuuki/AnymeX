@@ -39,6 +39,7 @@ enum General {
   homeCustomLists,
   anilistHomeCustomLists,
   malHomeTagLists,
+  showExtensionRepoBadge,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
