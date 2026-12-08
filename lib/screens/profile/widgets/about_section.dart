@@ -1,6 +1,8 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/profile/widgets/stats_overview_cards.dart';
 import 'package:anymex/utils/al_about_me.dart';
+import 'package:anymex/services/translation_service.dart';
+import 'package:anymex/widgets/common/translatable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
@@ -86,7 +88,13 @@ class AboutSection extends StatelessWidget {
                         ),
                       ),
                     )
-                  : AnilistAboutMe(about: aboutText),
+                  : TranslatableSynopsis(
+                      text: aboutText,
+                      autoTranslate:
+                          TranslationService.autoTranslateProfileBio,
+                      contentBuilder: (ctx, text) =>
+                          AnilistAboutMe(about: text),
+                    ),
             ),
           ),
         ),
