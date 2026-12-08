@@ -29,15 +29,25 @@ class OfflineMedia {
 
   @ignore
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      final alt = (jname?.isNotEmpty ?? false)
-          ? jname
-          : ((japanese?.isNotEmpty ?? false)
-              ? japanese
-              : english);
-      if (alt != null && alt.trim().isNotEmpty && alt != '?') {
-        return alt;
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' && (jname?.isNotEmpty ?? false)) {
+        return jname!;
+      } else if (overrideLang == 'NATIVE' && (japanese?.isNotEmpty ?? false)) {
+        return japanese!;
+      } else if (overrideLang == 'ENGLISH' && (english?.isNotEmpty ?? false)) {
+        return english!;
+      }
+      if (settings.useAlternateTitle.value) {
+        final alt = (jname?.isNotEmpty ?? false)
+            ? jname
+            : ((japanese?.isNotEmpty ?? false)
+                ? japanese
+                : english);
+        if (alt != null && alt.trim().isNotEmpty && alt != '?') {
+          return alt;
+        }
       }
     }
     if (Get.isRegistered<AnilistAuth>() &&

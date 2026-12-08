@@ -221,7 +221,9 @@ List<String> _normalizeSectionOrder(List<String> source, List<String> allowedVal
 
 
 class SettingsAnilistApi extends StatefulWidget {
-  const SettingsAnilistApi({super.key});
+  final bool embedded;
+
+  const SettingsAnilistApi({super.key, this.embedded = false});
 
   @override
   State<SettingsAnilistApi> createState() => _SettingsAnilistApiState();
@@ -604,6 +606,28 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      if (_loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (_error != null && _settings == null) {
+        return _buildError();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_error != null) _buildInlineError(),
+          _buildGeneralSection(),
+          _buildNotificationSection(),
+          _buildListSection(),
+          _buildOtherSection(),
+        ],
+      );
+    }
+
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: context.l10n.anilistSettings2,

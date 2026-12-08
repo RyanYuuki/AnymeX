@@ -27,10 +27,31 @@ class Media {
   String? englishTitle;
 
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' &&
+          romajiTitle.isNotEmpty &&
+          romajiTitle != '?') {
         return romajiTitle;
+      } else if (overrideLang == 'NATIVE' &&
+          nativeTitle != null &&
+          nativeTitle!.isNotEmpty &&
+          nativeTitle != '?') {
+        return nativeTitle!;
+      } else if (overrideLang == 'ENGLISH') {
+        if (englishTitle != null &&
+            englishTitle!.isNotEmpty &&
+            englishTitle != '?') {
+          return englishTitle!;
+        }
+        return title;
+      }
+
+      if (settings.useAlternateTitle.value) {
+        if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+          return romajiTitle;
+        }
       }
     }
     if (Get.isRegistered<AnilistAuth>() &&
@@ -290,6 +311,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: englishCandidate,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -520,6 +542,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: englishCandidate,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,

@@ -419,13 +419,17 @@ class SimklService extends GetxController
             }).toList(),
           );
         }),
-      Obx(() => trendingMovies.value.isNotEmpty
+      Obx(() => settings.isCarouselEnabled(
+                  CarouselSection.simklMovie, 'Trending Movies') &&
+              trendingMovies.value.isNotEmpty
           ? ReusableCarousel(
               data: trendingMovies.value
                   .sublist(0, math.min(10, trendingMovies.length)),
               title: context.l10n.trendingMovies)
           : const SizedBox.shrink()),
-      Obx(() => trendingSeries.value.isNotEmpty
+      Obx(() => settings.isCarouselEnabled(
+                  CarouselSection.simklSeries, 'Trending Series') &&
+              trendingSeries.value.isNotEmpty
           ? ReusableCarousel(
               data: trendingSeries.value
                   .sublist(0, math.min(10, trendingSeries.length)),
@@ -434,96 +438,145 @@ class SimklService extends GetxController
     ].obs;
   }
 
-  @override
-  RxList<Widget> animeWidgets(BuildContext context) => [
-        if (trendingMovies.isEmpty)
-          const Center(
-            child: AnymeXProgressIndicator(),
-          )
-        else ...[
-          // TappableSearchBar(
-          //   onSubmitted: () {
-          //     // navigate(() => const SearchPage(
-          //     //       searchTerm: "",
-          //     //       isManga: false,
-          //     //     ));
-          //     searchTypeSheet(context, "");
-          //   },
-          //   chipLabel: ("MOVIES"),
-          //   hintText: "Search Movie...",
-          // ),
-          buildBigCarousel(trendingMovies.value.sublist(0, 10), false,
-              type: CarouselType.simkl),
-          if (trendingMovies.value.isNotEmpty)
-            ReusableCarousel(
-                data: trendingMovies.value.sublist(0, 10),
-                title: context.l10n.trendingMovies),
-          if (koreanMovies.value.isNotEmpty)
-            ReusableCarousel(data: koreanMovies.value, title: context.l10n.koreanMovies),
-          if (usMovies.value.isNotEmpty)
-            ReusableCarousel(data: usMovies.value, title: context.l10n.usMovies),
-          if (ukMovies.value.isNotEmpty)
-            ReusableCarousel(data: ukMovies.value, title: context.l10n.ukMovies),
-          if (canadaMovies.value.isNotEmpty)
-            ReusableCarousel(
-                data: canadaMovies.value, title: context.l10n.canadianMovies),
-          Obx(() {
-            final list = communityService.getFilteredCommunityMovies();
-            return buildUnderratedSection('Community Recommendations', list,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'movies',
-                          type: ItemType.anime,
-                        )));
-          }),
-        ],
-      ].obs;
+  List<Widget> _buildOrderedCarousels(
+    CarouselSection section,
+    Map<String, Widget? Function()> builders,
+  ) {
+    final settings = Get.find<Settings>();
+    return [
+      for (final item in settings.carouselsFor(section))
+        if (item.enabled && builders[item.id] != null)
+          if (builders[item.id]!() case final widget?) widget,
+    ];
+  }
 
   @override
-  RxList<Widget> mangaWidgets(BuildContext context) => [
-        if (trendingSeries.isEmpty)
-          const Center(
+  RxList<Widget> animeWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingMovies.isEmpty) {
+          return const Center(
             child: AnymeXProgressIndicator(),
-          )
-        else ...[
-          // CustomSearchBar(
-          //   onSubmitted: (val) {
-          //     navigate(() => SearchPage(
-          //           searchTerm: val,
-          //           isManga: false,
-          //         ));
-          //   },
-          //   suffixIconWidget: buildChip("SERIES"),
-          //   disableIcons: true,
-          //   hintText: "Search Series...",
-          // ),
-          buildBigCarousel(trendingSeries.value.sublist(0, 10), false,
-              type: CarouselType.simkl),
-          if (trendingSeries.value.isNotEmpty)
-            ReusableCarousel(
-                data: trendingSeries.value.sublist(0, 10),
-                title: context.l10n.trendingSeries),
-          if (koreanSeries.value.isNotEmpty)
-            ReusableCarousel(data: koreanSeries.value, title: context.l10n.kDramas),
-          if (japaneseSeries.value.isNotEmpty)
-            ReusableCarousel(data: japaneseSeries.value, title: context.l10n.jDramas),
-          if (usSeries.value.isNotEmpty)
-            ReusableCarousel(data: usSeries.value, title: context.l10n.usShows),
-          if (ukSeries.value.isNotEmpty)
-            ReusableCarousel(data: ukSeries.value, title: context.l10n.ukShows),
-          if (canadaSeries.value.isNotEmpty)
-            ReusableCarousel(data: canadaSeries.value, title: context.l10n.canadianShows),
-          Obx(() {
-            final list = communityService.getFilteredCommunityShows();
-            return buildUnderratedSection('Community Recommendations', list,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'shows',
-                          type: ItemType.anime,
-                        )));
+          );
+        }
+        return Column(
+          children: _buildOrderedCarousels(CarouselSection.simklMovie, {
+            'Big Carousel': () => buildBigCarousel(
+                  trendingMovies.value.sublist(0, 10),
+                  false,
+                  type: CarouselType.simkl,
+                ),
+            'Trending Movies': () => trendingMovies.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: trendingMovies.value.sublist(0, 10),
+                    title: context.l10n.trendingMovies,
+                  )
+                : null,
+            'Korean Movies': () => koreanMovies.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: koreanMovies.value,
+                    title: context.l10n.koreanMovies,
+                  )
+                : null,
+            'US Movies': () => usMovies.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: usMovies.value,
+                    title: context.l10n.usMovies,
+                  )
+                : null,
+            'UK Movies': () => ukMovies.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: ukMovies.value,
+                    title: context.l10n.ukMovies,
+                  )
+                : null,
+            'Canadian Movies': () => canadaMovies.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: canadaMovies.value,
+                    title: context.l10n.canadianMovies,
+                  )
+                : null,
+            'Community Recommendations': () => buildUnderratedSection(
+                  'Community Recommendations',
+                  communityService.getFilteredCommunityMovies(),
+                  onSeeAll: () =>
+                      navigate(() => const CommunityRecommendationsPage(
+                            category: 'movies',
+                            type: ItemType.anime,
+                          )),
+                ),
           }),
-        ],
-      ].obs;
+        );
+      }),
+    ].obs;
+  }
+
+  @override
+  RxList<Widget> mangaWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingSeries.isEmpty) {
+          return const Center(
+            child: AnymeXProgressIndicator(),
+          );
+        }
+        return Column(
+          children: _buildOrderedCarousels(CarouselSection.simklSeries, {
+            'Big Carousel': () => buildBigCarousel(
+                  trendingSeries.value.sublist(0, 10),
+                  false,
+                  type: CarouselType.simkl,
+                ),
+            'Trending Series': () => trendingSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: trendingSeries.value.sublist(0, 10),
+                    title: context.l10n.trendingSeries,
+                  )
+                : null,
+            'K-Dramas': () => koreanSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: koreanSeries.value,
+                    title: context.l10n.kDramas,
+                  )
+                : null,
+            'J-Dramas': () => japaneseSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: japaneseSeries.value,
+                    title: context.l10n.jDramas,
+                  )
+                : null,
+            'US Shows': () => usSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: usSeries.value,
+                    title: context.l10n.usShows,
+                  )
+                : null,
+            'UK Shows': () => ukSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: ukSeries.value,
+                    title: context.l10n.ukShows,
+                  )
+                : null,
+            'Canadian Shows': () => canadaSeries.value.isNotEmpty
+                ? ReusableCarousel(
+                    data: canadaSeries.value,
+                    title: context.l10n.canadianShows,
+                  )
+                : null,
+            'Community Recommendations': () => buildUnderratedSection(
+                  'Community Recommendations',
+                  communityService.getFilteredCommunityShows(),
+                  onSeeAll: () =>
+                      navigate(() => const CommunityRecommendationsPage(
+                            category: 'shows',
+                            type: ItemType.anime,
+                          )),
+                ),
+          }),
+        );
+      }),
+    ].obs;
+  }
 
   @override
   RxList<Widget> novelWidgets(BuildContext context) {

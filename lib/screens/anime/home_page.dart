@@ -265,24 +265,26 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
     required double bottomNavBarHeight,
     required List<Widget> Function() widgetsBuilder,
   }) {
-    final widgets = widgetsBuilder();
-    return CustomScrollView(
-      controller: scrollController,
-      cacheExtent: 200.0,
-      slivers: [
-        SliverToBoxAdapter(
-          child: SizedBox(height: statusBarHeight + appBarHeight + 10),
-        ),
-        SliverList.builder(
-          itemCount: widgets.length,
-          itemBuilder: (context, index) => RepaintBoundary(
-            child: widgets[index],
+    return Obx(() {
+      final widgets = widgetsBuilder();
+      return CustomScrollView(
+        controller: scrollController,
+        cacheExtent: 200.0,
+        slivers: [
+          SliverToBoxAdapter(
+            child: SizedBox(height: statusBarHeight + appBarHeight + 10),
           ),
-        ),
-        SliverToBoxAdapter(
-          child: SizedBox(height: bottomNavBarHeight + 150),
-        ),
-      ],
-    );
+          SliverList.builder(
+            itemCount: widgets.length,
+            itemBuilder: (context, index) => RepaintBoundary(
+              child: widgets[index],
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: SizedBox(height: bottomNavBarHeight + 150),
+          ),
+        ],
+      );
+    });
   }
 }

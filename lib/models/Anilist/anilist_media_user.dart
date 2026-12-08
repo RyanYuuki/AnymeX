@@ -40,12 +40,24 @@ class TrackedMedia {
   String? romajiTitle;
 
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      if (romajiTitle != null &&
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' &&
+          romajiTitle != null &&
           romajiTitle!.trim().isNotEmpty &&
           romajiTitle != '?') {
         return romajiTitle!;
+      }
+      if (overrideLang == 'ENGLISH') {
+        return title ?? '?';
+      }
+      if (settings.useAlternateTitle.value) {
+        if (romajiTitle != null &&
+            romajiTitle!.trim().isNotEmpty &&
+            romajiTitle != '?') {
+          return romajiTitle!;
+        }
       }
     }
     return title ?? '?';

@@ -41,6 +41,9 @@ enum General {
   watchedAdsCount,
   appLanguageCode,
   appCountryCode,
+  titleLanguageOverride,
+  malIncludeNsfw,
+  malListSortOrder,
 }
 
 enum ThemeKeys {
@@ -383,6 +386,12 @@ enum UISettingsKeys {
   selectedEpisodeMetaSource,
   enableSeekPreview,
   seekPreviewFirstBootDetected,
+  anilistAnimeCarousels,
+  anilistMangaCarousels,
+  malAnimeCarousels,
+  malMangaCarousels,
+  simklMovieCarousels,
+  simklSeriesCarousels,
 }
 
 enum DownloadKeys {

@@ -21,6 +21,17 @@ import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:get/get.dart';
 
+typedef CarouselItem = ({String id, bool enabled});
+
+enum CarouselSection {
+  anilistAnime,
+  anilistManga,
+  malAnime,
+  malManga,
+  simklMovie,
+  simklSeries,
+}
+
 Settings get settingsController => Get.find<Settings>();
 
 class Settings extends GetxController {
@@ -58,7 +69,75 @@ class Settings extends GetxController {
   }
 
   RxBool useAlternateTitle = false.obs;
+  RxString titleLanguageOverride = 'SERVICE_DEFAULT'.obs;
+  RxBool malIncludeNsfw = false.obs;
+  RxString malListSortOrder = 'list_updated_at'.obs;
   RxBool isIncognito = false.obs;
+
+  static const List<String> defaultAnilistAnimeCarousels = [
+    'Big Carousel',
+    'Recently Updated',
+    'Trending Anime',
+    'Popular Anime',
+    'Recently Completed',
+    'Upcoming Anime',
+    'Community Recommendations',
+  ];
+
+  static const List<String> defaultAnilistMangaCarousels = [
+    'Big Carousel',
+    'Trending Manga',
+    'Latest Manga',
+    'Popular Manga',
+    'More Popular Manga',
+    'Community Recommendations',
+  ];
+
+  static const List<String> defaultMalAnimeCarousels = [
+    'Big Carousel',
+    'Trending Anime',
+    'Popular Anime',
+    'Top Anime',
+    'Upcoming Anime',
+    'Community Recommendations',
+  ];
+
+  static const List<String> defaultMalMangaCarousels = [
+    'Big Carousel',
+    'Trending Manga',
+    'Top Manga',
+    'Top Manhwa',
+    'Top Manhua',
+    'Community Recommendations',
+  ];
+
+  static const List<String> defaultSimklMovieCarousels = [
+    'Big Carousel',
+    'Trending Movies',
+    'Korean Movies',
+    'US Movies',
+    'UK Movies',
+    'Canadian Movies',
+    'Community Recommendations',
+  ];
+
+  static const List<String> defaultSimklSeriesCarousels = [
+    'Big Carousel',
+    'Trending Series',
+    'K-Dramas',
+    'J-Dramas',
+    'US Shows',
+    'UK Shows',
+    'Canadian Shows',
+    'Community Recommendations',
+  ];
+
+  final RxList<CarouselItem> anilistAnimeCarousels = <CarouselItem>[].obs;
+  final RxList<CarouselItem> anilistMangaCarousels = <CarouselItem>[].obs;
+  final RxList<CarouselItem> malAnimeCarousels = <CarouselItem>[].obs;
+  final RxList<CarouselItem> malMangaCarousels = <CarouselItem>[].obs;
+  final RxList<CarouselItem> simklMovieCarousels = <CarouselItem>[].obs;
+  final RxList<CarouselItem> simklSeriesCarousels = <CarouselItem>[].obs;
   RxBool enableBetaUpdates = false.obs;
   RxBool writeLogToFile = true.obs;
   RxBool showHomeContinueWatching = true.obs;
@@ -137,6 +216,14 @@ class Settings extends GetxController {
     customCardStyleRx = Rx<CardCustomization>(initialCustomStyle);
 
     useAlternateTitle.value = General.useAlternateTitle.get<bool>(false);
+    titleLanguageOverride.value =
+        General.titleLanguageOverride.get<String>('SERVICE_DEFAULT');
+    malIncludeNsfw.value = General.malIncludeNsfw.get<bool>(false);
+    malListSortOrder.value =
+        General.malListSortOrder.get<String>('list_updated_at');
+    for (final section in CarouselSection.values) {
+      _loadCarouselSection(section);
+    }
     isIncognito.value = General.incognitoMode.get<bool>(false);
     enableBetaUpdates.value = General.enableBetaUpdates.get<bool>(false);
     writeLogToFile.value = General.writeLogToFile.get<bool>(true);
@@ -1034,5 +1121,140 @@ class Settings extends GetxController {
     currentCards[key] = value;
     uiSettings.update((s) => s?.homePageCardsSimkl = currentCards);
     UISettingsKeys.homePageCardsSimkl.set(jsonEncode(currentCards));
+  }
+
+  (RxList<CarouselItem>, UISettingsKeys, List<String>) _carouselMeta(
+    CarouselSection section,
+  ) {
+    return switch (section) {
+      CarouselSection.anilistAnime => (
+          anilistAnimeCarousels,
+          UISettingsKeys.anilistAnimeCarousels,
+          defaultAnilistAnimeCarousels,
+        ),
+      CarouselSection.anilistManga => (
+          anilistMangaCarousels,
+          UISettingsKeys.anilistMangaCarousels,
+          defaultAnilistMangaCarousels,
+        ),
+      CarouselSection.malAnime => (
+          malAnimeCarousels,
+          UISettingsKeys.malAnimeCarousels,
+          defaultMalAnimeCarousels,
+        ),
+      CarouselSection.malManga => (
+          malMangaCarousels,
+          UISettingsKeys.malMangaCarousels,
+          defaultMalMangaCarousels,
+        ),
+      CarouselSection.simklMovie => (
+          simklMovieCarousels,
+          UISettingsKeys.simklMovieCarousels,
+          defaultSimklMovieCarousels,
+        ),
+      CarouselSection.simklSeries => (
+          simklSeriesCarousels,
+          UISettingsKeys.simklSeriesCarousels,
+          defaultSimklSeriesCarousels,
+        ),
+    };
+  }
+
+  void _loadCarouselSection(CarouselSection section) {
+    final (target, dbKey, defaults) = _carouselMeta(section);
+    final result = <CarouselItem>[];
+    final seen = <String>{};
+    final raw = dbKey.get<String>('');
+    if (raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final entry in decoded) {
+            if (entry is Map) {
+              final id = entry['id']?.toString();
+              final enabled = entry['enabled'];
+              if (id != null &&
+                  defaults.contains(id) &&
+                  seen.add(id) &&
+                  enabled is bool) {
+                result.add((id: id, enabled: enabled));
+              }
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    for (final id in defaults) {
+      if (seen.add(id)) {
+        result.add((id: id, enabled: true));
+      }
+    }
+    target.assignAll(result);
+  }
+
+  void _saveCarouselSection(CarouselSection section) {
+    final (target, dbKey, _) = _carouselMeta(section);
+    final encoded = [
+      for (final item in target) {'id': item.id, 'enabled': item.enabled},
+    ];
+    dbKey.set(jsonEncode(encoded));
+  }
+
+  RxList<CarouselItem> carouselsFor(CarouselSection section) =>
+      _carouselMeta(section).$1;
+
+  bool isCarouselEnabled(CarouselSection section, String id) {
+    for (final item in _carouselMeta(section).$1) {
+      if (item.id == id) return item.enabled;
+    }
+    return true;
+  }
+
+  void toggleCarousel(CarouselSection section, String id) {
+    final target = _carouselMeta(section).$1;
+    final idx = target.indexWhere((e) => e.id == id);
+    if (idx == -1) return;
+    final item = target[idx];
+    target[idx] = (id: item.id, enabled: !item.enabled);
+    _saveCarouselSection(section);
+  }
+
+  void reorderCarousel(CarouselSection section, int oldIndex, int newIndex) {
+    final target = _carouselMeta(section).$1;
+    if (oldIndex < newIndex) newIndex -= 1;
+    final moved = target.removeAt(oldIndex);
+    target.insert(newIndex, moved);
+    _saveCarouselSection(section);
+  }
+
+  void setAllCarousels(CarouselSection section, bool enabled) {
+    final target = _carouselMeta(section).$1;
+    target.assignAll([
+      for (final item in target) (id: item.id, enabled: enabled),
+    ]);
+    _saveCarouselSection(section);
+  }
+
+  void resetCarousels(CarouselSection section) {
+    final (target, _, defaults) = _carouselMeta(section);
+    target.assignAll([
+      for (final id in defaults) (id: id, enabled: true),
+    ]);
+    _saveCarouselSection(section);
+  }
+
+  void setTitleLanguageOverride(String value) {
+    titleLanguageOverride.value = value;
+    General.titleLanguageOverride.set(value);
+  }
+
+  void setMalIncludeNsfw(bool value) {
+    malIncludeNsfw.value = value;
+    General.malIncludeNsfw.set(value);
+  }
+
+  void setMalListSortOrder(String value) {
+    malListSortOrder.value = value;
+    General.malListSortOrder.set(value);
   }
 }

@@ -3,7 +3,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Service/online_service.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -163,9 +163,15 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
             : null,
         showChevron: !isLogged,
         onTap: isLogged
-            ? (title.toLowerCase() == 'anilist'
-                ? () => navigate(() => const SettingsAnilistApi())
-                : null)
+            ? () {
+                final tab = switch (title.toLowerCase()) {
+                  'anilist' => 1,
+                  'myanimelist' => 2,
+                  'simkl' => 3,
+                  _ => 0,
+                };
+                navigate(() => SettingsServices(initialTab: tab));
+              }
             : () async {
                 await service.login(context);
                 _autoSyncLinkedAccounts();
@@ -174,13 +180,19 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (title.toLowerCase() == 'anilist')
-                    IconButton(
-                      icon: const Icon(Icons.settings_outlined, size: 20),
-                      tooltip: context.l10n.anilistSettings2,
-                      onPressed: () =>
-                          navigate(() => const SettingsAnilistApi()),
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.settings_outlined, size: 20),
+                    tooltip: 'Service Settings',
+                    onPressed: () {
+                      final tab = switch (title.toLowerCase()) {
+                        'anilist' => 1,
+                        'myanimelist' => 2,
+                        'simkl' => 3,
+                        _ => 0,
+                      };
+                      navigate(() => SettingsServices(initialTab: tab));
+                    },
+                  ),
                   IconButton(
                     icon: Icon(Icons.logout_rounded,
                         size: 20, color: colors.error),

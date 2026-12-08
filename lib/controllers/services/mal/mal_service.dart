@@ -105,7 +105,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
   RxList<Media> topManga = <Media>[].obs;
   RxList<Media> topManhua = <Media>[].obs;
 
-  static const field = "fields=mean,status,media_type,synopsis";
+  static const field = "fields=mean,status,media_type,synopsis,alternative_titles";
 
   Future<List<Media>> fetchDataFromApi(String url,
       {String? customFields}) async {
@@ -121,67 +121,110 @@ class MalService extends GetxController implements BaseService, OnlineService {
     });
   }
 
-  @override
-  RxList<Widget> animeWidgets(BuildContext context) => [
-        Obx(() => trendingAnimes.isEmpty
-            ? const Center(child: AnymeXProgressIndicator())
-            : Column(
-                children: [
-                  buildBigCarousel(trendingAnimes, false),
-                  buildSectionIfNotEmpty("Trending Anime", trendingAnimes),
-                  buildSectionIfNotEmpty("Popular Anime", popularAnimes),
-                  buildSectionIfNotEmpty("Top Anime", topAnimes),
-                  buildSectionIfNotEmpty("Upcoming Anime", upcomingAnimes),
-                  Obx(() {
-                    final filteredList =
-                        communityService.getFilteredCommunityAnimes();
-                    if (filteredList.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return buildUnderratedSection(
-                        'Community Recommendations', filteredList,
-                        onSeeAll: () =>
-                            navigate(() => const CommunityRecommendationsPage(
-                                  category: 'anime',
-                                  type: ItemType.anime,
-                                )));
-                  }),
-                ],
-              )),
-      ].obs;
+  List<Widget> _buildOrderedCarousels(
+    CarouselSection section,
+    Map<String, Widget Function()> builders,
+  ) {
+    final settings = Get.find<Settings>();
+    return [
+      for (final item in settings.carouselsFor(section))
+        if (item.enabled && builders[item.id] != null) builders[item.id]!(),
+    ];
+  }
 
   @override
-  RxList<Widget> mangaWidgets(BuildContext context) => [
-        Obx(() => trendingManga.isEmpty
-            ? const Center(child: AnymeXProgressIndicator())
-            : Column(
-                children: [
-                  buildBigCarousel(trendingManga, true),
-                  buildSectionIfNotEmpty("Trending Manga", trendingManga,
-                      isManga: true),
-                  buildSectionIfNotEmpty("Top Manga", topManga, isManga: true),
-                  buildSectionIfNotEmpty("Top Manhwa", topManhwa,
-                      isManga: true),
-                  buildSectionIfNotEmpty("Top Manhua", topManhua,
-                      isManga: true),
-                  ...sourceController.novelSections,
-                  Obx(() {
-                    final filteredList =
-                        communityService.getFilteredCommunityMangas();
-                    if (filteredList.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return buildUnderratedMangaSection(
-                        'Community Recommendations', filteredList,
-                        onSeeAll: () =>
-                            navigate(() => const CommunityRecommendationsPage(
-                                  category: 'manga',
-                                  type: ItemType.manga,
-                                )));
-                  }),
-                ],
-              )),
-      ].obs;
+  RxList<Widget> animeWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingAnimes.isEmpty) {
+          return const Center(child: AnymeXProgressIndicator());
+        }
+        return Column(
+          children: _buildOrderedCarousels(CarouselSection.malAnime, {
+            'Big Carousel': () => buildBigCarousel(trendingAnimes, false),
+            'Trending Anime': () =>
+                buildSectionIfNotEmpty('Trending Anime', trendingAnimes),
+            'Popular Anime': () =>
+                buildSectionIfNotEmpty('Popular Anime', popularAnimes),
+            'Top Anime': () => buildSectionIfNotEmpty('Top Anime', topAnimes),
+            'Upcoming Anime': () =>
+                buildSectionIfNotEmpty('Upcoming Anime', upcomingAnimes),
+            'Community Recommendations': () {
+              final filteredList =
+                  communityService.getFilteredCommunityAnimes();
+              if (filteredList.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return buildUnderratedSection(
+                'Community Recommendations',
+                filteredList,
+                onSeeAll: () =>
+                    navigate(() => const CommunityRecommendationsPage(
+                          category: 'anime',
+                          type: ItemType.anime,
+                        )),
+              );
+            },
+          }),
+        );
+      }),
+    ].obs;
+  }
+
+  @override
+  RxList<Widget> mangaWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingManga.isEmpty) {
+          return const Center(child: AnymeXProgressIndicator());
+        }
+        return Column(
+          children: [
+            ..._buildOrderedCarousels(CarouselSection.malManga, {
+              'Big Carousel': () => buildBigCarousel(trendingManga, true),
+              'Trending Manga': () => buildSectionIfNotEmpty(
+                    'Trending Manga',
+                    trendingManga,
+                    isManga: true,
+                  ),
+              'Top Manga': () => buildSectionIfNotEmpty(
+                    'Top Manga',
+                    topManga,
+                    isManga: true,
+                  ),
+              'Top Manhwa': () => buildSectionIfNotEmpty(
+                    'Top Manhwa',
+                    topManhwa,
+                    isManga: true,
+                  ),
+              'Top Manhua': () => buildSectionIfNotEmpty(
+                    'Top Manhua',
+                    topManhua,
+                    isManga: true,
+                  ),
+              'Community Recommendations': () {
+                final filteredList =
+                    communityService.getFilteredCommunityMangas();
+                if (filteredList.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return buildUnderratedMangaSection(
+                  'Community Recommendations',
+                  filteredList,
+                  onSeeAll: () =>
+                      navigate(() => const CommunityRecommendationsPage(
+                            category: 'manga',
+                            type: ItemType.manga,
+                          )),
+                );
+              },
+            }),
+            ...sourceController.novelSections,
+          ],
+        );
+      }),
+    ].obs;
+  }
 
   @override
   RxList<Widget> novelWidgets(BuildContext context) {
@@ -413,7 +456,8 @@ class MalService extends GetxController implements BaseService, OnlineService {
     final isLoggedIn = token != null && token.isNotEmpty;
     const fields =
         'id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_episodes,status,genres,num_chapters,num_volumes,media_type,start_season,average_episode_duration,studios';
-    final showNsfw = params.args == true;
+    final showNsfw = params.args == true ||
+        Get.find<Settings>().malIncludeNsfw.value;
     final url =
         'https://api.myanimelist.net/v2/$mediaType?q=${Uri.encodeComponent(params.query)}&limit=25&offset=$offset&fields=$fields${showNsfw ? '&nsfw=true' : ''}';
 
@@ -559,8 +603,9 @@ class MalService extends GetxController implements BaseService, OnlineService {
   Rx<Profile> profileData = Profile().obs;
 
   Future<void> fetchUserAnimeList() async {
+    final sort = Get.find<Settings>().malListSortOrder.value;
     final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status&limit=1000&sort=list_updated_at&nsfw=1',
+        'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status,alternative_titles&limit=1000&sort=$sort&nsfw=1',
         useAuthHeader: true);
     animeList.value = (data['data'] as List<dynamic>)
         .map((e) => TrackedMedia.fromMAL(e))
@@ -571,8 +616,12 @@ class MalService extends GetxController implements BaseService, OnlineService {
   }
 
   Future<void> fetchUserMangaList() async {
+    final sort = Get.find<Settings>()
+        .malListSortOrder
+        .value
+        .replaceFirst('anime_', 'manga_');
     final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status&limit=1000&sort=list_updated_at&nsfw=1',
+        'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status,alternative_titles&limit=1000&sort=$sort&nsfw=1',
         useAuthHeader: true);
     mangaList.value = (data['data'] as List<dynamic>)
         .map((e) => TrackedMedia.fromMAL(e))
