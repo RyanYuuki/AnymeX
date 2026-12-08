@@ -166,7 +166,7 @@ class _HomePageState extends State<HomePage> {
       for (final key in enabledKeys) {
         final list = byKey[key];
         if (list == null) continue;
-        final items = offlineStorageController.getCustomListMediaSync(list);
+        final items = offlineStorageController.getCachedCustomListMedia(list);
         if (items.isEmpty) continue;
         final lowerName = (list.listName ?? '').trim().toLowerCase();
         nameCounts[lowerName] = (nameCounts[lowerName] ?? 0) + 1;
