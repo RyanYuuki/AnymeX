@@ -13,6 +13,8 @@ import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dar
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/services/translation_service.dart';
+import 'package:anymex/widgets/common/translatable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -669,10 +671,15 @@ class _CharacterStaffSheetContentState
                                         ? Padding(
                                             padding: const EdgeInsets.only(
                                                 bottom: 10),
-                                            child:
-                                                _buildDescriptionWithSpoilers(
-                                              displayDesc,
-                                              theme,
+                                            child: TranslatableSynopsis(
+                                              text: displayDesc,
+                                              autoTranslate: TranslationService
+                                                  .autoTranslateCharacterBio,
+                                              contentBuilder: (ctx, text) =>
+                                                  _buildDescriptionWithSpoilers(
+                                                text,
+                                                theme,
+                                              ),
                                             ),
                                           )
                                         : const SizedBox.shrink(),

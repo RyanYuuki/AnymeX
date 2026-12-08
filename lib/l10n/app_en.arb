@@ -8910,5 +8910,45 @@
   },
   "neverLabel": "Never",
   "autoBackupSaved": "Auto backup saved",
-  "autoBackupFailed": "Auto backup failed"
+  "autoBackupFailed": "Auto backup failed",
+  "translate": "Translate",
+  "translating": "Translating...",
+  "showOriginal": "Show original",
+  "translateToLang": "Translate ({language})",
+  "@translateToLang": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translatedLang": "Translated ({language})",
+  "@translatedLang": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translationFailed": "Translation failed: {error}",
+  "@translationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchLanguage": "Search language...",
+  "changeLanguage": "Change language",
+  "offTapToChooseLanguage": "Off (tap to choose language)",
+  "autoTranslate": "Auto-translate",
+  "autoTranslateDesc": "Automatically translate content to your selected language",
+  "autoTranslateMediaDescriptions": "Auto-translate media descriptions",
+  "autoTranslateMediaDescriptionsDesc": "Anime, Manga, and Novel synopses",
+  "autoTranslateCharacterBios": "Auto-translate character & staff bios",
+  "autoTranslateCharacterBiosDesc": "Character and staff descriptions",
+  "autoTranslateProfileBios": "Auto-translate profile bios",
+  "autoTranslateProfileBiosDesc": "User profile about sections",
+  "autoTranslateComments": "Auto-translate comments",
+  "autoTranslateCommentsDesc": "Automatically translate comments"
 }
