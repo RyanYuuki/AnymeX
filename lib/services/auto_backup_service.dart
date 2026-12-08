@@ -156,11 +156,16 @@ class AutoBackupService with WidgetsBindingObserver {
         .cast<File>()
         .toList();
     if (files.length <= keep) return;
-    files.sort((a, b) =>
-        b.lastModifiedSync().compareTo(a.lastModifiedSync()));
-    for (final old in files.skip(keep)) {
+    final entries = await Future.wait(
+      files.map((file) async => (
+            file: file,
+            modified: (await file.stat()).modified,
+          )),
+    );
+    entries.sort((a, b) => b.modified.compareTo(a.modified));
+    for (final old in entries.skip(keep)) {
       try {
-        await old.delete();
+        await old.file.delete();
       } catch (_) {}
     }
   }

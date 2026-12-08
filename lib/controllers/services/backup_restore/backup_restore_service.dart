@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
@@ -995,9 +996,7 @@ class BackupRestoreService extends GetxController {
           ? _encryptData(data, password)
           : jsonEncode(data);
 
-      final archive = Archive();
       final dataBytes = utf8.encode(jsonString);
-      archive.addFile(ArchiveFile('backup.json', dataBytes.length, dataBytes));
 
       final manifest = {
         'version': 2,
@@ -1009,27 +1008,29 @@ class BackupRestoreService extends GetxController {
         'hasExtensionsData': options.extensionsData,
       };
       final manifestBytes = utf8.encode(jsonEncode(manifest));
-      archive.addFile(
-          ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+
+      final diskFiles = <({String archivePath, String filePath})>[];
 
       if (options.runtimeHost) {
         final hostInfo = await getRuntimeHostInfo();
         if (hostInfo.isInstalled) {
           final hostFile = File(hostInfo.filePath);
           if (await hostFile.exists()) {
-            final hostBytes = await hostFile.readAsBytes();
             final fileName = Platform.isAndroid
                 ? 'anymex_runtime_host.apk'
                 : 'anymex_desktop_runtime.jar';
-            archive.addFile(
-                ArchiveFile('runtime/$fileName', hostBytes.length, hostBytes));
+            diskFiles.add((
+              archivePath: 'runtime/$fileName',
+              filePath: hostFile.path,
+            ));
 
             final toolsDir = await RuntimePaths().toolsDir;
             final metaFile = File(p.join(toolsDir.path, 'metadata.json'));
             if (await metaFile.exists()) {
-              final metaBytes = await metaFile.readAsBytes();
-              archive.addFile(ArchiveFile(
-                  'runtime/metadata.json', metaBytes.length, metaBytes));
+              diskFiles.add((
+                archivePath: 'runtime/metadata.json',
+                filePath: metaFile.path,
+              ));
             }
           }
         }
@@ -1042,15 +1043,29 @@ class BackupRestoreService extends GetxController {
               in extDir.list(recursive: true, followLinks: false)) {
             if (entity is File) {
               final relPath = p.relative(entity.path, from: extDir.path);
-              final fileBytes = await entity.readAsBytes();
-              archive.addFile(ArchiveFile(
-                  'extensions/$relPath', fileBytes.length, fileBytes));
+              diskFiles.add((
+                archivePath: 'extensions/$relPath',
+                filePath: entity.path,
+              ));
             }
           }
         }
       }
 
-      final zipBytes = ZipEncoder().encode(archive);
+      final zipBytes = await Isolate.run(() async {
+        final archive = Archive()
+          ..addFile(ArchiveFile('backup.json', dataBytes.length, dataBytes))
+          ..addFile(
+              ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+
+        for (final entry in diskFiles) {
+          final fileBytes = await File(entry.filePath).readAsBytes();
+          archive.addFile(
+              ArchiveFile(entry.archivePath, fileBytes.length, fileBytes));
+        }
+
+        return Uint8List.fromList(ZipEncoder().encode(archive));
+      });
       if (zipBytes.isEmpty) {
         throw Exception('Failed to create backup archive');
       }
