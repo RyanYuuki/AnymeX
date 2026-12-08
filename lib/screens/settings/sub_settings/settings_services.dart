@@ -358,6 +358,8 @@ class _SettingsServicesState extends State<SettingsServices> {
 
   Widget _buildGeneralTab() {
     final askForTrack = General.shouldAskForTrack.get<bool>(true);
+    final autoSwitchToComplete =
+        General.autoSwitchToComplete.get<bool>(false);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,6 +383,16 @@ class _SettingsServicesState extends State<SettingsServices> {
               value: askForTrack,
               onChanged: (v) {
                 General.shouldAskForTrack.set(v);
+                setState(() {});
+              },
+            ),
+            AnymeXTile.toggle(
+              icon: Icons.check_circle_outline_rounded,
+              title: context.l10n.autoSwitchToComplete,
+              subtitle: context.l10n.automaticallyMarkCompletedWhenFinished,
+              value: autoSwitchToComplete,
+              onChanged: (v) {
+                General.autoSwitchToComplete.set(v);
                 setState(() {});
               },
             ),

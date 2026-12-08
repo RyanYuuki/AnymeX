@@ -3347,14 +3347,21 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         if (newProgress <= 0) return;
 
         final detectedSeason = extractSeason(currentEpisode.value);
-        final statusUpper = anilistData.status.toUpperCase();
-        final isCompleted = hasCrossedLimit &&
-            !hasNextEpisode &&
-            (statusUpper == 'COMPLETED' || statusUpper == 'FINISHED');
+        final isCompleted = isAutoSwitchToCompleteEnabled() &&
+            hasReachedFinalMediaProgress(
+              progress: newProgress,
+              totalCountRaw: anilistData.totalEpisodes,
+              mediaStatus: anilistData.status,
+              hasNextItem: hasNextEpisode,
+              canMarkComplete: hasCrossedLimit,
+            );
         await trackCtrl.pushProgress(mediaId, newProgress,
             isAnime: true,
             status: isCompleted ? 'COMPLETED' : null,
-            season: detectedSeason);
+            season: detectedSeason,
+            canMarkComplete: hasCrossedLimit,
+            hasNextItem: hasNextEpisode,
+            mediaStatus: anilistData.status);
         Logger.i(
             'Extension tracking completed for episode $currEpisodeNum (season $detectedSeason), progress: $newProgress');
       } catch (e) {
@@ -3386,16 +3393,23 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       final detectedSeason = extractSeason(currentEpisode.value);
-      final statusUpper = anilistData.status.toUpperCase();
-      final isFinished = hasCrossedLimit &&
-          (statusUpper == 'COMPLETED' || statusUpper == 'FINISHED') &&
-          !hasNextEpisode;
       final currentListStatus =
           (service.currentMedia.value.watchingStatus ?? anilistData.status)
               .toUpperCase();
-      final isRepeating = currentListStatus == 'REPEATING';
-      final newStatus =
-          isFinished ? 'COMPLETED' : (isRepeating ? 'REPEATING' : 'CURRENT');
+      final isSimklMultiSeason =
+          anilistData.serviceType == ServicesType.simkl &&
+              detectedSeason != null &&
+              detectedSeason > 1;
+      final newStatus = resolveTrackedListStatus(
+        currentListStatus: currentListStatus,
+        progress: newProgress,
+        totalCountRaw: anilistData.totalEpisodes,
+        fallbackTotalCountRaw: service.currentMedia.value.totalEpisodes,
+        mediaStatus: anilistData.status,
+        hasNextItem: hasNextEpisode,
+        canMarkComplete: hasCrossedLimit,
+        ignoreTotalCountComparison: isSimklMultiSeason,
+      );
       await service.updateListEntry(UpdateListEntryParams(
           listId: anilistData.id,
           progress: newProgress,

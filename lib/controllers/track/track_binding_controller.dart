@@ -117,17 +117,34 @@ class TrackBindingController extends GetxController {
     required bool isAnime,
     String? status,
     int? season,
+    bool canMarkComplete = false,
+    bool hasNextItem = false,
+    String? mediaStatus,
   }) async {
     final bindings = getBindingsFor(mediaId);
     if (bindings.isEmpty) return;
+
+    final autoCompleteEnabled = isAutoSwitchToCompleteEnabled();
 
     await Future.wait(bindings.map((b) async {
       final tracker = b.tracker;
       final service = _online(tracker);
       if (!service.isLoggedIn.value) return;
       try {
-        final targetStatus =
-            b.status == 'REPEATING' ? 'REPEATING' : (status ?? b.status);
+        final reachedEnd = autoCompleteEnabled &&
+            (status == 'COMPLETED' ||
+                hasReachedFinalMediaProgress(
+                  progress: progress,
+                  totalCountRaw: b.totalEpisodes,
+                  mediaStatus: mediaStatus,
+                  hasNextItem: hasNextItem,
+                  canMarkComplete: canMarkComplete,
+                ));
+        final targetStatus = reachedEnd
+            ? 'COMPLETED'
+            : (b.status == 'REPEATING'
+                ? 'REPEATING'
+                : (status == 'COMPLETED' ? b.status : (status ?? b.status)));
         await service.updateListEntry(UpdateListEntryParams(
           listId: b.remoteId,
           progress: progress,

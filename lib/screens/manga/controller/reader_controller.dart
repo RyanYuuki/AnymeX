@@ -744,13 +744,23 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
             (pageNum / totalPgs) >= 0.95;
         if (isChapterComplete) {
           final int newProgress = chapter.number!.toInt();
+          final currNum = chapter.number!;
+          final hasNextChapter = chapterList
+              .any((item) => item.number != null && item.number! > currNum);
 
           final isExtension = media.serviceType == ServicesType.extensions;
           if (isExtension) {
             if (Get.isRegistered<TrackBindingController>() &&
                 Get.find<TrackBindingController>().hasAnyBinding(media.id)) {
               unawaited(Get.find<TrackBindingController>()
-                  .pushProgress(media.id, newProgress, isAnime: false)
+                  .pushProgress(
+                    media.id,
+                    newProgress,
+                    isAnime: false,
+                    canMarkComplete: true,
+                    hasNextItem: hasNextChapter,
+                    mediaStatus: media.status,
+                  )
                   .catchError((e) =>
                       Logger.i('Extension manga tracking failed: $e')));
             }
@@ -764,15 +774,23 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                 ?.toUpperCase();
             final isPlanning =
                 currentStatus == 'PLANNING' || currentStatus == 'PLAN_TO_READ';
-            final isRepeating = currentStatus == 'REPEATING';
-            final targetStatus = isRepeating ? 'REPEATING' : 'CURRENT';
+            final targetStatus = resolveTrackedListStatus(
+              currentListStatus: currentStatus,
+              progress: newProgress,
+              totalCountRaw: media.totalChapters,
+              fallbackTotalCountRaw: currentItem?.totalEpisodes,
+              mediaStatus: media.status,
+              hasNextItem: hasNextChapter,
+              canMarkComplete: true,
+            );
             final int currentOnlineProgress = int.tryParse(
                     auth.onlineService.currentMedia.value.episodeCount ??
                         currentItem?.episodeCount ??
                         '0') ??
                 0;
             if (newProgress > currentOnlineProgress ||
-                (isPlanning && newProgress >= 1)) {
+                (isPlanning && newProgress >= 1) ||
+                (targetStatus == 'COMPLETED' && currentStatus != 'COMPLETED')) {
               auth.onlineService.updateListEntry(UpdateListEntryParams(
                   listId: media.id,
                   status: targetStatus,
