@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:anymex/screens/settings/registry/settings_model.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_about.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_app_lock.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_comments.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
@@ -1501,6 +1502,82 @@ abstract final class SettingsRegistry {
           category: 'Logs & Diagnostics',
           icon: HugeIcons.strokeRoundedFolder01,
           searchTags: ['folder', 'documents', 'path'],
+        ),
+      ],
+    ),
+    SettingsCategory(
+      id: 'app_lock',
+      groupTitle: 'Data, Network & System',
+      title: 'Security & App Lock',
+      description: 'Protect app with PIN, Pattern, Biometrics & Auto-Lock',
+      icon: Icons.lock_outline_rounded,
+      destination: () => const SettingsAppLock(),
+      items: [
+        SettingItem(
+          title: 'App Lock',
+          category: 'Security & App Lock',
+          icon: Icons.lock_outline_rounded,
+          searchTags: ['security', 'pin', 'pattern', 'password', 'lock'],
+        ),
+        SettingItem(
+          title: 'Lock Type',
+          category: 'Security & App Lock',
+          icon: Icons.lock_clock_rounded,
+          searchTags: ['pin4', 'pin6', 'pattern', 'passcode'],
+        ),
+        SettingItem(
+          title: 'Biometric Unlock',
+          category: 'Security & App Lock',
+          icon: Icons.fingerprint_rounded,
+          searchTags: ['fingerprint', 'face id', 'touch id', 'windows hello'],
+        ),
+        SettingItem(
+          title: 'Pattern Dot Style',
+          category: 'Security & App Lock',
+          icon: Icons.scatter_plot_rounded,
+          searchTags: ['pattern', 'dot', 'circle', 'glow', 'heart', 'star'],
+        ),
+        SettingItem(
+          title: 'Show Pattern Trail',
+          category: 'Security & App Lock',
+          icon: Icons.gesture_rounded,
+          searchTags: ['pattern', 'line', 'trail', 'invisible'],
+        ),
+        SettingItem(
+          title: 'Allow Emergency Reset',
+          category: 'Security & App Lock',
+          icon: Icons.restore_rounded,
+          searchTags: ['forgot pin', 'recovery', 'bypass', 'reset'],
+        ),
+        SettingItem(
+          title: 'Lock After',
+          category: 'Security & App Lock',
+          icon: Icons.timer_outlined,
+          searchTags: ['timeout', 'auto lock', 'immediately', 'background'],
+        ),
+        SettingItem(
+          title: 'Privacy Screen in App Switcher',
+          category: 'Security & App Lock',
+          icon: Icons.shield_outlined,
+          searchTags: ['privacy', 'blur', 'recents', 'shield'],
+        ),
+        SettingItem(
+          title: 'Lock on Notification Shade',
+          category: 'Security & App Lock',
+          icon: Icons.notifications_paused_outlined,
+          searchTags: ['notification', 'status bar', 'quick settings'],
+        ),
+        SettingItem(
+          title: 'Haptic Feedback',
+          category: 'Security & App Lock',
+          icon: Icons.vibration_rounded,
+          searchTags: ['vibrate', 'vibration', 'keypad', 'pattern'],
+        ),
+        SettingItem(
+          title: 'Lock App Now',
+          category: 'Security & App Lock',
+          icon: Icons.lock_clock_rounded,
+          searchTags: ['test lock', 'lock now', 'manual lock'],
         ),
       ],
     ),

@@ -281,5 +281,19 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
       l10n.themeAndTypographyDesc,
     'Manage Anime, Manga & Novel sources, repos & add-ons' =>
       l10n.extensionsAndAddonsDesc,
+    'Security & App Lock' => l10n.securityAppLock,
+    'Protect app with PIN, Pattern, Biometrics & Auto-Lock' =>
+      l10n.securityAppLockDesc,
+    'App Lock' => l10n.appLock,
+    'Lock Type' => l10n.lockType,
+    'Biometric Unlock' => l10n.biometricUnlock,
+    'Pattern Dot Style' => l10n.patternDotStyle,
+    'Show Pattern Trail' => l10n.showPatternTrail,
+    'Allow Emergency Reset' => l10n.allowEmergencyReset,
+    'Lock After' => l10n.lockAfter,
+    'Privacy Screen in App Switcher' => l10n.privacyScreenInAppSwitcher,
+    'Lock on Notification Shade' => l10n.lockOnNotificationShade,
+    'Haptic Feedback' => l10n.hapticFeedback,
+    'Lock App Now' => l10n.lockAppNow,
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };
