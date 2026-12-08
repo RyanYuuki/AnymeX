@@ -523,11 +523,13 @@ class _SettingsServicesState extends State<SettingsServices> {
   }
 
   Map<String, bool> _resolvedAnilistCustomListsMap() {
+    final hasProfileLists = anilistAuth.hasProfileCustomListsLoaded.value;
     return settings.resolveAnilistCustomListsMap(
       anilistAuth.animeCustomLists.value,
       anilistAuth.mangaCustomLists.value,
-      extraAnimeNames: anilistAuth.profileAnimeCustomLists,
-      extraMangaNames: anilistAuth.profileMangaCustomLists,
+      extraAnimeNames: anilistAuth.profileAnimeCustomLists.toList(),
+      extraMangaNames: anilistAuth.profileMangaCustomLists.toList(),
+      preferExtraNamesOnly: hasProfileLists,
     );
   }
 

@@ -565,12 +565,15 @@ class Settings extends GetxController {
     Map<String, List<TrackedMedia>> mangaLists, {
     Iterable<String> extraAnimeNames = const [],
     Iterable<String> extraMangaNames = const [],
+    bool preferExtraNamesOnly = false,
   }) {
     final validKeys = <String>{
-      for (final name in animeLists.keys) scopedHomeListKey(false, name),
+      if (!preferExtraNamesOnly) ...[
+        for (final name in animeLists.keys) scopedHomeListKey(false, name),
+        for (final name in mangaLists.keys) scopedHomeListKey(true, name),
+      ],
       for (final name in extraAnimeNames)
         if (name.trim().isNotEmpty) scopedHomeListKey(false, name.trim()),
-      for (final name in mangaLists.keys) scopedHomeListKey(true, name),
       for (final name in extraMangaNames)
         if (name.trim().isNotEmpty) scopedHomeListKey(true, name.trim()),
     };
@@ -597,6 +600,7 @@ class Settings extends GetxController {
     Map<String, List<TrackedMedia>> mangaLists, {
     Iterable<String> extraAnimeNames = const [],
     Iterable<String> extraMangaNames = const [],
+    bool preferExtraNamesOnly = false,
   }) {
     return _resolveScopedListsMap(
       anilistHomeCustomLists.value,
@@ -604,6 +608,7 @@ class Settings extends GetxController {
       mangaLists,
       extraAnimeNames: extraAnimeNames,
       extraMangaNames: extraMangaNames,
+      preferExtraNamesOnly: preferExtraNamesOnly,
     );
   }
 

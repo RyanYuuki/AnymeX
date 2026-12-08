@@ -54,6 +54,7 @@ class AnilistAuth extends GetxController {
       Rx<Map<String, List<TrackedMedia>>>({});
   final RxList<String> profileAnimeCustomLists = <String>[].obs;
   final RxList<String> profileMangaCustomLists = <String>[].obs;
+  final RxBool hasProfileCustomListsLoaded = false.obs;
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
   AnilistUserSettings? cachedSettings;
@@ -421,7 +422,7 @@ class AnilistAuth extends GetxController {
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
         cachedSettings = AnilistUserSettings.fromJson(cached);
-        _syncProfileCustomListNames(cachedSettings);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             cached['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -595,7 +596,7 @@ class AnilistAuth extends GetxController {
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
         cachedSettings = AnilistUserSettings.fromJson(viewerData);
-        _syncProfileCustomListNames(cachedSettings);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             viewerData['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -620,22 +621,18 @@ class AnilistAuth extends GetxController {
     }
   }
 
-  void _syncProfileCustomListNames(AnilistUserSettings? userSettings) {
-    profileAnimeCustomLists.assignAll(userSettings?.animeCustomLists ?? const []);
-    profileMangaCustomLists.assignAll(userSettings?.mangaCustomLists ?? const []);
+  void syncProfileCustomListNames(AnilistUserSettings? userSettings) {
+    if (userSettings == null) return;
+    profileAnimeCustomLists.assignAll(userSettings.animeCustomLists);
+    profileMangaCustomLists.assignAll(userSettings.mangaCustomLists);
+    hasProfileCustomListsLoaded.value = true;
   }
 
   void prefetchSettings() {
-    if (cachedSettings == null) {
-      fetchUserSettings()
-          .then((s) {
-            cachedSettings = s;
-            _syncProfileCustomListNames(s);
-          })
-          .catchError((_) => null);
-    } else {
-      _syncProfileCustomListNames(cachedSettings);
+    if (cachedSettings != null) {
+      syncProfileCustomListNames(cachedSettings);
     }
+    fetchUserSettings().catchError((_) => null);
     if (cachedMetadata == null) {
       fetchSettingsMetadata()
           .then((m) => cachedMetadata = m)
@@ -693,7 +690,10 @@ class AnilistAuth extends GetxController {
 
         final viewer = data['data']?['Viewer'] as Map<String, dynamic>?;
         if (viewer == null) return null;
-        return AnilistUserSettings.fromJson(viewer);
+        final parsed = AnilistUserSettings.fromJson(viewer);
+        cachedSettings = parsed;
+        syncProfileCustomListNames(parsed);
+        return parsed;
       }
 
       if (response.statusCode == 403) {
@@ -877,7 +877,8 @@ class AnilistAuth extends GetxController {
         if (updated == null) return null;
         final saved = AnilistUserSettings.fromJson(updated);
         cachedSettings = saved;
-        _syncProfileCustomListNames(saved);
+        syncProfileCustomListNames(saved);
+        AnilistCache.instance.invalidate('user_profile');
         return saved;
       }
 
@@ -3094,6 +3095,7 @@ class AnilistAuth extends GetxController {
     mangaCustomLists.value = {};
     profileAnimeCustomLists.clear();
     profileMangaCustomLists.clear();
+    hasProfileCustomListsLoaded.value = false;
     if (Get.isRegistered<NotificationController>()) {
       Get.find<NotificationController>().anilistNotifications.clear();
     }

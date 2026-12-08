@@ -312,7 +312,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
         : auth.animeCustomLists.value;
 
     final available = <String>[];
-    for (final name in [...profileNames, ...listMap.keys]) {
+    final sourceNames = auth.hasProfileCustomListsLoaded.value
+        ? profileNames
+        : [...profileNames, ...listMap.keys];
+    for (final name in sourceNames) {
       final trimmed = name.trim();
       if (trimmed.isNotEmpty && !available.contains(trimmed)) {
         available.add(trimmed);
