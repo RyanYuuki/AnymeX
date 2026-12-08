@@ -86,7 +86,7 @@ class ModernCard extends CarouselCard {
                   maxLines: titleLines,
                 ),
               ),
-            buildCardBadgeV2(context, variant, type),
+            buildTopBadgeRow(context, variant, type),
           ],
         ),
       ),
