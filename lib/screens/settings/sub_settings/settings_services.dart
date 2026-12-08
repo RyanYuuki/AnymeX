@@ -1,5 +1,7 @@
 import 'dart:convert';
+import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
@@ -356,8 +358,47 @@ class _SettingsServicesState extends State<SettingsServices> {
     );
   }
 
+  String _customListLabel(String key) {
+    final parsed = Settings.parseHomeCustomListKey(key);
+    if (parsed == null) return key;
+    final typeLabel = switch (parsed.mediaTypeIndex) {
+      1 => context.l10n.anime,
+      2 => context.l10n.novel,
+      _ => context.l10n.manga,
+    };
+    return '${parsed.listName} ($typeLabel)';
+  }
+
+  void _toggleHomeCustomList(
+      OfflineStorageController storage, String key) {
+    final map = settings.resolveHomeCustomListsMap(storage.allCustomLists);
+    map[key] = !(map[key] ?? false);
+    settings.saveHomeCustomLists(map);
+  }
+
+  void _reorderHomeCustomLists(
+      OfflineStorageController storage, int oldIndex, int newIndex) {
+    final entries =
+        settings.resolveHomeCustomListsMap(storage.allCustomLists).entries.toList();
+    if (oldIndex < newIndex) newIndex -= 1;
+    final moved = entries.removeAt(oldIndex);
+    entries.insert(newIndex, moved);
+    settings.saveHomeCustomLists({for (final e in entries) e.key: e.value});
+  }
+
+  void _setAllHomeCustomLists(
+      OfflineStorageController storage, bool enabled) {
+    final map = settings.resolveHomeCustomListsMap(storage.allCustomLists);
+    settings.saveHomeCustomLists({for (final key in map.keys) key: enabled});
+  }
+
+  void _resetHomeCustomLists(OfflineStorageController storage) {
+    _setAllHomeCustomLists(storage, false);
+  }
+
   Widget _buildGeneralTab() {
     final askForTrack = General.shouldAskForTrack.get<bool>(true);
+    final storage = Get.find<OfflineStorageController>();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,6 +424,33 @@ class _SettingsServicesState extends State<SettingsServices> {
                 General.shouldAskForTrack.set(v);
                 setState(() {});
               },
+            ),
+          ],
+        ),
+        AnymeXSectionBuilder(
+          title: context.l10n.homeCustomLists,
+          children: [
+            _buildReorderableChecklistTile(
+              icon: Icons.bookmarks_outlined,
+              title: context.l10n.libraryCustomLists,
+              keyPrefix: 'home-custom-lists',
+              getItems: () {
+                storage.customListsRevision.value;
+                final map =
+                    settings.resolveHomeCustomListsMap(storage.allCustomLists);
+                return [
+                  for (final e in map.entries)
+                    (
+                      id: e.key,
+                      label: _customListLabel(e.key),
+                      enabled: e.value,
+                    ),
+                ];
+              },
+              onToggle: (id) => _toggleHomeCustomList(storage, id),
+              onReorder: (o, n) => _reorderHomeCustomLists(storage, o, n),
+              onSetAll: (v) => _setAllHomeCustomLists(storage, v),
+              onReset: () => _resetHomeCustomLists(storage),
             ),
           ],
         ),
@@ -445,6 +513,75 @@ class _SettingsServicesState extends State<SettingsServices> {
         onTap: () => serviceHandler.changeService(type),
       );
     });
+  }
+
+  String _scopedHomeListLabel(String key) {
+    final parsed = Settings.parseAnilistCustomListKey(key);
+    if (parsed == null) return key;
+    final typeLabel = parsed.isManga ? context.l10n.manga : context.l10n.anime;
+    return '${parsed.listName} ($typeLabel)';
+  }
+
+  Map<String, bool> _resolvedAnilistCustomListsMap() {
+    final hasProfileLists = anilistAuth.hasProfileCustomListsLoaded.value;
+    return settings.resolveAnilistCustomListsMap(
+      anilistAuth.animeCustomLists.value,
+      anilistAuth.mangaCustomLists.value,
+      extraAnimeNames: anilistAuth.profileAnimeCustomLists.toList(),
+      extraMangaNames: anilistAuth.profileMangaCustomLists.toList(),
+      preferExtraNamesOnly: hasProfileLists,
+    );
+  }
+
+  Map<String, bool> _resolvedMalTagListsMap() {
+    return settings.resolveMalTagListsMap(
+      malService.animeTagLists.value,
+      malService.mangaTagLists.value,
+    );
+  }
+
+  Widget _buildScopedHomeListsTile({
+    required String title,
+    required String keyPrefix,
+    required Map<String, bool> Function() resolveMap,
+    required void Function(Map<String, bool> map) saveMap,
+  }) {
+    return _buildReorderableChecklistTile(
+      icon: Icons.bookmarks_outlined,
+      title: title,
+      keyPrefix: keyPrefix,
+      getItems: () {
+        final map = resolveMap();
+        return [
+          for (final e in map.entries)
+            (
+              id: e.key,
+              label: _scopedHomeListLabel(e.key),
+              enabled: e.value,
+            ),
+        ];
+      },
+      onToggle: (key) {
+        final map = resolveMap();
+        map[key] = !(map[key] ?? false);
+        saveMap(map);
+      },
+      onReorder: (oldIndex, newIndex) {
+        final entries = resolveMap().entries.toList();
+        if (oldIndex < newIndex) newIndex -= 1;
+        final moved = entries.removeAt(oldIndex);
+        entries.insert(newIndex, moved);
+        saveMap({for (final e in entries) e.key: e.value});
+      },
+      onSetAll: (enabled) {
+        final map = resolveMap();
+        saveMap({for (final key in map.keys) key: enabled});
+      },
+      onReset: () {
+        final map = resolveMap();
+        saveMap({for (final key in map.keys) key: false});
+      },
+    );
   }
 
   Widget _buildAnilistTab() {
@@ -680,6 +817,20 @@ class _SettingsServicesState extends State<SettingsServices> {
           onSetAll: (v) => _setAllHomeCards(serviceType, v),
           onReset: () => _resetHomeCards(serviceType),
         ),
+        if (serviceType == ServicesType.anilist)
+          _buildScopedHomeListsTile(
+            title: context.l10n.anilistCustomLists,
+            keyPrefix: 'home-anilist-custom-lists',
+            resolveMap: _resolvedAnilistCustomListsMap,
+            saveMap: settings.saveAnilistHomeCustomLists,
+          ),
+        if (serviceType == ServicesType.mal)
+          _buildScopedHomeListsTile(
+            title: context.l10n.malTagLists,
+            keyPrefix: 'home-mal-tag-lists',
+            resolveMap: _resolvedMalTagListsMap,
+            saveMap: settings.saveMalHomeTagLists,
+          ),
         _buildCarouselExpansionTile(firstTitle, firstSection),
         _buildCarouselExpansionTile(secondTitle, secondSection),
       ],

@@ -31,6 +31,7 @@ class TrackedMedia {
   double? userScore;
   List<String> genres;
   List<String> tags;
+  List<String> listTags;
   int? startYear;
   int? updatedAt;
   NextAiringEpisode? nextAiringEpisode;
@@ -221,6 +222,7 @@ class TrackedMedia {
     this.userScore,
     this.genres = const [],
     this.tags = const [],
+    this.listTags = const [],
     this.startYear,
     this.updatedAt,
     this.startedAt,
@@ -406,6 +408,7 @@ class TrackedMedia {
       mediaListId: json['node']['id']?.toString(),
       startedAt: _parseMalDate(json['list_status']?['start_date']),
       completedAt: _parseMalDate(json['list_status']?['finish_date']),
+      listTags: _parseMalListTags(json['list_status']?['tags']),
     );
   }
 }
@@ -422,6 +425,23 @@ DateTime? _parseFuzzyDate(Map<String, dynamic>? date) {
 DateTime? _parseMalDate(String? dateStr) {
   if (dateStr == null || dateStr.isEmpty) return null;
   try { return DateTime.parse(dateStr); } catch (_) { return null; }
+}
+
+List<String> _parseMalListTags(dynamic rawTags) {
+  if (rawTags is List) {
+    return rawTags
+        .map((e) => e.toString().trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  if (rawTags is String && rawTags.trim().isNotEmpty) {
+    return rawTags
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return const [];
 }
 
 class Simkl {

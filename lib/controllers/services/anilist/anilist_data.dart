@@ -233,6 +233,26 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
             }).toList(),
           );
         }),
+        Obx(() {
+          if (!anilistAuth.isLoggedIn.value) return const SizedBox.shrink();
+          final animeCustom = anilistAuth.animeCustomLists.value;
+          final mangaCustom = anilistAuth.mangaCustomLists.value;
+          final hasProfileLists = anilistAuth.hasProfileCustomListsLoaded.value;
+          final resolved = settings.resolveAnilistCustomListsMap(
+            animeCustom,
+            mangaCustom,
+            extraAnimeNames: anilistAuth.profileAnimeCustomLists.toList(),
+            extraMangaNames: anilistAuth.profileMangaCustomLists.toList(),
+            preferExtraNamesOnly: hasProfileLists,
+          );
+          return buildScopedHomeListCarousels(
+            context,
+            resolvedMap: resolved,
+            animeLists: animeCustom,
+            mangaLists: mangaCustom,
+            variant: DataVariant.anilist,
+          );
+        }),
       ],
       Obx(() {
         settings.uiSettings.value;
@@ -1894,6 +1914,7 @@ averageScore
           startedAt: params.startedAt,
           completedAt: params.completedAt,
           isPrivate: params.isPrivate,
+          customLists: params.customLists,
           crossSync: params.crossSync);
 
   @override
@@ -1930,6 +1951,8 @@ averageScore
     AnilistCache.instance.invalidate('anilist_anime_home');
     AnilistCache.instance.invalidate('anilist_manga_home');
     await Future.wait([
+      anilistAuth.fetchUserProfile(force: true),
+      anilistAuth.fetchUserSettings(),
       anilistAuth.fetchUserAnimeList(force: true),
       anilistAuth.fetchUserMangaList(force: true),
       fetchAnilistHomepage(force: true),

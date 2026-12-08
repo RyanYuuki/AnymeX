@@ -123,6 +123,7 @@
   "libraryDropped": "Dropped",
   "libraryPlanToWatch": "Plan to Watch",
   "libraryPlanToRead": "Plan to Read",
+  "libraryCustomLists": "Library Custom Lists",
   "libraryEmpty": "Your library is empty",
   "libraryNoItems": "No items found",
   "playerPlay": "Play",
@@ -261,6 +262,7 @@
   "alwaysShowPageIndicator": "Always show page indicator",
   "amountOfFilmGrainApplied": "Amount of film grain applied",
   "anifyKitsuArtwork": "Anify / Kitsu Artwork",
+  "anilistCustomLists": "AniList Custom Lists",
   "anilistSettings": "AniList Settings",
   "anilistSettings2": "Anilist Settings",
   "animatchCompatibility": "AniMatch Compatibility",
@@ -900,6 +902,7 @@
   "holdToDelete": "Hold to delete",
   "holdToSpeedUp": "Hold to Speed Up",
   "home": "Home",
+  "homeCustomLists": "Home Custom Lists",
   "horizontal": "Horizontal",
   "hostEG12700": "Host (e.g. 127.0.0.1)",
   "hours": "Hours",
@@ -8950,5 +8953,11 @@
   "autoTranslateProfileBios": "Auto-translate profile bios",
   "autoTranslateProfileBiosDesc": "User profile about sections",
   "autoTranslateComments": "Auto-translate comments",
-  "autoTranslateCommentsDesc": "Automatically translate comments"
+  "autoTranslateCommentsDesc": "Automatically translate comments",
+  "malTagLists": "MAL Tag Lists",
+  "malTags": "Tags",
+  "noTagsAdded": "No tags added",
+  "addTagHint": "Add tag (e.g. Favorites)",
+  "noCustomListsSelected": "Not in any custom list",
+  "addCustomListHint": "Add custom list (e.g. Favorites)"
 }

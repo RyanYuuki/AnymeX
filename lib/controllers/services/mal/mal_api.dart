@@ -114,7 +114,7 @@ class MalApi {
         ? rawSort
         : rawSort.replaceFirst('anime_', 'manga_');
     final data = await request(
-      'https://api.myanimelist.net/v2/users/@me/$endpoint?fields=$fieldName,mean,list_status,alternative_titles&limit=1000&sort=$sort&nsfw=1',
+      'https://api.myanimelist.net/v2/users/@me/$endpoint?fields=$fieldName,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
       useAuthHeader: true,
     );
     if (data == null || data['data'] == null) return [];
