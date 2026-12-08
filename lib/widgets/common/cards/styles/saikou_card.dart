@@ -78,6 +78,7 @@ class SaikouCard extends CarouselCard {
                   cacheWidth: (cardW * 3.0).round(),
                 ),
                 buildCardBadge(context, variant, type),
+                buildScoreBadge(context, variant),
                 if (variant == DataVariant.library)
                   MediaProgress(progressText: itemData.source ?? ''),
               ],

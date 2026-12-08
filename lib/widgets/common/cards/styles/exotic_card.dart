@@ -83,18 +83,24 @@ class ExoticCard extends CarouselCard {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: MediaPoster(
-              imageUrl: itemData.poster ?? '',
-              heroTag: tag,
-              radius: 12,
-              border: AnymeXBorder.boxBorder(
-                context,
-                width: 1.5,
-                specularColor: primaryColor.opaque(0.7, iReallyMeanIt: true),
-              ),
-              sourceId: itemData.source,
-              isAnime: type == ItemType.anime,
-              cacheWidth: (cardW * 3.0).round(),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                MediaPoster(
+                  imageUrl: itemData.poster ?? '',
+                  heroTag: tag,
+                  radius: 12,
+                  border: AnymeXBorder.boxBorder(
+                    context,
+                    width: 1.5,
+                    specularColor: primaryColor.opaque(0.7, iReallyMeanIt: true),
+                  ),
+                  sourceId: itemData.source,
+                  isAnime: type == ItemType.anime,
+                  cacheWidth: (cardW * 3.0).round(),
+                ),
+                buildScoreBadge(context, variant, top: 8, right: 8),
+              ],
             ),
           ),
           if (shouldShowTitle()) ...[
