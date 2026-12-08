@@ -1,0 +1,634 @@
+name: Build and Release AnymeX
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+env:
+  FLUTTER_VERSION: "3.50.0"
+  ZSIGN_VERSION: "0.7"
+
+jobs:
+  build-all-platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: android
+            os: ubuntu-latest
+          - platform: linux
+            os: ubuntu-latest
+          - platform: windows
+            os: windows-latest
+          - platform: macos
+            os: macos-latest
+          - platform: ios
+            os: macos-latest
+    
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable Git longpaths
+        if: matrix.platform == 'windows'
+        run: |
+          git config --global core.longpaths true
+          git config --system core.longpaths true
+
+      
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+      
+      - name: Cache Rust
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/bin/
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            target/
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+      
+      - uses: actions/setup-java@v3
+        if: matrix.platform == 'android' || matrix.platform == 'linux' || matrix.platform == 'windows' || matrix.platform == 'macos'
+        with:
+          distribution: "adopt"
+          java-version: "17"
+      
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      
+      - name: Cache Gradle
+        if: matrix.platform == 'android'
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+      
+      - name: Cache CMake
+        if: matrix.platform == 'android'
+        uses: actions/cache@v3
+        with:
+          path: ~/cmake
+          key: cmake-3.18.1-linux-x64
+      
+      - name: Setup Android
+        if: matrix.platform == 'android'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          if [ ! -d "$HOME/cmake/cmake-3.18.1-Linux-x86_64" ]; then
+            mkdir -p $HOME/cmake && cd $HOME/cmake
+            wget -q https://github.com/Kitware/CMake/releases/download/v3.18.1/cmake-3.18.1-Linux-x86_64.tar.gz
+            tar -xzf cmake-3.18.1-Linux-x86_64.tar.gz
+          fi
+          cd $GITHUB_WORKSPACE
+          CMAKE_DIR="$HOME/cmake/cmake-3.18.1-Linux-x86_64"
+          echo "cmake.dir=$CMAKE_DIR" >> android/local.properties
+          mkdir -p android/app
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/anymex.jks
+          cat > android/key.properties << EOF
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=$KEY_ALIAS
+          storeFile=anymex.jks
+          EOF
+      
+      - name: Setup Linux
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build cmake maven clang mpv libgtk-3-dev libblkid-dev liblzma-dev pkg-config libmpv-dev webkit2gtk-4.1 fuse rpm elfutils
+          wget -qO appimagetool "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
+          chmod +x appimagetool && sudo mv appimagetool /usr/local/bin/
+      
+      - name: Setup Windows (Install Inno)
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path $isccPath) {
+            Write-Host "Inno Setup is already installed at: $isccPath"
+            exit 0
+          }
+          Write-Host "Downloading Inno Setup installer..."
+          $url = "https://jrsoftware.org/download.php/is.exe"
+          $installer = "$env:TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri $url -OutFile $installer -UseBasicParsing
+          Write-Host "Installing Inno Setup..."
+          Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-" -Wait -NoNewWindow
+          Start-Sleep -Seconds 5
+          if (Test-Path $isccPath) {
+            Write-Host "Inno Setup installed successfully at: $isccPath"
+          } else {
+            Write-Error "Inno Setup installation failed - ISCC.exe not found at expected location"
+            exit 1
+          }
+      
+      - name: Add Inno Setup to PATH
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $innoPath = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (Test-Path $innoPath) {
+            echo "$innoPath" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            Write-Host "Added Inno Setup to PATH: $innoPath"
+            $isccPath = Join-Path $innoPath "ISCC.exe"
+            if (Test-Path $isccPath) {
+              Write-Host "ISCC.exe found at: $isccPath"
+            } else {
+              Write-Error "ISCC.exe not found at expected location: $isccPath"
+              exit 1
+            }
+          } else {
+            Write-Error "Inno Setup directory not found at: $innoPath"
+            exit 1
+          }
+      
+      - name: Setup Environment
+        shell: bash
+        env:
+          AL_CLIENT_ID: ${{ secrets.AL_CLIENT_ID }}
+          AL_CLIENT_SECRET: ${{ secrets.AL_CLIENT_SECRET }}
+          SIMKL_CLIENT_ID: ${{ secrets.SIMKL_CLIENT_ID }}
+          SIMKL_CLIENT_SECRET: ${{ secrets.SIMKL_CLIENT_SECRET }}
+          MAL_CLIENT_ID: ${{ secrets.MAL_CLIENT_ID }}
+          MAL_CLIENT_SECRET: ${{ secrets.MAL_CLIENT_SECRET }}
+          CALLBACK_SCHEME: ${{ secrets.CALLBACK_SCHEME }}
+          GOOGLE_BOOKS_API_KEY: ${{ secrets.GOOGLE_BOOKS_API_KEY }}
+          GIT_CLIENT_ID: ${{ secrets.GIT_CLIENT_ID }}
+          GIT_CLIENT_SECRET: ${{ secrets.GIT_CLIENT_SECRET }}
+          GIT_CALLBACK_SCHEME: ${{ secrets.GIT_CALLBACK_SCHEME }}
+          COMMENTS_BASE_URL:  ${{ secrets.COMMENTS_BASE_URL }}
+          BOT_BASE_URL: ${{ secrets.BOT_BASE_URL }}
+          BOT_API_SECRET: ${{ secrets.BOT_API_SECRET }}
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          WATCHIUM_SERVER_URL: ${{ secrets.WATCHIUM_SERVER_URL }}
+          WATCHIUM_API_TOKEN: ${{ secrets.WATCHIUM_API_TOKEN }}
+        run: |
+          cat > .env << EOF
+          AL_CLIENT_ID=$AL_CLIENT_ID
+          AL_CLIENT_SECRET=$AL_CLIENT_SECRET
+          SIMKL_CLIENT_ID=$SIMKL_CLIENT_ID
+          SIMKL_CLIENT_SECRET=$SIMKL_CLIENT_SECRET
+          MAL_CLIENT_ID=$MAL_CLIENT_ID
+          MAL_CLIENT_SECRET=$MAL_CLIENT_SECRET
+          CALLBACK_SCHEME=$CALLBACK_SCHEME
+          GOOGLE_BOOKS_API_KEY=$GOOGLE_BOOKS_API_KEY
+          GIT_CLIENT_ID=$GIT_CLIENT_ID
+          GIT_CLIENT_SECRET=$GIT_CLIENT_SECRET
+          GIT_CALLBACK_SCHEME=$GIT_CALLBACK_SCHEME
+          COMMENTS_BASE_URL=$COMMENTS_BASE_URL
+          BOT_BASE_URL=$BOT_BASE_URL
+          BOT_API_SECRET=$BOT_API_SECRET
+          TMDB_API_KEY=$TMDB_API_KEY
+          WATCHIUM_SERVER_URL=$WATCHIUM_SERVER_URL
+          WATCHIUM_API_TOKEN=$WATCHIUM_API_TOKEN
+          EOF
+      
+      - name: Build Android
+        if: matrix.platform == 'android'
+        run: |
+          flutter pub get
+          flutter build apk --split-per-abi
+          flutter build apk --release
+          cd build/app/outputs/flutter-apk
+          mv app-armeabi-v7a-release.apk AnymeX-Android-armeabi-v7a.apk
+          mv app-arm64-v8a-release.apk AnymeX-Android-arm64-v8a.apk
+          mv app-x86_64-release.apk AnymeX-Android-x86_64.apk
+          mv app-release.apk AnymeX-Android-universal.apk
+      
+      - name: Build iOS
+        if: matrix.platform == 'ios'
+        env:
+          P12_BASE64: ${{ secrets.P12_CERTIFICATE }}
+          PROVISIONING_PROFILE_BASE64: ${{ secrets.PROVISIONING_PROFILE }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+        run: |
+          flutter pub get
+          flutter build ios --release --no-codesign
+          mkdir -p build/ios/iphoneos/Payload
+          ln -s ../Runner.app build/ios/iphoneos/Payload/Runner.app
+          if [ -n "$P12_BASE64" ] && [ -n "$PROVISIONING_PROFILE_BASE64" ] && [ -n "$P12_PASSWORD" ]; then
+            echo "$P12_BASE64" | base64 --decode > certificate.p12
+            echo "$PROVISIONING_PROFILE_BASE64" | base64 --decode > profile.mobileprovision
+            curl -sL -o zsign.zip "https://github.com/zhlynn/zsign/releases/download/v${{ env.ZSIGN_VERSION }}/zsign-v${{ env.ZSIGN_VERSION }}-macos-x64.zip"
+            unzip -q zsign.zip
+            chmod +x zsign || chmod +x zsign-*
+            if [ -f "./zsign" ]; then
+              ZSIGN_EXEC="./zsign"
+            else
+              ZSIGN_EXEC=$(ls zsign* 2>/dev/null | head -n 1)
+            fi
+            $ZSIGN_EXEC -f -k ./certificate.p12 -p "$P12_PASSWORD" -m ./profile.mobileprovision ./build/ios/iphoneos/Payload/Runner.app
+          else
+            echo "⚠️ No signing secrets provided — building unsigned .ipa"
+          fi
+          cd build/ios/iphoneos
+          zip -qr ./AnymeX-iOS-${{ github.ref_name }}.ipa Payload
+      
+      - name: Build Linux
+        if: matrix.platform == 'linux'
+        run: |
+          flutter pub get
+          flutter build linux --release
+          rm -rf AppDir && mkdir -p AppDir/usr/{bin,share/icons/hicolor/256x256/apps,lib}
+          cp -r build/linux/x64/release/bundle/* AppDir/usr/bin/
+          cp assets/images/logo.png AppDir/usr/share/icons/hicolor/256x256/apps/anymex.png
+          cp assets/images/logo.png AppDir/anymex.png
+          cat > AppDir/anymex.desktop << 'EOF'
+          [Desktop Entry]
+          Name=AnymeX
+          Exec=usr/bin/anymex
+          Icon=anymex
+          Type=Application
+          Categories=Utility;
+          EOF
+          cat > AppDir/AppRun << 'EOF'
+          #!/bin/sh
+          SELF=$(readlink -f "$0")
+          HERE=${SELF%/*}
+          export PATH="${HERE}/usr/bin/:${PATH}"
+          export LD_LIBRARY_PATH="${HERE}/usr/bin/lib/:${HERE}/usr/lib/:${LD_LIBRARY_PATH}"
+          exec "${HERE}/usr/bin/anymex" "$@"
+          EOF
+          chmod +x AppDir/AppRun
+          /usr/local/bin/appimagetool AppDir
+          mv AnymeX-x86_64.AppImage build/linux/x64/release/AnymeX-Linux.AppImage
+          mkdir -p rpm_build/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          cp -r build/linux/x64/release/bundle rpm_build/SOURCES/anymex-1.0.0
+          tar czf rpm_build/SOURCES/anymex-1.0.0.tar.gz -C rpm_build/SOURCES anymex-1.0.0
+          mkdir -p rpm_build/SOURCES/usr/share/icons/hicolor/256x256/apps
+          cp assets/images/logo.png rpm_build/SOURCES/usr/share/icons/hicolor/256x256/apps/anymex.png
+          cat > rpm_build/SPECS/anymex.spec << 'EOF'
+          Name: anymex
+          Version: 1.0.0
+          Release: 1%{?dist}
+          Summary: AnymeX is a Flutter-based opensource app for tracking anime, mangas and novels
+          License: MIT
+          Source0: %{name}-%{version}.tar.gz
+          BuildArch: x86_64
+          %global debug_package %{nil}
+          %description
+          AnymeX is a Flutter-based opensource app for tracking anime, mangas and novels.
+          %prep
+          %setup -q
+          %install
+          mkdir -p %{buildroot}/usr/bin
+          mkdir -p %{buildroot}/usr/share/applications
+          mkdir -p %{buildroot}/usr/share/icons/hicolor/256x256/apps
+          cp -r * %{buildroot}/usr/bin/
+          cp -r %{_sourcedir}/usr/share/* %{buildroot}/usr/share/
+          cat > %{buildroot}/usr/share/applications/anymex.desktop << 'EOL'
+          [Desktop Entry]
+          Name=AnymeX
+          Exec=/usr/bin/anymex
+          Icon=anymex
+          Type=Application
+          Categories=Utility;
+          EOL
+          %files
+          /usr/bin/*
+          /usr/share/applications/anymex.desktop
+          /usr/share/icons/hicolor/256x256/apps/anymex.png
+          EOF
+          rpmbuild --define "_topdir $(pwd)/rpm_build" -bb rpm_build/SPECS/anymex.spec
+          mv rpm_build/RPMS/x86_64/*.rpm build/linux/x64/release/AnymeX-Linux.rpm
+          cd build/linux/x64/release/bundle && zip -qr ../AnymeX-Linux.zip ./*
+      
+      - name: Build Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          # Verify Inno Setup is accessible
+          $isccCommand = Get-Command iscc -ErrorAction SilentlyContinue
+          if ($isccCommand) {
+            Write-Host "ISCC.exe found in PATH: $($isccCommand.Source)"
+          } else {
+            Write-Error "ISCC.exe not found in PATH"
+            exit 1
+          }
+          git config --global core.longpaths true
+          git config --system core.longpaths true
+          flutter pub get
+          dart run inno_bundle:build --release 2>&1 | Select-String -Pattern "Compile aborted" -NotMatch
+          $issFile = "build\windows\x64\installer\Release\inno-script.iss"
+          if (-not (Test-Path $issFile)) {
+              Write-Error "ISS file not found: $issFile"
+              exit 1
+          }
+          $content = Get-Content $issFile -Raw
+          $content = $content -replace '.*Icelandic\.isl.*\r?\n', ''
+          Set-Content $issFile -Value $content -NoNewline
+          Write-Host "Compiling installer with ISCC..."
+          & iscc $issFile
+          if ($LASTEXITCODE -ne 0) {
+              Write-Error "Inno Setup compilation failed with exit code $LASTEXITCODE"
+              exit 1
+          }
+          Write-Host "Installer compiled successfully"
+          cd build/windows/x64/runner/Release
+          Compress-Archive -Path * -DestinationPath AnymeX-Windows.zip
+      
+      - name: Build macOS
+        if: matrix.platform == 'macos'
+        run: |
+          if ! command -v mvn &> /dev/null; then
+            brew install maven
+          fi
+          flutter pub get
+          flutter clean
+          flutter build macos --release
+        
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          [ -z "$APP_PATH" ] && echo "❌ Error: No .app found!" && exit 1
+          echo "Found app: $APP_PATH"
+          
+          APP_NAME=$(basename "$APP_PATH" .app)
+          mkdir -p build/macos/Release temp_dir
+          cp -R "$APP_PATH" temp_dir/
+          ln -s /Applications temp_dir/Applications
+          hdiutil create -volname "$APP_NAME" -srcfolder temp_dir -ov -format UDZO build/macos/Release/AnymeX.dmg
+          rm -rf temp_dir
+          echo "APP_NAME=$APP_NAME" >> $GITHUB_ENV
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'android'
+        with:
+          name: android-all
+          path: build/app/outputs/flutter-apk/AnymeX-Android-*.apk
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'ios'
+        with:
+          name: ios
+          path: build/ios/iphoneos/*.ipa
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'linux'
+        with:
+          name: linux
+          path: |
+            build/linux/x64/release/AnymeX-Linux.zip
+            build/linux/x64/release/AnymeX-Linux.AppImage
+            build/linux/x64/release/AnymeX-Linux.rpm
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'windows'
+        with:
+          name: windows
+          path: |
+            build/windows/x64/runner/Release/AnymeX-Windows.zip
+            build/windows/x64/installer/Release/AnymeX-x86_64-*-Installer.exe
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.platform == 'macos'
+        with:
+          name: macos
+          path: build/macos/Release/AnymeX.dmg
+
+  release:
+    needs: build-all-platforms
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      
+      - uses: ncipollo/release-action@v1
+        with:
+          artifacts: "artifacts/**/*"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          allowUpdates: true
+          tag: ${{ github.ref_name }}
+
+  post-release:
+    needs: [build-all-platforms, release]
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [aur, scoop, chocolatey]
+    runs-on: ${{ matrix.job == 'chocolatey' && 'windows-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.job == 'chocolatey' && 'main' || github.ref }}
+
+      - name: Download Linux Artifact
+        if: matrix.job == 'aur'
+        uses: actions/download-artifact@v4
+        with:
+          name: linux
+          path: .
+
+      - name: Generate PKGBUILD
+        if: matrix.job == 'aur'
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          APPIMAGE_FILE=$(find . -name "AnymeX-Linux.AppImage" | head -n 1)
+          HASH=$(sha256sum "$APPIMAGE_FILE" | awk '{print $1}')
+          PKGVER="${VERSION#v}"
+          PKGVER="${PKGVER//-/_}"
+
+          cat > PKGBUILD << EOF
+          # Maintainer: jullanggit <jullanggit@proton.me>
+          _pkgname=anymex
+          _PkgName=AnymeX
+          pkgname=\${_pkgname}-bin
+          pkgver=${PKGVER}
+          pkgrel=1
+          arch=(x86_64)
+          pkgdesc='An Open Source app for Tracking Multi Service (AL, MAL, SIMKL)'
+          url="https://github.com/RyanYuuki/\${_PkgName}"
+          license=(MIT)
+          provides=(\${_pkgname}=\${pkgver})
+          depends=('libepoxy' 'gdk-pixbuf2' 'pango' 'webkit2gtk-4.1' 'harfbuzz' 'libsoup3' 'glibc' 'fontconfig' 'cairo' 'hicolor-icon-theme' 'glib2' 'gcc-libs' 'mpv' 'zlib-ng-compat' 'gtk3' 'at-spi2-core')
+          conflicts=(anymex)
+          _appimage="\${_PkgName}-\${pkgver}.AppImage"
+          source=("\${_appimage}::\${url}/releases/download/${VERSION}/\${_PkgName}-Linux.AppImage"
+                  "LICENSE-\${pkgver}.md::https://raw.githubusercontent.com/RyanYuuki/AnymeX/refs/tags/${VERSION}/LICENSE.md")
+          noextract=(\${_appimage})
+          sha256sums=('${HASH}' 'SKIP')
+
+          prepare() {
+              chmod +x "\${_appimage}"
+              ./"\${_appimage}" --appimage-extract >/dev/null
+          }
+
+          build() {
+              chmod -R a-x+rX squashfs-root/usr
+              chmod +x squashfs-root/usr/bin/anymex
+          }
+
+          package() {
+              install -dm755 "\${pkgdir}/usr/"
+              mv "\${srcdir}"/squashfs-root/usr/* "\${pkgdir}/usr/"
+              install -Dm644 "\${srcdir}/LICENSE-\${pkgver}.md" "\${pkgdir}/usr/share/licenses/\${pkgname}/LICENSE.md"
+              install -Dm644 /dev/stdin "\${pkgdir}/usr/share/applications/\${_pkgname}.desktop" <<DESKTOP
+          [Desktop Entry]
+          Version=\${pkgver}
+          Type=Application
+          Name=\${_PkgName}
+          GenericName=\${_PkgName}
+          Comment=\${pkgdesc}
+          Exec=\${_pkgname}
+          Icon=\${_pkgname}
+          Terminal=false
+          Categories=Utility;Application;
+          Keywords=\${_pkgname};anime
+          StartupNotify=true
+          DESKTOP
+          }
+          EOF
+          cat PKGBUILD
+
+      - name: Publish AUR package
+        if: matrix.job == 'aur'
+        continue-on-error: true
+        uses: KSXGitHub/github-actions-deploy-aur@v4.1.1
+        with:
+          pkgname: anymex-bin
+          pkgbuild: ./PKGBUILD
+          commit_username: jullang
+          commit_email: jullanggit@proton.me
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: "Update to ${{ github.ref_name }}"
+          ssh_keyscan_types: rsa,ecdsa,ed25519
+      
+
+      - name: Update Scoop
+        if: matrix.job == 'scoop'
+        continue-on-error: true
+        env:
+          VERSION: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Wait and retry download with exponential backoff
+          MAX_RETRIES=5
+          RETRY_COUNT=0
+          SLEEP_TIME=10
+          
+          while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            echo "Attempt $((RETRY_COUNT + 1)) of $MAX_RETRIES to download Windows zip..."
+            if wget -q "https://github.com/RyanYuuki/AnymeX/releases/download/${VERSION}/AnymeX-Windows.zip"; then
+              echo "Download successful!"
+              break
+            else
+              RETRY_COUNT=$((RETRY_COUNT + 1))
+              if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then
+                echo "Download failed. Waiting ${SLEEP_TIME}s before retry..."
+                sleep $SLEEP_TIME
+                SLEEP_TIME=$((SLEEP_TIME * 2))
+              else
+                echo "Failed to download after $MAX_RETRIES attempts"
+                exit 1
+              fi
+            fi
+          done
+          
+          HASH=$(sha256sum AnymeX-Windows.zip | awk '{print $1}')
+          sudo apt-get update -qq && sudo apt-get install -y -qq gh
+          echo "$GITHUB_TOKEN" | gh auth login --with-token
+          gh repo view "${{ github.actor }}/Main" >/dev/null 2>&1 || \
+            gh repo fork ScoopInstaller/Main --org "${{ github.actor }}" --clone=false
+          git clone https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.actor }}/Main.git scoop-fork
+          cd scoop-fork
+          git checkout -b update-anymex-$VERSION
+          mkdir -p bucket
+          cat > bucket/anymex.json << EOF
+          {
+              "version": "${VERSION#v}",
+              "description": "An Open Source app for Tracking Multi Service (AL, MAL, SIMKL)",
+              "homepage": "https://github.com/RyanYuuki/AnymeX",
+              "license": "MIT",
+              "architecture": {
+                  "64bit": {
+                      "url": "https://github.com/RyanYuuki/AnymeX/releases/download/${VERSION}/AnymeX-Windows.zip",
+                      "hash": "$HASH"
+                  }
+              },
+              "bin": "anymex.exe",
+              "shortcuts": [["anymex.exe", "AnymeX"]],
+              "checkver": {"github": "https://github.com/RyanYuuki/AnymeX"},
+              "autoupdate": {
+                  "architecture": {
+                      "64bit": {"url": "https://github.com/RyanYuuki/AnymeX/releases/download/v\$version/AnymeX-Windows.zip"}
+                  }
+              }
+          }
+          EOF
+          git config user.name "GitHub Actions" && git config user.email "actions@github.com"
+          git add bucket/anymex.json
+          git commit -m "Update anymex manifest to version ${VERSION#v}" || true
+          git push origin update-anymex-$VERSION
+          gh pr create --repo ScoopInstaller/Main \
+            --title "anymex@$VERSION: Update to version $VERSION" \
+            --body "Automated update of AnymeX manifest to version $VERSION. @ScoopInstaller/maintainers please review." \
+            --base main --head ${{ github.actor }}:update-anymex-$VERSION || true
+      
+      - name: Update Chocolatey
+        if: matrix.job == 'chocolatey'
+        continue-on-error: true
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/RyanYuuki/AnymeX/releases/latest"
+          $zip_asset = $release.assets | Where-Object { $_.name -match 'AnymeX-Windows\.zip' }
+          $version = $release.tag_name -replace '^v', ''
+          $zip_url = $zip_asset.browser_download_url
+          $tempFile = New-TemporaryFile
+          Invoke-WebRequest -Uri $zip_url -OutFile $tempFile.FullName
+          $zip_hash = (Get-FileHash -Path $tempFile.FullName -Algorithm SHA256).Hash
+          Remove-Item $tempFile.FullName
+          $nuspecContent = Get-Content chocolatey/anymex.nuspec -Raw
+          $nuspecContent = $nuspecContent -replace '<version>.*?</version>', "<version>$version</version>"
+          Set-Content chocolatey/anymex.nuspec -Value $nuspecContent
+          $installContent = Get-Content chocolatey/tools/chocolateyInstall.ps1 -Raw
+          $installContent = $installContent -replace '\$url\s*=\s*[''"].*?[''"]', "`$url = '$zip_url'"
+          $installContent = $installContent -replace '\$checksum\s*=\s*[''"].*?[''"]', "`$checksum = '$zip_hash'"
+          Set-Content chocolatey/tools/chocolateyInstall.ps1 -Value $installContent
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git add chocolatey/
+          git diff-index --quiet HEAD || (git commit -m "Update Chocolatey to $version" && git push)
+          Set-ExecutionPolicy Bypass -Scope Process -Force
+          [System.Net.ServicePointManager]::SecurityProtocol = 3072
+          iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+          choco pack chocolatey/anymex.nuspec --outputdirectory chocolatey
+          if ($env:CHOCO_API_KEY) {
+            choco apikey --key $env:CHOCO_API_KEY --source https://push.chocolatey.org/
+            choco push "chocolatey/com.ryan.anymex.$version.nupkg" --source https://push.chocolatey.org/
+          }
+      
+      - uses: actions/upload-artifact@v4
+        if: matrix.job == 'chocolatey'
+        with:
+          name: chocolatey-package
+          path: chocolatey/*.nupkg
+      
+      - uses: ncipollo/release-action@v1
+        if: matrix.job == 'chocolatey'
+        with:
+          artifacts: "chocolatey/com.ryan.anymex.*.nupkg"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          allowUpdates: true
+          tag: ${{ github.ref_name }}

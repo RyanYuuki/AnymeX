@@ -1,0 +1,258 @@
+name: anymex
+description: "An Multiservice Tracking Client"
+publish_to: "https://github.com/RyanYuuki/AnymeX"
+version: 3.2.2+44
+
+environment:
+    sdk: ">=3.4.4 <4.0.0"
+    flutter: ">=3.0.0"
+
+dependencies:
+    algorithmic: ^0.0.11
+    blur: ^4.0.0
+    cached_network_image: ^3.4.1
+    carousel_slider: ^5.0.0
+    checkmark: ^0.0.2+1
+    device_info_plus: ^11.2.2
+    dio: ^5.8.0+1
+    dynamic_color: ^2.1.0
+    expandable_page_view: ^1.0.17
+    extended_image: ^10.0.1
+    flutter_tts: any
+    file_picker: ^8.1.7
+    flutter:
+        sdk: flutter
+    flutter_localizations:
+        sdk: flutter
+    flutter_dotenv: ^5.2.1
+    flutter_html: ^3.0.0
+    webview_all: ^1.4.7
+    flutter_svg: ^2.0.10
+    flutter_foreground_task: ^6.3.0
+    flutter_markdown: ^0.7.6
+    markdown: ^7.3.0
+    flutter_native_splash: ^2.4.4
+    flutter_web_auth_2: 5.0.3 
+    get: ^4.7.3
+    grouped_list: ^6.0.0
+    hive: ^2.2.3
+    hive_flutter: ^1.1.0
+    html: any
+    http: ^1.2.2
+    http_interceptor: ^2.0.0
+    rhttp:
+      path: packages/rhttp
+    hugeicons: ^0.0.7
+    flutter_iconly:
+      path: packages/flutter_iconly
+    iconsax: ^0.0.8
+    install_plugin: ^2.1.0
+    intl: ^0.20.1
+    kenburns_nullsafety: ^1.0.1
+    subtitle: any
+    cross_platform_video_thumbnails: ^0.1.0
+
+    outlined_text: ^1.0.1
+    protobuf: ^5.0.0
+    fixnum: ^1.1.1
+    media_kit:
+        git:
+            url: https://github.com/RyanYuuki/media-kit.git
+            ref: main
+            path: ./media_kit
+    media_kit_video:
+        git:
+            url: https://github.com/RyanYuuki/media-kit.git
+            ref: main
+            path: ./media_kit_video
+    media_kit_libs_video:
+        git:
+            url: https://github.com/RyanYuuki/media-kit.git
+            ref: main
+            path: ./libs/universal/media_kit_libs_video
+
+    package_info_plus: any
+    path: ^1.9.0
+    path_provider: any
+    permission_handler: ^11.3.1
+    scrollable_positioned_list: ^0.3.8
+    shimmer: ^3.0.0
+    smooth_page_indicator: ^1.2.0+3
+    super_sliver_list: ^0.4.1
+    share_plus: ^11.0.0
+    url_launcher: any
+    volume_controller: ^3.4.0
+    wakelock_plus: 1.3.3
+    screen_brightness: ^2.1.7
+    window_manager: ^0.4.3
+    app_links: ^6.4.0
+    preload_page_view: ^0.2.0
+    flutter_displaymode: any
+    flutter_media_session: any
+
+    archive: any
+    image: any
+    image_scaler: ^0.0.2
+    flutter_widget_from_html: ^0.15.3
+    timeago: ^3.7.1
+    flutter_staggered_animations: ^1.1.1
+    fuzzywuzzy: ^1.2.0
+    expressive_loading_indicator: ^0.0.1
+    photo_view: ^0.15.0
+    rxdart: any
+    ffi: any
+    win32: any
+    isar_community: 3.3.0-dev.3
+    isar_community_flutter_libs: 3.3.0-dev.3
+    sensors_plus: ^7.0.0
+    dart_discord_presence: ^1.2.0
+    firebase_core: ^4.4.0
+    firebase_analytics: ^12.1.1
+    firebase_messaging: ^16.6.0
+    flutter_local_notifications: ^17.2.2
+    workmanager: ^0.10.0
+    android_alarm_manager_plus: ^5.1.2
+    shared_preferences: ^2.5.3
+    background_downloader: ^9.5.2
+    auto_size_text: ^3.0.0
+    vibration: ^3.1.5
+    palette_generator: ^0.3.3+7
+    pointycastle: any
+    # better_player_plus: any
+    marquee: ^2.3.0
+    anymex_extension_runtime_bridge:
+        git:
+            url: https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git
+            ref: main    
+        # path: ../AnymeXExtensionRuntimeBridge
+    
+    jxl_coder: ^0.1.0
+    code_assets: ^1.2.1
+    hooks: ^2.0.2
+    native_toolchain_c: ^0.19.2
+    socket_io_client: ^3.1.1
+    crypto: any
+    flutter_cache_manager: any
+    encrypt: any
+    dlna_dart: ^0.1.1
+    xml: ^6.5.0
+#    liquid_glass_widgets: ^1.16.1
+    flutter_animate: ^4.5.2
+    material_3_expressive: ^1.2.1
+    better_native_video_player: ^1.10.0
+
+dev_dependencies:
+    build_runner: ^2.4.11
+    change_app_package_name: ^1.4.0
+    isar_community_generator: 3.3.0-dev.3
+    flutter_lints: ^3.0.0
+    flutter_test:
+        sdk: flutter
+    flutter_launcher_icons: ^0.14.2
+    inno_bundle: ^0.7.4
+
+dependency_overrides:
+  screen_brightness_windows:
+    path: packages/screen_brightness_windows
+  device_apps:
+    path: packages/device_apps
+  media_kit:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./media_kit
+  media_kit_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./media_kit_video
+  media_kit_libs_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/universal/media_kit_libs_video
+  media_kit_libs_linux:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/linux/media_kit_libs_linux
+  media_kit_libs_ios_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/ios/media_kit_libs_ios_video
+  media_kit_libs_android_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/android/media_kit_libs_android_video
+  media_kit_libs_windows_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/windows/media_kit_libs_windows_video
+  media_kit_libs_macos_video:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/macos/media_kit_libs_macos_video
+  media_kit_libs_ohos:
+    git:
+      url: https://github.com/RyanYuuki/media-kit.git
+      ref: main
+      path: ./libs/ohos/media_kit_libs_ohos
+
+flutter_launcher_icons:
+    android: false
+    ios: false
+    image_path: "assets/images/logo.png"
+    windows:
+        generate: true
+        image_path: "assets/images/logo.png"
+        icon_size: 256
+    macos:
+        generate: false
+        image_path: "assets/images/logo.png"
+
+flutter_native_splash:
+    fullscreen: true
+    color: "#000000"
+    # Disabled native splash - using animated logo instead
+    # image: assets/images/logo.png
+    android_12:
+        color: "#000000"
+        # image: assets/images/logo.png
+
+flutter:
+    generate: true
+    uses-material-design: true
+
+    shaders:
+        - assets/shaders/upscale/clamp_highlights.frag
+        - assets/shaders/upscale/edge_sharpen.frag
+        - assets/shaders/upscale/soft_smooth.frag
+        - assets/shaders/upscale/bilateral_denoise.frag
+        - assets/shaders/upscale/bicubic_x2.frag
+        - assets/shaders/upscale/anymex_sharpen.frag
+
+    assets:
+        - assets/images/
+        - .env
+
+    fonts:
+        - family: Linotte
+          fonts:
+              - asset: assets/fonts/Linotte-Regular.otf
+                weight: 400
+              - asset: assets/fonts/Linotte-SemiBold.otf
+                weight: 600
+              - asset: assets/fonts/Linotte-Bold.otf
+                weight: 700
+
+inno_bundle:
+    id: 8fbd47cb-d6e1-5343-a9f6-61661647c94c
+    publisher: Ryan Yuuki
+    name: AnymeX
+    version: 3.2.2
+    admin: auto
+    installer_icon: ./anymex.ico

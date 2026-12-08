@@ -1,0 +1,25 @@
+### 🌟 Features
+-  remaining time toggle + orientation lock when lock mode is on by @RyanYuuki
+-  new player engine (airplay, ios pip)  avplayer for ios, exo player for android by @RyanYuuki
+-  optional blur control for sheets and dialog by @RyanYuuki
+-  before and after full screen preview for shaders and colors by @RyanYuuki
+-  full dns support for bridge as well by @RyanYuuki
+-  more translations by @maxcodl
+
+### 🔧 Bug Fixes & Improvements
+-  keyboard closing issue fix by @RyanYuuki
+-  fixed black lines between images by @RyanYuuki
+-  fixed dc rpc issues by @RyanYuuki
+-  fixed scanlator index mismatching issue on chapter section by @RyanYuuki
+-  fixed heart icon not updating immediately by @RyanYuuki
+
+### 🎨 Style Changes
+-  improved ui of episode tiles of all styles by @RyanYuuki
+
+### 🧹 Chores & Documentation
+-  bump version to v3.2.2 (patch release) by @RyanYuuki
+-  update bridge plugin ref by @RyanYuuki
+-  ran dart fix by @RyanYuuki
+-  update sideloading source by @ghost
+
+ 
