@@ -1061,6 +1061,13 @@ abstract final class SettingsRegistry {
           searchTags: ['custom list', 'home', 'library', 'carousel', 'pin'],
         ),
         SettingItem(
+          title: 'AniList Custom Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['anilist', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
           title: 'Visible Carousels',
           category: 'Service Settings',
           section: 'Browse & Home Carousels',

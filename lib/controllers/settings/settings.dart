@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/custom_card_style.dart';
 import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/models/ui/ui_adaptor.dart';
@@ -144,6 +145,7 @@ class Settings extends GetxController {
   RxBool showHomeContinueWatching = true.obs;
   RxBool hideWatchedContinueWatching = true.obs;
   final Rx<Map<String, bool>> homeCustomLists = Rx<Map<String, bool>>({});
+  final Rx<Map<String, bool>> anilistHomeCustomLists = Rx<Map<String, bool>>({});
   Rxn<DisplayMode> preferredDisplayMode = Rxn<DisplayMode>();
   Rxn<DisplayMode> activeDisplayMode = Rxn<DisplayMode>();
   RxList<DisplayMode> supportedModes = <DisplayMode>[].obs;
@@ -235,6 +237,7 @@ class Settings extends GetxController {
     hideWatchedContinueWatching.value =
         General.hideWatchedContinueWatching.get<bool>(true);
     _loadHomeCustomLists();
+    _loadAnilistHomeCustomLists();
     customLogDirectory.value = General.customLogDirectory.get<String>("");
 
     downloadPath.value = DownloadKeys.downloadPath.get<String>("");
@@ -499,6 +502,64 @@ class Settings extends GetxController {
     }
     final result = <String, bool>{};
     for (final entry in homeCustomLists.value.entries) {
+      if (validKeys.contains(entry.key)) {
+        result[entry.key] = entry.value;
+      }
+    }
+    for (final key in validKeys) {
+      result.putIfAbsent(key, () => false);
+    }
+    return result;
+  }
+
+  static String anilistCustomListKey(bool isManga, String listName) =>
+      '${isManga ? 'manga' : 'anime'}::$listName';
+
+  static ({bool isManga, String listName})? parseAnilistCustomListKey(
+      String key) {
+    final sep = key.indexOf('::');
+    if (sep <= 0) return null;
+    final prefix = key.substring(0, sep);
+    final name = key.substring(sep + 2);
+    if ((prefix != 'anime' && prefix != 'manga') || name.isEmpty) return null;
+    return (isManga: prefix == 'manga', listName: name);
+  }
+
+  void _loadAnilistHomeCustomLists() {
+    final raw = General.anilistHomeCustomLists.get<String>('');
+    if (raw.isEmpty) {
+      anilistHomeCustomLists.value = {};
+      return;
+    }
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        anilistHomeCustomLists.value = {
+          for (final entry in decoded.entries)
+            entry.key.toString(): entry.value == true,
+        };
+      }
+    } catch (_) {
+      anilistHomeCustomLists.value = {};
+    }
+  }
+
+  void saveAnilistHomeCustomLists(Map<String, bool> map) {
+    final copy = Map<String, bool>.from(map);
+    anilistHomeCustomLists.value = copy;
+    General.anilistHomeCustomLists.set(jsonEncode(copy));
+  }
+
+  Map<String, bool> resolveAnilistCustomListsMap(
+    Map<String, List<TrackedMedia>> animeLists,
+    Map<String, List<TrackedMedia>> mangaLists,
+  ) {
+    final validKeys = <String>{
+      for (final name in animeLists.keys) anilistCustomListKey(false, name),
+      for (final name in mangaLists.keys) anilistCustomListKey(true, name),
+    };
+    final result = <String, bool>{};
+    for (final entry in anilistHomeCustomLists.value.entries) {
       if (validKeys.contains(entry.key)) {
         result[entry.key] = entry.value;
       }

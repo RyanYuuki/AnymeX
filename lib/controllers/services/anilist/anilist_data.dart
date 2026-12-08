@@ -233,6 +233,60 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
             }).toList(),
           );
         }),
+        Obx(() {
+          if (!anilistAuth.isLoggedIn.value) return const SizedBox.shrink();
+          final animeCustom = anilistAuth.animeCustomLists.value;
+          final mangaCustom = anilistAuth.mangaCustomLists.value;
+          final resolved =
+              settings.resolveAnilistCustomListsMap(animeCustom, mangaCustom);
+          final enabledKeys = resolved.entries
+              .where((e) => e.value)
+              .map((e) => e.key)
+              .toList();
+          if (enabledKeys.isEmpty) return const SizedBox.shrink();
+
+          final active = <({
+            bool isManga,
+            String name,
+            List<TrackedMedia> entries,
+          })>[];
+          final nameCounts = <String, int>{};
+
+          for (final key in enabledKeys) {
+            final parsed = Settings.parseAnilistCustomListKey(key);
+            if (parsed == null) continue;
+            final listMap = parsed.isManga ? mangaCustom : animeCustom;
+            final entries = listMap[parsed.listName];
+            if (entries == null || entries.isEmpty) continue;
+            final lower = parsed.listName.trim().toLowerCase();
+            nameCounts[lower] = (nameCounts[lower] ?? 0) + 1;
+            active.add((
+              isManga: parsed.isManga,
+              name: parsed.listName,
+              entries: entries,
+            ));
+          }
+
+          if (active.isEmpty) return const SizedBox.shrink();
+
+          return Column(
+            children: active.map((entry) {
+              final duplicate =
+                  (nameCounts[entry.name.trim().toLowerCase()] ?? 0) > 1;
+              final typeLabel = entry.isManga
+                  ? context.l10n.manga
+                  : context.l10n.anime;
+              final title =
+                  duplicate ? '${entry.name} ($typeLabel)' : entry.name;
+              return ReusableCarousel(
+                data: entry.entries,
+                title: title,
+                variant: DataVariant.anilist,
+                type: entry.isManga ? ItemType.manga : ItemType.anime,
+              );
+            }).toList(),
+          );
+        }),
       ],
       Obx(() {
         settings.uiSettings.value;

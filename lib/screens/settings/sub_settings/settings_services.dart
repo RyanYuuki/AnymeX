@@ -515,6 +515,50 @@ class _SettingsServicesState extends State<SettingsServices> {
     });
   }
 
+  String _anilistCustomListLabel(String key) {
+    final parsed = Settings.parseAnilistCustomListKey(key);
+    if (parsed == null) return key;
+    final typeLabel = parsed.isManga ? context.l10n.manga : context.l10n.anime;
+    return '${parsed.listName} ($typeLabel)';
+  }
+
+  void _toggleAnilistHomeCustomList(String key) {
+    final map = settings.resolveAnilistCustomListsMap(
+      anilistAuth.animeCustomLists.value,
+      anilistAuth.mangaCustomLists.value,
+    );
+    map[key] = !(map[key] ?? false);
+    settings.saveAnilistHomeCustomLists(map);
+  }
+
+  void _reorderAnilistHomeCustomLists(int oldIndex, int newIndex) {
+    final entries = settings
+        .resolveAnilistCustomListsMap(
+          anilistAuth.animeCustomLists.value,
+          anilistAuth.mangaCustomLists.value,
+        )
+        .entries
+        .toList();
+    if (oldIndex < newIndex) newIndex -= 1;
+    final moved = entries.removeAt(oldIndex);
+    entries.insert(newIndex, moved);
+    settings.saveAnilistHomeCustomLists(
+        {for (final e in entries) e.key: e.value});
+  }
+
+  void _setAllAnilistHomeCustomLists(bool enabled) {
+    final map = settings.resolveAnilistCustomListsMap(
+      anilistAuth.animeCustomLists.value,
+      anilistAuth.mangaCustomLists.value,
+    );
+    settings.saveAnilistHomeCustomLists(
+        {for (final key in map.keys) key: enabled});
+  }
+
+  void _resetAnilistHomeCustomLists() {
+    _setAllAnilistHomeCustomLists(false);
+  }
+
   Widget _buildAnilistTab() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -532,6 +576,44 @@ class _SettingsServicesState extends State<SettingsServices> {
           secondTitle: context.l10n.mangaCarousels,
           secondSection: CarouselSection.anilistManga,
         ),
+        Obx(() {
+          if (!anilistAuth.isLoggedIn.value) {
+            return const SizedBox.shrink();
+          }
+          final hasLists = anilistAuth.animeCustomLists.value.isNotEmpty ||
+              anilistAuth.mangaCustomLists.value.isNotEmpty;
+          if (!hasLists) {
+            return const SizedBox.shrink();
+          }
+          return AnymeXSectionBuilder(
+            title: context.l10n.anilistCustomLists,
+            children: [
+              _buildReorderableChecklistTile(
+                icon: Icons.bookmarks_outlined,
+                title: context.l10n.anilistCustomLists,
+                keyPrefix: 'home-anilist-custom-lists',
+                getItems: () {
+                  final map = settings.resolveAnilistCustomListsMap(
+                    anilistAuth.animeCustomLists.value,
+                    anilistAuth.mangaCustomLists.value,
+                  );
+                  return [
+                    for (final e in map.entries)
+                      (
+                        id: e.key,
+                        label: _anilistCustomListLabel(e.key),
+                        enabled: e.value,
+                      ),
+                  ];
+                },
+                onToggle: _toggleAnilistHomeCustomList,
+                onReorder: _reorderAnilistHomeCustomLists,
+                onSetAll: _setAllAnilistHomeCustomLists,
+                onReset: _resetAnilistHomeCustomLists,
+              ),
+            ],
+          );
+        }),
         Obx(() {
           if (!anilistAuth.isLoggedIn.value) {
             return AnymeXSectionBuilder(

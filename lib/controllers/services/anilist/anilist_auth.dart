@@ -48,6 +48,10 @@ class AnilistAuth extends GetxController {
 
   RxList<TrackedMedia> currentlyReading = <TrackedMedia>[].obs;
   RxList<TrackedMedia> mangaList = <TrackedMedia>[].obs;
+  final Rx<Map<String, List<TrackedMedia>>> animeCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final Rx<Map<String, List<TrackedMedia>>> mangaCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
   AnilistUserSettings? cachedSettings;
@@ -2047,11 +2051,31 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  Map<String, List<TrackedMedia>> _extractCustomLists(List<dynamic> lists) {
+    final result = <String, List<TrackedMedia>>{};
+    for (final rawList in lists) {
+      if (rawList is! Map) continue;
+      if (rawList['isCustomList'] != true) continue;
+      final name = rawList['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final entries = (rawList['entries'] as List<dynamic>? ?? const [])
+          .map((e) => TrackedMedia.fromJson(e))
+          .toList()
+          .reversed
+          .toList()
+          .removeDupes();
+      result[name] = entries;
+    }
+    return result;
+  }
+
   void _setAnimeListData(Map<String, dynamic> data) {
     if (data['data'] != null &&
         data['data']['MediaListCollection'] != null) {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
+
+      animeCustomLists.value = _extractCustomLists(lists);
 
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
@@ -2115,6 +2139,7 @@ class AnilistAuth extends GetxController {
     animeList: MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2165,6 +2190,7 @@ class AnilistAuth extends GetxController {
     mangaList: MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2294,6 +2320,7 @@ class AnilistAuth extends GetxController {
     MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2656,6 +2683,8 @@ class AnilistAuth extends GetxController {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
 
+      mangaCustomLists.value = _extractCustomLists(lists);
+
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
 
@@ -2708,6 +2737,7 @@ class AnilistAuth extends GetxController {
       MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
         lists {
           name
+          isCustomList
           entries {
             id
             media {
@@ -2994,6 +3024,8 @@ class AnilistAuth extends GetxController {
     profileData.value = Profile();
     unreadAnilistCount.value = 0;
     isLoggedIn.value = false;
+    animeCustomLists.value = {};
+    mangaCustomLists.value = {};
     if (Get.isRegistered<NotificationController>()) {
       Get.find<NotificationController>().anilistNotifications.clear();
     }
