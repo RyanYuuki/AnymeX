@@ -35,6 +35,7 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Details Page' => l10n.detailsPage,
     'Use Poster Color' => l10n.usePosterColor,
     'Show Continue Watching on Home' => l10n.showContinueWatchingOnHome,
+    'Hide watched from Continue Watching' => l10n.hideWatchedContinueWatching,
     'Navigation & Home Layout' => l10n.navigationHomeLayout,
     'Poster Blur Mode' => l10n.posterBlurMode,
     'Poster Blur Scope' => l10n.posterBlurScope,
