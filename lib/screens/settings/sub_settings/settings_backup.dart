@@ -18,7 +18,9 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class BackupRestorePage extends StatefulWidget {
-  const BackupRestorePage({super.key});
+  final bool embedded;
+
+  const BackupRestorePage({super.key, this.embedded = false});
 
   @override
   State<BackupRestorePage> createState() => _BackupRestorePageState();
@@ -825,6 +827,33 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FutureBuilder<Map<String, dynamic>>(
+          future: controller.getLibraryStats(),
+          builder: (context, snapshot) {
+            if (snapshot.hasData && snapshot.data != null) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: LibraryDashboard(stats: snapshot.data!),
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+        _buildExportSection(context),
+        const SizedBox(height: 24),
+        _buildImportSection(context),
+        const SizedBox(height: 24),
+        const ProgressSyncSection(),
+      ],
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
+
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: context.l10n.backup,
@@ -832,28 +861,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         builder: (ctx) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               16.0, AnymeXHeaderScope.of(ctx), 16.0, 32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FutureBuilder<Map<String, dynamic>>(
-                future: controller.getLibraryStats(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasData && snapshot.data != null) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: LibraryDashboard(stats: snapshot.data!),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-              _buildExportSection(context),
-              const SizedBox(height: 24),
-              _buildImportSection(context),
-              const SizedBox(height: 24),
-              const ProgressSyncSection(),
-            ],
-          ),
+          child: content,
         ),
       ),
     );

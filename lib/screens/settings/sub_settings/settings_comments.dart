@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
@@ -108,6 +109,110 @@ class _SettingsCommentsState extends State<SettingsComments> {
                   ),
                 ],
               ),
+              const SizedBox(height: 16),
+              Obx(() {
+                final svc = Get.find<CommunityService>();
+                return AnymeXSectionBuilder(
+                  title: context.l10n.communityRecommendations,
+                  children: [
+                    AnymeXTile.toggle(
+                      icon: Icons.people_rounded,
+                      title: context.l10n.showCommunityRecommendations,
+                      subtitle: context.l10n.displayAnimeMangaMoviesAndShows,
+                      value: svc.communityEnabled.value,
+                      onChanged: (e) {
+                        General.showCommunityRecommendations.set(e);
+                        svc.communityEnabled.value = e;
+                      },
+                    ),
+                    AnymeXTile.toggle(
+                      icon: Icons.no_adult_content_rounded,
+                      title: context.l10n.hideNsfwRecommendations,
+                      subtitle: context.l10n.filterOutAdultNsfwEntriesFrom,
+                      value: svc.hideNsfw.value,
+                      onChanged: (v) {
+                        svc.hideNsfw.value = v;
+                        General.hideNsfwRecommendations.set(v);
+                      },
+                    ),
+                    AnymeXTile.toggle(
+                      icon: Icons.filter_list_rounded,
+                      title: context.l10n.hideByListStatus,
+                      subtitle:
+                          context.l10n.filterOutEntriesAlreadyInYourList,
+                      value: svc.filterByListEnabled.value,
+                      onChanged: (v) {
+                        svc.filterByListEnabled.value = v;
+                        General.filterByListEnabled.set(v);
+                      },
+                    ),
+                    if (svc.filterByListEnabled.value) ...[
+                      AnymeXTile.toggle(
+                        icon: Icons.check_circle_outline_rounded,
+                        title: context.l10n.hideCompleted,
+                        subtitle: context.l10n.hideEntriesThatAreMarkedAs,
+                        value: svc.filterCompleted.value,
+                        onChanged: (v) {
+                          svc.filterCompleted.value = v;
+                          General.filterCompleted.set(v);
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.remove_red_eye_outlined,
+                        title: context.l10n.hideWatchingReading,
+                        subtitle:
+                            context.l10n.hideEntriesThatYouAreCurrently,
+                        value: svc.filterWatching.value,
+                        onChanged: (v) {
+                          svc.filterWatching.value = v;
+                          General.filterWatching.set(v);
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.cancel_outlined,
+                        title: context.l10n.hideDropped,
+                        subtitle: context.l10n.hideEntriesThatYouHaveDropped,
+                        value: svc.filterDropped.value,
+                        onChanged: (v) {
+                          svc.filterDropped.value = v;
+                          General.filterDropped.set(v);
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.event_note_outlined,
+                        title: context.l10n.hidePlanning,
+                        subtitle: context.l10n.hideEntriesThatAreInYour,
+                        value: svc.filterPlanning.value,
+                        onChanged: (v) {
+                          svc.filterPlanning.value = v;
+                          General.filterPlanning.set(v);
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.pause_circle_outline_rounded,
+                        title: context.l10n.hideOnHoldPaused,
+                        subtitle: context.l10n.hideEntriesThatYouHavePut,
+                        value: svc.filterPaused.value,
+                        onChanged: (v) {
+                          svc.filterPaused.value = v;
+                          General.filterPaused.set(v);
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.replay_rounded,
+                        title: context.l10n.hideRewatching,
+                        subtitle:
+                            context.l10n.hideEntriesThatYouAreRewatching,
+                        value: svc.filterRepeating.value,
+                        onChanged: (v) {
+                          svc.filterRepeating.value = v;
+                          General.filterRepeating.set(v);
+                        },
+                      ),
+                    ],
+                  ],
+                );
+              }),
               const SizedBox(height: 16),
               Obx(() {
                 final commentum = Get.isRegistered<CommentumService>()

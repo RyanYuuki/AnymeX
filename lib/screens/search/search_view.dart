@@ -1122,11 +1122,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       );
     }
 
-    const types = <ItemType>[
-      ItemType.anime,
-      ItemType.manga,
-      ItemType.novel,
-    ];
+    const types = ItemType.values;
+    
     const tabIcons = <IconData?>[
       Icons.movie_creation_outlined,
       Icons.menu_book_outlined,

@@ -262,5 +262,23 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Contributors' => l10n.contributors,
     'Terms of Service/Privacy Policy' => l10n.termsOfServicePrivacyPolicy,
     'Comment Policy' => l10n.commentPolicy,
+    'Service Settings' => l10n.serviceSettings,
+    'Configure AniList, MAL & Simkl carousels, titles and API settings' => l10n.serviceSettingsDesc,
+    'Service Overrides' => l10n.serviceOverrides,
+    'Title Language Override' => l10n.titleLanguageOverride,
+    'Browse & Home Carousels' => l10n.browseAndHomeCarousels,
+    'Visible Carousels' => l10n.visibleCarousels,
+    'MyAnimeList Settings' => l10n.myAnimeListSettings,
+    'Default List Sort Order' => l10n.defaultListSortOrder,
+    'Storage & Backup' => l10n.storageAndBackup,
+    'Backup, restore, cached images, thresholds & reset data' =>
+      l10n.storageAndBackupDesc,
+    'Network & Performance' => l10n.networkAndSystem,
+    'DNS-over-HTTPS, proxy, TLS, refresh rate & FPS' =>
+      l10n.networkAndSystemDesc,
+    'Colors, Light/Dark, OLED, fonts & logo animations' =>
+      l10n.themeAndTypographyDesc,
+    'Manage Anime, Manga & Novel sources, repos & add-ons' =>
+      l10n.extensionsAndAddonsDesc,
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

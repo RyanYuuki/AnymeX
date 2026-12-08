@@ -15,7 +15,9 @@ import 'package:get/get.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 
 class SettingsFonts extends StatefulWidget {
-  const SettingsFonts({super.key});
+  final bool embedded;
+
+  const SettingsFonts({super.key, this.embedded = false});
 
   @override
   State<SettingsFonts> createState() => _SettingsFontsState();
@@ -377,6 +379,27 @@ class _SettingsFontsState extends State<SettingsFonts> {
   Widget build(BuildContext context) {
     return GetBuilder<ThemeController>(
       builder: (themeController) {
+        if (widget.embedded) {
+          if (_isLoading) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildPreviewCard(),
+              const SizedBox(height: 16),
+              _buildScaleSection(),
+              const SizedBox(height: 16),
+              _buildFontLibrarySection(),
+              const SizedBox(height: 16),
+              _buildCustomFontsSection(),
+            ],
+          );
+        }
+
         return AnymeXScaffold(
           showHeader: true,
           headerTitle: context.l10n.fontsTypography,
