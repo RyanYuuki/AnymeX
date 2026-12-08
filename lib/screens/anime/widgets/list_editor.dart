@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'dart:async';
 
+import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -10,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -65,6 +67,9 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
   late final TextEditingController _progressController;
   late final TextEditingController _seasonController;
+  late final TextEditingController _tagsController;
+  late List<String> _initialTags;
+  List<String> _localTags = [];
 
   static List<(String, String)> get _statuses => [
     ('PLANNING', 'Planning'),
@@ -79,6 +84,25 @@ class _ListEditorModalState extends State<ListEditorModal> {
     final activeService = Get.find<ServiceHandler>().serviceType;
     return activeService.value == ServicesType.anilist ||
         widget.currentAnime.value?.servicesType == ServicesType.anilist;
+  }
+
+  bool get _isMal {
+    final serviceHandler = Get.find<ServiceHandler>();
+    final activeService = serviceHandler.serviceType;
+    return (activeService.value == ServicesType.mal ||
+            widget.media.serviceType == ServicesType.mal ||
+            widget.currentAnime.value?.servicesType == ServicesType.mal) &&
+        serviceHandler.malService.isLoggedIn.value;
+  }
+
+  String get _malMediaId {
+    if (widget.media.serviceType == ServicesType.mal) {
+      return widget.media.id;
+    }
+    if (widget.media.idMal.isNotEmpty && widget.media.idMal != '0') {
+      return widget.media.idMal;
+    }
+    return widget.media.id;
   }
 
   String get _scoreFormat {
@@ -197,15 +221,20 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
     _progressController = TextEditingController(text: _localProgress.toString());
     _seasonController = TextEditingController(text: _localSeason.toString());
+    _tagsController = TextEditingController();
 
     TrackedMedia? tracked = widget.currentAnime.value;
-    if (tracked == null || (tracked.id ?? '').isEmpty || (tracked.startedAt == null && tracked.completedAt == null)) {
+    if (tracked == null ||
+        (tracked.id ?? '').isEmpty ||
+        (tracked.startedAt == null && tracked.completedAt == null) ||
+        tracked.listTags.isEmpty) {
       final serviceHandler = Get.find<ServiceHandler>();
       final list = widget.isManga
           ? serviceHandler.onlineService.mangaList
           : serviceHandler.onlineService.animeList;
       final found = list.firstWhereOrNull((e) =>
           e.id == widget.media.id ||
+          e.idMal == widget.media.idMal ||
           e.mediaListId == widget.media.id ||
           (tracked?.id != null && e.id == tracked!.id));
       if (found != null) {
@@ -217,7 +246,9 @@ class _ListEditorModalState extends State<ListEditorModal> {
       _startedAt ??= tracked.startedAt;
       _completedAt ??= tracked.completedAt;
       _isPrivate = tracked.isPrivate ?? false;
+      _localTags = List<String>.from(tracked.listTags);
     }
+    _initialTags = List<String>.from(_localTags);
 
     if (_localStatus == 'CURRENT' && _startedAt == null) {
       _startedAt = DateTime.now();
@@ -240,6 +271,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
   void dispose() {
     _progressController.dispose();
     _seasonController.dispose();
+    _tagsController.dispose();
     super.dispose();
   }
 
@@ -539,6 +571,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
                 value: _isPrivate,
                 onChanged: (val) => setState(() => _isPrivate = val),
               ),
+            if (_isMal) _buildMalTagsTile(context),
           ],
         ),
         const SizedBox(height: 16),
@@ -836,6 +869,139 @@ class _ListEditorModalState extends State<ListEditorModal> {
     );
   }
 
+  void _addTagsFromRaw(String raw, {bool updateState = true}) {
+    final parts = raw
+        .split(',')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty);
+    var added = false;
+    for (final tag in parts) {
+      if (!_localTags.contains(tag)) {
+        _localTags.add(tag);
+        added = true;
+      }
+    }
+    if (added) {
+      _tagsController.clear();
+      if (updateState) setState(() {});
+    }
+  }
+
+  Widget _buildMalTagsTile(BuildContext context) {
+    final colors = context.colors;
+    final malService = Get.find<ServiceHandler>().malService;
+    final existingMap = widget.isManga
+        ? malService.mangaTagLists.value
+        : malService.animeTagLists.value;
+    final suggestions = existingMap.keys
+        .where((t) => !_localTags.contains(t))
+        .toList();
+
+    return AnymeXTile(
+      icon: Icons.label_outline_rounded,
+      title: context.l10n.malTags,
+      subtitle:
+          _localTags.isEmpty ? context.l10n.noTagsAdded : _localTags.join(', '),
+      showChevron: false,
+      customContent: Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_localTags.isNotEmpty) ...[
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: _localTags
+                    .map(
+                      (tag) => InputChip(
+                        label: AnymeXText(
+                          tag,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                        ),
+                        deleteIcon: const Icon(Icons.close_rounded, size: 15),
+                        onDeleted: () =>
+                            setState(() => _localTags.remove(tag)),
+                        backgroundColor:
+                            colors.primary.opaque(0.14, iReallyMeanIt: true),
+                        side: BorderSide(
+                          color:
+                              colors.primary.opaque(0.3, iReallyMeanIt: true),
+                        ),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                    .toList(),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Row(
+              children: [
+                Expanded(
+                  child: SizedBox(
+                    height: 40,
+                    child: TextField(
+                      controller: _tagsController,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                      textInputAction: TextInputAction.done,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        filled: true,
+                        fillColor: colors.surfaceContainerHighest,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                          borderSide: BorderSide.none,
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 10),
+                        hintText: context.l10n.addTagHint,
+                        hintStyle: TextStyle(color: colors.onSurfaceVariant),
+                      ),
+                      onChanged: (val) {
+                        if (val.contains(',')) {
+                          _addTagsFromRaw(val);
+                        }
+                      },
+                      onSubmitted: (val) => _addTagsFromRaw(val),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                _buildStepButton(
+                  context,
+                  icon: Icons.add_rounded,
+                  onTap: () => _addTagsFromRaw(_tagsController.text),
+                ),
+              ],
+            ),
+            if (suggestions.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: suggestions
+                    .map(
+                      (tag) => ActionChip(
+                        label: AnymeXText('+ $tag', size: 11),
+                        onPressed: () =>
+                            setState(() => _localTags.add(tag)),
+                        backgroundColor: colors.surfaceContainerHighest,
+                        side: BorderSide.none,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: VisualDensity.compact,
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionButtons(BuildContext context) {
     final colors = context.colors;
     final actionsDisabled = _isLoadingSeasons || _isSaving;
@@ -871,6 +1037,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
                       setState(() => _isSaving = true);
                       try {
                         final normalizedScore = _getNormalizedScore(_localScore);
+                        if (_isMal && _tagsController.text.trim().isNotEmpty) {
+                          _addTagsFromRaw(_tagsController.text,
+                              updateState: false);
+                        }
                         await widget.onUpdate(
                           widget.media.id,
                           normalizedScore,
@@ -881,6 +1051,16 @@ class _ListEditorModalState extends State<ListEditorModal> {
                           _completedAt,
                           widget.media.serviceType.isAL ? _isPrivate : null,
                         );
+                        if (_isMal && !listEquals(_localTags, _initialTags)) {
+                          await Get.find<ServiceHandler>()
+                              .malService
+                              .updateListEntry(UpdateListEntryParams(
+                                listId: _malMediaId,
+                                isAnime: !widget.isManga,
+                                listTags: _localTags,
+                                crossSync: false,
+                              ));
+                        }
                         if (mounted) Get.back();
                       } catch (e) {
                         if (mounted) {

@@ -40,6 +40,7 @@ class UpdateListEntryParams {
   DateTime? completedAt;
   bool? isPrivate;
   int? season;
+  List<String>? listTags;
 
   /// Whether a successful update should also be mirrored to other connected
   /// services. Set to false when this update is itself a cross-service sync.
@@ -56,6 +57,7 @@ class UpdateListEntryParams {
     this.completedAt,
     this.isPrivate,
     this.season,
+    this.listTags,
     this.crossSync = true,
   });
 }

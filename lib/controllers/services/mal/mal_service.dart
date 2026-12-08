@@ -970,6 +970,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
     final isAnime = params.isAnime;
     final startedAt = params.startedAt;
     final completedAt = params.completedAt;
+    final listTags = params.listTags;
 
     var token = AuthKeys.malAuthToken.get<String?>();
     if (token == null) return;
@@ -991,6 +992,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
         'num_chapters_read': progress.toString(),
       if (startedAt != null) 'start_date': formatMalDate(startedAt),
       if (completedAt != null) 'finish_date': formatMalDate(completedAt),
+      if (listTags != null) 'tags': listTags.join(','),
     };
 
     var req = await _client.put(
@@ -1022,17 +1024,36 @@ class MalService extends GetxController implements BaseService, OnlineService {
       throw Exception('MAL list update failed (${req.statusCode})');
     }
 
-    final newMedia = currentMedia.value
-      ..episodeCount = progress.toString()
-      ..watchingStatus = status
-      ..score = score.toString();
-    currentMedia.value = newMedia;
+    final updatedMedia = currentMedia.value;
+    if (progress != null) updatedMedia.episodeCount = progress.toString();
+    if (status != null) updatedMedia.watchingStatus = status;
+    if (score != null) updatedMedia.score = score.toString();
+    if (listTags != null) {
+      final cleanTags = listTags
+          .map((t) => t.trim())
+          .where((t) => t.isNotEmpty)
+          .toList();
+      updatedMedia.listTags = cleanTags;
+      final list = isAnime ? animeList : mangaList;
+      final idx = list.indexWhere((e) => e.id == listId || e.idMal == listId);
+      if (idx != -1) {
+        list[idx].listTags = cleanTags;
+      }
+      if (isAnime) {
+        animeTagLists.value = _extractTagLists(animeList);
+      } else {
+        mangaTagLists.value = _extractTagLists(mangaList);
+      }
+    }
+    currentMedia.value = updatedMedia;
     Logger.i('$isAnime: $body');
     if (isAnime) {
       fetchUserAnimeList();
     } else {
       fetchUserMangaList();
     }
+
+    if (!params.crossSync) return;
 
     String? resolvedAnilistId;
     if ((params.syncIds?.isNotEmpty ?? false) && params.syncIds?[0] != null) {
