@@ -296,12 +296,13 @@ class TrackedMedia {
         ? (DateTime.tryParse(rawDate.toString())?.millisecondsSinceEpoch ?? 0)
         : 0;
     final year = int.tryParse(show['year']?.toString() ?? '') ?? 0;
-    final rawScore = json['user_rating'] ?? show['ratings']?['simkl']?['rating'];
-    final scoreStr = rawScore != null
-        ? (double.tryParse(rawScore.toString()) != null
-            ? (double.parse(rawScore.toString()) * 10).toString()
-            : null)
+    final rawUserScore = json['user_rating'];
+    final parsedUserScore = rawUserScore != null
+        ? double.tryParse(rawUserScore.toString())
         : null;
+    final scoreStr =
+        parsedUserScore != null ? (parsedUserScore * 10).toString() : null;
+    final avgRating = show['ratings']?['simkl']?['rating']?.toString();
 
     return TrackedMedia(
       id: '${ids['simkl']}*SERIES',
@@ -320,7 +321,7 @@ class TrackedMedia {
       servicesType: ServicesType.simkl,
       mediaStatus:
           json['not_aired_episodes_count'] == 0 ? "completed" : "airing",
-      rating: null,
+      rating: avgRating,
       score: scoreStr,
       format: null,
       mediaListId: '${ids['simkl']}*SERIES',
@@ -337,12 +338,13 @@ class TrackedMedia {
         ? (DateTime.tryParse(rawDate.toString())?.millisecondsSinceEpoch ?? 0)
         : 0;
     final year = int.tryParse(show['year']?.toString() ?? '') ?? 0;
-    final rawScore = json['user_rating'] ?? show['ratings']?['simkl']?['rating'];
-    final scoreStr = rawScore != null
-        ? (double.tryParse(rawScore.toString()) != null
-            ? (double.parse(rawScore.toString()) * 10).toString()
-            : null)
+    final rawUserScore = json['user_rating'];
+    final parsedUserScore = rawUserScore != null
+        ? double.tryParse(rawUserScore.toString())
         : null;
+    final scoreStr =
+        parsedUserScore != null ? (parsedUserScore * 10).toString() : null;
+    final avgRating = show['ratings']?['simkl']?['rating']?.toString();
 
     return TrackedMedia(
       id: '${ids['simkl']}*MOVIE',
@@ -358,7 +360,7 @@ class TrackedMedia {
       type: "movie",
       mediaStatus:
           json['not_aired_episodes_count'] == 0 ? "COMPLETED" : "AIRING",
-      rating: null,
+      rating: avgRating,
       score: scoreStr,
       format: null,
       mediaListId: '${ids['simkl']}*MOVIE',
