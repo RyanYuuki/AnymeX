@@ -8876,5 +8876,7 @@
   "malTagLists": "MAL Tag Lists",
   "malTags": "Tags",
   "noTagsAdded": "No tags added",
-  "addTagHint": "Add tag (e.g. Favorites)"
+  "addTagHint": "Add tag (e.g. Favorites)",
+  "noCustomListsSelected": "Not in any custom list",
+  "addCustomListHint": "Add custom list (e.g. Favorites)"
 }

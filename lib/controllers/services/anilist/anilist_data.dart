@@ -1912,6 +1912,7 @@ averageScore
           startedAt: params.startedAt,
           completedAt: params.completedAt,
           isPrivate: params.isPrivate,
+          customLists: params.customLists,
           crossSync: params.crossSync);
 
   @override

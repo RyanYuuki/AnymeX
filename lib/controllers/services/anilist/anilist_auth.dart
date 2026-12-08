@@ -2557,6 +2557,38 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  Future<void> ensureCustomListsExist(
+    Iterable<String> names, {
+    required bool isAnime,
+  }) async {
+    final cleanNames = names
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (cleanNames.isEmpty) return;
+
+    cachedSettings ??= await fetchUserSettings();
+    final current = cachedSettings;
+    if (current == null) return;
+
+    final currentList =
+        isAnime ? current.animeCustomLists : current.mangaCustomLists;
+    final updatedList = List<String>.from(currentList);
+    var changed = false;
+    for (final name in cleanNames) {
+      if (!updatedList.contains(name)) {
+        updatedList.add(name);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+
+    final updated = isAnime
+        ? current.copyWith(animeCustomLists: updatedList)
+        : current.copyWith(mangaCustomLists: updatedList);
+    await updateUserSettings(updated);
+  }
+
   Future<void> updateListEntry({
     required String listId,
     String? malId,
@@ -2567,6 +2599,7 @@ class AnilistAuth extends GetxController {
     DateTime? startedAt,
     DateTime? completedAt,
     bool? isPrivate,
+    List<String>? customLists,
     bool crossSync = true,
   }) async {
     final token = AuthKeys.authToken.get<String?>();
@@ -2575,8 +2608,8 @@ class AnilistAuth extends GetxController {
     }
 
     const String mutation = '''
-  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean) {
-    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private) {
+  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String]) {
+    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists) {
       id
       status
       progress
@@ -2627,6 +2660,9 @@ class AnilistAuth extends GetxController {
       }
       if (isPrivate != null) {
         variables['private'] = isPrivate;
+      }
+      if (customLists != null) {
+        variables['customLists'] = customLists;
       }
 
       final response = await _client.post(
@@ -2682,10 +2718,10 @@ class AnilistAuth extends GetxController {
       }
 
       if (response.statusCode == 200) {
-        final newMedia = currentMedia.value
-          ..episodeCount = progress.toString()
-          ..watchingStatus = status
-          ..score = score.toString();
+        final newMedia = currentMedia.value;
+        if (progress != null) newMedia.episodeCount = progress.toString();
+        if (status != null) newMedia.watchingStatus = status;
+        if (score != null) newMedia.score = score.toString();
         currentMedia.value = newMedia;
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
