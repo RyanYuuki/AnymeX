@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:anymex/main.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:crypto/crypto.dart';
 import 'package:get/get.dart';
 import 'package:isar_community/isar.dart';
 
@@ -28,6 +30,18 @@ enum CloudSyncStatus { idle, syncing, success, error }
 class CloudSyncController extends GetxController with WidgetsBindingObserver {
   static const String syncFileName = 'anymex_cloud_sync.json.gz';
   static const int syncSchemaVersion = 1;
+  static const Duration autoSyncDebounceDuration = Duration(seconds: 15);
+
+  static final Set<String> _excludedSyncSettingKeys = {
+    CloudSyncKeys.provider.name,
+    CloudSyncKeys.webdavUrl.name,
+    CloudSyncKeys.webdavUsername.name,
+    CloudSyncKeys.webdavPassword.name,
+    CloudSyncKeys.lastSyncTime.name,
+    CloudSyncKeys.lastSyncSuccess.name,
+    CloudSyncKeys.lastSyncError.name,
+    CloudSyncKeys.lastPayloadHash.name,
+  };
 
   final selectedProvider = 'webdav'.obs;
 
@@ -52,6 +66,9 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   final syncStats = false.obs;
 
   CloudSyncProvider? _activeProvider;
+  Timer? _autoSyncDebounceTimer;
+  Timer? _launchSyncTimer;
+  DateTime? _lastAutoSyncAt;
 
   @override
   void onInit() {
@@ -60,8 +77,11 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     _loadPreferences();
 
     // Auto-sync on launch in background without blocking app startup
-    Future.delayed(const Duration(seconds: 3), () {
-      if (isConnected.value && autoSyncOnLaunch.value && !isBusy.value) {
+    _launchSyncTimer = Timer(const Duration(seconds: 3), () {
+      if (!isClosed &&
+          isConnected.value &&
+          autoSyncOnLaunch.value &&
+          !isBusy.value) {
         syncNow(userInitiated: false);
       }
     });
@@ -69,15 +89,42 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
   @override
   void onClose() {
+    _launchSyncTimer?.cancel();
+    _autoSyncDebounceTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.onClose();
   }
 
+  /// Debounces frequent automatic sync triggers (e.g. closing players/readers)
+  /// into a single sync after [delay], unless flushed earlier on app pause/exit.
+  void scheduleAutoSync({Duration delay = autoSyncDebounceDuration}) {
+    if (!isConnected.value || !autoSyncOnExit.value) return;
+    _autoSyncDebounceTimer?.cancel();
+    _autoSyncDebounceTimer = Timer(delay, () {
+      _autoSyncDebounceTimer = null;
+      if (!isClosed &&
+          isConnected.value &&
+          autoSyncOnExit.value &&
+          !isBusy.value) {
+        syncNow(userInitiated: false);
+      }
+    });
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
       if (isConnected.value && autoSyncOnExit.value && !isBusy.value) {
-        syncNow(userInitiated: false);
+        final hasPendingDebounce = _autoSyncDebounceTimer?.isActive ?? false;
+        final elapsedSinceLast = _lastAutoSyncAt == null
+            ? autoSyncDebounceDuration
+            : DateTime.now().difference(_lastAutoSyncAt!);
+        if (hasPendingDebounce || elapsedSinceLast >= autoSyncDebounceDuration) {
+          _autoSyncDebounceTimer?.cancel();
+          _autoSyncDebounceTimer = null;
+          syncNow(userInitiated: false);
+        }
       }
     }
   }
@@ -166,6 +213,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     isBusy.value = false;
 
     if (success) {
+      _autoSyncDebounceTimer?.cancel();
+      _autoSyncDebounceTimer = null;
+      _lastAutoSyncAt = null;
+      CloudSyncKeys.lastPayloadHash.set('');
       selectedProvider.value = 'gist';
       CloudSyncKeys.provider.set('gist');
       _activeProvider = tempProvider;
@@ -209,6 +260,10 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.webdavUsername.set(username);
       CloudSyncKeys.webdavPassword.set(password);
       CloudSyncKeys.provider.set('webdav');
+      CloudSyncKeys.lastPayloadHash.set('');
+      _autoSyncDebounceTimer?.cancel();
+      _autoSyncDebounceTimer = null;
+      _lastAutoSyncAt = null;
 
       statusMessage.value = 'Connected successfully';
       snackBar('WebDAV connected successfully!');
@@ -221,6 +276,11 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> disconnect() async {
+    _launchSyncTimer?.cancel();
+    _launchSyncTimer = null;
+    _autoSyncDebounceTimer?.cancel();
+    _autoSyncDebounceTimer = null;
+    _lastAutoSyncAt = null;
     _activeProvider = null;
     isConnected.value = false;
     if (selectedProvider.value == 'webdav') {
@@ -232,6 +292,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.webdavPassword.set('');
     }
     CloudSyncKeys.provider.set('');
+    CloudSyncKeys.lastPayloadHash.set('');
     statusMessage.value = 'Disconnected';
     snackBar('Cloud sync disconnected');
   }
@@ -272,30 +333,57 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
     if (isBusy.value) return;
 
+    _autoSyncDebounceTimer?.cancel();
+    _autoSyncDebounceTimer = null;
+
     try {
       isBusy.value = true;
       syncStatus.value = CloudSyncStatus.syncing;
       statusMessage.value = 'Syncing with cloud...';
 
-      // 1. Gather local state
+      // 1. Gather local state and its canonical payload hash
       final localData = await _buildLocalPayload();
+      final localHash = _computePayloadHash(localData);
+      final lastPayloadHash = CloudSyncKeys.lastPayloadHash.get<String>('');
 
       // 2. Fetch remote state via active provider
       final remoteData = await _activeProvider!.downloadData();
+      var mergedRemote = false;
 
       if (remoteData == null) {
         // First time sync: upload local state
         await _activeProvider!.uploadData(localData);
+        CloudSyncKeys.lastPayloadHash.set(localHash);
       } else {
-        // Smart merge remote into local Isar
-        await _mergeRemoteIntoLocal(remoteData);
+        final remoteHash = _computePayloadHash(remoteData);
+        if (remoteHash == localHash) {
+          if (lastPayloadHash != localHash) {
+            CloudSyncKeys.lastPayloadHash.set(localHash);
+          }
+          Logger.d(
+              'CloudSync: local and remote payloads match ($localHash), skipping upload');
+        } else {
+          // Smart merge remote into local Isar
+          await _mergeRemoteIntoLocal(remoteData);
+          mergedRemote = true;
 
-        // Build updated merged payload to upload back to cloud
-        final mergedData = await _buildLocalPayload();
-        await _activeProvider!.uploadData(mergedData);
+          // Build updated merged payload and upload only if it differs from remote
+          final mergedData = await _buildLocalPayload();
+          final mergedHash = _computePayloadHash(mergedData);
+          if (mergedHash != remoteHash) {
+            await _activeProvider!.uploadData(mergedData);
+          } else {
+            Logger.d(
+                'CloudSync: merged payload matches remote ($mergedHash), skipping upload');
+          }
+          if (lastPayloadHash != mergedHash) {
+            CloudSyncKeys.lastPayloadHash.set(mergedHash);
+          }
+        }
       }
 
       final now = DateTime.now();
+      _lastAutoSyncAt = now;
       lastSyncTime.value = now;
       CloudSyncKeys.lastSyncTime.set(now.toIso8601String());
 
@@ -306,8 +394,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         snackBar('Cloud sync completed successfully!');
       }
 
-      // Refresh UI controllers
-      if (Get.isRegistered<LibraryController>()) {
+      // Refresh UI controllers only if remote data was merged locally
+      if (mergedRemote && Get.isRegistered<LibraryController>()) {
         Get.delete<LibraryController>();
       }
     } catch (e, stack) {
@@ -320,6 +408,47 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     } finally {
       isBusy.value = false;
     }
+  }
+
+  /// Computes a deterministic SHA-256 hash over synced data fields, ignoring
+  /// volatile metadata such as `timestamp`, `appVersion`, and `platform`.
+  String _computePayloadHash(Map<String, dynamic> payload) {
+    final normalized = <String, dynamic>{};
+    for (final entry in payload.entries) {
+      if (entry.key == 'timestamp' ||
+          entry.key == 'appVersion' ||
+          entry.key == 'platform') {
+        continue;
+      }
+      if (entry.key == 'settings' && entry.value is List) {
+        final filteredSettings = (entry.value as List)
+            .where((item) =>
+                item is! Map ||
+                !_excludedSyncSettingKeys.contains(item['key']?.toString()))
+            .toList();
+        normalized[entry.key] = _canonicalizeJson(filteredSettings);
+      } else {
+        normalized[entry.key] = _canonicalizeJson(entry.value);
+      }
+    }
+    final encoded = jsonEncode(_canonicalizeJson(normalized));
+    return sha256.convert(utf8.encode(encoded)).toString();
+  }
+
+  dynamic _canonicalizeJson(dynamic value) {
+    if (value is Map) {
+      final sortedKeys = value.keys.toList()
+        ..sort((a, b) => a.toString().compareTo(b.toString()));
+      final result = <String, dynamic>{};
+      for (final key in sortedKeys) {
+        result[key.toString()] = _canonicalizeJson(value[key]);
+      }
+      return result;
+    }
+    if (value is List) {
+      return value.map(_canonicalizeJson).toList();
+    }
+    return value;
   }
 
   Future<Map<String, dynamic>> _buildLocalPayload() async {
@@ -357,6 +486,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
             .where((e) {
               final lower = e.key.toLowerCase();
               return !e.key.startsWith('AuthKeys_') &&
+                  !_excludedSyncSettingKeys.contains(e.key) &&
                   !lower.contains('token') &&
                   !lower.contains('auth') &&
                   !lower.contains('session');

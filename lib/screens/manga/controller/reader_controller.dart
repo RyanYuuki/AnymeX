@@ -814,7 +814,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     if (cloudSync != null &&
         cloudSync.isConnected.value &&
         cloudSync.autoSyncOnExit.value) {
-      cloudSync.syncNow(userInitiated: false);
+      cloudSync.scheduleAutoSync();
     }
   }
 
