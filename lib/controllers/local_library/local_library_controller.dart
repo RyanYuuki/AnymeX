@@ -3,7 +3,8 @@ import 'package:anymex/main.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/services/local_library/local_library_scanner.dart';
 import 'package:anymex/utils/logger.dart';
-import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
+    show ItemType;
 import 'package:get/get.dart';
 import 'package:isar_community/isar.dart';
 

@@ -1997,10 +1997,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       episodeTracks.value = [localTrack];
       selectedVideo.value = localTrack;
       final localStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
-      await _basePlayer.open(
-        localTrack.url,
-        startPosition: Duration(milliseconds: localStamp),
-      );
+      final localUrl = localTrack.url ?? episode.link ?? '';
+      if (localUrl.isNotEmpty) {
+        await _basePlayer.open(
+          localUrl,
+          startPosition: Duration(milliseconds: localStamp),
+        );
+      }
       await _basePlayer.setRate(_sessionSpeed);
       _extractSubtitles();
       applySavedProfile();

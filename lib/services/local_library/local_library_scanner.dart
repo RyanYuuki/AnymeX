@@ -5,12 +5,13 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
+import 'package:anymex/database/isar_models/track.dart' as hive_track;
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/services/local_library/local_archive_service.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
-    hide Video;
+    show ItemType;
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -61,9 +62,9 @@ class LocalLibraryScanner {
     return p.join(supportDir.path, 'local_covers', '$hash$ext');
   }
 
-  static List<hive.Track> _findSubtitlesForVideo(
+  static List<hive_track.Track> _findSubtitlesForVideo(
       File videoFile, List<File> folderFiles, List<Directory> subDirs) {
-    final tracks = <hive.Track>[];
+    final tracks = <hive_track.Track>[];
     final videoStem = p.basenameWithoutExtension(videoFile.path).toLowerCase();
 
     void collectFrom(List<File> candidates, {required bool matchStem}) {
@@ -71,7 +72,7 @@ class LocalLibraryScanner {
         if (!LocalArchiveService.isSubtitleFile(file.path)) continue;
         final subName = p.basenameWithoutExtension(file.path).toLowerCase();
         if (matchStem && !subName.startsWith(videoStem)) continue;
-        tracks.add(hive.Track(
+        tracks.add(hive_track.Track(
           file: file.path,
           label: p.basename(file.path),
         ));
