@@ -532,7 +532,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
       ItemType.anime =>
         '$sub/\n  └── Show Name/\n      ├── cover.jpg (optional)\n      ├── Episode 01.mkv (.mp4, .mkv, .mov...)\n      └── Episode 01.srt (optional)',
       ItemType.manga =>
-        '$sub/\n  └── Manga Name/\n      ├── cover.jpg (optional)\n      ├── Chapter 01/ (image files)\n      └── Chapter 02.cbz (.cbz, .zip, .cbt, .tar)',
+        '$sub/\n  └── Manga Name/\n      ├── cover.jpg (optional)\n      ├── Chapter 01/ (image files)\n      └── Chapter 02.cbz (.cbz, .cbr, .rar, .zip, .cbt, .tar)',
       ItemType.novel =>
         '$sub/\n  └── Novel Name/\n      ├── cover.jpg (optional)\n      ├── Volume 01.epub\n      └── Chapter 01.txt / .html',
     };
