@@ -291,34 +291,46 @@ class GistSyncService {
     return null;
   }
 
-  /// Conditional GET of the gist. Sends `If-None-Match` when a cached copy
-  /// exists so an unchanged gist costs a 304 (no body, no rate-limit hit).
+  /// Conditional GET of the gist. Sends `If-None-Match` when a cached copy (or
+  /// persisted [knownEtag] with [needRaw] false) exists so an unchanged gist
+  /// costs a 304 (no body, no rate-limit hit).
   /// Returns `null` on failure. With [needRaw] false a 304 skips decoding.
   Future<({Map<String, dynamic> raw, GistMetadata meta})?> _fetchSnapshot(
     String gistId, {
     bool needRaw = true,
+    String? knownEtag,
   }) async {
     final cached = _cache?.gistId == gistId ? _cache : null;
+    final conditionalEtag =
+        cached?.etag ?? (!needRaw && knownEtag != null && knownEtag.isNotEmpty ? knownEtag : null);
     final headers = {..._headers};
-    if (cached != null) headers['If-None-Match'] = cached.etag;
+    if (conditionalEtag != null) headers['If-None-Match'] = conditionalEtag;
 
     final resp = await _resilientGet(
       Uri.parse('$_apiBase/gists/$gistId'),
       headers,
     );
 
-    if (resp.statusCode == 304 && cached != null) {
-      final raw = needRaw
-          ? await compute(_decodeJsonMap, cached.content)
-          : <String, dynamic>{};
-      return (
-        raw: raw,
-        meta: GistMetadata(
-          etag: cached.etag,
-          updatedAt: cached.updatedAt,
-          sizeBytes: cached.size,
-        ),
-      );
+    if (resp.statusCode == 304) {
+      if (cached != null) {
+        final raw = needRaw
+            ? await compute(_decodeJsonMap, cached.content)
+            : <String, dynamic>{};
+        return (
+          raw: raw,
+          meta: GistMetadata(
+            etag: cached.etag,
+            updatedAt: cached.updatedAt,
+            sizeBytes: cached.size,
+          ),
+        );
+      }
+      if (!needRaw && conditionalEtag != null) {
+        return (
+          raw: <String, dynamic>{},
+          meta: GistMetadata(etag: conditionalEtag),
+        );
+      }
     }
 
     if (resp.statusCode != 200) {
@@ -351,12 +363,16 @@ class GistSyncService {
 
   /// Cheap change-detection info for the sync gist (ETag / updated_at / size).
   /// Returns `null` if the gist does not exist or the request failed.
-  Future<GistMetadata?> fetchMetadata() async {
+  Future<GistMetadata?> fetchMetadata({String? knownEtag}) async {
     if (!isReady) throw StateError('Sync service is not ready.');
     try {
       final gistId = await _findExistingGistId();
       if (gistId == null) return null;
-      final snap = await _fetchSnapshot(gistId, needRaw: false);
+      final snap = await _fetchSnapshot(
+        gistId,
+        needRaw: false,
+        knownEtag: knownEtag,
+      );
       return snap?.meta;
     } catch (e) {
       Logger.e('[GistSync] fetchMetadata: $e');

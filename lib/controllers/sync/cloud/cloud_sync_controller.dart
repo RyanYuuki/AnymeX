@@ -353,6 +353,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       _autoSyncDebounceTimer = null;
       _lastAutoSyncAt = null;
       CloudSyncKeys.lastPayloadHash.set('');
+      CloudSyncKeys.lastRemoteVersion.set('');
       selectedProvider.value = 'gist';
       CloudSyncKeys.provider.set('gist');
       _activeProvider = tempProvider;
@@ -397,6 +398,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.webdavPassword.set(password);
       CloudSyncKeys.provider.set('webdav');
       CloudSyncKeys.lastPayloadHash.set('');
+      CloudSyncKeys.lastRemoteVersion.set('');
       _autoSyncDebounceTimer?.cancel();
       _autoSyncDebounceTimer = null;
       _lastAutoSyncAt = null;
@@ -429,6 +431,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     }
     CloudSyncKeys.provider.set('');
     CloudSyncKeys.lastPayloadHash.set('');
+    CloudSyncKeys.lastRemoteVersion.set('');
     statusMessage.value = 'Disconnected';
     snackBar('Cloud sync disconnected');
   }
@@ -755,6 +758,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         }
       }
 
+      var kvUpdated = false;
+
       // 4b. Merge Source Mappings
       if (remoteData['sourceMappings'] is List && syncLibrary.value) {
         final mappings = remoteData['sourceMappings'] as List;
@@ -764,6 +769,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
               ..key = item['key'] as String
               ..value = item['value'] as String;
             await isar.collection<KeyValue>().put(kv);
+            kvUpdated = true;
           }
         }
       }
@@ -778,16 +784,23 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
             if (key != null && val != null) {
               final lower = key.toLowerCase();
               if (!key.startsWith('AuthKeys_') &&
+                  !_excludedSyncSettingKeys.contains(key) &&
                   !lower.contains('token') &&
-                  !lower.contains('auth')) {
+                  !lower.contains('auth') &&
+                  !lower.contains('session')) {
                 final kv = KeyValue()
                   ..key = key
                   ..value = val;
                 await isar.collection<KeyValue>().put(kv);
+                kvUpdated = true;
               }
             }
           }
         }
+      }
+
+      if (kvUpdated) {
+        KvHelper.clearCache();
       }
 
       // 6. Merge Stats (per-day / per-media, never blind overwrite)

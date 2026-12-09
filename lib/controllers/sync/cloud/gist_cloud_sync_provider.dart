@@ -128,8 +128,13 @@ class GistCloudSyncProvider implements CloudSyncProvider {
     _ensureToken();
     if (!_service.isReady) return null;
 
-    // Conditional request: an unchanged gist answers 304 with no body.
-    final meta = await _service.fetchMetadata();
+    // Conditional request: an unchanged gist answers 304 with no body (even on
+    // cold start by passing the previously persisted ETag).
+    final lastVer = CloudSyncKeys.lastRemoteVersion.get<String>('');
+    final etagMarker = lastVer.indexOf('|etag:');
+    final knownEtag =
+        etagMarker != -1 ? lastVer.substring(etagMarker + 6) : null;
+    final meta = await _service.fetchMetadata(knownEtag: knownEtag);
     if (meta == null) return null;
 
     return CloudFileMetadata(
