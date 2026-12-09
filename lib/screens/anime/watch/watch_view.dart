@@ -157,6 +157,12 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    controller.attachRouteCompletion(ModalRoute.of(context)?.completed);
+  }
+
+  @override
   void dispose() {
     _inRoomWorker?.dispose();
     _disposeSyncController();

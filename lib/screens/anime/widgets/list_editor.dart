@@ -502,6 +502,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
   /// episode/chapter, and undoes that if progress is lowered again.
   /// Must be called inside setState.
   void _syncCompletionWithProgress(int? max) {
+    if (!isAutoSwitchToCompleteEnabled()) return;
     final isLastSeason = _simklSeasons.isEmpty ||
         _simklSeasons.keys.where((k) => k > 0).every((k) => k <= _localSeason);
     final reachedEnd =

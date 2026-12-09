@@ -26,11 +26,16 @@ class SettingsAccounts extends StatefulWidget {
 
 class _SettingsAccountsState extends State<SettingsAccounts> {
   late bool shouldAskForPermission;
+  late bool autoSwitchToComplete;
+  late bool promptToRateOnCompletion;
 
   @override
   void initState() {
     super.initState();
     shouldAskForPermission = General.shouldAskForTrack.get<bool>(true);
+    autoSwitchToComplete = General.autoSwitchToComplete.get<bool>(true);
+    promptToRateOnCompletion =
+        General.promptToRateOnCompletion.get<bool>(true);
     _autoSyncLinkedAccounts();
   }
 
@@ -279,6 +284,31 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
                     setState(() {
                       shouldAskForPermission = e;
                       General.shouldAskForTrack.set(e);
+                    });
+                  },
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: context.l10n.autoSwitchToComplete,
+                  subtitle:
+                      context.l10n.automaticallyMarkCompletedWhenFinished,
+                  value: autoSwitchToComplete,
+                  onChanged: (e) {
+                    setState(() {
+                      autoSwitchToComplete = e;
+                      General.autoSwitchToComplete.set(e);
+                    });
+                  },
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.star_rate_rounded,
+                  title: context.l10n.rateAndCompletePopup,
+                  subtitle: context.l10n.promptToRateAfterFinalEpisode,
+                  value: promptToRateOnCompletion,
+                  onChanged: (e) {
+                    setState(() {
+                      promptToRateOnCompletion = e;
+                      General.promptToRateOnCompletion.set(e);
                     });
                   },
                 ),

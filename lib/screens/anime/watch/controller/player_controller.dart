@@ -31,6 +31,7 @@ import 'package:anymex/screens/anime/watch/preview/seek_preview_engine.dart';
 import 'package:anymex/screens/anime/watch/chapters/models/playback_chapter.dart';
 import 'package:anymex/screens/anime/watch/chapters/services/intro_db_service.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
+import 'package:anymex/screens/anime/widgets/rate_and_complete_dialog.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
 import 'package:anymex/screens/anime/watch/player/media_kit_player.dart';
 import 'package:anymex/screens/anime/watch/player/native_player.dart';
@@ -305,7 +306,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   bool _hasTrackedInitialOnline = false;
   bool _hasTrackedCompletedOnline = false;
   bool _hasTrackedInitialLocal = false;
+  bool _wasAlreadyCompletedAndRated = false;
+  Future<dynamic>? _routeCompleted;
   Timer? _rpcSeekDebounceTimer;
+
+  void attachRouteCompletion(Future<dynamic>? routeCompleted) {
+    _routeCompleted = routeCompleted;
+  }
   bool _hasAutoSelectedPreferredSub = false;
   aniskip.EpisodeSkipTimes? skipTimes;
   final RxList<PlaybackChapter> chapters = <PlaybackChapter>[].obs;
@@ -1363,6 +1370,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       if (!_hasTrackedInitialOnline && !isOffline.value) {
+        _captureInitialTrackingSnapshot();
         await _trackOnline(false);
         _hasTrackedInitialOnline = true;
       }
@@ -2374,6 +2382,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         final hasCrossedLimit = _shouldMarkAsCompleted;
         _trackOnline(hasCrossedLimit);
         _syncCloudProgressOnExit();
+        if (hasCrossedLimit) {
+          _maybePromptCompletionRating();
+        }
       }
     } catch (e) {
       Logger.e('Error saving during dispose: $e');
@@ -3408,14 +3419,21 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         if (newProgress <= 0) return;
 
         final detectedSeason = extractSeason(currentEpisode.value);
-        final statusUpper = anilistData.status.toUpperCase();
-        final isCompleted = hasCrossedLimit &&
-            !hasNextEpisode &&
-            (statusUpper == 'COMPLETED' || statusUpper == 'FINISHED');
+        final isCompleted = isAutoSwitchToCompleteEnabled() &&
+            hasReachedFinalMediaProgress(
+              progress: newProgress,
+              totalCountRaw: anilistData.totalEpisodes,
+              mediaStatus: anilistData.status,
+              hasNextItem: hasNextEpisode,
+              canMarkComplete: hasCrossedLimit,
+            );
         await trackCtrl.pushProgress(mediaId, newProgress,
             isAnime: true,
             status: isCompleted ? 'COMPLETED' : null,
-            season: detectedSeason);
+            season: detectedSeason,
+            canMarkComplete: hasCrossedLimit,
+            hasNextItem: hasNextEpisode,
+            mediaStatus: anilistData.status);
         Logger.i(
             'Extension tracking completed for episode $currEpisodeNum (season $detectedSeason), progress: $newProgress');
       } catch (e) {
@@ -3447,16 +3465,23 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       final detectedSeason = extractSeason(currentEpisode.value);
-      final statusUpper = anilistData.status.toUpperCase();
-      final isFinished = hasCrossedLimit &&
-          (statusUpper == 'COMPLETED' || statusUpper == 'FINISHED') &&
-          !hasNextEpisode;
       final currentListStatus =
           (service.currentMedia.value.watchingStatus ?? anilistData.status)
               .toUpperCase();
-      final isRepeating = currentListStatus == 'REPEATING';
-      final newStatus =
-          isFinished ? 'COMPLETED' : (isRepeating ? 'REPEATING' : 'CURRENT');
+      final isSimklMultiSeason =
+          anilistData.serviceType == ServicesType.simkl &&
+              detectedSeason != null &&
+              detectedSeason > 1;
+      final newStatus = resolveTrackedListStatus(
+        currentListStatus: currentListStatus,
+        progress: newProgress,
+        totalCountRaw: anilistData.totalEpisodes,
+        fallbackTotalCountRaw: service.currentMedia.value.totalEpisodes,
+        mediaStatus: anilistData.status,
+        hasNextItem: hasNextEpisode,
+        canMarkComplete: hasCrossedLimit,
+        ignoreTotalCountComparison: isSimklMultiSeason,
+      );
       await service.updateListEntry(UpdateListEntryParams(
           listId: anilistData.id,
           progress: newProgress,
@@ -3471,8 +3496,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           anilistData,
           newProgress,
           isAnime: true,
-          status: isFinished ? 'COMPLETED' : null,
+          status: newStatus == 'COMPLETED' ? 'COMPLETED' : null,
           season: detectedSeason,
+          canMarkComplete: hasCrossedLimit,
+          hasNextItem: hasNextEpisode,
+          mediaStatus: anilistData.status,
         );
       }
       Logger.i(
@@ -3480,6 +3508,27 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     } catch (e) {
       Logger.i('Failed to track online: $e');
     }
+  }
+
+  void _captureInitialTrackingSnapshot() {
+    _wasAlreadyCompletedAndRated =
+        RateAndCompleteDialog.isAlreadyCompletedAndRated(
+      anilistData,
+      isAnime: true,
+    );
+  }
+
+  void _maybePromptCompletionRating() {
+    if (isPreview) return;
+    RateAndCompleteDialog.maybeScheduleAfterExit(
+      media: anilistData,
+      progress: currentEpisode.value.number.toInt(),
+      isAnime: true,
+      hasNextItem: hasNextEpisode,
+      alreadyCompletedAndRated: _wasAlreadyCompletedAndRated,
+      season: extractSeason(currentEpisode.value),
+      routeCompleted: _routeCompleted,
+    );
   }
 
   void _syncCloudProgressOnExit() async {

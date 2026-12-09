@@ -15,6 +15,7 @@ import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/widgets/rate_and_complete_dialog.dart';
 import 'package:anymex/services/local_library/local_archive_service.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
@@ -205,6 +206,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   final RxBool longPressPageActionsEnabled = true.obs;
   final RxBool autoWebtoonMode = false.obs;
   final RxBool navigateByNumber = false.obs;
+  bool _wasAlreadyCompletedAndRated = false;
+  Future<dynamic>? _routeCompleted;
+
+  void attachRouteCompletion(Future<dynamic>? routeCompleted) {
+    _routeCompleted = routeCompleted;
+  }
   final RxBool displayRefreshEnabled = false.obs;
   final RxInt displayRefreshDurationMs = 200.obs;
   final RxInt displayRefreshInterval = 1.obs;
@@ -755,13 +762,23 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
             (pageNum / totalPgs) >= 0.95;
         if (isChapterComplete) {
           final int newProgress = chapter.number!.toInt();
+          final currNum = chapter.number!;
+          final hasNextChapter = chapterList
+              .any((item) => item.number != null && item.number! > currNum);
 
           final isExtension = media.serviceType == ServicesType.extensions;
           if (isExtension) {
             if (Get.isRegistered<TrackBindingController>() &&
                 Get.find<TrackBindingController>().hasAnyBinding(media.id)) {
               unawaited(Get.find<TrackBindingController>()
-                  .pushProgress(media.id, newProgress, isAnime: false)
+                  .pushProgress(
+                    media.id,
+                    newProgress,
+                    isAnime: false,
+                    canMarkComplete: true,
+                    hasNextItem: hasNextChapter,
+                    mediaStatus: media.status,
+                  )
                   .catchError((e) =>
                       Logger.i('Extension manga tracking failed: $e')));
             }
@@ -775,15 +792,23 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                 ?.toUpperCase();
             final isPlanning =
                 currentStatus == 'PLANNING' || currentStatus == 'PLAN_TO_READ';
-            final isRepeating = currentStatus == 'REPEATING';
-            final targetStatus = isRepeating ? 'REPEATING' : 'CURRENT';
+            final targetStatus = resolveTrackedListStatus(
+              currentListStatus: currentStatus,
+              progress: newProgress,
+              totalCountRaw: media.totalChapters,
+              fallbackTotalCountRaw: currentItem?.totalEpisodes,
+              mediaStatus: media.status,
+              hasNextItem: hasNextChapter,
+              canMarkComplete: true,
+            );
             final int currentOnlineProgress = int.tryParse(
                     auth.onlineService.currentMedia.value.episodeCount ??
                         currentItem?.episodeCount ??
                         '0') ??
                 0;
             if (newProgress > currentOnlineProgress ||
-                (isPlanning && newProgress >= 1)) {
+                (isPlanning && newProgress >= 1) ||
+                (targetStatus == 'COMPLETED' && currentStatus != 'COMPLETED')) {
               auth.onlineService.updateListEntry(UpdateListEntryParams(
                   listId: media.id,
                   status: targetStatus,
@@ -792,17 +817,38 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                   isAnime: false));
               if (Get.isRegistered<TrackBindingController>()) {
                 unawaited(Get.find<TrackBindingController>()
-                    .pushExtraBindings(media, newProgress, isAnime: false)
+                    .pushExtraBindings(
+                      media,
+                      newProgress,
+                      isAnime: false,
+                      status: targetStatus == 'COMPLETED' ? 'COMPLETED' : null,
+                      canMarkComplete: true,
+                      hasNextItem: hasNextChapter,
+                      mediaStatus: media.status,
+                    )
                     .catchError((e) =>
                         Logger.i('Extra manga tracking failed: $e')));
               }
             }
           }
+          _maybePromptCompletionRating(newProgress, hasNextChapter);
         }
       }
     } catch (e) {
       Logger.i('Error during final save: ${e.toString()}');
     }
+  }
+
+  void _maybePromptCompletionRating(int progress, bool hasNextChapter) {
+    if (isPreview) return;
+    RateAndCompleteDialog.maybeScheduleAfterExit(
+      media: media,
+      progress: progress,
+      isAnime: false,
+      hasNextItem: hasNextChapter,
+      alreadyCompletedAndRated: _wasAlreadyCompletedAndRated,
+      routeCompleted: _routeCompleted,
+    );
   }
 
   Future<void> _syncCloudProgressOnExit(Chapter chapter) async {
@@ -1572,6 +1618,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
   Future<void> init(Media data, List<Chapter> chList, Chapter curCh) async {
     media = data;
+    _wasAlreadyCompletedAndRated = shouldTrack
+        ? RateAndCompleteDialog.isAlreadyCompletedAndRated(
+            data,
+            isAnime: false,
+          )
+        : false;
     final sortedList = List<Chapter>.from(chList);
     sortedList.sort((a, b) {
       final aNum = a.number ?? 0.0;

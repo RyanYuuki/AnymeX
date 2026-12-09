@@ -204,3 +204,70 @@ class ServiceHandler extends GetxController {
     }
   }
 }
+
+bool isAutoSwitchToCompleteEnabled() =>
+    General.autoSwitchToComplete.get<bool>(true);
+
+int? _parsePositiveTotalCount(String? raw) {
+  final cleaned = raw?.trim();
+  if (cleaned == null ||
+      cleaned.isEmpty ||
+      cleaned == '?' ||
+      cleaned == '??') {
+    return null;
+  }
+  final parsed = int.tryParse(cleaned);
+  if (parsed == null || parsed <= 0) return null;
+  return parsed;
+}
+
+bool hasReachedFinalMediaProgress({
+  required int progress,
+  String? totalCountRaw,
+  String? fallbackTotalCountRaw,
+  String? mediaStatus,
+  bool hasNextItem = false,
+  bool canMarkComplete = true,
+  bool ignoreTotalCountComparison = false,
+}) {
+  if (!canMarkComplete || progress <= 0) return false;
+
+  if (!ignoreTotalCountComparison) {
+    final parsedTotal = _parsePositiveTotalCount(totalCountRaw) ??
+        _parsePositiveTotalCount(fallbackTotalCountRaw);
+    if (parsedTotal != null) {
+      return progress >= parsedTotal;
+    }
+  }
+
+  final upperStatus = (mediaStatus ?? '').trim().toUpperCase();
+  final mediaFinished =
+      upperStatus == 'COMPLETED' || upperStatus == 'FINISHED';
+  return mediaFinished && !hasNextItem;
+}
+
+String resolveTrackedListStatus({
+  required String? currentListStatus,
+  required int progress,
+  String? totalCountRaw,
+  String? fallbackTotalCountRaw,
+  String? mediaStatus,
+  bool hasNextItem = false,
+  bool canMarkComplete = true,
+  bool ignoreTotalCountComparison = false,
+}) {
+  final isRepeating =
+      (currentListStatus ?? '').trim().toUpperCase() == 'REPEATING';
+  final autoComplete = isAutoSwitchToCompleteEnabled() &&
+      hasReachedFinalMediaProgress(
+        progress: progress,
+        totalCountRaw: totalCountRaw,
+        fallbackTotalCountRaw: fallbackTotalCountRaw,
+        mediaStatus: mediaStatus,
+        hasNextItem: hasNextItem,
+        canMarkComplete: canMarkComplete,
+        ignoreTotalCountComparison: ignoreTotalCountComparison,
+      );
+  if (autoComplete) return 'COMPLETED';
+  return isRepeating ? 'REPEATING' : 'CURRENT';
+}

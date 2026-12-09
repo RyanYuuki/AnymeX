@@ -398,6 +398,10 @@ class _SettingsServicesState extends State<SettingsServices> {
 
   Widget _buildGeneralTab() {
     final askForTrack = General.shouldAskForTrack.get<bool>(true);
+    final autoSwitchToComplete =
+        General.autoSwitchToComplete.get<bool>(true);
+    final promptToRateOnCompletion =
+        General.promptToRateOnCompletion.get<bool>(true);
     final storage = Get.find<OfflineStorageController>();
 
     return Column(
@@ -422,6 +426,26 @@ class _SettingsServicesState extends State<SettingsServices> {
               value: askForTrack,
               onChanged: (v) {
                 General.shouldAskForTrack.set(v);
+                setState(() {});
+              },
+            ),
+            AnymeXTile.toggle(
+              icon: Icons.check_circle_outline_rounded,
+              title: context.l10n.autoSwitchToComplete,
+              subtitle: context.l10n.automaticallyMarkCompletedWhenFinished,
+              value: autoSwitchToComplete,
+              onChanged: (v) {
+                General.autoSwitchToComplete.set(v);
+                setState(() {});
+              },
+            ),
+            AnymeXTile.toggle(
+              icon: Icons.star_rate_rounded,
+              title: context.l10n.rateAndCompletePopup,
+              subtitle: context.l10n.promptToRateAfterFinalEpisode,
+              value: promptToRateOnCompletion,
+              onChanged: (v) {
+                General.promptToRateOnCompletion.set(v);
                 setState(() {});
               },
             ),

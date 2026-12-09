@@ -4,6 +4,8 @@ export 'watchium_keys.dart';
 
 enum General {
   shouldAskForTrack,
+  autoSwitchToComplete,
+  promptToRateOnCompletion,
   hideAdultContent,
   searchIsAdult,
   uiScaler,

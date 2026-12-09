@@ -270,10 +270,15 @@ class TrackBindingController extends GetxController {
     required bool isAnime,
     String? status,
     int? season,
+    bool canMarkComplete = false,
+    bool hasNextItem = false,
+    String? mediaStatus,
     Tracker? excludeTracker,
   }) async {
     final bindings = getBindingsFor(mediaId);
     if (bindings.isEmpty) return;
+
+    final autoCompleteEnabled = isAutoSwitchToCompleteEnabled();
 
     await Future.wait(bindings.map((b) async {
       final tracker = b.tracker;
@@ -281,8 +286,20 @@ class TrackBindingController extends GetxController {
       final service = _online(tracker);
       if (!service.isLoggedIn.value) return;
       try {
-        final targetStatus =
-            b.status == 'REPEATING' ? 'REPEATING' : (status ?? b.status);
+        final reachedEnd = autoCompleteEnabled &&
+            (status == 'COMPLETED' ||
+                hasReachedFinalMediaProgress(
+                  progress: progress,
+                  totalCountRaw: b.totalEpisodes,
+                  mediaStatus: mediaStatus,
+                  hasNextItem: hasNextItem,
+                  canMarkComplete: canMarkComplete,
+                ));
+        final targetStatus = reachedEnd
+            ? 'COMPLETED'
+            : (b.status == 'REPEATING'
+                ? 'REPEATING'
+                : (status == 'COMPLETED' ? b.status : (status ?? b.status)));
         await service.updateListEntry(UpdateListEntryParams(
           listId: b.remoteId,
           progress: progress,
@@ -306,6 +323,9 @@ class TrackBindingController extends GetxController {
     required bool isAnime,
     String? status,
     int? season,
+    bool canMarkComplete = false,
+    bool hasNextItem = false,
+    String? mediaStatus,
   }) async {
     if (progress <= 0) return;
     final key = bindingKeyForMedia(media);
@@ -316,6 +336,9 @@ class TrackBindingController extends GetxController {
       isAnime: isAnime,
       status: status,
       season: season,
+      canMarkComplete: canMarkComplete,
+      hasNextItem: hasNextItem,
+      mediaStatus: mediaStatus,
       excludeTracker: trackerForService(media.serviceType),
     );
   }
@@ -365,6 +388,7 @@ class TrackBindingController extends GetxController {
     String? status,
     double? score,
     bool? isPrivate,
+    DateTime? completedAt,
   }) async {
     final newProgress = progress ?? binding.progress;
     final newStatus = status ?? binding.status;
@@ -381,6 +405,7 @@ class TrackBindingController extends GetxController {
           score: newScore,
           isAnime: binding.isAnime,
           isPrivate: newPrivate,
+          completedAt: completedAt,
         ));
       } catch (e) {
         Logger.e(

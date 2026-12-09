@@ -42,6 +42,12 @@ class _ReadingPageState extends State<ReadingPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    controller.attachRouteCompletion(ModalRoute.of(context)?.completed);
+  }
+
+  @override
   void dispose() {
     _focusNode.dispose();
     Get.delete<ReaderController>();
