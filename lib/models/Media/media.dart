@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -1578,9 +1579,11 @@ class Media {
       nextAiringEpisode: null,
       rankings: const [],
       mediaType: type ?? offline.itemType,
-      serviceType: offline.serviceIndex != null
-          ? ServicesType.values[offline.serviceIndex!]
-          : ServicesType.anilist,
+      serviceType: LocalLibraryPaths.isLocalMediaId(offline.mediaId)
+          ? ServicesType.extensions
+          : (offline.serviceIndex != null
+              ? ServicesType.values[offline.serviceIndex!]
+              : ServicesType.anilist),
     );
   }
 

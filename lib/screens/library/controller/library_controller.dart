@@ -5,6 +5,7 @@ import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
@@ -345,7 +346,10 @@ class LibraryController extends GetxController {
     if (_isUnified) return items;
     final currentServiceIndex = serviceHandler.serviceType.value.index;
     return items
-        .where((e) => e.serviceIndex == null || e.serviceIndex == currentServiceIndex)
+        .where((e) =>
+            LocalLibraryPaths.isLocalMediaId(e.mediaId) ||
+            e.serviceIndex == null ||
+            e.serviceIndex == currentServiceIndex)
         .toList();
   }
 

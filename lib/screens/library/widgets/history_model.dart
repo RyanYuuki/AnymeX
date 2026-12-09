@@ -128,9 +128,11 @@ VoidCallback _buildHistoryCoverTapHandler(OfflineMedia media, ItemType type) {
     final tag = '${media.id}_history_${DateTime.now().millisecondsSinceEpoch}';
     final mediaModel = Media.fromOfflineMedia(media, type);
     if (type.isAnime) {
-      navigateWithAnimation(() => AnimeDetailsPage(media: mediaModel, tag: tag));
+      navigateWithAnimation(() =>
+          AnimeDetailsPage(media: mediaModel, tag: tag, isLibraryEntry: true));
     } else if (type.isManga) {
-      navigateWithAnimation(() => MangaDetailsPage(media: mediaModel, tag: tag));
+      navigateWithAnimation(() =>
+          MangaDetailsPage(media: mediaModel, tag: tag, isLibraryEntry: true));
     } else {
       final sourceName = media.season ?? '';
       final source = sourceName.isNotEmpty
@@ -140,6 +142,7 @@ VoidCallback _buildHistoryCoverTapHandler(OfflineMedia media, ItemType type) {
             source: source,
             media: mediaModel,
             tag: tag,
+            isLibraryEntry: true,
           ));
     }
   };

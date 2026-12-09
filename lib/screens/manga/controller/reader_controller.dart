@@ -781,6 +781,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                   progress: newProgress,
                   syncIds: [media.idMal],
                   isAnime: false));
+              if (Get.isRegistered<TrackBindingController>()) {
+                unawaited(Get.find<TrackBindingController>()
+                    .pushExtraBindings(media, newProgress, isAnime: false)
+                    .catchError((e) =>
+                        Logger.i('Extra manga tracking failed: $e')));
+              }
             }
           }
         }
@@ -1669,6 +1675,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
             progress: newProgress,
             syncIds: [media.idMal],
             isAnime: false));
+        if (Get.isRegistered<TrackBindingController>()) {
+          unawaited(Get.find<TrackBindingController>()
+              .pushExtraBindings(media, newProgress, isAnime: false)
+              .catchError(
+                  (e) => Logger.i('Extra manga tracking failed: $e')));
+        }
       }
     }
   }

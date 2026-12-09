@@ -10,6 +10,7 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/main.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
@@ -1351,7 +1352,9 @@ class OfflineStorageController extends GetxController {
       currentChapter: currentChapter,
       watchedEpisodes: [],
       readChapters: [],
-      serviceIndex: handler.serviceType.value.index,
+      serviceIndex: LocalLibraryPaths.isLocalMediaId(original.id)
+          ? ServicesType.extensions.index
+          : handler.serviceType.value.index,
       mediaTypeIndex: original.mediaType.index,
     );
   }

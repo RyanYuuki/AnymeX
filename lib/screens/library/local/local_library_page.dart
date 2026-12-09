@@ -74,11 +74,14 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
     final media = Media.fromOfflineMedia(entry, type);
     final tag = '${entry.mediaId}-local-${type.name}';
     if (type == ItemType.anime) {
-      await navigateWithAnimation(() => AnimeDetailsPage(media: media, tag: tag));
+      await navigateWithAnimation(() =>
+          AnimeDetailsPage(media: media, tag: tag, isLibraryEntry: true));
     } else if (type == ItemType.manga) {
-      await navigateWithAnimation(() => MangaDetailsPage(media: media, tag: tag));
+      await navigateWithAnimation(() =>
+          MangaDetailsPage(media: media, tag: tag, isLibraryEntry: true));
     } else {
-      await navigateWithAnimation(() => NovelDetailsPage(media: media, tag: tag));
+      await navigateWithAnimation(() =>
+          NovelDetailsPage(media: media, tag: tag, isLibraryEntry: true));
     }
   }
 

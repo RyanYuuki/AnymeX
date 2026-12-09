@@ -3466,6 +3466,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           syncIds: [anilistData.idMal]));
 
       service.setCurrentMedia(anilistData.id.toString());
+      if (Get.isRegistered<TrackBindingController>()) {
+        await Get.find<TrackBindingController>().pushExtraBindings(
+          anilistData,
+          newProgress,
+          isAnime: true,
+          status: isFinished ? 'COMPLETED' : null,
+          season: detectedSeason,
+        );
+      }
       Logger.i(
           'Online tracking completed for episode ${currentEpisode.value.number}, progress updated to: $newProgress');
     } catch (e) {

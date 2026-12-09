@@ -864,7 +864,7 @@ class NovelReaderController extends GetxController {
   }
 
   void _pushBoundTrackerProgress() {
-    if (!TrackBindingController.hasBindingSafe(media.id)) return;
+    if (!TrackBindingController.hasBindingForMedia(media)) return;
     final ch = currentChapter.value;
     final chNum = ch.number?.toInt();
     if (chNum == null) return;
@@ -875,7 +875,7 @@ class NovelReaderController extends GetxController {
     final newProgress = isComplete ? chNum : (chNum - 1);
     if (newProgress <= 0) return;
     unawaited(Get.find<TrackBindingController>()
-        .pushProgress(media.id, newProgress, isAnime: false)
+        .pushExtraBindings(media, newProgress, isAnime: false)
         .catchError((e) => Logger.i('Novel tracking failed: $e')));
   }
 

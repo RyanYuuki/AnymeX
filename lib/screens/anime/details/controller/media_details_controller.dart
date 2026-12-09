@@ -7,6 +7,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
@@ -39,12 +40,14 @@ class MediaDetailsController extends GetxController {
   final String tag;
   final d.Source? initialSource;
   final int initialTabIndex;
+  final bool isLibraryEntry;
 
   MediaDetailsController({
     required this.initialMedia,
     required this.tag,
     this.initialSource,
     this.initialTabIndex = 0,
+    this.isLibraryEntry = false,
   });
 
   late OfflineStorageController offlineStorage;
@@ -405,7 +408,15 @@ class MediaDetailsController extends GetxController {
     }
 
     int trackerProgress = 0;
-    if (serviceHandler.isLoggedIn.value &&
+    final isLocal = LocalLibraryPaths.isLocalMediaId(targetId);
+    final isOnlineMedia =
+        !isLocal && media.value.serviceType != ServicesType.extensions;
+
+    if (!isOnlineMedia) {
+      trackedMedia.value = null;
+      isListedMedia.value = false;
+      mediaStatus.value = '';
+    } else if (serviceHandler.isLoggedIn.value &&
         serviceHandler.serviceType.value != ServicesType.extensions) {
       final list = isAnime
           ? serviceHandler.onlineService.animeList
@@ -421,6 +432,9 @@ class MediaDetailsController extends GetxController {
         trackerProgress =
             double.tryParse(found.episodeCount ?? '0')?.toInt() ?? 0;
         mediaStatus.value = found.watchingStatus ?? '';
+      }
+      if (isLibraryEntry && Get.isRegistered<TrackBindingController>()) {
+        Get.find<TrackBindingController>().seedOriginBindings(media.value);
       }
     }
 

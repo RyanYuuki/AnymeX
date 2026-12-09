@@ -59,6 +59,7 @@ class MediaDetailsPage extends StatefulWidget {
   final Source? source;
   final int initialTabIndex;
   final String? scrollToCommentId;
+  final bool isLibraryEntry;
 
   const MediaDetailsPage({
     super.key,
@@ -67,6 +68,7 @@ class MediaDetailsPage extends StatefulWidget {
     this.source,
     this.initialTabIndex = 0,
     this.scrollToCommentId,
+    this.isLibraryEntry = false,
   });
 
   @override
@@ -203,6 +205,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         tag: widget.tag,
         initialSource: widget.source,
         initialTabIndex: initialPage,
+        isLibraryEntry: widget.isLibraryEntry,
       ),
       tag: widget.tag,
     );

@@ -5,13 +5,15 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/track/track_binding.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/online_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/logger.dart';
+import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
+    show ItemType;
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
@@ -49,6 +51,110 @@ class TrackBindingController extends GetxController {
       Get.isRegistered<TrackBindingController>() &&
       Get.find<TrackBindingController>().hasAnyBinding(mediaId);
 
+  static String bindingKeyForMedia(Media media) {
+    if (media.serviceType == ServicesType.extensions ||
+        LocalLibraryPaths.isLocalMediaId(media.id)) {
+      return media.id;
+    }
+    return '${media.serviceType.name}::${media.id}';
+  }
+
+  static Tracker? trackerForService(ServicesType serviceType) =>
+      switch (serviceType) {
+        ServicesType.anilist => Tracker.anilist,
+        ServicesType.mal => Tracker.mal,
+        ServicesType.simkl => Tracker.simkl,
+        ServicesType.extensions => null,
+      };
+
+  static bool hasBindingForMedia(Media media) =>
+      hasBindingSafe(bindingKeyForMedia(media));
+
+  /// Returns known tracker remote IDs directly from [media]'s origin metadata.
+  Map<Tracker, String> knownRemoteIdsForMedia(Media media) {
+    if (media.serviceType == ServicesType.extensions ||
+        LocalLibraryPaths.isLocalMediaId(media.id)) {
+      return const {};
+    }
+    final map = <Tracker, String>{};
+    final id = media.id.trim();
+    final idMal = media.idMal.trim();
+    switch (media.serviceType) {
+      case ServicesType.anilist:
+        if (id.isNotEmpty && id != '0') map[Tracker.anilist] = id;
+        if (idMal.isNotEmpty && idMal != '0') map[Tracker.mal] = idMal;
+        break;
+      case ServicesType.mal:
+        if (id.isNotEmpty && id != '0') map[Tracker.mal] = id;
+        break;
+      case ServicesType.simkl:
+        if (id.isNotEmpty && id != '0') map[Tracker.simkl] = id;
+        if (idMal.isNotEmpty && idMal != '0') map[Tracker.mal] = idMal;
+        break;
+      case ServicesType.extensions:
+        break;
+    }
+    return map;
+  }
+
+  /// Auto-binds any tracker whose list already contains [originMedia] based on
+  /// its origin service ID or `idMal`, without requiring a manual search.
+  void seedOriginBindings(Media originMedia) {
+    if (originMedia.serviceType == ServicesType.extensions ||
+        LocalLibraryPaths.isLocalMediaId(originMedia.id)) {
+      return;
+    }
+    final key = bindingKeyForMedia(originMedia);
+    final isAnime = originMedia.mediaType == ItemType.anime;
+    final current = List<TrackBinding>.from(getBindingsFor(key));
+    final known = knownRemoteIdsForMedia(originMedia);
+    var changed = false;
+
+    for (final entry in known.entries) {
+      final tracker = entry.key;
+      final remoteId = entry.value;
+      if (!isLoggedIn(tracker)) continue;
+      if (current.any((b) => b.trackerId == tracker.index)) continue;
+
+      final service = _online(tracker);
+      final list = isAnime ? service.animeList : service.mangaList;
+      TrackedMedia? existing;
+      for (final item in list) {
+        if (item.id == remoteId ||
+            item.mediaListId == remoteId ||
+            (originMedia.idMal.isNotEmpty &&
+                originMedia.idMal != '0' &&
+                item.idMal == originMedia.idMal)) {
+          existing = item;
+          break;
+        }
+      }
+      if (existing == null) continue;
+
+      current.add(TrackBinding(
+        trackerId: tracker.index,
+        remoteId: remoteId,
+        title: existing.title ?? originMedia.title,
+        poster: existing.poster ?? originMedia.poster,
+        totalEpisodes: existing.totalEpisodes ?? originMedia.totalEpisodes,
+        isAnime: isAnime,
+        progress: int.tryParse(existing.episodeCount ?? '') ?? 0,
+        status: (existing.watchingStatus?.isNotEmpty ?? false)
+            ? existing.watchingStatus!
+            : 'CURRENT',
+        score: double.tryParse(existing.score ?? ''),
+        private: existing.isPrivate ?? false,
+      ));
+      changed = true;
+    }
+
+    if (changed) {
+      _cache[key] = current;
+      _persist(key, current);
+      bindingsVersion.value++;
+    }
+  }
+
   /// Resolves whether playback/reading should push progress to online trackers.
   /// Extension and local media use explicit [TrackBindingController] bindings,
   /// independent of the active top-level service tab.
@@ -59,8 +165,9 @@ class TrackBindingController extends GetxController {
     bool requireOnlineAuth = true,
     Future<bool?> Function(BuildContext context, String dbId)? askDialog,
   }) async {
-    if (media.serviceType == ServicesType.extensions) {
-      return hasBindingSafe(media.id);
+    if (media.serviceType == ServicesType.extensions ||
+        LocalLibraryPaths.isLocalMediaId(media.id)) {
+      return hasBindingSafe(bindingKeyForMedia(media));
     }
 
     if (requireOnlineAuth) {
@@ -163,12 +270,14 @@ class TrackBindingController extends GetxController {
     required bool isAnime,
     String? status,
     int? season,
+    Tracker? excludeTracker,
   }) async {
     final bindings = getBindingsFor(mediaId);
     if (bindings.isEmpty) return;
 
     await Future.wait(bindings.map((b) async {
       final tracker = b.tracker;
+      if (excludeTracker != null && tracker == excludeTracker) return;
       final service = _online(tracker);
       if (!service.isLoggedIn.value) return;
       try {
@@ -189,6 +298,26 @@ class TrackBindingController extends GetxController {
     }));
 
     _persist(mediaId, bindings);
+  }
+
+  Future<void> pushExtraBindings(
+    Media media,
+    int progress, {
+    required bool isAnime,
+    String? status,
+    int? season,
+  }) async {
+    if (progress <= 0) return;
+    final key = bindingKeyForMedia(media);
+    if (!hasAnyBinding(key)) return;
+    await pushProgress(
+      key,
+      progress,
+      isAnime: isAnime,
+      status: status,
+      season: season,
+      excludeTracker: trackerForService(media.serviceType),
+    );
   }
 
   TrackBinding bindingFromSearchResult(

@@ -320,10 +320,14 @@ class _LibraryContent extends StatelessWidget {
       List<OfflineMedia> items, int index, String tag) {
     if (controller.type.value.isAnime) {
       navigateWithAnimation(() => AnimeDetailsPage(
-          media: Media.fromOfflineMedia(item, ItemType.anime), tag: tag));
+          media: Media.fromOfflineMedia(item, ItemType.anime),
+          tag: tag,
+          isLibraryEntry: true));
     } else if (controller.type.value.isManga) {
       navigateWithAnimation(() => MangaDetailsPage(
-          media: Media.fromOfflineMedia(item, ItemType.manga), tag: tag));
+          media: Media.fromOfflineMedia(item, ItemType.manga),
+          tag: tag,
+          isLibraryEntry: true));
     } else {
       final sourceName = item.season ?? '';
       final source = sourceName.isNotEmpty
@@ -333,7 +337,8 @@ class _LibraryContent extends StatelessWidget {
       navigateWithAnimation(() => NovelDetailsPage(
           source: source,
           media: Media.fromOfflineMedia(items[index], ItemType.novel),
-          tag: tag));
+          tag: tag,
+          isLibraryEntry: true));
     }
   }
 }

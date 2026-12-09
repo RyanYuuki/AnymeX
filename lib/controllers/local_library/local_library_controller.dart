@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/main.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
@@ -190,7 +191,8 @@ class LocalLibraryController extends GetxController {
             ..totalEpisodes = entry.totalEpisodes ?? stored.totalEpisodes
             ..totalChapters = entry.totalChapters ?? stored.totalChapters
             ..episodes = entry.episodes ?? stored.episodes
-            ..chapters = entry.chapters ?? stored.chapters;
+            ..chapters = entry.chapters ?? stored.chapters
+            ..serviceIndex = ServicesType.extensions.index;
           await isar.offlineMedias.put(stored);
         }
       });
