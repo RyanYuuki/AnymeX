@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/local_library/local_archive_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -25,13 +28,13 @@ class NovelReaderController extends GetxController {
   Chapter initialChapter;
   List<Chapter> chapters;
   Media media;
-  Source source;
+  Source? source;
 
   NovelReaderController({
     required this.initialChapter,
     required this.chapters,
     required this.media,
-    required this.source,
+    this.source,
   });
 
   Rx<Chapter> currentChapter = Chapter().obs;
@@ -150,6 +153,7 @@ class NovelReaderController extends GetxController {
   @override
   void onClose() {
     _saveTracking(syncToCloud: false);
+    _pushBoundTrackerProgress();
     unawaited(_syncCloudProgressOnExit());
     scrollController.removeListener(_scrollListener);
     _stopAutoScroll();
@@ -327,8 +331,15 @@ class NovelReaderController extends GetxController {
     try {
       loadingState.value = LoadingState.loading;
       _saveTracking();
-      final data = await source.methods.getNovelContent(
-          currentChapter.value.title ?? '', currentChapter.value.link ?? '');
+      final String? data;
+      if (LocalLibraryPaths.isLocalMediaId(media.id) ||
+          currentChapter.value.sourceName == 'local') {
+        data = await LocalArchiveService.readLocalNovelChapterContent(
+            currentChapter.value);
+      } else {
+        data = await source?.methods.getNovelContent(
+            currentChapter.value.title ?? '', currentChapter.value.link ?? '');
+      }
       if (data != null && data.isNotEmpty) {
         final processedContent = _buildHtml(data);
         _rawNovelContent = processedContent;
@@ -850,6 +861,22 @@ class NovelReaderController extends GetxController {
           media.id, currentChapter.value,
           source: source, syncToCloud: syncToCloud);
     });
+  }
+
+  void _pushBoundTrackerProgress() {
+    if (!TrackBindingController.hasBindingForMedia(media)) return;
+    final ch = currentChapter.value;
+    final chNum = ch.number?.toInt();
+    if (chNum == null) return;
+    final totalPgs = ch.totalPages ?? 0;
+    final pageNum = ch.pageNumber ?? 0;
+    final isComplete =
+        totalPgs <= 0 || pageNum >= totalPgs || (pageNum / totalPgs) >= 0.85;
+    final newProgress = isComplete ? chNum : (chNum - 1);
+    if (newProgress <= 0) return;
+    unawaited(Get.find<TrackBindingController>()
+        .pushExtraBindings(media, newProgress, isAnime: false)
+        .catchError((e) => Logger.i('Novel tracking failed: $e')));
   }
 
   Future<void> _syncCloudProgressOnExit() async {

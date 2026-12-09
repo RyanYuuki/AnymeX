@@ -5,6 +5,7 @@ import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
@@ -71,7 +72,12 @@ class LibraryController extends GetxController {
         _updateSourceStream();
       }
     });
-    
+    ever(offlineStorage.hiddenCustomListKeys, (_) {
+      if (!_isSwitchingCategory) {
+        _setupCustomListsSubscription();
+      }
+    });
+
     _setupCustomListsSubscription();
   }
 
@@ -87,7 +93,9 @@ class LibraryController extends GetxController {
     _customListsSubscription?.cancel();
     _customListsSubscription = offlineStorage.watchCustomLists(type.value).listen((lists) {
       final filteredLists = lists
-          .where((l) => l.mediaTypeIndex == type.value.index)
+          .where((l) =>
+              l.mediaTypeIndex == type.value.index &&
+              !offlineStorage.isCustomListHidden(l.listName, l.mediaTypeIndex))
           .toList();
       customLists.value = filteredLists;
       customListNames.value = filteredLists.map((l) => l.listName ?? '').toList();
@@ -338,7 +346,10 @@ class LibraryController extends GetxController {
     if (_isUnified) return items;
     final currentServiceIndex = serviceHandler.serviceType.value.index;
     return items
-        .where((e) => e.serviceIndex == null || e.serviceIndex == currentServiceIndex)
+        .where((e) =>
+            LocalLibraryPaths.isLocalMediaId(e.mediaId) ||
+            e.serviceIndex == null ||
+            e.serviceIndex == currentServiceIndex)
         .toList();
   }
 
@@ -370,7 +381,11 @@ class LibraryController extends GetxController {
 
   Future<List<String>> getCustomListNames() async {
     final lists = await offlineStorage.getCustomListsByType(type.value);
-    return lists.map((l) => l.listName ?? '').toList();
+    return lists
+        .where((l) =>
+            !offlineStorage.isCustomListHidden(l.listName, l.mediaTypeIndex))
+        .map((l) => l.listName ?? '')
+        .toList();
   }
 
   Stream<List<OfflineMedia>> getCustomListStream(

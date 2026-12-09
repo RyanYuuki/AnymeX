@@ -144,6 +144,7 @@ class _HomePageState extends State<HomePage> {
   ) {
     return Obx(() {
       offlineStorageController.customListsRevision.value;
+      offlineStorageController.hiddenCustomListKeys.length;
       final resolvedMap = settings
           .resolveHomeCustomListsMap(offlineStorageController.allCustomLists);
       final enabledKeys = resolvedMap.entries
@@ -158,6 +159,10 @@ class _HomePageState extends State<HomePage> {
       for (final list in offlineStorageController.allCustomLists) {
         final name = list.listName?.trim() ?? '';
         if (name.isEmpty) continue;
+        if (offlineStorageController.isCustomListHidden(
+            list.listName, list.mediaTypeIndex)) {
+          continue;
+        }
         byKey[Settings.homeCustomListKey(list.mediaTypeIndex, name)] = list;
       }
 
