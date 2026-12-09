@@ -841,6 +841,26 @@ class _SettingsServicesState extends State<SettingsServices> {
           onSetAll: (v) => _setAllHomeCards(serviceType, v),
           onReset: () => _resetHomeCards(serviceType),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+          child: Row(
+            children: [
+              Icon(
+                Icons.info_outline_rounded,
+                size: 14,
+                color: context.colors.onSurface.opaque(0.6),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: AnymeXText.regular(
+                  'Switch tabs or refresh Home to see changes take effect.',
+                  size: 12,
+                  color: context.colors.onSurface.opaque(0.6),
+                ),
+              ),
+            ],
+          ),
+        ),
         if (serviceType == ServicesType.anilist)
           _buildScopedHomeListsTile(
             title: context.l10n.anilistCustomLists,

@@ -119,6 +119,10 @@ class UISettings {
               "Dropped Manga": false,
               "Planning Animes": false,
               "Planning Manga": false,
+              "Trending Animes": true,
+              "Popular Animes": true,
+              "Trending Manga": true,
+              "Popular Manga": true,
             },
         homePageCardsSimkl = homePageCardsSimkl ??
             {
@@ -146,6 +150,10 @@ class UISettings {
     homePageCardsMal = Map<String, bool>.from(homePageCardsMal);
     homePageCardsMal.putIfAbsent('Recommended Animes', () => true);
     homePageCardsMal.putIfAbsent('Recommended Mangas', () => true);
+    homePageCardsMal.putIfAbsent('Trending Animes', () => true);
+    homePageCardsMal.putIfAbsent('Popular Animes', () => true);
+    homePageCardsMal.putIfAbsent('Trending Manga', () => true);
+    homePageCardsMal.putIfAbsent('Popular Manga', () => true);
     if (!homePageCardsMal.values.any((v) => v)) {
       homePageCardsMal['Recommended Animes'] = true;
       homePageCardsMal['Recommended Mangas'] = true;

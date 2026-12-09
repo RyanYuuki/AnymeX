@@ -11,10 +11,12 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/rate_and_complete_dialog.dart';
+import 'package:anymex/services/local_library/local_archive_service.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -298,25 +300,34 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     return chapter.number?.toString() ?? '';
   }
 
+  bool _hasLocalChapterSource(Chapter? chapter) {
+    final localPath = chapter?.localPath;
+    if (localPath == null || localPath.isEmpty) return false;
+    return Directory(localPath).existsSync() ||
+        (File(localPath).existsSync() &&
+            LocalArchiveService.isMangaArchive(localPath));
+  }
+
   Future<List<PageUrl>> _fetchChapterPages(Chapter chapter) async {
-    if (chapter.localPath != null &&
-        Directory(chapter.localPath!).existsSync()) {
-      final dir = Directory(chapter.localPath!);
-      final files = dir
-          .listSync()
-          .whereType<File>()
-          .where((f) =>
-              f.path.endsWith('.jpg') ||
-              f.path.endsWith('.jpeg') ||
-              f.path.endsWith('.png') ||
-              f.path.endsWith('.webp'))
-          .toList();
-      files.sort((a, b) => a.path.compareTo(b.path));
-      return files.map((f) => PageUrl(f.path)).toList();
-    } else if (chapter.link != null &&
+    final localPath = chapter.localPath;
+    if (localPath != null && localPath.isNotEmpty) {
+      if (Directory(localPath).existsSync()) {
+        final paths =
+            LocalArchiveService.listSortedImagesInDirectory(localPath);
+        return paths.map((imgPath) => PageUrl(imgPath)).toList();
+      }
+      if (File(localPath).existsSync() &&
+          LocalArchiveService.isMangaArchive(localPath)) {
+        final extracted =
+            await LocalArchiveService.extractMangaArchiveToTemp(localPath);
+        return extracted.map((imgPath) => PageUrl(imgPath)).toList();
+      }
+    }
+    final activeSource = sourceController.activeMangaSource.value;
+    if (chapter.link != null &&
         chapter.link!.isNotEmpty &&
-        sourceController.activeMangaSource.value != null) {
-      return await sourceController.activeMangaSource.value!.methods
+        activeSource != null) {
+      return await activeSource.methods
           .getPageList(DEpisode(episodeNumber: '1', url: chapter.link!));
     }
     return [];
@@ -804,6 +815,20 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                   progress: newProgress,
                   syncIds: [media.idMal],
                   isAnime: false));
+              if (Get.isRegistered<TrackBindingController>()) {
+                unawaited(Get.find<TrackBindingController>()
+                    .pushExtraBindings(
+                      media,
+                      newProgress,
+                      isAnime: false,
+                      status: targetStatus == 'COMPLETED' ? 'COMPLETED' : null,
+                      canMarkComplete: true,
+                      hasNextItem: hasNextChapter,
+                      mediaStatus: media.status,
+                    )
+                    .catchError((e) =>
+                        Logger.i('Extra manga tracking failed: $e')));
+              }
             }
           }
           _maybePromptCompletionRating(newProgress, hasNextChapter);
@@ -844,6 +869,15 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
       chapter: chapter,
       isCompleted: shouldRemove,
     );
+
+    final cloudSync = Get.isRegistered<CloudSyncController>()
+        ? Get.find<CloudSyncController>()
+        : null;
+    if (cloudSync != null &&
+        cloudSync.isConnected.value &&
+        cloudSync.autoSyncOnExit.value) {
+      cloudSync.scheduleAutoSync();
+    }
   }
 
   bool _hasFinishedCurrentMedia(Chapter chapter) {
@@ -1001,10 +1035,9 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     currentPageIndex.value = initialAtBottom ? 999999 : 1;
 
     final chapter = currentChapter.value;
-    final hasLocal = chapter?.localPath != null &&
-        Directory(chapter!.localPath!).existsSync();
+    final hasLocal = _hasLocalChapterSource(chapter);
     final hasLink = chapter?.link != null && chapter!.link!.isNotEmpty;
-    if (hasLocal || hasLink) {
+    if (chapter != null && (hasLocal || hasLink)) {
       await fetchImages(chapter.link ?? chapter.localPath ?? '',
           initialAtBottom: initialAtBottom);
     } else {
@@ -1628,8 +1661,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           totalPages: totalPages);
     }
 
-    final hasLocal = curCh.localPath != null &&
-        Directory(curCh.localPath!).existsSync();
+    final hasLocal = _hasLocalChapterSource(curCh);
     final hasLink = curCh.link != null && curCh.link!.isNotEmpty;
     if (hasLocal || hasLink) {
       fetchImages(curCh.link ?? curCh.localPath ?? '');
@@ -1702,6 +1734,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
             progress: newProgress,
             syncIds: [media.idMal],
             isAnime: false));
+        if (Get.isRegistered<TrackBindingController>()) {
+          unawaited(Get.find<TrackBindingController>()
+              .pushExtraBindings(media, newProgress, isAnime: false)
+              .catchError(
+                  (e) => Logger.i('Extra manga tracking failed: $e')));
+        }
       }
     }
   }
@@ -2143,24 +2181,19 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
       List<PageUrl> data = [];
 
-      if (curChapter?.localPath != null &&
-          Directory(curChapter!.localPath!).existsSync()) {
-        final dir = Directory(curChapter.localPath!);
-        final files = dir
-            .listSync()
-            .whereType<File>()
-            .where((f) =>
-                f.path.endsWith('.jpg') ||
-                f.path.endsWith('.jpeg') ||
-                f.path.endsWith('.png') ||
-                f.path.endsWith('.webp'))
-            .toList();
-
-        files.sort((a, b) => a.path.compareTo(b.path));
-
-        data = files.map((f) => PageUrl(f.path)).toList();
+      if (_hasLocalChapterSource(curChapter)) {
+        data = await _fetchChapterPages(curChapter!);
       } else {
-        data = await sourceController.activeMangaSource.value!.methods
+        final activeSource = sourceController.activeMangaSource.value;
+        if (activeSource == null) {
+          final localPath = curChapter?.localPath;
+          throw Exception(
+            localPath != null && localPath.isNotEmpty
+                ? 'Local chapter file not found: $localPath'
+                : 'No active manga source selected',
+          );
+        }
+        data = await activeSource.methods
             .getPageList(DEpisode(episodeNumber: '1', url: url));
       }
       if (data.isNotEmpty) {

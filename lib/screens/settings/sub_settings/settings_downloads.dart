@@ -1,5 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/screens/downloads/services/download_paths.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -7,7 +9,6 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
-import 'package:anymex/database/kv_helper.dart';
 
 class SettingsDownloads extends StatefulWidget {
   const SettingsDownloads({super.key});
@@ -57,6 +58,23 @@ class _SettingsDownloadsState extends State<SettingsDownloads> {
                                 showChevron: false,
                                 onTap: () => settings.saveDownloadPath(''),
                               ),
+                            AnymeXTile.toggle(
+                              icon: Icons.visibility_off_outlined,
+                              title: 'Hide Anime from Gallery',
+                              subtitle:
+                                  'Add a .nomedia file in the Anime downloads folder so videos stay hidden from your gallery',
+                              value: DownloadKeys.hideAnimeFromGallery
+                                  .get<bool>(true),
+                              onChanged: (v) async {
+                                DownloadKeys.hideAnimeFromGallery.set(v);
+                                setState(() {});
+                                final root = await DownloadPaths.getRootDir();
+                                await DownloadPaths.ensureNoMediaInDownloadDirs(
+                                  root.path,
+                                  hideAnime: v,
+                                );
+                              },
+                            ),
                           ],
                         ),
                         AnymeXSectionBuilder(

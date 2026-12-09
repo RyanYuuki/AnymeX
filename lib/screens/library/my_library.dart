@@ -7,6 +7,7 @@ import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
+import 'package:anymex/screens/library/local/local_library_page.dart';
 import 'package:anymex/screens/library/widgets/history_model.dart';
 import 'package:anymex/screens/library/widgets/library_deps.dart';
 // import 'package:anymex/screens/library/widgets/library_header.dart';
@@ -124,6 +125,13 @@ class _MyLibraryState extends State<MyLibrary>
                     hintText: context.l10n.searchInLibrary,
                   ),
                   actions: [
+                    HeaderActionButton(
+                      icon: Icons.folder_outlined,
+                      onTap: () => navigate(() => LocalLibraryPage(
+                            initialType: controller.type.value,
+                          )),
+                    ),
+                    2.width(),
                     HeaderActionButton(
                       icon: IconlyLight.search,
                       onTap: controller.toggleSearch,
@@ -312,10 +320,14 @@ class _LibraryContent extends StatelessWidget {
       List<OfflineMedia> items, int index, String tag) {
     if (controller.type.value.isAnime) {
       navigateWithAnimation(() => AnimeDetailsPage(
-          media: Media.fromOfflineMedia(item, ItemType.anime), tag: tag));
+          media: Media.fromOfflineMedia(item, ItemType.anime),
+          tag: tag,
+          isLibraryEntry: true));
     } else if (controller.type.value.isManga) {
       navigateWithAnimation(() => MangaDetailsPage(
-          media: Media.fromOfflineMedia(item, ItemType.manga), tag: tag));
+          media: Media.fromOfflineMedia(item, ItemType.manga),
+          tag: tag,
+          isLibraryEntry: true));
     } else {
       final sourceName = item.season ?? '';
       final source = sourceName.isNotEmpty
@@ -325,7 +337,8 @@ class _LibraryContent extends StatelessWidget {
       navigateWithAnimation(() => NovelDetailsPage(
           source: source,
           media: Media.fromOfflineMedia(items[index], ItemType.novel),
-          tag: tag));
+          tag: tag,
+          isLibraryEntry: true));
     }
   }
 }

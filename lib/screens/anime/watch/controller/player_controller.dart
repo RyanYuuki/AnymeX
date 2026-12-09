@@ -18,6 +18,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as model;
@@ -489,8 +490,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     selectedAudioChannelLayout.value =
         PlayerKeys.audioChannelLayout.get<String>('auto');
     _activeUseLibass = PlayerKeys.useLibass.get<bool>(false);
+    final isLocalEpisode = currentEpisode.value.source == 'local';
     _initializePlayer();
-    if (!isOffline.value) {
+    if (!isOffline.value && !isLocalEpisode) {
       _initializeAniSkip();
     }
     _initializePersistentListeners();
@@ -1974,6 +1976,48 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
+    if (episode.source == 'local' &&
+        episode.link != null &&
+        episode.link!.isNotEmpty) {
+      await _trackLocally(syncToCloud: false);
+      _basePlayer.pause();
+      resetListeners();
+      isEpisodePaneOpened.value = false;
+      isChaptersPaneOpened.value = false;
+      isSourcePaneOpened.value = false;
+      isTracksPaneOpened.value = false;
+      isAudioPaneOpened.value = false;
+      isSyncSubsPaneOpened.value = false;
+      isSpeedPaneOpened.value = false;
+      isWatchTogetherPaneOpened.value = false;
+      isTorrentFilesPaneOpened.value = false;
+      isSettingsPaneOpened.value = false;
+      isCastPaneOpened.value = false;
+      currentEpisode.value = episode;
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : model.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      episodeTracks.value = [localTrack];
+      selectedVideo.value = localTrack;
+      final localStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
+      final localUrl = localTrack.url ?? episode.link ?? '';
+      if (localUrl.isNotEmpty) {
+        await _basePlayer.open(
+          localUrl,
+          startPosition: Duration(milliseconds: localStamp),
+        );
+      }
+      await _basePlayer.setRate(_sessionSpeed);
+      _extractSubtitles();
+      applySavedProfile();
+      return;
+    }
+
     try {
       PlayerBottomSheets.showLoader();
 
@@ -3447,6 +3491,18 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           syncIds: [anilistData.idMal]));
 
       service.setCurrentMedia(anilistData.id.toString());
+      if (Get.isRegistered<TrackBindingController>()) {
+        await Get.find<TrackBindingController>().pushExtraBindings(
+          anilistData,
+          newProgress,
+          isAnime: true,
+          status: newStatus == 'COMPLETED' ? 'COMPLETED' : null,
+          season: detectedSeason,
+          canMarkComplete: hasCrossedLimit,
+          hasNextItem: hasNextEpisode,
+          mediaStatus: anilistData.status,
+        );
+      }
       Logger.i(
           'Online tracking completed for episode ${currentEpisode.value.number}, progress updated to: $newProgress');
     } catch (e) {
@@ -3493,6 +3549,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       episode: currentEpisode.value,
       isCompleted: shouldRemove,
     );
+
+    final cloudSync = Get.isRegistered<CloudSyncController>()
+        ? Get.find<CloudSyncController>()
+        : null;
+    if (cloudSync != null &&
+        cloudSync.isConnected.value &&
+        cloudSync.autoSyncOnExit.value) {
+      cloudSync.scheduleAutoSync();
+    }
   }
 }
 

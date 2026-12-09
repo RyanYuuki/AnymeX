@@ -38,6 +38,7 @@ Future<void> showTrackSheetForMedia(
   required String title,
   String? poster,
   bool isManga = false,
+  Media? originMedia,
 }) {
   return AnymeXSheet.custom(
     _TrackSheet(
@@ -45,6 +46,7 @@ Future<void> showTrackSheetForMedia(
       title: title,
       poster: poster,
       isManga: isManga,
+      originMedia: originMedia,
     ),
     context,
     showDragHandle: true,
@@ -56,11 +58,13 @@ class _TrackSheet extends StatefulWidget {
   final String title;
   final String? poster;
   final bool isManga;
+  final Media? originMedia;
   const _TrackSheet({
     required this.mediaId,
     required this.title,
     this.poster,
     required this.isManga,
+    this.originMedia,
   });
 
   @override
@@ -82,6 +86,38 @@ class _TrackSheetState extends State<_TrackSheet> {
   bool get _isManga => widget.isManga;
 
   String get _mediaId => widget.mediaId;
+
+  Map<Tracker, String> _knownRemoteIds = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    final origin = widget.originMedia;
+    if (origin != null) {
+      _knownRemoteIds = _ctrl.knownRemoteIdsForMedia(origin);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ctrl.seedOriginBindings(origin);
+      });
+    }
+  }
+
+  Future<void> _bindDirectFromOrigin(Tracker t, String remoteId) async {
+    final origin = widget.originMedia;
+    final synthetic = Media(
+      id: remoteId,
+      idMal: origin?.idMal ?? '0',
+      title: origin?.title ?? widget.title,
+      poster: origin?.poster ?? widget.poster ?? '',
+      totalEpisodes: origin?.totalEpisodes ?? '?',
+      mediaType: origin?.mediaType ??
+          (_isManga ? ItemType.manga : ItemType.anime),
+      serviceType: t.servicesType,
+    );
+    final binding =
+        _ctrl.bindingFromSearchResult(t, synthetic, isAnime: !_isManga);
+    await _ctrl.bind(_mediaId, binding);
+    if (mounted) setState(() {});
+  }
 
   Future<void> _runSearch(Tracker t, String query) async {
     if (query.trim().isEmpty) {
@@ -396,6 +432,33 @@ class _TrackSheetState extends State<_TrackSheet> {
                   icon: Icon(Icons.link_off_rounded,
                       size: 18, color: theme.error.withOpacity(0.7)),
                   onPressed: () => _unbind(b),
+                ),
+              ],
+            )
+          else if (_knownRemoteIds.containsKey(tracker))
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  onPressed: () =>
+                      _bindDirectFromOrigin(tracker, _knownRemoteIds[tracker]!),
+                  icon: Icon(Icons.add_link_rounded,
+                      size: 16, color: theme.primary),
+                  label: AnymeXText(context.l10n.track,
+                      style: TextStyle(color: theme.primary)),
+                ),
+                IconButton(
+                  tooltip: context.l10n.search,
+                  icon: Icon(Icons.search_rounded,
+                      size: 18, color: theme.onSurface.withOpacity(0.6)),
+                  onPressed: () {
+                    setState(() {
+                      _searchingTracker = tracker;
+                      _searchResults = [];
+                      _simklCategory = SimklSearchCategory.anime;
+                    });
+                    _runSearch(tracker, widget.title);
+                  },
                 ),
               ],
             )

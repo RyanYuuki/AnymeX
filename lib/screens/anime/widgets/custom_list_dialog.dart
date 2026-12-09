@@ -59,6 +59,7 @@ class _CustomListDialogState extends State<CustomListDialog> {
         .findAllSync();
 
     customList = raw
+        .where((l) => !storage.isCustomListHidden(l.listName, l.mediaTypeIndex))
         .map((l) => CustomList(
               listName: l.listName,
               mediaIds: List<String>.from(l.mediaIds ?? []),
@@ -261,8 +262,8 @@ class _CustomListDialogState extends State<CustomListDialog> {
   }
 }
 
-void showCustomListDialog(BuildContext context, Media media) {
-  showDialog(
+Future<void> showCustomListDialog(BuildContext context, Media media) {
+  return showDialog(
     context: context,
     builder: (context) => CustomListDialog(
       original: media,

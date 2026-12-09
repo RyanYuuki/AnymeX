@@ -36,6 +36,7 @@ enum General {
   unifiedLibrary,
   joinDialogShowCount,
   wrongTitleIsCardView,
+  hiddenCustomLists,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
   homeCustomLists,
@@ -409,6 +410,7 @@ enum DownloadKeys {
   hlsParallelSegments,
   enableJxlCompression,
   hasSeenDownloadGuide,
+  hideAnimeFromGallery,
 }
 
 enum DiscordRpcKeys {
@@ -430,6 +432,24 @@ enum CommentKeys {
   renderBanners,
 }
 
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
+}
+
 enum NetworkKeys {
   enableDoh,
   customDnsUrl,
@@ -437,5 +457,14 @@ enum NetworkKeys {
   verifyTls,
   customUserAgent,
   fetchedUserAgent,
+}
+
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
 }
 

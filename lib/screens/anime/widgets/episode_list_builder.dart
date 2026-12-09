@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
@@ -71,6 +72,32 @@ class EpisodeListBuilder extends StatefulWidget {
     required Media anilistData,
     bool bypassDialog = false,
   }) async {
+    if ((episode.source == 'local' ||
+            LocalLibraryPaths.isLocalMediaId(anilistData.id)) &&
+        (episode.link?.isNotEmpty ?? false)) {
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : hive.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      final shouldTrack = await TrackBindingController.resolveShouldTrack(
+        media: anilistData,
+      );
+      if (!context.mounted) return;
+      await navigate(() => WatchScreen(
+            episodeSrc: localTrack,
+            currentEpisode: episode,
+            episodeList: episodeList,
+            anilistData: anilistData,
+            episodeTracks: [localTrack],
+            shouldTrack: shouldTrack ?? false,
+          ));
+      return;
+    }
+
     final colors = context.colors;
     await AnymeXSheet(
       showDragHandle: true,
@@ -1929,60 +1956,12 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
       Navigator.pop(context);
     }
     final mediaData = widget.anilistData;
-    final dbId =
-        '${mediaData.id}_${mediaData.serviceType.name}_${mediaData.type}';
-
-    final auth = Get.find<ServiceHandler>();
-    final isLoggedInOnline = auth.isLoggedIn.value &&
-        auth.serviceType.value != ServicesType.extensions;
-
-    if (!isLoggedInOnline) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-            shouldTrack: false,
-          ));
-      return;
-    }
-
-    final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
-
-    if (savedTracking != null && !widget.bypassDialog) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-            shouldTrack: savedTracking,
-          ));
-      return;
-    }
-
-    if (General.shouldAskForTrack.get(true) == false) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-          ));
-      return;
-    }
-
-    final isExtension = mediaData.serviceType == ServicesType.extensions;
-    final hasTrackBinding = Get.isRegistered<TrackBindingController>() &&
-        Get.find<TrackBindingController>().hasAnyBinding(mediaData.id);
-
-    bool? shouldTrack;
-    if (isExtension) {
-      shouldTrack = hasTrackBinding;
-    } else {
-      shouldTrack = await showTrackingDialog(context, dbId: dbId);
-    }
+    final shouldTrack = await TrackBindingController.resolveShouldTrack(
+      media: mediaData,
+      context: context,
+      bypassSaved: widget.bypassDialog,
+      askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
+    );
 
     if (shouldTrack != null) {
       await navigate(() => WatchScreen(
@@ -1991,7 +1970,7 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
             anilistData: mediaData,
             currentEpisode: widget.episode,
             episodeTracks: streamList,
-            shouldTrack: shouldTrack!,
+            shouldTrack: shouldTrack,
           ));
     }
   }

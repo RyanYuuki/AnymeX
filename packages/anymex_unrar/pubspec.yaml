@@ -1,0 +1,28 @@
+name: anymex_unrar
+description: Cross-platform UnRAR FFI plugin wrapping RARLab libunrar for CBR/RAR extraction.
+version: 0.0.1
+publish_to: none
+
+environment:
+  sdk: ">=3.4.4 <4.0.0"
+  flutter: ">=3.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  ffi: ^2.1.0
+  path: ^1.9.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        ffiPlugin: true
+      ios:
+        ffiPlugin: true
+      linux:
+        ffiPlugin: true
+      macos:
+        ffiPlugin: true
+      windows:
+        ffiPlugin: true
