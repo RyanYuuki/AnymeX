@@ -123,6 +123,7 @@
   "libraryDropped": "Dropped",
   "libraryPlanToWatch": "Plan to Watch",
   "libraryPlanToRead": "Plan to Read",
+  "libraryCustomLists": "Library Custom Lists",
   "libraryEmpty": "Your library is empty",
   "libraryNoItems": "No items found",
   "playerPlay": "Play",
@@ -261,6 +262,7 @@
   "alwaysShowPageIndicator": "Always show page indicator",
   "amountOfFilmGrainApplied": "Amount of film grain applied",
   "anifyKitsuArtwork": "Anify / Kitsu Artwork",
+  "anilistCustomLists": "AniList Custom Lists",
   "anilistSettings": "AniList Settings",
   "anilistSettings2": "Anilist Settings",
   "animatchCompatibility": "AniMatch Compatibility",
@@ -801,6 +803,7 @@
   "filterByChapterCount": "Filter by Chapter Count",
   "filterByDurationMin": "Filter by Duration (min)",
   "filterByEpisodeCount": "Filter by Episode Count",
+  "filterByRepository": "Filter by Repository",
   "filterByGenre": "Filter by Genre",
   "filterByVolumeCount": "Filter by Volume Count",
   "filterGenres": "Filter genres",
@@ -904,6 +907,7 @@
   "holdToDelete": "Hold to delete",
   "holdToSpeedUp": "Hold to Speed Up",
   "home": "Home",
+  "homeCustomLists": "Home Custom Lists",
   "horizontal": "Horizontal",
   "hostEG12700": "Host (e.g. 127.0.0.1)",
   "hours": "Hours",
@@ -1463,6 +1467,7 @@
   "selectExtensions": "Select Extensions",
   "selectFolder": "Select Folder",
   "selectLanguage": "Select Language",
+  "selectRepository": "Select Repository",
   "selectMediaDirectory": "Select Media Directory",
   "selectNovelSource": "Select Novel Source",
   "selectProfile": "SELECT PROFILE",
@@ -7581,6 +7586,17 @@
   "noOptionsAvailable": "No Options Available",
   "couldNotLoadOptionsApi": "Could not load options from AniList API.\nThe service may be temporarily unavailable or rate-limited.",
   "allLanguages": "All Languages",
+  "allRepositories": "All Repositories",
+  "showRepoCreatorBadge": "Show Repo Creator Badge",
+  "showRepoCreatorBadgeDesc": "Display the repository maintainer badge next to extension versions (tap to copy repo URL)",
+  "copiedRepoUrl": "Copied {creator} repository URL",
+  "@copiedRepoUrl": {
+    "placeholders": {
+      "creator": {
+        "type": "String"
+      }
+    }
+  },
   "selectOptionLower": "Select option",
   "selectMultiple": "Select multiple",
   "confirmDeleteCacheCookiesFor": "Are you sure you want to delete cache and cookies for {name}?",
@@ -8877,5 +8893,92 @@
   "networkAndSystem": "Network & Performance",
   "networkAndSystemDesc": "DNS-over-HTTPS, proxy, TLS, refresh rate & FPS",
   "themeAndTypographyDesc": "Colors, Light/Dark, OLED, fonts & logo animations",
-  "extensionsAndAddonsDesc": "Manage Anime, Manga & Novel sources, repos & add-ons"
+  "extensionsAndAddonsDesc": "Manage Anime, Manga & Novel sources, repos & add-ons",
+  "autoBackup": "Auto Backup",
+  "enableAutoBackup": "Enable Auto Backup",
+  "enableAutoBackupSubtitle": "Automatically save local backups on a schedule",
+  "backupInterval": "Backup interval",
+  "everyNHours": "Every {hours} hours",
+  "@everyNHours": {
+    "placeholders": {
+      "hours": {
+        "type": "int"
+      }
+    }
+  },
+  "keepLastBackups": "Keep last backups",
+  "keepLastNBackups": "Keep last {count} auto-backups",
+  "@keepLastNBackups": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keepLastN": "Keep last {count}",
+  "@keepLastN": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "runAutoBackupNow": "Run auto backup now",
+  "lastBackupStatus": "Last backup: {time}",
+  "@lastBackupStatus": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "neverLabel": "Never",
+  "autoBackupSaved": "Auto backup saved",
+  "autoBackupFailed": "Auto backup failed",
+  "translate": "Translate",
+  "translating": "Translating...",
+  "showOriginal": "Show original",
+  "translateToLang": "Translate ({language})",
+  "@translateToLang": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translatedLang": "Translated ({language})",
+  "@translatedLang": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "translationFailed": "Translation failed: {error}",
+  "@translationFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "searchLanguage": "Search language...",
+  "changeLanguage": "Change language",
+  "offTapToChooseLanguage": "Off (tap to choose language)",
+  "autoTranslate": "Auto-translate",
+  "autoTranslateDesc": "Automatically translate content to your selected language",
+  "autoTranslateMediaDescriptions": "Auto-translate media descriptions",
+  "autoTranslateMediaDescriptionsDesc": "Anime, Manga, and Novel synopses",
+  "autoTranslateCharacterBios": "Auto-translate character & staff bios",
+  "autoTranslateCharacterBiosDesc": "Character and staff descriptions",
+  "autoTranslateProfileBios": "Auto-translate profile bios",
+  "autoTranslateProfileBiosDesc": "User profile about sections",
+  "autoTranslateComments": "Auto-translate comments",
+  "autoTranslateCommentsDesc": "Automatically translate comments",
+  "malTagLists": "MAL Tag Lists",
+  "malTags": "Tags",
+  "noTagsAdded": "No tags added",
+  "addTagHint": "Add tag (e.g. Favorites)",
+  "noCustomListsSelected": "Not in any custom list",
+  "addCustomListHint": "Add custom list (e.g. Favorites)"
 }

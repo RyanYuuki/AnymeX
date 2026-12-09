@@ -3,7 +3,9 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/screens/extensions/ExtensionList.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
@@ -12,9 +14,11 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Services/CloudStream/CloudStreamSourceMethods.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -23,12 +27,14 @@ class ExtensionListTileWidget extends StatefulWidget {
   final Source source;
   final ItemType mediaType;
   final VoidCallback? onUpdate;
+  final String? resolvedRepoUrl;
 
   const ExtensionListTileWidget({
     super.key,
     required this.source,
     required this.mediaType,
     this.onUpdate,
+    this.resolvedRepoUrl,
   });
 
   @override
@@ -165,6 +171,13 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
 
     return Obx(() {
       final isInstalled = _isInstalled;
+      final showRepoBadge = Get.isRegistered<Settings>() &&
+          Get.find<Settings>().showExtensionRepoBadge.value;
+      final repoUrl = (widget.source.repo?.trim().isNotEmpty ?? false)
+          ? widget.source.repo!.trim()
+          : (widget.resolvedRepoUrl ?? '');
+      final repoCreator =
+          (showRepoBadge && repoUrl.isNotEmpty) ? formatExtensionRepoCreator(repoUrl) : '';
 
       return Container(
         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
@@ -283,6 +296,35 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                           ),
                         ],
                       ),
+                      if (repoCreator.isNotEmpty)
+                        Tooltip(
+                          message: repoUrl,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: repoUrl));
+                              snackBar(
+                                  context.l10n.copiedRepoUrl(repoCreator));
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: theme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: AnymeXText(
+                                repoCreator,
+                                style: TextStyle(
+                                  fontFamily: 'Linotte',
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10.0,
+                                  color: theme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (widget.source.isNsfw == true)
                         Container(
                           padding: const EdgeInsets.symmetric(

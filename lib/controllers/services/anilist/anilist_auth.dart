@@ -48,6 +48,13 @@ class AnilistAuth extends GetxController {
 
   RxList<TrackedMedia> currentlyReading = <TrackedMedia>[].obs;
   RxList<TrackedMedia> mangaList = <TrackedMedia>[].obs;
+  final Rx<Map<String, List<TrackedMedia>>> animeCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final Rx<Map<String, List<TrackedMedia>>> mangaCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final RxList<String> profileAnimeCustomLists = <String>[].obs;
+  final RxList<String> profileMangaCustomLists = <String>[].obs;
+  final RxBool hasProfileCustomListsLoaded = false.obs;
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
   AnilistUserSettings? cachedSettings;
@@ -415,6 +422,7 @@ class AnilistAuth extends GetxController {
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
         cachedSettings = AnilistUserSettings.fromJson(cached);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             cached['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -588,6 +596,7 @@ class AnilistAuth extends GetxController {
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
         cachedSettings = AnilistUserSettings.fromJson(viewerData);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             viewerData['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -612,12 +621,18 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  void syncProfileCustomListNames(AnilistUserSettings? userSettings) {
+    if (userSettings == null) return;
+    profileAnimeCustomLists.assignAll(userSettings.animeCustomLists);
+    profileMangaCustomLists.assignAll(userSettings.mangaCustomLists);
+    hasProfileCustomListsLoaded.value = true;
+  }
+
   void prefetchSettings() {
-    if (cachedSettings == null) {
-      fetchUserSettings()
-          .then((s) => cachedSettings = s)
-          .catchError((_) => null);
+    if (cachedSettings != null) {
+      syncProfileCustomListNames(cachedSettings);
     }
+    fetchUserSettings().catchError((_) => null);
     if (cachedMetadata == null) {
       fetchSettingsMetadata()
           .then((m) => cachedMetadata = m)
@@ -675,7 +690,10 @@ class AnilistAuth extends GetxController {
 
         final viewer = data['data']?['Viewer'] as Map<String, dynamic>?;
         if (viewer == null) return null;
-        return AnilistUserSettings.fromJson(viewer);
+        final parsed = AnilistUserSettings.fromJson(viewer);
+        cachedSettings = parsed;
+        syncProfileCustomListNames(parsed);
+        return parsed;
       }
 
       if (response.statusCode == 403) {
@@ -859,6 +877,8 @@ class AnilistAuth extends GetxController {
         if (updated == null) return null;
         final saved = AnilistUserSettings.fromJson(updated);
         cachedSettings = saved;
+        syncProfileCustomListNames(saved);
+        AnilistCache.instance.invalidate('user_profile');
         return saved;
       }
 
@@ -2047,11 +2067,42 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  bool _hasCustomListField(Map<String, dynamic>? payload) {
+    final lists = payload?['data']?['MediaListCollection']?['lists'];
+    if (lists is! List) return false;
+    for (final item in lists) {
+      if (item is Map && !item.containsKey('isCustomList')) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Map<String, List<TrackedMedia>> _extractCustomLists(List<dynamic> lists) {
+    final result = <String, List<TrackedMedia>>{};
+    for (final rawList in lists) {
+      if (rawList is! Map) continue;
+      if (rawList['isCustomList'] != true) continue;
+      final name = rawList['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final entries = (rawList['entries'] as List<dynamic>? ?? const [])
+          .map((e) => TrackedMedia.fromJson(e))
+          .toList()
+          .reversed
+          .toList()
+          .removeDupes();
+      result[name] = entries;
+    }
+    return result;
+  }
+
   void _setAnimeListData(Map<String, dynamic> data) {
     if (data['data'] != null &&
         data['data']['MediaListCollection'] != null) {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
+
+      animeCustomLists.value = _extractCustomLists(lists);
 
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
@@ -2090,8 +2141,12 @@ class AnilistAuth extends GetxController {
     final mangaCacheKey = 'user_manga_list_$userId';
 
     if (!force) {
-      final cachedAnime = await AnilistCache.instance.get(animeCacheKey);
-      final cachedManga = await AnilistCache.instance.get(mangaCacheKey);
+      final cachedAnimeRaw = await AnilistCache.instance.get(animeCacheKey);
+      final cachedMangaRaw = await AnilistCache.instance.get(mangaCacheKey);
+      final cachedAnime =
+          _hasCustomListField(cachedAnimeRaw) ? cachedAnimeRaw : null;
+      final cachedManga =
+          _hasCustomListField(cachedMangaRaw) ? cachedMangaRaw : null;
 
       if (cachedAnime != null && cachedManga != null) {
         _setAnimeListData(cachedAnime);
@@ -2100,12 +2155,12 @@ class AnilistAuth extends GetxController {
       }
       if (cachedAnime != null) {
         _setAnimeListData(cachedAnime);
-        await fetchUserMangaList();
+        await fetchUserMangaList(force: cachedMangaRaw != null);
         return;
       }
       if (cachedManga != null) {
         _setMangaListData(cachedManga);
-        await fetchUserAnimeList();
+        await fetchUserAnimeList(force: cachedAnimeRaw != null);
         return;
       }
     }
@@ -2115,6 +2170,7 @@ class AnilistAuth extends GetxController {
     animeList: MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2165,6 +2221,7 @@ class AnilistAuth extends GetxController {
     mangaList: MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2283,7 +2340,7 @@ class AnilistAuth extends GetxController {
     final cacheKey = 'user_anime_list_$userId';
     if (!force) {
       final cached = await AnilistCache.instance.get(cacheKey);
-      if (cached != null) {
+      if (cached != null && _hasCustomListField(cached)) {
         _setAnimeListData(cached);
         return;
       }
@@ -2294,6 +2351,7 @@ class AnilistAuth extends GetxController {
     MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2500,6 +2558,38 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  Future<void> ensureCustomListsExist(
+    Iterable<String> names, {
+    required bool isAnime,
+  }) async {
+    final cleanNames = names
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (cleanNames.isEmpty) return;
+
+    cachedSettings ??= await fetchUserSettings();
+    final current = cachedSettings;
+    if (current == null) return;
+
+    final currentList =
+        isAnime ? current.animeCustomLists : current.mangaCustomLists;
+    final updatedList = List<String>.from(currentList);
+    var changed = false;
+    for (final name in cleanNames) {
+      if (!updatedList.contains(name)) {
+        updatedList.add(name);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+
+    final updated = isAnime
+        ? current.copyWith(animeCustomLists: updatedList)
+        : current.copyWith(mangaCustomLists: updatedList);
+    await updateUserSettings(updated);
+  }
+
   Future<void> updateListEntry({
     required String listId,
     String? malId,
@@ -2510,6 +2600,7 @@ class AnilistAuth extends GetxController {
     DateTime? startedAt,
     DateTime? completedAt,
     bool? isPrivate,
+    List<String>? customLists,
     bool crossSync = true,
   }) async {
     final token = AuthKeys.authToken.get<String?>();
@@ -2518,8 +2609,8 @@ class AnilistAuth extends GetxController {
     }
 
     const String mutation = '''
-  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean) {
-    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private) {
+  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String]) {
+    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists) {
       id
       status
       progress
@@ -2570,6 +2661,9 @@ class AnilistAuth extends GetxController {
       }
       if (isPrivate != null) {
         variables['private'] = isPrivate;
+      }
+      if (customLists != null) {
+        variables['customLists'] = customLists;
       }
 
       final response = await _client.post(
@@ -2625,10 +2719,10 @@ class AnilistAuth extends GetxController {
       }
 
       if (response.statusCode == 200) {
-        final newMedia = currentMedia.value
-          ..episodeCount = progress.toString()
-          ..watchingStatus = status
-          ..score = score.toString();
+        final newMedia = currentMedia.value;
+        if (progress != null) newMedia.episodeCount = progress.toString();
+        if (status != null) newMedia.watchingStatus = status;
+        if (score != null) newMedia.score = score.toString();
         currentMedia.value = newMedia;
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
@@ -2655,6 +2749,8 @@ class AnilistAuth extends GetxController {
         data['data']['MediaListCollection'] != null) {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
+
+      mangaCustomLists.value = _extractCustomLists(lists);
 
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
@@ -2697,7 +2793,7 @@ class AnilistAuth extends GetxController {
     final cacheKey = 'user_manga_list_$userId';
     if (!force) {
       final cached = await AnilistCache.instance.get(cacheKey);
-      if (cached != null) {
+      if (cached != null && _hasCustomListField(cached)) {
         _setMangaListData(cached);
         return;
       }
@@ -2708,6 +2804,7 @@ class AnilistAuth extends GetxController {
       MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
         lists {
           name
+          isCustomList
           entries {
             id
             media {
@@ -2994,6 +3091,11 @@ class AnilistAuth extends GetxController {
     profileData.value = Profile();
     unreadAnilistCount.value = 0;
     isLoggedIn.value = false;
+    animeCustomLists.value = {};
+    mangaCustomLists.value = {};
+    profileAnimeCustomLists.clear();
+    profileMangaCustomLists.clear();
+    hasProfileCustomListsLoaded.value = false;
     if (Get.isRegistered<NotificationController>()) {
       Get.find<NotificationController>().anilistNotifications.clear();
     }

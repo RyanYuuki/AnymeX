@@ -1662,41 +1662,38 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       subtitleTranslateDebounce?.cancel();
-      subtitleTranslateDebounce =
-          Timer(const Duration(milliseconds: 800), () async {
-        final sanitizedLines = e
-            .map((line) => line
-                .replaceAll(_htmlRx, '')
-                .replaceAll(_assRx, '')
-                .replaceAll(_newlineRx, '\n')
-                .trim())
-            .where((line) => line.isNotEmpty)
-            .toList();
-        final int currentRequestId = ++subtitleTranslateRequestId;
 
-        final cleanedText = sanitizedLines.join('\n');
+      final sanitizedLines = e
+          .map((line) => line
+              .replaceAll(_htmlRx, '')
+              .replaceAll(_assRx, '')
+              .replaceAll(_newlineRx, '\n')
+              .trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
+      final int currentRequestId = ++subtitleTranslateRequestId;
 
-        if (cleanedText.isEmpty) {
+      final cleanedText = sanitizedLines.join('\n');
+
+      if (cleanedText.isEmpty) {
+        if (translatedSubtitle.value.isNotEmpty) {
           translatedSubtitle.value = '';
-          return;
         }
+        return;
+      }
 
-        final lookupKey = cleanedText
+      final cached = SubtitlePreTranslator.lookup(cleanedText);
+      if (cached != null) {
+        translatedSubtitle.value = cached
             .replaceAll(_htmlRx, '')
             .replaceAll(_assRx, '')
             .replaceAll(_newlineRx, '\n')
             .trim();
+        return;
+      }
 
-        final cached = SubtitlePreTranslator.lookup(lookupKey);
-        if (cached != null) {
-          translatedSubtitle.value = cached
-              .replaceAll(_htmlRx, '')
-              .replaceAll(_assRx, '')
-              .replaceAll(_newlineRx, '\n')
-              .trim();
-          return;
-        }
-
+      subtitleTranslateDebounce =
+          Timer(const Duration(milliseconds: 800), () async {
         try {
           final translated = await SubtitleTranslator.translate(
             cleanedText,
@@ -1712,7 +1709,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           if (currentRequestId == subtitleTranslateRequestId &&
               sanitizedTranslated.isNotEmpty) {
             translatedSubtitle.value = sanitizedTranslated;
-            SubtitlePreTranslator.manualAdd(lookupKey, sanitizedTranslated);
+            SubtitlePreTranslator.manualAdd(cleanedText, sanitizedTranslated);
           }
         } catch (_) {}
       });
@@ -2813,43 +2810,63 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  int _preTranslateRequestId = 0;
+
   void triggerPreTranslation() {
     final subtitleUrl = selectedExternalSub.value.file;
     if (subtitleUrl != null &&
         subtitleUrl.isNotEmpty &&
         playerSettings.autoTranslate) {
-      startPreTranslation(subtitleUrl);
+      startPreTranslation(_resolveSubtitleUrl(subtitleUrl));
     }
   }
 
   void startPreTranslation(String subtitleUrl) async {
-    if (isPreTranslating.value) {
+    final targetLang = playerSettings.translateTo;
+    if (subtitleUrl.trim().isEmpty ||
+        targetLang.isEmpty ||
+        targetLang == 'none') {
       return;
     }
 
+    final requestId = ++_preTranslateRequestId;
     isPreTranslating.value = true;
-    preTranslateProgress.value = Get.context!.l10n.startingTranslationEllipsis;
-    snackBar(Get.context!.l10n.preTranslatingSubtitles);
+    final startContext = Get.context;
+    if (startContext != null) {
+      preTranslateProgress.value = startContext.l10n.startingTranslationEllipsis;
+      snackBar(startContext.l10n.preTranslatingSubtitles);
+    }
 
     try {
       final success = await SubtitlePreTranslator.preTranslateFromUrl(
         subtitleUrl,
-        playerSettings.translateTo,
+        targetLang,
       );
 
-      if (success) {
-        snackBar(
-            Get.context!.l10n.subtitlesTranslatedEntries(SubtitlePreTranslator.totalEntries));
-      } else {
-        snackBar(Get.context!.l10n.preTranslationFailedUsingRealTime);
+      if (requestId != _preTranslateRequestId) return;
+
+      final doneContext = Get.context;
+      if (doneContext != null && doneContext.mounted) {
+        if (success) {
+          snackBar(doneContext.l10n
+              .subtitlesTranslatedEntries(SubtitlePreTranslator.totalEntries));
+        } else {
+          snackBar(doneContext.l10n.preTranslationFailedUsingRealTime);
+        }
       }
     } catch (e) {
+      if (requestId != _preTranslateRequestId) return;
       Logger.e('[PlayerController] Pre-translation error: $e');
-      snackBar(Get.context!.l10n.preTranslationErrorUsingRealTime);
+      final errContext = Get.context;
+      if (errContext != null && errContext.mounted) {
+        snackBar(errContext.l10n.preTranslationErrorUsingRealTime);
+      }
     }
 
-    isPreTranslating.value = false;
-    preTranslateProgress.value = '';
+    if (requestId == _preTranslateRequestId) {
+      isPreTranslating.value = false;
+      preTranslateProgress.value = '';
+    }
   }
 
   void setServerTrack(model.Video track) async {

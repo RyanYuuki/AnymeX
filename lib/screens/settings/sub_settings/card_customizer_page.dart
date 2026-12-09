@@ -42,8 +42,10 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     super.initState();
     registerBuiltInMediaCardStyles();
 
+    const sampleProgress = ['8 | 12', '24 | 28', '1050 | 1100', '5 | 12'];
+    const sampleUserScores = ['90', null, '85', null];
     final converted = convertData(trendingAnimes.take(4).toList());
-    _sampleCards = converted.isNotEmpty
+    final rawSamples = converted.isNotEmpty
         ? converted
         : [
             CarouselData(
@@ -51,7 +53,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.soloLevelingSeason2AriseFrom,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx176496-zEa7w0t8V90a.jpg',
-              extraData: '8.6',
+              extraData: '8 | 12',
+              rating: '8.6',
               source: '12',
               releasing: true,
               servicesType: ServicesType.anilist,
@@ -61,7 +64,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.frierenBeyondJourneySEnd,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-n2bJDnUhdwio.png',
-              extraData: '9.3',
+              extraData: '24 | 28',
+              rating: '9.3',
               source: '28',
               releasing: false,
               servicesType: ServicesType.anilist,
@@ -71,12 +75,31 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.bleachThousandYearBloodWar,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx114446-2t352pD3F95p.jpg',
-              extraData: '8.8',
+              extraData: '1050 | 1100',
+              rating: '8.8',
               source: '14',
               releasing: true,
               servicesType: ServicesType.anilist,
             ),
           ];
+
+    _sampleCards = List<CarouselData>.generate(rawSamples.length, (i) {
+      final item = rawSamples[i];
+      return CarouselData(
+        id: item.id,
+        title: item.title,
+        romajiTitle: item.romajiTitle,
+        englishTitle: item.englishTitle,
+        poster: item.poster,
+        extraData: sampleProgress[i % sampleProgress.length],
+        userScore: sampleUserScores[i % sampleUserScores.length],
+        rating: item.rating ?? item.extraData ?? '8.5',
+        source: item.source,
+        args: item.args,
+        servicesType: item.servicesType,
+        releasing: item.releasing,
+      );
+    });
   }
 
   int _indexFromStyleName(String name) => switch (name) {

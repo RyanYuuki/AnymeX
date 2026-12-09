@@ -104,6 +104,7 @@ class MinimalExoticCard extends CarouselCard {
                     ),
                     if (variant == DataVariant.library)
                       buildCardBadgeV2(context, variant, type),
+                    buildScoreBadge(context, variant),
                     if (shouldShowTitle())
                       Positioned(
                         left: 0,

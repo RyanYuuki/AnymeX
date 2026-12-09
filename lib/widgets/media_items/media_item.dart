@@ -151,6 +151,8 @@ class GridAnimeCard extends StatelessWidget {
       englishTitle: media.data.title,
       poster: media.poster,
       extraData: extraData,
+      userScore: isOnlineList ? media.score : null,
+      rating: media.rating,
       source: (media.data.sourceId != null && media.data.sourceId != 'N/A')
           ? media.data.sourceId
           : (media.episodeCount ?? '?'),
