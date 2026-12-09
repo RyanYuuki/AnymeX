@@ -407,6 +407,7 @@ enum DownloadKeys {
   hlsParallelSegments,
   enableJxlCompression,
   hasSeenDownloadGuide,
+  hideAnimeFromGallery,
 }
 
 enum DiscordRpcKeys {
