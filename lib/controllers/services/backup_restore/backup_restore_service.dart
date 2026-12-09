@@ -884,19 +884,36 @@ class BackupRestoreService extends GetxController {
 
     if (options.extensionsData && data['kvEntries'] != null) {
       final kvEntriesData = data['kvEntries'] as List;
-      final entries = kvEntriesData.map((e) {
+      final deduped = <String, KvEntry>{};
+      for (final e in kvEntriesData) {
         final map = Map<String, dynamic>.from(e as Map);
-        final entry = KvEntry();
-        entry.key = (map['key'] ?? '').toString();
-        entry.value = (map['value'] ?? '').toString();
-        return entry;
-      }).toList();
+        final k = (map['key'] ?? '').toString();
+        if (k.isEmpty) continue;
+        final entry = KvEntry()
+          ..key = k
+          ..value = (map['value'] ?? '').toString();
+        deduped[k] = entry;
+      }
+      final entries = deduped.values.toList();
 
       await isar.writeTxn(() async {
         if (!merge) {
           await isar.kvEntrys.clear();
+          await isar.kvEntrys.putAll(entries);
+        } else {
+          for (final entry in entries) {
+            final existing = await isar.kvEntrys
+                .filter()
+                .keyEqualTo(entry.key)
+                .findFirst();
+            if (existing != null) {
+              existing.value = entry.value;
+              await isar.kvEntrys.put(existing);
+            } else {
+              await isar.kvEntrys.put(entry);
+            }
+          }
         }
-        await isar.kvEntrys.putAll(entries);
       });
     }
 
@@ -1198,7 +1215,7 @@ class BackupRestoreService extends GetxController {
           await AnymeXRuntimeBridge.useLocalApk(targetPath);
           return true;
         }
-      } else {
+      } else if (!Platform.isIOS) {
         ArchiveFile? jarFile;
         for (final file in archive) {
           if (file.isFile && file.name.toLowerCase().endsWith('.jar')) {
