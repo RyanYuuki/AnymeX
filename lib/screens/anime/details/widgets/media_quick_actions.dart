@@ -1,7 +1,9 @@
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/screens/anime/details/controller/media_details_controller.dart';
 import 'package:anymex/screens/anime/widgets/custom_list_dialog.dart';
 import 'package:anymex/screens/anime/widgets/list_editor.dart';
+import 'package:anymex/screens/downloads/widgets/track_sheet.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:flutter/material.dart';
@@ -78,6 +80,37 @@ Widget buildMediaQuickActions(
             ),
           ],
           if (isLoggedIn) const SizedBox(width: 8),
+          if (!isOnlineService && Get.isRegistered<TrackBindingController>()) ...[
+            Expanded(
+              child: Obx(() {
+                final trackCtrl = Get.find<TrackBindingController>();
+                trackCtrl.bindingsVersion.value;
+                final total = trackCtrl.loggedInTrackers().length;
+                final currentMedia = controller.media.value;
+                final bound = trackCtrl.bindingCount(currentMedia.id);
+                final baseLabel = context.l10n.track;
+                final label =
+                    total > 0 ? '$baseLabel ($bound/$total)' : baseLabel;
+
+                return _buildQuickActionButton(
+                  context: context,
+                  icon: Icons.track_changes_rounded,
+                  label: label,
+                  isPrimary: bound > 0,
+                  radius: BorderRadius.circular(16),
+                  height: height,
+                  onTap: () => showTrackSheetForMedia(
+                    context,
+                    mediaId: currentMedia.id,
+                    title: currentMedia.title,
+                    poster: currentMedia.poster,
+                    isManga: !controller.isAnime,
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(width: 8),
+          ],
           Expanded(
             child: Obx(() {
               final inList = controller.isInCustomList.value;

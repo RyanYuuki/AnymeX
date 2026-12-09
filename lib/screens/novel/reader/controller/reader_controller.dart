@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
@@ -152,6 +153,7 @@ class NovelReaderController extends GetxController {
   @override
   void onClose() {
     _saveTracking(syncToCloud: false);
+    _pushBoundTrackerProgress();
     unawaited(_syncCloudProgressOnExit());
     scrollController.removeListener(_scrollListener);
     _stopAutoScroll();
@@ -859,6 +861,22 @@ class NovelReaderController extends GetxController {
           media.id, currentChapter.value,
           source: source, syncToCloud: syncToCloud);
     });
+  }
+
+  void _pushBoundTrackerProgress() {
+    if (!TrackBindingController.hasBindingSafe(media.id)) return;
+    final ch = currentChapter.value;
+    final chNum = ch.number?.toInt();
+    if (chNum == null) return;
+    final totalPgs = ch.totalPages ?? 0;
+    final pageNum = ch.pageNumber ?? 0;
+    final isComplete =
+        totalPgs <= 0 || pageNum >= totalPgs || (pageNum / totalPgs) >= 0.85;
+    final newProgress = isComplete ? chNum : (chNum - 1);
+    if (newProgress <= 0) return;
+    unawaited(Get.find<TrackBindingController>()
+        .pushProgress(media.id, newProgress, isAnime: false)
+        .catchError((e) => Logger.i('Novel tracking failed: $e')));
   }
 
   Future<void> _syncCloudProgressOnExit() async {

@@ -26,7 +26,7 @@ import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
 import 'package:anymex/screens/manga/reading_page.dart';
 import 'package:anymex/screens/novel/reader/novel_reader.dart';
 import 'package:anymex/screens/manga/widgets/track_dialog.dart';
-import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -1302,8 +1302,11 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         onTap = () async {
           HapticFeedback.lightImpact();
           final activeSource = controller.activeSource.value;
-          if (activeSource == null) return;
+          final isLocal =
+              LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
+                  ch.sourceName == 'local';
           if (controller.isNovel) {
+            if (!isLocal && activeSource == null) return;
             await navigate(() => NovelReader(
                   chapter: ch,
                   media: controller.media.value,
@@ -1312,38 +1315,14 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                 ));
             controller.refreshProgress();
           } else {
+            if (!isLocal && activeSource == null) return;
             final mediaData = controller.media.value;
-            final dbId =
-                '${mediaData.id}_${mediaData.serviceType.name}_${mediaData.type}';
-
-            bool shouldTrackValue = false;
-            final auth = Get.find<ServiceHandler>();
-            final isLoggedInOnline = auth.isLoggedIn.value &&
-                auth.serviceType.value != ServicesType.extensions;
-
-            if (isLoggedInOnline) {
-              final savedTracking =
-                  DynamicKeys.trackingPermission.get<bool?>(dbId);
-              if (savedTracking != null) {
-                shouldTrackValue = savedTracking;
-              } else if (General.shouldAskForTrack.get(true) == false) {
-                shouldTrackValue = true;
-              } else {
-                final isExtension =
-                    mediaData.serviceType == ServicesType.extensions;
-                final hasTrackBinding =
-                    Get.isRegistered<TrackBindingController>() &&
-                        Get.find<TrackBindingController>()
-                            .hasAnyBinding(mediaData.id);
-
-                if (isExtension) {
-                  shouldTrackValue = hasTrackBinding;
-                } else {
-                  final result = await showTrackingDialog(context, dbId: dbId);
-                  shouldTrackValue = result ?? false;
-                }
-              }
-            }
+            final shouldTrackValue =
+                await TrackBindingController.resolveShouldTrack(
+              media: mediaData,
+              context: context,
+              askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
+            );
 
             final filteredChapters = controller.currentScanlatorChapters;
 
@@ -1351,7 +1330,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                   anilistData: mediaData,
                   chapterList: filteredChapters,
                   currentChapter: ch,
-                  shouldTrack: shouldTrackValue,
+                  shouldTrack: shouldTrackValue ?? false,
                 ));
             controller.refreshProgress();
           }

@@ -1,15 +1,18 @@
 import 'dart:convert';
 
 import 'package:anymex/controllers/service_handler/params.dart';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/track/track_binding.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/utils/logger.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
 class TrackBindingController extends GetxController {
@@ -41,6 +44,49 @@ class TrackBindingController extends GetxController {
   bool hasAnyBinding(String mediaId) => getBindingsFor(mediaId).isNotEmpty;
 
   int bindingCount(String mediaId) => getBindingsFor(mediaId).length;
+
+  static bool hasBindingSafe(String mediaId) =>
+      Get.isRegistered<TrackBindingController>() &&
+      Get.find<TrackBindingController>().hasAnyBinding(mediaId);
+
+  /// Resolves whether playback/reading should push progress to online trackers.
+  /// Extension and local media use explicit [TrackBindingController] bindings,
+  /// independent of the active top-level service tab.
+  static Future<bool?> resolveShouldTrack({
+    required Media media,
+    BuildContext? context,
+    bool bypassSaved = false,
+    bool requireOnlineAuth = true,
+    Future<bool?> Function(BuildContext context, String dbId)? askDialog,
+  }) async {
+    if (media.serviceType == ServicesType.extensions) {
+      return hasBindingSafe(media.id);
+    }
+
+    if (requireOnlineAuth) {
+      final auth = Get.find<ServiceHandler>();
+      if (!auth.isLoggedIn.value ||
+          auth.serviceType.value == ServicesType.extensions) {
+        return false;
+      }
+    }
+
+    final dbId = '${media.id}_${media.serviceType.name}_${media.type}';
+    final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
+    if (savedTracking != null && !bypassSaved) {
+      return savedTracking;
+    }
+
+    if (General.shouldAskForTrack.get(true) == false) {
+      return true;
+    }
+
+    if (context != null && askDialog != null) {
+      return await askDialog(context, dbId);
+    }
+
+    return true;
+  }
 
   Future<void> bind(String mediaId, TrackBinding binding) async {
     final list = getBindingsFor(mediaId)

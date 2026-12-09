@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/anime/widgets/custom_list_dialog.dart';
+import 'package:anymex/screens/downloads/widgets/track_sheet.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
@@ -84,6 +86,18 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
     final media = Media.fromOfflineMedia(entry, type);
     await showCustomListDialog(context, media);
     await _controller.syncSingleEntryWithIsar(entry);
+  }
+
+  Future<void> _openTrackSheet(OfflineMedia entry, ItemType type) async {
+    final mediaId = entry.mediaId ?? '';
+    if (mediaId.isEmpty) return;
+    await showTrackSheetForMedia(
+      context,
+      mediaId: mediaId,
+      title: entry.name ?? 'Local Entry',
+      poster: entry.poster ?? entry.cover,
+      isManga: type != ItemType.anime,
+    );
   }
 
   Future<void> _pickCustomFolder(ItemType type) async {
@@ -360,25 +374,93 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                       ),
                     ),
                   ),
+                  if (Get.isRegistered<TrackBindingController>() &&
+                      (entry.mediaId?.isNotEmpty ?? false))
+                    Positioned(
+                      left: 6,
+                      top: 6,
+                      child: Obx(() {
+                        final trackCtrl = Get.find<TrackBindingController>();
+                        trackCtrl.bindingsVersion.value;
+                        final bound = trackCtrl.bindingCount(entry.mediaId!);
+                        if (bound == 0) return const SizedBox.shrink();
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: Colors.black.opaque(0.65, iReallyMeanIt: true),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.track_changes_rounded,
+                                  size: 11, color: Colors.white),
+                              const SizedBox(width: 3),
+                              AnymeXText(
+                                '$bound',
+                                size: 10,
+                                variant: TextVariant.bold,
+                                color: Colors.white,
+                              ),
+                            ],
+                          ),
+                        );
+                      }),
+                    ),
                   Positioned(
                     right: 6,
                     top: 6,
-                    child: Material(
-                      color: colors.surfaceContainer
-                          .opaque(0.88, iReallyMeanIt: true),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: () => _addToCustomList(entry, type),
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(
-                            Icons.playlist_add_rounded,
-                            size: 18,
-                            color: colors.primary,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (Get.isRegistered<TrackBindingController>()) ...[
+                          Material(
+                            color: colors.surfaceContainer
+                                .opaque(0.88, iReallyMeanIt: true),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: () => _openTrackSheet(entry, type),
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Obx(() {
+                                  final trackCtrl =
+                                      Get.find<TrackBindingController>();
+                                  trackCtrl.bindingsVersion.value;
+                                  final isBound = (entry.mediaId != null &&
+                                      trackCtrl.hasAnyBinding(entry.mediaId!));
+                                  return Icon(
+                                    Icons.track_changes_rounded,
+                                    size: 17,
+                                    color: isBound
+                                        ? colors.primary
+                                        : colors.onSurfaceVariant,
+                                  );
+                                }),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                        ],
+                        Material(
+                          color: colors.surfaceContainer
+                              .opaque(0.88, iReallyMeanIt: true),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => _addToCustomList(entry, type),
+                            child: Padding(
+                              padding: const EdgeInsets.all(6),
+                              child: Icon(
+                                Icons.playlist_add_rounded,
+                                size: 18,
+                                color: colors.primary,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ],
