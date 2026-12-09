@@ -991,7 +991,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     final chapter = currentChapter.value;
     final hasLocal = _hasLocalChapterSource(chapter);
     final hasLink = chapter?.link != null && chapter!.link!.isNotEmpty;
-    if (hasLocal || hasLink) {
+    if (chapter != null && (hasLocal || hasLink)) {
       await fetchImages(chapter.link ?? chapter.localPath ?? '',
           initialAtBottom: initialAtBottom);
     } else {
