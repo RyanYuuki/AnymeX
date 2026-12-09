@@ -105,29 +105,31 @@ bool is_ascii_digit(char ch) {
   return std::isdigit(static_cast<unsigned char>(ch)) != 0;
 }
 
+void scan_digit_run(const std::string& s, size_t& pos, size_t& sig_start, size_t& sig_len) {
+  const size_t start = pos;
+  size_t nz = start;
+  while (nz < s.size() && s[nz] == '0') ++nz;
+  size_t end = nz;
+  while (end < s.size() && is_ascii_digit(s[end])) ++end;
+  sig_start = nz;
+  sig_len = end - nz;
+  pos = end;
+}
+
 int compare_digit_runs(const std::string& a, size_t& ia, const std::string& b, size_t& ib) {
-  size_t za = ia;
-  while (za < a.size() && a[za] == '0') ++za;
-  size_t ea = za;
-  while (ea < a.size() && is_ascii_digit(a[ea])) ++ea;
+  const size_t start_a = ia;
+  const size_t start_b = ib;
+  size_t za = 0, la = 0, zb = 0, lb = 0;
+  scan_digit_run(a, ia, za, la);
+  scan_digit_run(b, ib, zb, lb);
 
-  size_t zb = ib;
-  while (zb < b.size() && b[zb] == '0') ++zb;
-  size_t eb = zb;
-  while (eb < b.size() && is_ascii_digit(b[eb])) ++eb;
-
-  const size_t la = ea - za;
-  const size_t lb = eb - zb;
   if (la != lb) return la < lb ? -1 : 1;
 
-  for (size_t k = 0; k < la; ++k) {
-    if (a[za + k] != b[zb + k]) return a[za + k] < b[zb + k] ? -1 : 1;
-  }
+  const int digits_cmp = a.compare(za, la, b, zb, lb);
+  if (digits_cmp != 0) return digits_cmp < 0 ? -1 : 1;
 
-  const size_t raw_a = ea - ia;
-  const size_t raw_b = eb - ib;
-  ia = ea;
-  ib = eb;
+  const size_t raw_a = ia - start_a;
+  const size_t raw_b = ib - start_b;
   if (raw_a != raw_b) return raw_a < raw_b ? -1 : 1;
   return 0;
 }
