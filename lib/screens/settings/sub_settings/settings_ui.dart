@@ -182,6 +182,17 @@ class _SettingsUiState extends State<SettingsUi> {
                               settings.saveShowHomeContinueWatching(e);
                             },
                           ),
+                          if (settings.showHomeContinueWatching.value)
+                            AnymeXTile.toggle(
+                              icon: Icons.visibility_off_outlined,
+                              title: context.l10n.hideWatchedContinueWatching,
+                              subtitle: context
+                                  .l10n.hideEpisodesThatReachedMarkAs,
+                              value: settings.hideWatchedContinueWatching.value,
+                              onChanged: (e) {
+                                settings.saveHideWatchedContinueWatching(e);
+                              },
+                            ),
                         ],
                       ),
                       AnymeXSectionBuilder(

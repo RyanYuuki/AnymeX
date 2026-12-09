@@ -14,7 +14,9 @@ import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 class SettingsPerformance extends StatefulWidget {
-  const SettingsPerformance({super.key});
+  final bool embedded;
+
+  const SettingsPerformance({super.key, this.embedded = false});
 
   @override
   State<SettingsPerformance> createState() => _SettingsPerformanceState();
@@ -101,6 +103,32 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
   @override
   Widget build(BuildContext context) {
     if (Platform.isLinux || Platform.isMacOS || Platform.isWindows) {
+      final desktopContent = Column(
+        children: [
+          AnymeXSectionBuilder(
+            title: context.l10n.monitoring,
+            children: [
+              AnymeXTile.toggle(
+                icon: HugeIcons.strokeRoundedDashboardSpeed01,
+                title: context.l10n.fpsMeter,
+                subtitle: context.l10n.showDraggableRealTimeFpsOverlay,
+                value: KvHelper.get<bool>('show_fps_meter', defaultVal: false),
+                onChanged: (val) {
+                  KvHelper.set('show_fps_meter', val);
+                  FpsMeter.isVisible.value = val;
+                  setState(() {});
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: AnymeXText(context.l10n.displayModeTuningIsNotApplicable),
+          ),
+        ],
+      );
+      if (widget.embedded) return desktopContent;
+
       return AnymeXScaffold(
         showHeader: true,
         headerTitle: context.l10n.performance,
@@ -108,31 +136,7 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
           builder: (ctx) => SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
                 16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
-            child: Column(
-              children: [
-                AnymeXSectionBuilder(
-                  title: context.l10n.monitoring,
-                  children: [
-                    AnymeXTile.toggle(
-                      icon: HugeIcons.strokeRoundedDashboardSpeed01,
-                      title: context.l10n.fpsMeter,
-                      subtitle: context.l10n.showDraggableRealTimeFpsOverlay,
-                      value: KvHelper.get<bool>('show_fps_meter', defaultVal: false),
-                      onChanged: (val) {
-                        KvHelper.set('show_fps_meter', val);
-                        FpsMeter.isVisible.value = val;
-                        setState(() {});
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                Center(
-                  child: AnymeXText(
-                      context.l10n.displayModeTuningIsNotApplicable),
-                ),
-              ],
-            ),
+            child: desktopContent,
           ),
         ),
       );
@@ -153,14 +157,7 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
       return aPixels.compareTo(bPixels);
     });
 
-    return AnymeXScaffold(
-      showHeader: true,
-      headerTitle: context.l10n.performance,
-      body: Builder(
-        builder: (ctx) => SingleChildScrollView(
-          padding:
-              EdgeInsets.fromLTRB(16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
-          child: Obx(() {
+    final mobileContent = Obx(() {
             final preferred = settings.preferredDisplayMode.value;
             final active = settings.activeDisplayMode.value;
 
@@ -286,7 +283,18 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
                 ],
               ],
             );
-          }),
+          });
+
+    if (widget.embedded) return mobileContent;
+
+    return AnymeXScaffold(
+      showHeader: true,
+      headerTitle: context.l10n.performance,
+      body: Builder(
+        builder: (ctx) => SingleChildScrollView(
+          padding:
+              EdgeInsets.fromLTRB(16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
+          child: mobileContent,
         ),
       ),
     );

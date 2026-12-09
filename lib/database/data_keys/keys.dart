@@ -34,13 +34,22 @@ enum General {
   unifiedLibrary,
   joinDialogShowCount,
   wrongTitleIsCardView,
+  hiddenCustomLists,
   showHomeContinueWatching,
+  hideWatchedContinueWatching,
+  homeCustomLists,
+  anilistHomeCustomLists,
+  malHomeTagLists,
+  showExtensionRepoBadge,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
   watchedAdsCount,
   appLanguageCode,
   appCountryCode,
+  titleLanguageOverride,
+  malIncludeNsfw,
+  malListSortOrder,
 }
 
 enum ThemeKeys {
@@ -383,6 +392,12 @@ enum UISettingsKeys {
   selectedEpisodeMetaSource,
   enableSeekPreview,
   seekPreviewFirstBootDetected,
+  anilistAnimeCarousels,
+  anilistMangaCarousels,
+  malAnimeCarousels,
+  malMangaCarousels,
+  simklMovieCarousels,
+  simklSeriesCarousels,
 }
 
 enum DownloadKeys {
@@ -393,6 +408,7 @@ enum DownloadKeys {
   hlsParallelSegments,
   enableJxlCompression,
   hasSeenDownloadGuide,
+  hideAnimeFromGallery,
 }
 
 enum DiscordRpcKeys {
@@ -414,6 +430,24 @@ enum CommentKeys {
   renderBanners,
 }
 
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
+}
+
 enum NetworkKeys {
   enableDoh,
   customDnsUrl,
@@ -421,5 +455,14 @@ enum NetworkKeys {
   verifyTls,
   customUserAgent,
   fetchedUserAgent,
+}
+
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
 }
 

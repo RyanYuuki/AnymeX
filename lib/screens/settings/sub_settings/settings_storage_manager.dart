@@ -1,7 +1,9 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 import 'package:anymex/controllers/services/storage/storage_manager_service.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_backup.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -24,6 +26,7 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
   bool _isRunningAction = false;
   int _imageCacheBytes = 0;
   late double _thresholdGb;
+  int _selectedTab = 0;
 
   @override
   void initState() {
@@ -191,7 +194,26 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AnymeXSectionBuilder(
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: AnymeXTabBar(
+                          selectTabs: [
+                            context.l10n.storageManager,
+                            context.l10n.backup,
+                          ],
+                          icons: const [
+                            Icons.storage_rounded,
+                            Icons.backup_rounded,
+                          ],
+                          selectedIndex: _selectedTab,
+                          theme: AnymeXTabBarTheme.expandingCapsule,
+                          size: AnymeXTabBarSize.s,
+                          onTabSelected: (idx) =>
+                              setState(() => _selectedTab = idx),
+                        ),
+                      ),
+                      if (_selectedTab == 0) ...[
+                        AnymeXSectionBuilder(
                         title: context.l10n.cacheOverview,
                         children: [
                           Container(
@@ -296,6 +318,8 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
                           ),
                         ],
                       ),
+                      ] else
+                        const BackupRestorePage(embedded: true),
                     ],
                   ),
                 )

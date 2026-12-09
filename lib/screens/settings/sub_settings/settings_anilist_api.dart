@@ -221,7 +221,9 @@ List<String> _normalizeSectionOrder(List<String> source, List<String> allowedVal
 
 
 class SettingsAnilistApi extends StatefulWidget {
-  const SettingsAnilistApi({super.key});
+  final bool embedded;
+
+  const SettingsAnilistApi({super.key, this.embedded = false});
 
   @override
   State<SettingsAnilistApi> createState() => _SettingsAnilistApiState();
@@ -277,6 +279,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       if (fetched != null) {
         _auth.cachedSettings = fetched;
         _auth.cachedMetadata = metadata;
+        _auth.syncProfileCustomListNames(fetched);
         _applySettings(fetched, metadata);
       }
     } catch (e) {
@@ -349,8 +352,8 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       final anilistData = Get.find<AnilistData>();
       anilistData.fetchAnilistHomepage();
       anilistData.fetchAnilistMangaPage();
-      _auth.fetchUserAnimeList();
-      _auth.fetchUserMangaList();
+      _auth.fetchUserAnimeList(force: true);
+      _auth.fetchUserMangaList(force: true);
       snackBar(Get.context!.l10n.settingsSavedSuccessfully, snackPosition: SnackPosition.BOTTOM);
     } catch (e) {
       if (mounted) {
@@ -367,6 +370,8 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     final s = _settings;
     if (s == null) return;
     updater(s);
+    _auth.cachedSettings = s;
+    _auth.syncProfileCustomListNames(s);
     setState(() {});
   }
 
@@ -604,6 +609,28 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      if (_loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (_error != null && _settings == null) {
+        return _buildError();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_error != null) _buildInlineError(),
+          _buildGeneralSection(),
+          _buildNotificationSection(),
+          _buildListSection(),
+          _buildOtherSection(),
+        ],
+      );
+    }
+
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: context.l10n.anilistSettings2,
@@ -951,7 +978,10 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             onTap: () => _editCustomLists(
                 title: context.l10n.animeCustomLists,
                 current: s.animeCustomLists,
-                onApply: (v) => _update((s) => s.animeCustomLists = v))),
+                onApply: (v) {
+                  _update((s) => s.animeCustomLists = v);
+                  _saveSettings();
+                })),
         AnymeXTile(
             icon: Icons.menu_book_rounded,
             title: context.l10n.mangaCustomLists,
@@ -961,7 +991,10 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             onTap: () => _editCustomLists(
                 title: context.l10n.mangaCustomLists,
                 current: s.mangaCustomLists,
-                onApply: (v) => _update((s) => s.mangaCustomLists = v))),
+                onApply: (v) {
+                  _update((s) => s.mangaCustomLists = v);
+                  _saveSettings();
+                })),
         AnymeXTile(
             icon: Icons.reorder_rounded,
             title: context.l10n.animeSectionOrder,

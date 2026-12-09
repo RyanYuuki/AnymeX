@@ -28,6 +28,7 @@ class AnymeXTabBar extends StatelessWidget {
   final Color? activeTextColor;
   final Color? inactiveTextColor;
   final List<IconData?>? icons;
+  final List<Widget Function(Color color, double size)?>? iconBuilders;
   final double? minTabWidth;
 
   const AnymeXTabBar({
@@ -43,6 +44,7 @@ class AnymeXTabBar extends StatelessWidget {
     this.activeTextColor,
     this.inactiveTextColor,
     this.icons,
+    this.iconBuilders,
     this.minTabWidth,
   });
 
@@ -164,6 +166,9 @@ class AnymeXTabBar extends StatelessWidget {
     final selected = selectedIndex == index;
     final label = selectTabs[index];
     final icon = icons != null && index < icons!.length ? icons![index] : null;
+    final iconBuilder = iconBuilders != null && index < iconBuilders!.length
+        ? iconBuilders![index]
+        : null;
 
     return _animatedValue(
       context,
@@ -196,8 +201,22 @@ class AnymeXTabBar extends StatelessWidget {
                 onTap: select,
                 enabled: _isMorph,
                 child: _isMorph
-                    ? _buildMorph(context, selected, label, icon, palette)
-                    : _buildCapsule(context, selected, label, icon, palette),
+                    ? _buildMorph(
+                        context,
+                        selected,
+                        label,
+                        icon,
+                        iconBuilder,
+                        palette,
+                      )
+                    : _buildCapsule(
+                        context,
+                        selected,
+                        label,
+                        icon,
+                        iconBuilder,
+                        palette,
+                      ),
               ),
             );
           },
@@ -211,12 +230,14 @@ class AnymeXTabBar extends StatelessWidget {
     bool selected,
     String label,
     IconData? icon,
+    Widget Function(Color color, double size)? iconBuilder,
     _TabPalette palette,
   ) {
     final accent = palette.active;
     final textColor = selected ? palette.onActive : palette.onInactive;
     final iconColor = selected ? accent : palette.onInactive;
-    final hasIcon = icon != null || _TabGlyph.supports(label);
+    final hasIcon =
+        iconBuilder != null || icon != null || _TabGlyph.supports(label);
 
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(end: selected ? accent : accent.withOpacity(0)),
@@ -251,7 +272,15 @@ class AnymeXTabBar extends StatelessWidget {
                       height: 40 * _scale,
                       child: _buildShape(context, selected, palette.onActive),
                     ),
-                    Center(child: _icon(label, icon, 20 * _scale, iconColor)),
+                    Center(
+                      child: _icon(
+                        label,
+                        icon,
+                        iconBuilder,
+                        20 * _scale,
+                        iconColor,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -299,11 +328,13 @@ class AnymeXTabBar extends StatelessWidget {
     bool selected,
     String label,
     IconData? icon,
+    Widget Function(Color color, double size)? iconBuilder,
     _TabPalette palette,
   ) {
     final background = selected ? palette.active : palette.inactive;
     final foreground = selected ? palette.onActive : palette.onInactive;
-    final hasIcon = icon != null || _TabGlyph.supports(label);
+    final hasIcon =
+        iconBuilder != null || icon != null || _TabGlyph.supports(label);
 
     return _animatedValue(
       context,
@@ -324,7 +355,8 @@ class AnymeXTabBar extends StatelessWidget {
         child: _content(
           radius: radius,
           children: [
-            if (hasIcon) _icon(label, icon, 19 * _scale, foreground),
+            if (hasIcon)
+              _icon(label, icon, iconBuilder, 19 * _scale, foreground),
             _animatedValue(
               context,
               value: selected || !hasIcon ? 1 : 0,
@@ -334,7 +366,7 @@ class AnymeXTabBar extends StatelessWidget {
                 padding: EdgeInsets.only(left: hasIcon ? 8 * _scale * t : 0),
                 child: ClipRect(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: 84 * _scale * t),
+                    constraints: BoxConstraints(maxWidth: 180 * _scale * t),
                     child: AnymeXText(
                       label,
                       maxLines: 1,
@@ -364,7 +396,16 @@ class AnymeXTabBar extends StatelessWidget {
     );
   }
 
-  Widget _icon(String label, IconData? icon, double size, Color color) {
+  Widget _icon(
+    String label,
+    IconData? icon,
+    Widget Function(Color color, double size)? iconBuilder,
+    double size,
+    Color color,
+  ) {
+    if (iconBuilder != null) {
+      return iconBuilder(color, size);
+    }
     if (_TabGlyph.supports(label)) {
       return CustomPaint(
         size: Size.square(size),

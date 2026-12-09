@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -27,10 +28,31 @@ class Media {
   String? englishTitle;
 
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' &&
+          romajiTitle.isNotEmpty &&
+          romajiTitle != '?') {
         return romajiTitle;
+      } else if (overrideLang == 'NATIVE' &&
+          nativeTitle != null &&
+          nativeTitle!.isNotEmpty &&
+          nativeTitle != '?') {
+        return nativeTitle!;
+      } else if (overrideLang == 'ENGLISH') {
+        if (englishTitle != null &&
+            englishTitle!.isNotEmpty &&
+            englishTitle != '?') {
+          return englishTitle!;
+        }
+        return title;
+      }
+
+      if (settings.useAlternateTitle.value) {
+        if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+          return romajiTitle;
+        }
       }
     }
     if (Get.isRegistered<AnilistAuth>() &&
@@ -290,6 +312,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: englishCandidate,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -520,6 +543,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: englishCandidate,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -1555,9 +1579,11 @@ class Media {
       nextAiringEpisode: null,
       rankings: const [],
       mediaType: type ?? offline.itemType,
-      serviceType: offline.serviceIndex != null
-          ? ServicesType.values[offline.serviceIndex!]
-          : ServicesType.anilist,
+      serviceType: LocalLibraryPaths.isLocalMediaId(offline.mediaId)
+          ? ServicesType.extensions
+          : (offline.serviceIndex != null
+              ? ServicesType.values[offline.serviceIndex!]
+              : ServicesType.anilist),
     );
   }
 

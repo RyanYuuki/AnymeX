@@ -26,6 +26,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/common/baked_blur_image.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:anymex/widgets/common/translatable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -1008,12 +1009,10 @@ Widget buildSynopsisCard(BuildContext context, Media media) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AnymeXText(
-                  cleanDesc,
+                TranslatableSynopsis(
+                  text: cleanDesc,
                   size: 13,
                   maxLines: expanded ? 9999 : 5,
-                  overflow: TextOverflow.ellipsis,
-                  isMarquee: false,
                   style: TextStyle(
                     height: 1.55,
                     color: colors.onSurface.opaque(0.85, iReallyMeanIt: true),

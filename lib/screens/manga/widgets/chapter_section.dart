@@ -1,4 +1,6 @@
+import 'package:anymex/controllers/local_library/local_library_controller.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -59,7 +61,53 @@ class ChapterSection extends StatelessWidget {
     controller.switchSource(newSubSource);
   }
 
+  bool get _isLocalMedia =>
+      anilistData is Media &&
+      LocalLibraryPaths.isLocalMediaId((anilistData as Media).id);
+
   Widget _buildHeader(BuildContext context) {
+    if (_isLocalMedia) {
+      final controller = Get.find<MediaDetailsController>(tag: tag);
+      final colors = context.colors;
+      final mediaType = (anilistData as Media).mediaType;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.folder_rounded, size: 20, color: colors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Obx(() => AnymeXText(
+                    controller.searchedTitle.value.isNotEmpty
+                        ? controller.searchedTitle.value
+                        : 'Local Source',
+                    size: 13,
+                    variant: TextVariant.semiBold,
+                    color: colors.onSurface,
+                  )),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Rescan Local Folder',
+              icon: Icon(Icons.refresh_rounded, size: 20, color: colors.primary),
+              onPressed: () async {
+                await LocalLibraryController.to.scanType(mediaType);
+                controller.retryFetch();
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
     final sourceController = Get.find<SourceController>();
     final isNovel = anilistData is Media &&
         (anilistData as Media).mediaType == ItemType.novel;
@@ -184,7 +232,7 @@ class ChapterSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           sliver: SliverToBoxAdapter(child: _buildHeader(context)),
         ),
-        if (installed.isNotEmpty)
+        if (installed.isNotEmpty || _isLocalMedia)
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: _buildChapterListSliver(context),

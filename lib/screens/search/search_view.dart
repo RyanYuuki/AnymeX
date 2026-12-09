@@ -67,6 +67,7 @@ class SearchPage extends StatefulWidget {
   final bool isManga;
   final ItemType? type;
   final Map<String, dynamic>? initialFilters;
+  final bool autoFocus;
 
   const SearchPage({
     super.key,
@@ -75,6 +76,7 @@ class SearchPage extends StatefulWidget {
     this.type,
     this.source,
     this.initialFilters,
+    this.autoFocus = false,
   });
 
   @override
@@ -193,6 +195,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _performSearch();
+      });
+    } else if (widget.autoFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _searchFocusNode.requestFocus();
+        }
       });
     }
   }
@@ -1122,11 +1130,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       );
     }
 
-    const types = <ItemType>[
-      ItemType.anime,
-      ItemType.manga,
-      ItemType.novel,
-    ];
+    const types = ItemType.values;
+    
     const tabIcons = <IconData?>[
       Icons.movie_creation_outlined,
       Icons.menu_book_outlined,
@@ -1185,6 +1190,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                       label:
                           '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
                       iconUrl: src.iconUrl,
+                      badgeIconUrl: src.managerIcon,
                       isSelected: _selectedSource?.id == src.id,
                       onTap: () {
                         setState(() {
@@ -1475,7 +1481,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
 
   Widget _buildInitialState() {
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
-    final colors = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -1484,49 +1489,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (effectiveType != ItemType.novel)
-            Obx(() {
-              final al = serviceHandler.anilistService;
-              final trendingList = (isManga && al.popularMangas.isNotEmpty
-                      ? al.popularMangas
-                      : al.trendingAnimes)
-                  .where((m) => m.title.trim().isNotEmpty && m.title != '?')
-                  .take(8)
-                  .toList();
-
-              if (trendingList.isEmpty) return const SizedBox.shrink();
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnymeXText.semiBold(
-                      'Trending now',
-                      size: 16,
-                      color: colors.onSurface,
-                    ),
-                    const SizedBox(height: 10),
-                    AnymeXPills(
-                      style: PillStyle.expressive,
-                      wrap: true,
-                      items: trendingList
-                          .map(
-                            (media) => PillItem(
-                              label: media.title,
-                              isSelected: false,
-                              onTap: () {
-                                _searchController.text = media.title;
-                                _performSearch(query: media.title);
-                              },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                ),
-              );
-            }),
           InlineSearchHistory(
             searchTerms: _searchedTerms,
             isManga: isManga,

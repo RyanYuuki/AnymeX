@@ -96,13 +96,19 @@ class DefaultCard extends CarouselCard {
             child: ClipRRect(
               borderRadius:
                   const BorderRadius.vertical(top: Radius.circular(16)),
-              child: MediaPoster(
-                imageUrl: itemData.poster ?? '',
-                heroTag: tag,
-                radius: 0,
-                sourceId: itemData.source,
-                isAnime: type == ItemType.anime,
-                cacheWidth: (cardW * 3.0).round(),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  MediaPoster(
+                    imageUrl: itemData.poster ?? '',
+                    heroTag: tag,
+                    radius: 0,
+                    sourceId: itemData.source,
+                    isAnime: type == ItemType.anime,
+                    cacheWidth: (cardW * 3.0).round(),
+                  ),
+                  buildScoreBadge(context, variant),
+                ],
               ),
             ),
           ),

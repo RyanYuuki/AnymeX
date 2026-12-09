@@ -1,26 +1,22 @@
 import 'dart:io';
 import 'package:anymex/screens/settings/registry/settings_model.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_about.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_accounts.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_addons.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_backup.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_cloud_sync.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_comments.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_donation.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_downloads.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extensions.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_fonts.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_logs.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_network.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_performance.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_reader.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_storage_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_theme.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:iconsax/iconsax.dart';
 
@@ -30,7 +26,7 @@ abstract final class SettingsRegistry {
       id: 'theme',
       groupTitle: 'Appearance & Style',
       title: 'Theme',
-      description: 'Colors, Light/Dark, OLED & logo animations',
+      description: 'Colors, Light/Dark, OLED, fonts & logo animations',
       icon: HugeIcons.strokeRoundedPaintBrush01,
       destination: () => const SettingsTheme(),
       items: [
@@ -111,20 +107,9 @@ abstract final class SettingsRegistry {
           icon: HugeIcons.strokeRoundedRefresh,
           searchTags: ['avatar', 'header image'],
         ),
-      ],
-    ),
-    SettingsCategory(
-      id: 'fonts',
-      groupTitle: 'Appearance & Style',
-      title: 'Fonts & Typography',
-      description: 'Choose typography, custom fonts & global text scale',
-      icon: Icons.font_download_rounded,
-      destination: () => const SettingsFonts(),
-      items: [
         SettingItem(
           title: 'Global Font Scaling',
-          category: 'Fonts & Typography',
-          section: 'Scaling',
+          category: 'Theme',
           icon: Icons.format_size_rounded,
           searchTags: [
             'font size',
@@ -137,8 +122,7 @@ abstract final class SettingsRegistry {
         ),
         SettingItem(
           title: 'Font Family',
-          category: 'Fonts & Typography',
-          section: 'Typefaces',
+          category: 'Theme',
           icon: Icons.font_download_rounded,
           searchTags: [
             'font',
@@ -152,8 +136,7 @@ abstract final class SettingsRegistry {
         ),
         SettingItem(
           title: 'Import Custom Font',
-          category: 'Fonts & Typography',
-          section: 'Custom Fonts',
+          category: 'Theme',
           icon: Icons.add_circle_outline_rounded,
           searchTags: [
             'custom font',
@@ -226,6 +209,19 @@ abstract final class SettingsRegistry {
             'quick play',
             'continue watching',
             'bar'
+          ],
+        ),
+        SettingItem(
+          title: 'Hide watched from Continue Watching',
+          category: 'Interface & Layout',
+          section: 'Navigation & Home Layout',
+          icon: Icons.visibility_off_outlined,
+          searchTags: [
+            'continue watching',
+            'watched',
+            'percentage',
+            'hide',
+            'mark as watched',
           ],
         ),
         SettingItem(
@@ -1013,43 +1009,97 @@ abstract final class SettingsRegistry {
       ],
     ),
     SettingsCategory(
-      id: 'accounts',
+      id: 'services',
       groupTitle: 'Accounts & Social',
-      title: 'Tracking Accounts',
-      description: 'Manage your AniList, MyAnimeList & Simkl accounts',
-      icon: IconlyLight.profile,
-      destination: () => const SettingsAccounts(),
+      title: 'Service Settings',
+      description: 'Configure AniList, MAL & Simkl carousels, titles and API settings',
+      icon: Icons.tune_rounded,
+      destination: () => const SettingsServices(),
       items: [
         SettingItem(
           title: 'Anilist',
-          category: 'Tracking Accounts',
+          category: 'Service Settings',
           assetIcon: 'assets/images/anilist-icon.png',
           searchTags: ['sync', 'anime', 'manga', 'account', 'login'],
         ),
         SettingItem(
           title: 'MyAnimeList',
-          category: 'Tracking Accounts',
+          category: 'Service Settings',
           assetIcon: 'assets/images/mal-icon.png',
           searchTags: ['mal', 'sync', 'anime', 'manga', 'account', 'login'],
         ),
         SettingItem(
           title: 'Simkl',
-          category: 'Tracking Accounts',
+          category: 'Service Settings',
           assetIcon: 'assets/images/simkl-icon.png',
           searchTags: ['sync', 'tracking', 'movies', 'shows', 'login'],
         ),
         SettingItem(
           title: 'Anilist Settings',
-          category: 'Tracking Accounts',
+          category: 'Service Settings',
           icon: Icons.tune_rounded,
           searchTags: ['token', 'custom lists', 'scores'],
         ),
         SettingItem(
           title: 'Ask for tracking permission',
-          category: 'Tracking Accounts',
-          section: 'Tracking Behavior',
+          category: 'Service Settings',
+          section: 'Service Overrides',
           icon: Icons.touch_app_rounded,
           searchTags: ['sync', 'permission', 'track', 'prompt'],
+        ),
+        SettingItem(
+          title: 'Title Language Override',
+          category: 'Service Settings',
+          section: 'Service Overrides',
+          icon: Icons.translate_rounded,
+          searchTags: ['english', 'romaji', 'native', 'override', 'mal', 'anilist'],
+        ),
+        SettingItem(
+          title: 'Library Custom Lists',
+          category: 'Service Settings',
+          section: 'Home Custom Lists',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['custom list', 'home', 'library', 'carousel', 'pin'],
+        ),
+        SettingItem(
+          title: 'AniList Custom Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['anilist', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
+          title: 'MAL Tag Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['mal', 'myanimelist', 'tags', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
+          title: 'Visible Carousels',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.view_carousel_rounded,
+          searchTags: ['trending', 'popular', 'anilist', 'mal', 'simkl', 'home'],
+        ),
+        SettingItem(
+          title: 'Default List Sort Order',
+          category: 'Service Settings',
+          section: 'MyAnimeList Settings',
+          icon: Icons.sort_rounded,
+          searchTags: ['mal', 'sort', 'list', 'score'],
+        ),
+        SettingItem(
+          title: 'Manage Anilist Lists',
+          category: 'Service Settings',
+          icon: Icons.format_list_bulleted_sharp,
+          searchTags: ['custom lists', 'planning', 'watching'],
+        ),
+        SettingItem(
+          title: 'Manage MyAnimeList Lists',
+          category: 'Service Settings',
+          icon: Icons.format_list_bulleted_sharp,
+          searchTags: ['custom lists', 'planning'],
         ),
       ],
     ),
@@ -1297,47 +1347,13 @@ abstract final class SettingsRegistry {
           icon: Icons.play_disabled_rounded,
           searchTags: ['nsfw', '18+', 'filter', 'safety'],
         ),
-        SettingItem(
-          title: 'Manage Anilist Lists',
-          category: 'Content & Preferences',
-          icon: Icons.format_list_bulleted_sharp,
-          searchTags: ['custom lists', 'planning', 'watching'],
-        ),
-        SettingItem(
-          title: 'Manage MyAnimeList Lists',
-          category: 'Content & Preferences',
-          icon: Icons.format_list_bulleted_sharp,
-          searchTags: ['custom lists', 'planning'],
-        ),
-      ],
-    ),
-    SettingsCategory(
-      id: 'backup',
-      groupTitle: 'Data, Network & System',
-      title: 'Backup & Restore',
-      description: 'Export and restore your library and settings',
-      icon: HugeIcons.strokeRoundedLibraries,
-      destination: () => const BackupRestorePage(),
-      items: [
-        SettingItem(
-          title: 'Create Backup',
-          category: 'Backup & Restore',
-          icon: Icons.backup_rounded,
-          searchTags: ['export', 'save', 'json'],
-        ),
-        SettingItem(
-          title: 'Restore Data',
-          category: 'Backup & Restore',
-          icon: Icons.settings_backup_restore_rounded,
-          searchTags: ['import', 'load', 'json'],
-        ),
       ],
     ),
     SettingsCategory(
       id: 'extensions',
       groupTitle: 'Data, Network & System',
       title: 'Extensions',
-      description: 'Manage Anime, Manga & Novel sources and repos',
+      description: 'Manage Anime, Manga & Novel sources, repos & add-ons',
       icon: Icons.extension_rounded,
       destination: () => const SettingsExtensions(),
       items: [
@@ -1359,25 +1375,21 @@ abstract final class SettingsRegistry {
           icon: Icons.auto_stories_outlined,
           searchTags: ['novel sources', 'lnreader', 'light novels'],
         ),
-      ],
-    ),
-    SettingsCategory(
-      id: 'addons',
-      groupTitle: 'Data, Network & System',
-      title: 'Add-ons',
-      description: 'Install and update community add-ons',
-      icon: HugeIcons.strokeRoundedPlug01,
-      destination: () => const SettingsAddons(),
-      items: [
+        SettingItem(
+          title: 'Show Repo Creator Badge',
+          category: 'Extensions',
+          icon: Icons.alternate_email_rounded,
+          searchTags: ['repo', 'creator', 'author', 'badge', 'extensions'],
+        ),
         SettingItem(
           title: 'Available Add-ons',
-          category: 'Add-ons',
+          category: 'Extensions',
           icon: HugeIcons.strokeRoundedPlug01,
           searchTags: ['torrserver', 'torrent', 'streaming'],
         ),
         SettingItem(
           title: 'Check for Add-on Updates',
-          category: 'Add-ons',
+          category: 'Extensions',
           icon: Icons.system_update_rounded,
           searchTags: ['update', 'repository'],
         ),
@@ -1386,89 +1398,142 @@ abstract final class SettingsRegistry {
     SettingsCategory(
       id: 'storage',
       groupTitle: 'Data, Network & System',
-      title: 'Storage & Cache',
-      description: 'Manage cached images, thresholds & reset data',
+      title: 'Storage & Backup',
+      description: 'Backup, restore, cached images, thresholds & reset data',
       icon: Icons.storage_rounded,
       destination: () => const SettingsStorageManager(),
       items: [
         SettingItem(
+          title: 'Create Backup',
+          category: 'Storage & Backup',
+          icon: Icons.backup_rounded,
+          searchTags: ['export', 'save', 'json'],
+        ),
+        SettingItem(
+          title: 'Restore Data',
+          category: 'Storage & Backup',
+          icon: Icons.settings_backup_restore_rounded,
+          searchTags: ['import', 'load', 'json'],
+        ),
+        SettingItem(
           title: 'Auto-clear threshold',
-          category: 'Storage & Cache',
+          category: 'Storage & Backup',
           icon: Icons.storage_rounded,
           searchTags: ['disk', 'limit', 'cleaner', 'mb', 'gb'],
         ),
         SettingItem(
           title: 'Clear image cache now',
-          category: 'Storage & Cache',
+          category: 'Storage & Backup',
           icon: Icons.delete_sweep_rounded,
           searchTags: ['posters', 'thumbnails', 'free space'],
         ),
         SettingItem(
           title: 'Factory reset',
-          category: 'Storage & Cache',
+          category: 'Storage & Backup',
           icon: Icons.warning_rounded,
           searchTags: ['wipe', 'default', 'reset all', 'danger'],
         ),
       ],
     ),
     SettingsCategory(
+      id: 'cloud_sync',
+      groupTitle: 'Data, Network & System',
+      title: 'Cloud Sync',
+      description: 'Cross-device sync via WebDAV & cloud storage',
+      icon: Icons.cloud_sync_outlined,
+      destination: () => const SettingsCloudSync(),
+      items: [
+        SettingItem(
+          title: 'Sync on App Launch',
+          category: 'Cloud Sync',
+          section: 'Sync Automation',
+          icon: Icons.bolt_rounded,
+          searchTags: ['cloud', 'webdav', 'gist', 'auto sync'],
+        ),
+        SettingItem(
+          title: 'Sync on Exit',
+          category: 'Cloud Sync',
+          section: 'Sync Automation',
+          icon: Icons.exit_to_app_rounded,
+          searchTags: ['cloud', 'webdav', 'gist', 'auto sync'],
+        ),
+        SettingItem(
+          title: 'Library',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.video_library_rounded,
+          searchTags: ['cloud', 'sync', 'anime', 'manga', 'novel', 'custom lists'],
+        ),
+        SettingItem(
+          title: 'Watch & Reading History',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.history_rounded,
+          searchTags: ['cloud', 'sync', 'progress', 'episodes', 'chapters'],
+        ),
+        SettingItem(
+          title: 'App Settings & Preferences',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.tune_rounded,
+          searchTags: ['cloud', 'sync', 'settings', 'preferences'],
+        ),
+        SettingItem(
+          title: 'Watch & Read Statistics',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.query_stats_rounded,
+          searchTags: ['cloud', 'sync', 'stats', 'daily'],
+        ),
+      ],
+    ),
+    SettingsCategory(
       id: 'network',
       groupTitle: 'Data, Network & System',
-      title: 'Network & Proxy',
-      description: 'Configure DNS-over-HTTPS, proxy & TLS settings',
+      title: 'Network & Performance',
+      description: 'DNS-over-HTTPS, proxy, TLS, refresh rate & FPS',
       icon: Icons.wifi_tethering_rounded,
       destination: () => const SettingsNetwork(),
       items: [
         SettingItem(
           title: 'User-Agent',
-          category: 'Network & Proxy',
+          category: 'Network & Performance',
           section: 'Requests',
           icon: Icons.badge_outlined,
           searchTags: ['ua', 'custom user agent', 'http', 'headers'],
         ),
         SettingItem(
           title: 'Verify TLS certificates',
-          category: 'Network & Proxy',
+          category: 'Network & Performance',
           section: 'Requests',
           icon: Icons.security_rounded,
           searchTags: ['ssl', 'cert', 'https', 'handshake'],
         ),
         SettingItem(
           title: 'DNS-over-HTTPS',
-          category: 'Network & Proxy',
+          category: 'Network & Performance',
           section: 'DNS & Proxy',
           icon: Icons.dns_rounded,
           searchTags: ['doh', 'cloudflare', 'google', 'adguard'],
         ),
         SettingItem(
           title: 'Proxy',
-          category: 'Network & Proxy',
+          category: 'Network & Performance',
           section: 'DNS & Proxy',
           icon: Icons.router_rounded,
           searchTags: ['http', 'socks5', 'vpn', 'ip'],
         ),
         SettingItem(
           title: 'Clear cookies',
-          category: 'Network & Proxy',
+          category: 'Network & Performance',
           section: 'Cache & Storage',
           icon: Icons.cookie_outlined,
           searchTags: ['cloudflare', 'sessions', 'cache', 'wipe'],
         ),
-      ],
-    ),
-    if (!Platform.isLinux && !Platform.isMacOS && !Platform.isWindows)
-      SettingsCategory(
-        id: 'performance',
-        groupTitle: 'Data, Network & System',
-        title: 'Performance',
-        description: 'Display refresh rate, resolution and frame tuning',
-        icon: HugeIcons.strokeRoundedDashboardSpeed01,
-        destination: () => const SettingsPerformance(),
-        items: [
+        if (!Platform.isLinux && !Platform.isMacOS && !Platform.isWindows) ...[
           SettingItem(
             title: 'Refresh Rate',
-            category: 'Performance',
-            section: 'Display',
+            category: 'Network & Performance',
             icon: HugeIcons.strokeRoundedDashboardSpeed01,
             searchTags: [
               'fps',
@@ -1484,13 +1549,13 @@ abstract final class SettingsRegistry {
           ),
           SettingItem(
             title: 'Resolution',
-            category: 'Performance',
-            section: 'Display',
+            category: 'Network & Performance',
             icon: Icons.aspect_ratio_rounded,
             searchTags: ['resolution', 'screen', 'display mode', 'pills'],
           ),
         ],
-      ),
+      ],
+    ),
     SettingsCategory(
       id: 'logs',
       groupTitle: 'Data, Network & System',

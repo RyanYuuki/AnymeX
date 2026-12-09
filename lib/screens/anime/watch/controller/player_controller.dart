@@ -18,6 +18,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as model;
@@ -482,8 +483,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     selectedAudioChannelLayout.value =
         PlayerKeys.audioChannelLayout.get<String>('auto');
     _activeUseLibass = PlayerKeys.useLibass.get<bool>(false);
+    final isLocalEpisode = currentEpisode.value.source == 'local';
     _initializePlayer();
-    if (!isOffline.value) {
+    if (!isOffline.value && !isLocalEpisode) {
       _initializeAniSkip();
     }
     _initializePersistentListeners();
@@ -1659,41 +1661,38 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
 
       subtitleTranslateDebounce?.cancel();
-      subtitleTranslateDebounce =
-          Timer(const Duration(milliseconds: 800), () async {
-        final sanitizedLines = e
-            .map((line) => line
-                .replaceAll(_htmlRx, '')
-                .replaceAll(_assRx, '')
-                .replaceAll(_newlineRx, '\n')
-                .trim())
-            .where((line) => line.isNotEmpty)
-            .toList();
-        final int currentRequestId = ++subtitleTranslateRequestId;
 
-        final cleanedText = sanitizedLines.join('\n');
+      final sanitizedLines = e
+          .map((line) => line
+              .replaceAll(_htmlRx, '')
+              .replaceAll(_assRx, '')
+              .replaceAll(_newlineRx, '\n')
+              .trim())
+          .where((line) => line.isNotEmpty)
+          .toList();
+      final int currentRequestId = ++subtitleTranslateRequestId;
 
-        if (cleanedText.isEmpty) {
+      final cleanedText = sanitizedLines.join('\n');
+
+      if (cleanedText.isEmpty) {
+        if (translatedSubtitle.value.isNotEmpty) {
           translatedSubtitle.value = '';
-          return;
         }
+        return;
+      }
 
-        final lookupKey = cleanedText
+      final cached = SubtitlePreTranslator.lookup(cleanedText);
+      if (cached != null) {
+        translatedSubtitle.value = cached
             .replaceAll(_htmlRx, '')
             .replaceAll(_assRx, '')
             .replaceAll(_newlineRx, '\n')
             .trim();
+        return;
+      }
 
-        final cached = SubtitlePreTranslator.lookup(lookupKey);
-        if (cached != null) {
-          translatedSubtitle.value = cached
-              .replaceAll(_htmlRx, '')
-              .replaceAll(_assRx, '')
-              .replaceAll(_newlineRx, '\n')
-              .trim();
-          return;
-        }
-
+      subtitleTranslateDebounce =
+          Timer(const Duration(milliseconds: 800), () async {
         try {
           final translated = await SubtitleTranslator.translate(
             cleanedText,
@@ -1709,7 +1708,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           if (currentRequestId == subtitleTranslateRequestId &&
               sanitizedTranslated.isNotEmpty) {
             translatedSubtitle.value = sanitizedTranslated;
-            SubtitlePreTranslator.manualAdd(lookupKey, sanitizedTranslated);
+            SubtitlePreTranslator.manualAdd(cleanedText, sanitizedTranslated);
           }
         } catch (_) {}
       });
@@ -1965,6 +1964,48 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       selectedVideo.value = offlineVideo;
 
       _loadLocalSubtitles();
+      applySavedProfile();
+      return;
+    }
+
+    if (episode.source == 'local' &&
+        episode.link != null &&
+        episode.link!.isNotEmpty) {
+      await _trackLocally(syncToCloud: false);
+      _basePlayer.pause();
+      resetListeners();
+      isEpisodePaneOpened.value = false;
+      isChaptersPaneOpened.value = false;
+      isSourcePaneOpened.value = false;
+      isTracksPaneOpened.value = false;
+      isAudioPaneOpened.value = false;
+      isSyncSubsPaneOpened.value = false;
+      isSpeedPaneOpened.value = false;
+      isWatchTogetherPaneOpened.value = false;
+      isTorrentFilesPaneOpened.value = false;
+      isSettingsPaneOpened.value = false;
+      isCastPaneOpened.value = false;
+      currentEpisode.value = episode;
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : model.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      episodeTracks.value = [localTrack];
+      selectedVideo.value = localTrack;
+      final localStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
+      final localUrl = localTrack.url ?? episode.link ?? '';
+      if (localUrl.isNotEmpty) {
+        await _basePlayer.open(
+          localUrl,
+          startPosition: Duration(milliseconds: localStamp),
+        );
+      }
+      await _basePlayer.setRate(_sessionSpeed);
+      _extractSubtitles();
       applySavedProfile();
       return;
     }
@@ -2807,43 +2848,63 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  int _preTranslateRequestId = 0;
+
   void triggerPreTranslation() {
     final subtitleUrl = selectedExternalSub.value.file;
     if (subtitleUrl != null &&
         subtitleUrl.isNotEmpty &&
         playerSettings.autoTranslate) {
-      startPreTranslation(subtitleUrl);
+      startPreTranslation(_resolveSubtitleUrl(subtitleUrl));
     }
   }
 
   void startPreTranslation(String subtitleUrl) async {
-    if (isPreTranslating.value) {
+    final targetLang = playerSettings.translateTo;
+    if (subtitleUrl.trim().isEmpty ||
+        targetLang.isEmpty ||
+        targetLang == 'none') {
       return;
     }
 
+    final requestId = ++_preTranslateRequestId;
     isPreTranslating.value = true;
-    preTranslateProgress.value = Get.context!.l10n.startingTranslationEllipsis;
-    snackBar(Get.context!.l10n.preTranslatingSubtitles);
+    final startContext = Get.context;
+    if (startContext != null) {
+      preTranslateProgress.value = startContext.l10n.startingTranslationEllipsis;
+      snackBar(startContext.l10n.preTranslatingSubtitles);
+    }
 
     try {
       final success = await SubtitlePreTranslator.preTranslateFromUrl(
         subtitleUrl,
-        playerSettings.translateTo,
+        targetLang,
       );
 
-      if (success) {
-        snackBar(
-            Get.context!.l10n.subtitlesTranslatedEntries(SubtitlePreTranslator.totalEntries));
-      } else {
-        snackBar(Get.context!.l10n.preTranslationFailedUsingRealTime);
+      if (requestId != _preTranslateRequestId) return;
+
+      final doneContext = Get.context;
+      if (doneContext != null && doneContext.mounted) {
+        if (success) {
+          snackBar(doneContext.l10n
+              .subtitlesTranslatedEntries(SubtitlePreTranslator.totalEntries));
+        } else {
+          snackBar(doneContext.l10n.preTranslationFailedUsingRealTime);
+        }
       }
     } catch (e) {
+      if (requestId != _preTranslateRequestId) return;
       Logger.e('[PlayerController] Pre-translation error: $e');
-      snackBar(Get.context!.l10n.preTranslationErrorUsingRealTime);
+      final errContext = Get.context;
+      if (errContext != null && errContext.mounted) {
+        snackBar(errContext.l10n.preTranslationErrorUsingRealTime);
+      }
     }
 
-    isPreTranslating.value = false;
-    preTranslateProgress.value = '';
+    if (requestId == _preTranslateRequestId) {
+      isPreTranslating.value = false;
+      preTranslateProgress.value = '';
+    }
   }
 
   void setServerTrack(model.Video track) async {
@@ -3405,6 +3466,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           syncIds: [anilistData.idMal]));
 
       service.setCurrentMedia(anilistData.id.toString());
+      if (Get.isRegistered<TrackBindingController>()) {
+        await Get.find<TrackBindingController>().pushExtraBindings(
+          anilistData,
+          newProgress,
+          isAnime: true,
+          status: isFinished ? 'COMPLETED' : null,
+          season: detectedSeason,
+        );
+      }
       Logger.i(
           'Online tracking completed for episode ${currentEpisode.value.number}, progress updated to: $newProgress');
     } catch (e) {
@@ -3430,6 +3500,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       episode: currentEpisode.value,
       isCompleted: shouldRemove,
     );
+
+    final cloudSync = Get.isRegistered<CloudSyncController>()
+        ? Get.find<CloudSyncController>()
+        : null;
+    if (cloudSync != null &&
+        cloudSync.isConnected.value &&
+        cloudSync.autoSyncOnExit.value) {
+      cloudSync.scheduleAutoSync();
+    }
   }
 }
 

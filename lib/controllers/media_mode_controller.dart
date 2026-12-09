@@ -2,6 +2,8 @@ import 'dart:async';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:get/get.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 
 class MediaModeController extends GetxController {
@@ -74,6 +76,36 @@ class MediaModeController extends GetxController {
     _mangaSub?.cancel();
     _novelSub?.cancel();
     super.onClose();
+  }
+
+  bool hasEpisodeReachedWatchedThreshold(
+    Episode? episode, {
+    int? thresholdPercent,
+  }) {
+    if (episode == null) return false;
+    final totalMs = episode.durationInMilliseconds ?? 0;
+    final currentMs = episode.timeStampInMilliseconds ?? 0;
+    if (totalMs <= 0 || currentMs <= 0) return false;
+    final threshold = thresholdPercent ??
+        (Get.isRegistered<Settings>()
+            ? Get.find<Settings>().markAsCompleted
+            : 90);
+    if (threshold <= 0) return false;
+    return (currentMs / totalMs) * 100.0 >= threshold;
+  }
+
+  List<OfflineMedia> get continueWatchingAnime {
+    final hideWatched = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().hideWatchedContinueWatching.value
+        : true;
+    return animeHistory.where((e) {
+      final ep = e.currentEpisode;
+      if (ep == null) return false;
+      if (hideWatched && hasEpisodeReachedWatchedThreshold(ep)) {
+        return false;
+      }
+      return true;
+    }).toList();
   }
 
   List<OfflineMedia> get currentHistory {

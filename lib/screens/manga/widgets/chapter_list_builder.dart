@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -20,7 +21,6 @@ import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/screens/downloads/widgets/manga_chapter_download_confirm.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
-import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/screens/manga/widgets/track_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
@@ -258,11 +258,15 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
   void _onTap(Chapter chapter) async {
     final isNovel = widget.anilistData?.mediaType == ItemType.novel;
+    final isLocal =
+        LocalLibraryPaths.isLocalMediaId(widget.anilistData?.id) ||
+            chapter.sourceName == 'local';
     final activeSource = isNovel
         ? _sourceController.activeNovelSource.value
         : _sourceController.activeMangaSource.value;
 
-    if (activeSource == null || widget.anilistData == null) return;
+    if (widget.anilistData == null) return;
+    if (!isLocal && activeSource == null) return;
 
     if (isNovel) {
       await navigate(() => NovelReader(
@@ -275,32 +279,11 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       if (mounted) setState(() {});
     } else {
       final mediaData = widget.anilistData!;
-      final dbId =
-          '${mediaData.id}_${mediaData.serviceType.name}_${mediaData.type}';
-
-      bool shouldTrackValue = false;
-      final isLoggedInOnline = _auth.isLoggedIn.value &&
-          _auth.serviceType.value != ServicesType.extensions;
-
-      if (isLoggedInOnline) {
-        final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
-        if (savedTracking != null) {
-          shouldTrackValue = savedTracking;
-        } else if (General.shouldAskForTrack.get(true) == false) {
-          shouldTrackValue = true;
-        } else {
-          final isExtension = mediaData.serviceType == ServicesType.extensions;
-          final hasTrackBinding = Get.isRegistered<TrackBindingController>() &&
-              Get.find<TrackBindingController>().hasAnyBinding(mediaData.id);
-
-          if (isExtension) {
-            shouldTrackValue = hasTrackBinding;
-          } else {
-            final result = await showTrackingDialog(context, dbId: dbId);
-            shouldTrackValue = result ?? false;
-          }
-        }
-      }
+      final shouldTrackValue = await TrackBindingController.resolveShouldTrack(
+        media: mediaData,
+        context: context,
+        askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
+      );
 
       final filteredChapters = _cachedFilteredChapters.isNotEmpty
           ? _cachedFilteredChapters
@@ -310,7 +293,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             anilistData: mediaData,
             chapterList: filteredChapters,
             currentChapter: chapter,
-            shouldTrack: shouldTrackValue,
+            shouldTrack: shouldTrackValue ?? false,
           ));
       _resolveComputedState();
       if (mounted) setState(() {});

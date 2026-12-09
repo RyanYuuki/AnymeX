@@ -11,6 +11,8 @@ import 'package:anymex/screens/notifications/notification_screen.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/settings/settings.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_extensions.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
@@ -130,9 +132,34 @@ class SettingsSheet extends StatelessWidget {
                     ),
               title: service['name'] as String,
               subtitle: service['desc'] as String,
-              showChevron: !isSelected,
-              trailing: isSelected
-                  ? Container(
+              showChevron: false,
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    icon: Icon(
+                      Icons.settings_outlined,
+                      size: 20,
+                      color: colors.onSurface.opaque(0.75, iReallyMeanIt: true),
+                    ),
+                    tooltip: context.l10n.serviceSettings,
+                    onPressed: () {
+                      final type = service['type'] as ServicesType;
+                      Get.back();
+                      switch (type) {
+                        case ServicesType.anilist:
+                          navigate(() => const SettingsServices(initialTab: 1));
+                        case ServicesType.mal:
+                          navigate(() => const SettingsServices(initialTab: 2));
+                        case ServicesType.simkl:
+                          navigate(() => const SettingsServices(initialTab: 3));
+                        case ServicesType.extensions:
+                          navigate(() => const SettingsExtensions());
+                      }
+                    },
+                  ),
+                  if (isSelected)
+                    Container(
                       width: 22,
                       height: 22,
                       decoration: BoxDecoration(
@@ -145,7 +172,14 @@ class SettingsSheet extends StatelessWidget {
                         color: colors.onPrimary,
                       ),
                     )
-                  : null,
+                  else
+                    Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
+                    ),
+                ],
+              ),
               onTap: () {
                 serviceHandler.changeService(
                   service['type'] as ServicesType,

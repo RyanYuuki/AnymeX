@@ -10,6 +10,7 @@ import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/local_library/local_library_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
@@ -24,6 +25,7 @@ import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/ui/greeting.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -37,6 +39,8 @@ import 'package:anymex/screens/home_page.dart';
 import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
+import 'package:anymex/screens/manga/widgets/search_selector.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
@@ -52,6 +56,7 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
 import 'package:anymex/services/anilist_notification_service.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
+import 'package:anymex/services/auto_backup_service.dart';
 import 'package:anymex/utils/deeplink.dart';
 import 'package:anymex/utils/external_font_loader.dart';
 import 'package:anymex/utils/register_protocol/register_protocol.dart';
@@ -222,6 +227,7 @@ void main(List<String> args) async {
         errorMessage: 'Failed to initialize background sync');
 
     _initializeGetxController();
+    AutoBackupService.instance.init();
 
     await safeCall(() => initDeepLinkListener(args),
         errorMessage: 'Failed to initialize deep link listener');
@@ -311,6 +317,7 @@ void _initializeGetxController() async {
     Get.put(Settings());
     Get.put(LocaleController());
     Get.put(OfflineStorageController());
+    Get.put(LocalLibraryController(), permanent: true);
     Get.put(AnilistAuth());
     Get.put(CommunityService());
     Get.put(AnilistData());
@@ -327,6 +334,7 @@ void _initializeGetxController() async {
     Get.put(CommentPreloader());
     Get.put(WatchiumService(), permanent: true);
     Get.put(GistSyncController(), permanent: true);
+    Get.put(CloudSyncController(), permanent: true);
     Get.put(DownloadController(), permanent: true);
     Get.put(NotificationService(), permanent: true);
     Get.put(AnilistNotificationService(), permanent: true);
@@ -546,8 +554,14 @@ class FilterScreen extends StatefulWidget {
 }
 
 class _FilterScreenState extends State<FilterScreen> {
+  static const Duration _doubleTapWindow = Duration(milliseconds: 350);
+
   int _selectedIndex = 1;
   int _mobileSelectedIndex = 0;
+  int? _lastDesktopTapIndex;
+  DateTime? _lastDesktopTapTime;
+  int? _lastMobileTapIndex;
+  DateTime? _lastMobileTapTime;
 
   @override
   void initState() {
@@ -576,13 +590,87 @@ class _FilterScreenState extends State<FilterScreen> {
     KvHelper.set('last_seen_app_version', current);
   }
 
+  bool _handleTabDoubleTap(String tabKey) {
+    switch (tabKey) {
+      case 'Home':
+      case 'Discover':
+        showMediaSearchPickerSheet(context, autoFocus: true);
+        return true;
+      case 'Anime':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: false,
+              type: ItemType.anime,
+              autoFocus: true,
+            ));
+        return true;
+      case 'Manga':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: true,
+              type: ItemType.manga,
+              autoFocus: true,
+            ));
+        return true;
+      case 'Novel':
+        navigate(() => const SearchPage(
+              searchTerm: '',
+              isManga: false,
+              type: ItemType.novel,
+              autoFocus: true,
+            ));
+        return true;
+      default:
+        return false;
+    }
+  }
+
   void _onItemTapped(int index) {
+    final now = DateTime.now();
+    final isDoubleTap = _lastDesktopTapIndex == index &&
+        _lastDesktopTapTime != null &&
+        now.difference(_lastDesktopTapTime!) <= _doubleTapWindow;
+
+    if (isDoubleTap) {
+      _lastDesktopTapIndex = null;
+      _lastDesktopTapTime = null;
+      final authService = Get.find<ServiceHandler>();
+      final settings = Get.find<Settings>();
+      final navTabs = _getNavTabs(authService, settings);
+      final tabIdx = index - 1;
+      if (tabIdx >= 0 && tabIdx < navTabs.length) {
+        if (_handleTabDoubleTap(navTabs[tabIdx])) return;
+      }
+    } else {
+      _lastDesktopTapIndex = index;
+      _lastDesktopTapTime = now;
+    }
+
     setState(() {
       _selectedIndex = index;
     });
   }
 
   void _onMobileItemTapped(int index) {
+    final now = DateTime.now();
+    final isDoubleTap = _lastMobileTapIndex == index &&
+        _lastMobileTapTime != null &&
+        now.difference(_lastMobileTapTime!) <= _doubleTapWindow;
+
+    if (isDoubleTap) {
+      _lastMobileTapIndex = null;
+      _lastMobileTapTime = null;
+      final authService = Get.find<ServiceHandler>();
+      final settings = Get.find<Settings>();
+      final navTabs = _getNavTabs(authService, settings);
+      if (index >= 0 && index < navTabs.length) {
+        if (_handleTabDoubleTap(navTabs[index])) return;
+      }
+    } else {
+      _lastMobileTapIndex = index;
+      _lastMobileTapTime = now;
+    }
+
     if (_mobileSelectedIndex == index) {
       PrimaryScrollController.maybeOf(context)?.animateTo(
         0,
@@ -639,7 +727,7 @@ class _FilterScreenState extends State<FilterScreen> {
     if (tabKey == 'Home') {
       if (!isDesktop &&
           settings.showHomeContinueWatching.value &&
-          mediaModeController.animeHistory.isNotEmpty) {
+          mediaModeController.continueWatchingAnime.isNotEmpty) {
         subWidget = const HomeContinueWatchingBar();
       }
     } else if (!settings.useLegacyNavbar) {

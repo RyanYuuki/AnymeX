@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:anymex/controllers/network/network_manager.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
@@ -16,10 +17,10 @@ class MalApi {
   http.Client get _client => _net.compatibleClient;
 
   static const String _defaultFields =
-      "fields=mean,status,media_type,synopsis";
+      "fields=mean,status,media_type,synopsis,alternative_titles";
 
   static const String _fullFields =
-      "fields=mean,status,media_type,synopsis,genres,type,num_episodes,num_chapters,studio,start_date,end_date,source,rating,rank,popularity,favorites,studios,statistics,recommendations";
+      "fields=mean,status,media_type,synopsis,alternative_titles,genres,type,num_episodes,num_chapters,studio,start_date,end_date,source,rating,rank,popularity,favorites,studios,statistics,recommendations";
 
   static const String _searchFields =
       "id,title,main_picture,alternative_titles,start_date,end_date,synopsis,mean,rank,popularity,num_episodes,status,genres,num_chapters,num_volumes,media_type,start_season,average_episode_duration,studios";
@@ -53,7 +54,11 @@ class MalApi {
 
   Future<List<dynamic>> fetchRankingRaw(String url, {String? customFields}) async {
     final newField = customFields ?? _defaultFields;
-    final data = await request('$url&$newField') as Map<String, dynamic>?;
+    final includeNsfw = Get.isRegistered<Settings>() &&
+        Get.find<Settings>().malIncludeNsfw.value;
+    final data = await request(
+      '$url&$newField${includeNsfw ? '&nsfw=true' : ''}',
+    ) as Map<String, dynamic>?;
     if (data == null || data['data'] == null) return [];
     return data['data'] as List<dynamic>;
   }
@@ -78,7 +83,9 @@ class MalApi {
     final offset = (params.page - 1) * 25;
     final token = AuthKeys.malAuthToken.get<String?>();
     final isLoggedIn = token != null && token.isNotEmpty;
-    final showNsfw = params.args == true;
+    final showNsfw = params.args == true ||
+        (Get.isRegistered<Settings>() &&
+            Get.find<Settings>().malIncludeNsfw.value);
     final url =
         'https://api.myanimelist.net/v2/$mediaType?q=${Uri.encodeComponent(params.query)}&limit=25&offset=$offset&fields=$_searchFields${showNsfw ? '&nsfw=true' : ''}';
 
@@ -100,8 +107,14 @@ class MalApi {
   Future<List<TrackedMedia>> fetchUserList({required bool isAnime}) async {
     final endpoint = isAnime ? 'animelist' : 'mangalist';
     final fieldName = isAnime ? 'num_episodes' : 'num_chapters';
+    final rawSort = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().malListSortOrder.value
+        : 'list_updated_at';
+    final sort = isAnime
+        ? rawSort
+        : rawSort.replaceFirst('anime_', 'manga_');
     final data = await request(
-      'https://api.myanimelist.net/v2/users/@me/$endpoint?fields=$fieldName,mean,list_status&limit=1000&sort=list_updated_at&nsfw=1',
+      'https://api.myanimelist.net/v2/users/@me/$endpoint?fields=$fieldName,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
       useAuthHeader: true,
     );
     if (data == null || data['data'] == null) return [];

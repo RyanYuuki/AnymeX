@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/crash_detector.dart';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/utils/function.dart';
@@ -17,11 +18,14 @@ import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_addons.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 
 class SettingsExtensions extends StatefulWidget {
   final Function()? onSave;
@@ -45,6 +49,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
       AnymeXRuntimeBridge.controller.isReady.value;
 
   ItemType _tab = ItemType.anime;
+  int _sectionTab = 0;
   bool _didApplyHighlightTab = false;
   final Map<String, bool> _deleting = {};
 
@@ -287,10 +292,52 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
             const SizedBox(height: 10),
             Padding(
               padding: EdgeInsets.symmetric(horizontal: hPad),
-              child: _buildTypeBar(),
+              child: AnymeXTabBar(
+                selectTabs: [
+                  context.l10n.extensions,
+                  context.l10n.addOns,
+                ],
+                icons: const [
+                  Icons.extension_rounded,
+                  Icons.widgets_rounded,
+                ],
+                selectedIndex: _sectionTab,
+                theme: AnymeXTabBarTheme.expandingCapsule,
+                size: AnymeXTabBarSize.s,
+                onTabSelected: (idx) => setState(() => _sectionTab = idx),
+              ),
             ),
-            const SizedBox(height: 18),
-            _buildBody(hPad),
+            const SizedBox(height: 14),
+            if (_sectionTab == 0) ...[
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: _buildTypeBar(),
+              ),
+              const SizedBox(height: 12),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: Obx(() {
+                  final settings = Get.find<Settings>();
+                  return AnymeXSectionBuilder(
+                    children: [
+                      AnymeXTile.toggle(
+                        icon: Icons.alternate_email_rounded,
+                        title: context.l10n.showRepoCreatorBadge,
+                        subtitle: context.l10n.showRepoCreatorBadgeDesc,
+                        value: settings.showExtensionRepoBadge.value,
+                        onChanged: settings.saveShowExtensionRepoBadge,
+                      ),
+                    ],
+                  );
+                }),
+              ),
+              const SizedBox(height: 14),
+              _buildBody(hPad),
+            ] else
+              Padding(
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 32),
+                child: const SettingsAddons(embedded: true),
+              ),
           ],
         ),
       ),

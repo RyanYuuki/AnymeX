@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'package:anymex/controllers/services/backup_restore/backup_restore_service.dart';
-import 'package:anymex/controllers/sync/progress_sync_section.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/backup_and_restore_widgets.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -9,16 +8,20 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/services/auto_backup_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class BackupRestorePage extends StatefulWidget {
-  const BackupRestorePage({super.key});
+  final bool embedded;
+
+  const BackupRestorePage({super.key, this.embedded = false});
 
   @override
   State<BackupRestorePage> createState() => _BackupRestorePageState();
@@ -823,8 +826,213 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     );
   }
 
+  Future<void> _showOptionPicker<T>({
+    required String title,
+    required List<T> items,
+    required T value,
+    required String Function(T) itemLabel,
+    required ValueChanged<T> onChanged,
+  }) async {
+    final selected = await showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: context.colors.outline.opaque(0.45),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AnymeXText(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.onSurface,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: (maxH - 90).clamp(120.0, 560.0),
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    primary: false,
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      final sel = item == value;
+                      return Material(
+                        color: sel
+                            ? context.colors.primary.opaque(0.16)
+                            : context.colors.surfaceContainer.opaque(0.72),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.pop(sheetCtx, item),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 13),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: AnymeXText(
+                                    itemLabel(item),
+                                    style: TextStyle(
+                                      color: context.colors.onSurface,
+                                      fontSize: 15,
+                                      fontWeight: sel
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  sel
+                                      ? Icons.check_circle_rounded
+                                      : Icons.circle_outlined,
+                                  size: 19,
+                                  color: sel
+                                      ? context.colors.primary
+                                      : context.colors.onSurface.opaque(0.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selected != null) onChanged(selected);
+  }
+
+  Widget _buildAutoBackupSection(BuildContext context) {
+    final l10n = context.l10n;
+    final enabled = AutoBackupService.enabled;
+    final interval = AutoBackupService.intervalHours;
+    final maxKeep = AutoBackupService.maxKeep;
+    final lastRun = AutoBackupService.lastRunTime;
+    final lastRunText = lastRun == null
+        ? l10n.neverLabel
+        : '${lastRun.year}-${lastRun.month.toString().padLeft(2, '0')}-${lastRun.day.toString().padLeft(2, '0')} '
+            '${lastRun.hour.toString().padLeft(2, '0')}:${lastRun.minute.toString().padLeft(2, '0')}';
+
+    return AnymeXSectionBuilder(
+      title: l10n.autoBackup,
+      children: [
+        AnymeXTile.toggle(
+          icon: Icons.schedule_rounded,
+          title: l10n.enableAutoBackup,
+          subtitle: l10n.enableAutoBackupSubtitle,
+          value: enabled,
+          onChanged: (v) {
+            AutoBackupService.setEnabled(v);
+            setState(() {});
+          },
+        ),
+        if (enabled) ...[
+          AnymeXTile(
+            icon: Icons.timer_outlined,
+            title: l10n.backupInterval,
+            subtitle: l10n.everyNHours(interval),
+            onTap: () => _showOptionPicker<int>(
+              title: l10n.backupInterval,
+              items: const [12, 24, 48],
+              value: interval,
+              itemLabel: (h) => l10n.everyNHours(h),
+              onChanged: (h) {
+                AutoBackupService.setIntervalHours(h);
+                setState(() {});
+              },
+            ),
+          ),
+          AnymeXTile(
+            icon: Icons.folder_copy_outlined,
+            title: l10n.keepLastBackups,
+            subtitle: l10n.keepLastNBackups(maxKeep),
+            onTap: () => _showOptionPicker<int>(
+              title: l10n.keepLastBackups,
+              items: const [3, 5, 10],
+              value: maxKeep,
+              itemLabel: (n) => l10n.keepLastN(n),
+              onChanged: (n) {
+                AutoBackupService.setMaxKeep(n);
+                setState(() {});
+              },
+            ),
+          ),
+          AnymeXTile(
+            icon: Icons.backup_outlined,
+            title: l10n.runAutoBackupNow,
+            subtitle: l10n.lastBackupStatus(lastRunText),
+            onTap: () async {
+              final ok = await AutoBackupService.instance.runNow();
+              if (!mounted) return;
+              setState(() {});
+              snackBar(ok ? l10n.autoBackupSaved : l10n.autoBackupFailed);
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FutureBuilder<Map<String, dynamic>>(
+          future: controller.getLibraryStats(),
+          builder: (context, snapshot) {
+            if (snapshot.hasData && snapshot.data != null) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: LibraryDashboard(stats: snapshot.data!),
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+        _buildExportSection(context),
+        const SizedBox(height: 24),
+        _buildAutoBackupSection(context),
+        const SizedBox(height: 24),
+        _buildImportSection(context),
+      ],
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
+
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: context.l10n.backup,
@@ -832,28 +1040,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         builder: (ctx) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               16.0, AnymeXHeaderScope.of(ctx), 16.0, 32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FutureBuilder<Map<String, dynamic>>(
-                future: controller.getLibraryStats(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasData && snapshot.data != null) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: LibraryDashboard(stats: snapshot.data!),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-              _buildExportSection(context),
-              const SizedBox(height: 24),
-              _buildImportSection(context),
-              const SizedBox(height: 24),
-              const ProgressSyncSection(),
-            ],
-          ),
+          child: content,
         ),
       ),
     );

@@ -12,7 +12,9 @@ import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 class SettingsAddons extends StatefulWidget {
-  const SettingsAddons({super.key});
+  final bool embedded;
+
+  const SettingsAddons({super.key, this.embedded = false});
 
   static void push(BuildContext context) => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const SettingsAddons()),
@@ -106,7 +108,29 @@ class _SettingsAddonsState extends State<SettingsAddons> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = context.colors;
+    final theme = Theme.of(context).colorScheme;
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _buildInfoBanner(theme),
+        const SizedBox(height: 20),
+        AnymeXSectionBuilder(
+          title: context.l10n.availableAddOns,
+          children: _addonManager.addons.map((addon) {
+            if (addon is TorrServerAddon) {
+              return _buildTorrServerTile(context, addon, theme);
+            }
+            return _buildGenericAddonTile(context, addon, theme);
+          }).toList(),
+        ),
+        const SizedBox(height: 20),
+        _buildQuickActions(theme),
+      ],
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
 
     return AnymeXScaffold(
       showHeader: true,
@@ -119,24 +143,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
             16.0,
             32.0,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildInfoBanner(theme),
-              const SizedBox(height: 20),
-              AnymeXSectionBuilder(
-                title: context.l10n.availableAddOns,
-                children: _addonManager.addons.map((addon) {
-                  if (addon is TorrServerAddon) {
-                    return _buildTorrServerTile(context, addon, theme);
-                  }
-                  return _buildGenericAddonTile(context, addon, theme);
-                }).toList(),
-              ),
-              const SizedBox(height: 20),
-              _buildQuickActions(theme),
-            ],
-          ),
+          child: content,
         ),
       ),
     );

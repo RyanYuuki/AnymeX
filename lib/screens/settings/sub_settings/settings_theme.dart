@@ -4,7 +4,9 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/logo_animation_type.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_fonts.dart';
 import 'package:anymex/utils/liquid.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
@@ -44,6 +46,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
   ];
   String themeMode = "Light";
   late List<Map<String, dynamic>> customColorMap;
+  int _selectedTab = 0;
 
   @override
   void initState() {
@@ -191,11 +194,31 @@ class _SettingsThemeState extends State<SettingsTheme> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _buildThemeTab(),
-                const SizedBox(height: 20),
-                _buildWallpaperTab(),
-                const SizedBox(height: 20),
-                _buildExtrasTab(),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: AnymeXTabBar(
+                    selectTabs: [
+                      context.l10n.theme,
+                      context.l10n.fontsTypography,
+                    ],
+                    icons: const [
+                      Icons.palette_rounded,
+                      Icons.font_download_rounded,
+                    ],
+                    selectedIndex: _selectedTab,
+                    theme: AnymeXTabBarTheme.expandingCapsule,
+                    size: AnymeXTabBarSize.s,
+                    onTabSelected: (idx) => setState(() => _selectedTab = idx),
+                  ),
+                ),
+                if (_selectedTab == 0) ...[
+                  _buildThemeTab(),
+                  const SizedBox(height: 20),
+                  _buildWallpaperTab(),
+                  const SizedBox(height: 20),
+                  _buildExtrasTab(),
+                ] else
+                  const SettingsFonts(embedded: true),
               ],
             ),
           ),
