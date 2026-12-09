@@ -293,6 +293,14 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     return chapter.number?.toString() ?? '';
   }
 
+  bool _hasLocalChapterSource(Chapter? chapter) {
+    final localPath = chapter?.localPath;
+    if (localPath == null || localPath.isEmpty) return false;
+    return Directory(localPath).existsSync() ||
+        (File(localPath).existsSync() &&
+            LocalArchiveService.isMangaArchive(localPath));
+  }
+
   Future<List<PageUrl>> _fetchChapterPages(Chapter chapter) async {
     final localPath = chapter.localPath;
     if (localPath != null && localPath.isNotEmpty) {
@@ -308,10 +316,11 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
         return extracted.map((imgPath) => PageUrl(imgPath)).toList();
       }
     }
+    final activeSource = sourceController.activeMangaSource.value;
     if (chapter.link != null &&
         chapter.link!.isNotEmpty &&
-        sourceController.activeMangaSource.value != null) {
-      return await sourceController.activeMangaSource.value!.methods
+        activeSource != null) {
+      return await activeSource.methods
           .getPageList(DEpisode(episodeNumber: '1', url: chapter.link!));
     }
     return [];
@@ -980,8 +989,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     currentPageIndex.value = initialAtBottom ? 999999 : 1;
 
     final chapter = currentChapter.value;
-    final hasLocal = chapter?.localPath != null &&
-        Directory(chapter!.localPath!).existsSync();
+    final hasLocal = _hasLocalChapterSource(chapter);
     final hasLink = chapter?.link != null && chapter!.link!.isNotEmpty;
     if (hasLocal || hasLink) {
       await fetchImages(chapter.link ?? chapter.localPath ?? '',
@@ -1601,8 +1609,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           totalPages: totalPages);
     }
 
-    final hasLocal = curCh.localPath != null &&
-        Directory(curCh.localPath!).existsSync();
+    final hasLocal = _hasLocalChapterSource(curCh);
     final hasLink = curCh.link != null && curCh.link!.isNotEmpty;
     if (hasLocal || hasLink) {
       fetchImages(curCh.link ?? curCh.localPath ?? '');
@@ -2122,24 +2129,19 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
       List<PageUrl> data = [];
 
-      if (curChapter?.localPath != null &&
-          Directory(curChapter!.localPath!).existsSync()) {
-        final dir = Directory(curChapter.localPath!);
-        final files = dir
-            .listSync()
-            .whereType<File>()
-            .where((f) =>
-                f.path.endsWith('.jpg') ||
-                f.path.endsWith('.jpeg') ||
-                f.path.endsWith('.png') ||
-                f.path.endsWith('.webp'))
-            .toList();
-
-        files.sort((a, b) => a.path.compareTo(b.path));
-
-        data = files.map((f) => PageUrl(f.path)).toList();
+      if (_hasLocalChapterSource(curChapter)) {
+        data = await _fetchChapterPages(curChapter!);
       } else {
-        data = await sourceController.activeMangaSource.value!.methods
+        final activeSource = sourceController.activeMangaSource.value;
+        if (activeSource == null) {
+          final localPath = curChapter?.localPath;
+          throw Exception(
+            localPath != null && localPath.isNotEmpty
+                ? 'Local chapter file not found: $localPath'
+                : 'No active manga source selected',
+          );
+        }
+        data = await activeSource.methods
             .getPageList(DEpisode(episodeNumber: '1', url: url));
       }
       if (data.isNotEmpty) {
