@@ -884,19 +884,35 @@ class BackupRestoreService extends GetxController {
 
     if (options.extensionsData && data['kvEntries'] != null) {
       final kvEntriesData = data['kvEntries'] as List;
-      final entries = kvEntriesData.map((e) {
-        final map = Map<String, dynamic>.from(e as Map);
-        final entry = KvEntry();
-        entry.key = (map['key'] ?? '').toString();
-        entry.value = (map['value'] ?? '').toString();
-        return entry;
-      }).toList();
+      final dedupedByKey = <String, String>{};
+      for (final raw in kvEntriesData) {
+        if (raw is! Map) continue;
+        final map = Map<String, dynamic>.from(raw);
+        final key = (map['key'] ?? '').toString();
+        dedupedByKey[key] = (map['value'] ?? '').toString();
+      }
 
       await isar.writeTxn(() async {
+        final existingByKey = <String, KvEntry>{};
         if (!merge) {
           await isar.kvEntrys.clear();
+        } else {
+          final existingList = await isar.kvEntrys.where().findAll();
+          for (final existing in existingList) {
+            existingByKey[existing.key] = existing;
+          }
         }
-        await isar.kvEntrys.putAll(entries);
+
+        final entries = dedupedByKey.entries.map((e) {
+          final entry = existingByKey[e.key] ?? KvEntry();
+          entry.key = e.key;
+          entry.value = e.value;
+          return entry;
+        }).toList();
+
+        if (entries.isNotEmpty) {
+          await isar.kvEntrys.putAll(entries);
+        }
       });
     }
 
