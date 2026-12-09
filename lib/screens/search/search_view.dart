@@ -1481,7 +1481,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
 
   Widget _buildInitialState() {
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
-    final colors = Theme.of(context).colorScheme;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -1490,49 +1489,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (effectiveType != ItemType.novel)
-            Obx(() {
-              final al = serviceHandler.anilistService;
-              final trendingList = (isManga && al.popularMangas.isNotEmpty
-                      ? al.popularMangas
-                      : al.trendingAnimes)
-                  .where((m) => m.title.trim().isNotEmpty && m.title != '?')
-                  .take(8)
-                  .toList();
-
-              if (trendingList.isEmpty) return const SizedBox.shrink();
-
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnymeXText.semiBold(
-                      'Trending now',
-                      size: 16,
-                      color: colors.onSurface,
-                    ),
-                    const SizedBox(height: 10),
-                    AnymeXPills(
-                      style: PillStyle.expressive,
-                      wrap: true,
-                      items: trendingList
-                          .map(
-                            (media) => PillItem(
-                              label: media.title,
-                              isSelected: false,
-                              onTap: () {
-                                _searchController.text = media.title;
-                                _performSearch(query: media.title);
-                              },
-                            ),
-                          )
-                          .toList(),
-                    ),
-                  ],
-                ),
-              );
-            }),
           InlineSearchHistory(
             searchTerms: _searchedTerms,
             isManga: isManga,

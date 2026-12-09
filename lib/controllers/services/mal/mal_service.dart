@@ -568,8 +568,16 @@ class MalService extends GetxController implements BaseService, OnlineService {
         const SizedBox(height: 10),
         Obx(() {
           settings.uiSettings.value;
+          const discoverKeys = {
+            'Recommended Animes',
+            'Recommended Mangas',
+            'Trending Animes',
+            'Popular Animes',
+            'Trending Manga',
+            'Popular Manga',
+          };
           final acceptedLists = settings.homePageCardsMal.entries
-              .where((entry) => entry.value)
+              .where((entry) => entry.value && !discoverKeys.contains(entry.key))
               .map<String>((entry) => entry.key)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
@@ -607,10 +615,23 @@ class MalService extends GetxController implements BaseService, OnlineService {
           );
         }),
       ],
-      buildSectionIfNotEmpty("Trending Animes", trendingAnimes),
-      buildSectionIfNotEmpty("Popular Animes", popularAnimes),
-      buildSectionIfNotEmpty("Trending Manga", trendingManga, isManga: true),
-      buildSectionIfNotEmpty("Popular Manga", topManga, isManga: true),
+      Obx(() {
+        settings.uiSettings.value;
+        final cards = settings.homePageCardsMal;
+        return Column(
+          children: [
+            if (cards['Trending Animes'] ?? true)
+              buildSectionIfNotEmpty("Trending Animes", trendingAnimes),
+            if (cards['Popular Animes'] ?? true)
+              buildSectionIfNotEmpty("Popular Animes", popularAnimes),
+            if (cards['Trending Manga'] ?? true)
+              buildSectionIfNotEmpty("Trending Manga", trendingManga,
+                  isManga: true),
+            if (cards['Popular Manga'] ?? true)
+              buildSectionIfNotEmpty("Popular Manga", topManga, isManga: true),
+          ],
+        );
+      }),
     ].obs;
   }
 

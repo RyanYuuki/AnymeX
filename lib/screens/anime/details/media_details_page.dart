@@ -540,8 +540,35 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
               );
             }
 
+            final topBar = Positioned(
+              top: MediaQuery.paddingOf(themedContext).top + 12,
+              left: 16,
+              right: 16,
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _showScrolledTitle,
+                builder: (_, showTitle, __) => Obx(
+                  () => MediaHeaderTopBar(
+                    data: controller.media.value,
+                    showTitle: showTitle,
+                    onShare: () => MediaShare.showOptions(
+                      context: themedContext,
+                      baseMedia: controller.media.value,
+                      hydratedMedia: controller.media.value,
+                      isManga: controller.isManga || controller.isNovel,
+                    ),
+                  ),
+                ),
+              ),
+            );
+
             if (isDetailsOled || blurScope == 0) {
-              return scrollView;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  scrollView,
+                  topBar,
+                ],
+              );
             }
 
             if (blurScope == 2) {
@@ -591,6 +618,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                     ),
                   ),
                   scrollView,
+                  topBar,
                 ],
               );
             }
@@ -620,26 +648,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                   ),
                 ),
                 scrollView,
-                Positioned(
-                  top: MediaQuery.paddingOf(themedContext).top + 12,
-                  left: 16,
-                  right: 16,
-                  child: ValueListenableBuilder<bool>(
-                    valueListenable: _showScrolledTitle,
-                    builder: (_, showTitle, __) => Obx(
-                      () => MediaHeaderTopBar(
-                        data: controller.media.value,
-                        showTitle: showTitle,
-                        onShare: () => MediaShare.showOptions(
-                          context: themedContext,
-                          baseMedia: controller.media.value,
-                          hydratedMedia: controller.media.value,
-                          isManga: controller.isManga || controller.isNovel,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                topBar,
               ],
             );
           }),
