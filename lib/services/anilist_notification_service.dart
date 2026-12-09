@@ -162,6 +162,8 @@ class AnilistNotificationService extends GetxService {
               'source': 'anilist',
               'kind': item.kind.name,
               'media_id': item.mediaId,
+              'is_manga': item.mediaType?.toUpperCase() == 'MANGA',
+              'media_type': item.mediaType,
               'user_id': item.userId,
               'activity_id': item.activityId,
             }),

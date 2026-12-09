@@ -3,17 +3,9 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' show Locale;
 
-import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/l10n/app_localizations.dart';
-import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/screens/anime/details/media_details_page.dart';
-import 'package:anymex/screens/notifications/notification_screen.dart';
-import 'package:anymex/screens/profile/user_profile_page.dart';
-import 'package:anymex/utils/function.dart';
-import 'package:flutter/widgets.dart';
-import 'package:get/get.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -87,29 +79,10 @@ Future<void> anilistAlarmCallback() async {
 class AnilistBackgroundSync {
   AnilistBackgroundSync._();
 
-  static String? _pendingPayload;
-
   static bool get supported => !kIsWeb && Platform.isAndroid;
 
   static Future<void> init() async {
     if (!supported) return;
-    try {
-      final plugin = FlutterLocalNotificationsPlugin();
-      await plugin.initialize(
-        const InitializationSettings(
-          android: AndroidInitializationSettings('@drawable/ic_stat_anymex'),
-        ),
-        onDidReceiveNotificationResponse: (resp) {
-          _handleNotificationPayload(resp.payload);
-        },
-      );
-      final launchDetails = await plugin.getNotificationAppLaunchDetails();
-      if (launchDetails?.didNotificationLaunchApp == true) {
-        _pendingPayload = launchDetails?.notificationResponse?.payload;
-      }
-    } catch (e) {
-      debugPrint('Notification tap init failed: $e');
-    }
     try {
       await Workmanager().initialize(anilistCallbackDispatcher);
     } catch (e) {
@@ -702,56 +675,15 @@ class AnilistBackgroundSync {
     return l10n.notifNewUpdate;
   }
 
-  static void consumePendingNotification() {
-    final payload = _pendingPayload;
-    if (payload == null) return;
-    _pendingPayload = null;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _handleNotificationPayload(payload);
-    });
-  }
-
-  static void _handleNotificationPayload(String? payload) {
-    if (payload == null || payload.isEmpty) return;
-    try {
-      final data = jsonDecode(payload) as Map<String, dynamic>;
-      if (data['source'] != 'anilist') return;
-      if (Get.context == null) {
-        _pendingPayload = payload;
-        return;
-      }
-      final mediaId = data['media_id'];
-      final userId = data['user_id'];
-      if (mediaId != null) {
-        navigate(() => MediaDetailsPage(
-              media: Media(
-                id: mediaId.toString(),
-                title: 'Anime',
-                poster: '',
-                serviceType: ServicesType.anilist,
-              ),
-              tag: 'notif_$mediaId',
-            ));
-      } else if (userId != null) {
-        final parsedUserId =
-            userId is int ? userId : int.tryParse(userId.toString());
-        if (parsedUserId != null) {
-          navigate(() => UserProfilePage(userId: parsedUserId));
-          return;
-        }
-        navigate(() => const NotificationScreen());
-      } else {
-        navigate(() => const NotificationScreen());
-      }
-    } catch (e) {
-      debugPrint('Failed to handle notification payload: $e');
-    }
-  }
-
   static Future<void> _show(FlutterLocalNotificationsPlugin plugin,
       AppLocalizations l10n, Map<String, dynamic> n) async {
     final type = (n['type'] as String?) ?? '';
     final airing = type.contains('AIRING');
+    final mediaMap = n['media'] as Map?;
+    final mediaId = n['animeId'] ?? n['mediaId'] ?? mediaMap?['id'];
+    final mediaType = mediaMap?['type']?.toString();
+    final isManga = mediaType?.toUpperCase() == 'MANGA';
+    final userId = n['userId'] ?? (n['user'] as Map?)?['id'];
     final title = airing
         ? (_mediaTitle(n) ?? l10n.notifAnimeAiring)
         : ((n['user'] as Map?)?['name'] as String? ?? l10n.notifSocialAlert);
@@ -765,8 +697,10 @@ class AnilistBackgroundSync {
         'kind': airing
             ? 'airing'
             : (type.contains('FOLLOWING') ? 'social' : 'activity'),
-        'media_id': n['animeId'],
-        'user_id': n['userId'],
+        'media_id': mediaId,
+        'is_manga': isManga,
+        'media_type': mediaType,
+        'user_id': userId,
         'activity_id': n['activityId'],
       }),
     );

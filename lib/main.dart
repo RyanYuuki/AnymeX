@@ -291,7 +291,6 @@ void main(List<String> args) async {
     };
 
     runApp(const MainApp());
-    AnilistBackgroundSync.consumePendingNotification();
   }, (error, stackTrace) async {
     Logger.e("CRASH: $error");
     Logger.e("STACK: $stackTrace");
