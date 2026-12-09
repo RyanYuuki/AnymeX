@@ -30,12 +30,119 @@ class OfflineStorageController extends GetxController {
       : null;
 
   final Map<String, Future<void>> _activeWrites = {};
+  final RxList<CustomList> allCustomLists = <CustomList>[].obs;
+  final Rx<Map<String, List<OfflineMedia>>> resolvedCustomListMedia =
+      Rx<Map<String, List<OfflineMedia>>>({});
+  final RxInt customListsRevision = 0.obs;
+  StreamSubscription? _allCustomListsSub;
+  StreamSubscription? _offlineMediasChangeSub;
+  Timer? _offlineMediaDebounce;
+  int _customListCacheGeneration = 0;
 
   @override
   void onInit() {
     super.onInit();
     _cleanupDuplicateOfflineMedias();
     _ensureDefaultListsExist();
+    _watchCustomListsReactive();
+  }
+
+  void _watchCustomListsReactive() {
+    try {
+      isar.customLists.where().findAll().then((lists) {
+        allCustomLists.assignAll(lists);
+        _rebuildCustomListMediaCache(lists);
+      }).catchError((e) {
+        Logger.e('Error loading initial custom lists: $e');
+      });
+
+      _allCustomListsSub =
+          isar.customLists.where().watch(fireImmediately: false).listen((lists) {
+        allCustomLists.assignAll(lists);
+        _rebuildCustomListMediaCache(lists);
+      });
+      _offlineMediasChangeSub =
+          isar.offlineMedias.where().watchLazy().listen((_) {
+        _offlineMediaDebounce?.cancel();
+        _offlineMediaDebounce = Timer(const Duration(milliseconds: 250), () {
+          _rebuildCustomListMediaCache(allCustomLists.toList(growable: false));
+        });
+      });
+    } catch (e) {
+      Logger.e('Error watching custom lists: $e');
+    }
+  }
+
+  Future<void> _rebuildCustomListMediaCache(List<CustomList> lists) async {
+    final generation = ++_customListCacheGeneration;
+    try {
+      final idsByType = <int, Set<String>>{};
+      for (final list in lists) {
+        final name = list.listName?.trim() ?? '';
+        final ids = list.mediaIds ?? const <String>[];
+        if (name.isEmpty || ids.isEmpty) continue;
+        idsByType.putIfAbsent(list.mediaTypeIndex, () => <String>{}).addAll(ids);
+      }
+
+      final byTypeAndId = <int, Map<String, OfflineMedia>>{};
+      for (final entry in idsByType.entries) {
+        final typeIdx = entry.key;
+        final idList = entry.value.toList(growable: false);
+        if (idList.isEmpty) continue;
+        final items = await isar.offlineMedias
+            .filter()
+            .anyOf(
+              idList,
+              (q, String id) =>
+                  q.mediaIdEqualTo(id).and().mediaTypeIndexEqualTo(typeIdx),
+            )
+            .findAll();
+        if (generation != _customListCacheGeneration) return;
+        final map = <String, OfflineMedia>{};
+        for (final item in items) {
+          final mId = item.mediaId;
+          if (mId != null && mId.isNotEmpty) {
+            map.putIfAbsent(mId, () => item);
+          }
+        }
+        byTypeAndId[typeIdx] = map;
+      }
+
+      if (generation != _customListCacheGeneration) return;
+      final nextCache = <String, List<OfflineMedia>>{};
+      for (final list in lists) {
+        final name = list.listName?.trim() ?? '';
+        if (name.isEmpty) continue;
+        final ids = list.mediaIds ?? const <String>[];
+        final lookup = byTypeAndId[list.mediaTypeIndex];
+        final resolved = (ids.isEmpty || lookup == null)
+            ? const <OfflineMedia>[]
+            : ids
+                .map((id) => lookup[id])
+                .whereType<OfflineMedia>()
+                .toList(growable: false);
+        nextCache['${list.mediaTypeIndex}::$name'] = resolved;
+      }
+      resolvedCustomListMedia.value = nextCache;
+      customListsRevision.value++;
+    } catch (e) {
+      Logger.e('Error rebuilding custom list media cache: $e');
+    }
+  }
+
+  @override
+  void onClose() {
+    _offlineMediaDebounce?.cancel();
+    _allCustomListsSub?.cancel();
+    _offlineMediasChangeSub?.cancel();
+    super.onClose();
+  }
+
+  List<OfflineMedia> getCachedCustomListMedia(CustomList customList) {
+    final name = customList.listName?.trim() ?? '';
+    if (name.isEmpty) return const <OfflineMedia>[];
+    return resolvedCustomListMedia.value['${customList.mediaTypeIndex}::$name'] ??
+        const <OfflineMedia>[];
   }
 
   Future<void> _ensureDefaultListsExist() async {

@@ -43,6 +43,7 @@ class _ExtensionScreenState extends State<ExtensionScreen>
   final _searchQuery = ''.obs;
   final _selectedLanguage = 'all'.obs;
   final _selectedSourceType = 'all'.obs;
+  final _selectedRepo = 'all'.obs;
   final _selectedContentType = ItemType.anime.obs;
   final _showInstalled = true.obs;
 
@@ -248,6 +249,7 @@ class _ExtensionScreenState extends State<ExtensionScreen>
           final t = tabs[index];
           _selectedContentType.value = t.type;
           _selectedSourceType.value = 'all';
+          _selectedRepo.value = 'all';
           _textEditingController.clear();
           _searchQuery.value = '';
         },
@@ -289,6 +291,40 @@ class _ExtensionScreenState extends State<ExtensionScreen>
         },
         trailing: [
           Obx(() {
+            final active = _selectedRepo.value != 'all';
+            return IconButton(
+              onPressed: () => _showRepoSelector(context),
+              visualDensity: VisualDensity.compact,
+              tooltip: context.l10n.filterByRepository,
+              icon: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    Icons.source_outlined,
+                    size: 19,
+                    color: active
+                        ? context.colors.primary
+                        : context.colors.onSurface
+                            .opaque(0.7, iReallyMeanIt: true),
+                  ),
+                  if (active)
+                    Positioned(
+                      top: -2,
+                      right: -3,
+                      child: Container(
+                        width: 7,
+                        height: 7,
+                        decoration: BoxDecoration(
+                          color: context.colors.primary,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+          Obx(() {
             final active = _selectedLanguage.value != 'all';
             return IconButton(
               onPressed: () => _showLanguageSelector(context),
@@ -323,6 +359,151 @@ class _ExtensionScreenState extends State<ExtensionScreen>
             );
           }),
         ],
+      ),
+    );
+  }
+
+  bool _managerMatchesFilter(String managerIdOrName, String selectedType) {
+    if (selectedType == 'all') return true;
+    final a = managerIdOrName.toLowerCase();
+    final b = selectedType.toLowerCase();
+    return a == b || a.contains(b) || b.contains(a);
+  }
+
+  List<({String url, String title, String subtitle})> _collectRepoOptions({
+    required ItemType contentType,
+    required String sourceType,
+  }) {
+    final byNormUrl = <String, ({String url, String title, String subtitle})>{};
+    final em = Get.find<ExtensionManager>();
+
+    String formatTitleFromUrl(String url, String? explicitName) {
+      final cleanName = explicitName?.trim() ?? '';
+      if (cleanName.isNotEmpty && cleanName.toLowerCase() != 'null') {
+        return cleanName;
+      }
+      final uri = Uri.tryParse(url);
+      if (uri == null) return url;
+      final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+      if (segments.length >= 2) {
+        return '${segments[0]}/${segments[1]}';
+      }
+      if (segments.isNotEmpty) return segments.last;
+      return uri.host.isNotEmpty ? uri.host : url;
+    }
+
+    String buildSubtitle(String url, String? managerName) {
+      final uri = Uri.tryParse(url);
+      final host = (uri != null && uri.host.isNotEmpty) ? uri.host : url;
+      if (managerName != null && managerName.isNotEmpty) {
+        return '$managerName · $host';
+      }
+      return host;
+    }
+
+    for (final m in em.managers) {
+      if (!_supportsContentType(m.name, contentType)) continue;
+      if (sourceType != 'all' &&
+          !_managerMatchesFilter(m.name, sourceType) &&
+          !_managerMatchesFilter(m.id, sourceType)) {
+        continue;
+      }
+      for (final repo in m.getReposRx(contentType).value) {
+        final norm = normalizeExtensionRepoUrl(repo.url);
+        if (norm.isEmpty || byNormUrl.containsKey(norm)) continue;
+        byNormUrl[norm] = (
+          url: norm,
+          title: formatTitleFromUrl(repo.url, repo.name),
+          subtitle: buildSubtitle(repo.url, m.name),
+        );
+      }
+    }
+
+    final sources = switch (contentType) {
+      ItemType.anime => [
+          ...sourceController.availableExtensions,
+          ...sourceController.installedExtensions,
+        ],
+      ItemType.manga => [
+          ...sourceController.availableMangaExtensions,
+          ...sourceController.installedMangaExtensions,
+        ],
+      ItemType.novel => [
+          ...sourceController.availableNovelExtensions,
+          ...sourceController.installedNovelExtensions,
+        ],
+    };
+
+    for (final s in sources) {
+      final rawRepo = s.repo;
+      final norm = normalizeExtensionRepoUrl(rawRepo);
+      if (norm.isEmpty || byNormUrl.containsKey(norm)) continue;
+      final sManager = (s.managerId ?? '').isNotEmpty
+          ? s.managerId!
+          : sourceTypeName(s);
+      if (sourceType != 'all' && !_managerMatchesFilter(sManager, sourceType)) {
+        continue;
+      }
+      byNormUrl[norm] = (
+        url: norm,
+        title: formatTitleFromUrl(rawRepo!, null),
+        subtitle: buildSubtitle(rawRepo, sManager),
+      );
+    }
+
+    final list = byNormUrl.values.toList()
+      ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return list;
+  }
+
+  void _showRepoSelector(BuildContext context) {
+    final contentType = _selectedContentType.value;
+    final sourceType = _selectedSourceType.value;
+    final options = _collectRepoOptions(
+      contentType: contentType,
+      sourceType: sourceType,
+    );
+    final items = <({String url, String title, String? subtitle})>[
+      (url: 'all', title: context.l10n.allRepositories, subtitle: null),
+      ...options.map((o) => (url: o.url, title: o.title, subtitle: o.subtitle)),
+    ];
+
+    String tempRepo = _selectedRepo.value == 'all'
+        ? 'all'
+        : normalizeExtensionRepoUrl(_selectedRepo.value);
+    if (!items.any((item) => item.url == tempRepo)) {
+      tempRepo = 'all';
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AnymeXDialog(
+          title: context.l10n.selectRepository,
+          onConfirm: () {
+            _selectedRepo.value = tempRepo;
+          },
+          contentWidget: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+            ),
+            child: AnymeXTileBuilder<({String url, String title, String? subtitle})>(
+              items: items,
+              selectedItem: items.firstWhere(
+                (i) => i.url == tempRepo,
+                orElse: () => items.first,
+              ),
+              getTitle: (item) => item.title,
+              getSubtitle: (item) => item.subtitle ?? '',
+              lazy: true,
+              onItemPressed: (item) {
+                setDialogState(() {
+                  tempRepo = item.url;
+                });
+              },
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -460,6 +641,17 @@ class _ExtensionScreenState extends State<ExtensionScreen>
                           }
                         : () {
                             _selectedSourceType.value = type;
+                            if (_selectedRepo.value != 'all') {
+                              final validRepos = _collectRepoOptions(
+                                contentType: contentType,
+                                sourceType: type,
+                              );
+                              final currNorm =
+                                  normalizeExtensionRepoUrl(_selectedRepo.value);
+                              if (!validRepos.any((r) => r.url == currNorm)) {
+                                _selectedRepo.value = 'all';
+                              }
+                            }
                           });
               }).toList(),
             ),
@@ -472,6 +664,7 @@ class _ExtensionScreenState extends State<ExtensionScreen>
       final query = _searchQuery.value;
       final lang = _selectedLanguage.value;
       final sourceType = _selectedSourceType.value;
+      final selectedRepo = _selectedRepo.value;
       final contentType = _selectedContentType.value;
       final installed = _showInstalled.value;
 
@@ -482,6 +675,7 @@ class _ExtensionScreenState extends State<ExtensionScreen>
         itemType: contentType,
         selectedLanguage: lang,
         selectedSourceType: sourceType,
+        selectedRepo: selectedRepo,
         showRecommended: !installed,
         isTabScreen: widget.isTabScreen,
       );

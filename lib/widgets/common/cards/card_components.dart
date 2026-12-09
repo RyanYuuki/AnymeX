@@ -30,14 +30,133 @@ IconData getIconForVariant(String extraData, DataVariant variant, ItemType type)
   }
 }
 
+String _formatCardScore(double parsed) {
+  if (Get.isRegistered<AnilistAuth>()) {
+    return Get.find<AnilistAuth>().formatScore(parsed);
+  }
+  return parsed.toStringAsFixed(1);
+}
+
+class CardScoreDisplay {
+  final String text;
+  final bool isUserScore;
+
+  const CardScoreDisplay({
+    required this.text,
+    required this.isUserScore,
+  });
+}
+
+CardScoreDisplay? resolveListCardScore(
+    CarouselData itemData, DataVariant variant) {
+  if (variant != DataVariant.anilist) return null;
+
+  final userParsed = double.tryParse((itemData.userScore ?? '').trim());
+  if (userParsed != null && userParsed > 0) {
+    return CardScoreDisplay(
+      text: _formatCardScore(userParsed),
+      isUserScore: true,
+    );
+  }
+
+  final avgParsed = double.tryParse((itemData.rating ?? '').trim());
+  if (avgParsed != null && avgParsed > 0) {
+    return CardScoreDisplay(
+      text: _formatCardScore(avgParsed),
+      isUserScore: false,
+    );
+  }
+
+  return null;
+}
+
+class MediaScorePill extends StatelessWidget {
+  final CardScoreDisplay score;
+
+  const MediaScorePill({
+    super.key,
+    required this.score,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isUser = score.isUserScore;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+      decoration: BoxDecoration(
+        color: isUser
+            ? theme.colorScheme.primary
+            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+        borderRadius: BorderRadius.circular(20),
+        border: isUser
+            ? null
+            : Border.all(
+                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+                width: 0.8,
+              ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            isUser ? Iconsax.star5 : Iconsax.star1,
+            size: 13,
+            color: isUser
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 3),
+          AnymeXText(
+            score.text,
+            color: isUser
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.onSurfaceVariant,
+            size: 11,
+            variant: isUser ? TextVariant.bold : TextVariant.semiBold,
+            maxLines: 1,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class MediaScoreBadge extends StatelessWidget {
+  final CarouselData itemData;
+  final DataVariant variant;
+  final double top;
+  final double right;
+
+  const MediaScoreBadge({
+    super.key,
+    required this.itemData,
+    required this.variant,
+    this.top = 6,
+    this.right = 6,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final score = resolveListCardScore(itemData, variant);
+    if (score == null) return const SizedBox.shrink();
+
+    return Positioned(
+      top: top,
+      right: right,
+      child: MediaScorePill(score: score),
+    );
+  }
+}
+
 String getBadgeText(CarouselData itemData, DataVariant variant, ItemType type) {
   final text = itemData.extraData ?? '';
   final icon = getIconForVariant(text, variant, type);
   if (icon == Iconsax.star5) {
     final parsed = double.tryParse(text);
     if (parsed != null && parsed > 0) {
-      final auth = Get.find<AnilistAuth>();
-      return auth.formatScore(parsed);
+      return _formatCardScore(parsed);
     }
   }
   return text.replaceAll('_', ' ');
@@ -132,6 +251,44 @@ class MediaBadge extends StatelessWidget {
     this.isBlurred = false,
   });
 
+  Widget buildTopLeftPill(BuildContext context, {bool constrainText = false}) {
+    final theme = Theme.of(context);
+    final badgeText = getBadgeText(itemData, variant, type);
+    final badgeIcon = getIconForVariant(itemData.extraData ?? '', variant, type);
+    final textWidget = AnymeXText(
+      badgeText,
+      color: isBlurred ? theme.colorScheme.primary : theme.colorScheme.onPrimary,
+      size: 11,
+      variant: TextVariant.bold,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: isBlurred
+            ? context.colors.surfaceContainer.withOpacity(0.6)
+            : theme.colorScheme.primary,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            badgeIcon,
+            size: 15,
+            color: isBlurred
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onPrimary,
+          ),
+          const SizedBox(width: 4),
+          if (constrainText) Flexible(child: textWidget) else textWidget,
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -169,31 +326,7 @@ class MediaBadge extends StatelessWidget {
       return Positioned(
         top: 6,
         left: 6,
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: isBlurred
-                ? context.colors.surfaceContainer.withOpacity(0.6)
-                : theme.colorScheme.primary,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                badgeIcon,
-                size: 15,
-                color: isBlurred ? theme.colorScheme.primary : theme.colorScheme.onPrimary,
-              ),
-              const SizedBox(width: 4),
-              AnymeXText(badgeText,
-                color: isBlurred ? theme.colorScheme.primary : theme.colorScheme.onPrimary,
-                size: 11,
-                variant: TextVariant.bold,
-              ),
-            ],
-          ),
-        ),
+        child: buildTopLeftPill(context),
       );
     }
   }

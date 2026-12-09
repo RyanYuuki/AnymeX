@@ -53,6 +53,48 @@ abstract class CarouselCard extends StatelessWidget {
     );
   }
 
+  Widget buildScoreBadge(
+    BuildContext context,
+    DataVariant variant, {
+    double top = 6,
+    double right = 6,
+  }) {
+    return MediaScoreBadge(
+      itemData: itemData,
+      variant: variant,
+      top: top,
+      right: right,
+    );
+  }
+
+  Widget buildTopBadgeRow(
+      BuildContext context, DataVariant variant, ItemType type) {
+    final leftBadge = MediaBadge(
+      itemData: itemData,
+      variant: variant,
+      type: type,
+      position: BadgePosition.topLeft,
+    );
+    final score = resolveListCardScore(itemData, variant);
+
+    return Positioned(
+      top: 6,
+      left: 6,
+      right: 6,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(child: leftBadge.buildTopLeftPill(context, constrainText: true)),
+          if (score != null) ...[
+            const SizedBox(width: 4),
+            MediaScorePill(score: score),
+          ],
+        ],
+      ),
+    );
+  }
+
   IconData getIconForVariant(
       String extraData, DataVariant variant, ItemType type) {
     return getIconForVariantHelper(extraData, variant, type);

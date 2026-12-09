@@ -28,6 +28,9 @@ import 'package:anymex/screens/anime/widgets/comments/widgets/user_comments_shee
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
+import 'package:anymex/services/translation_service.dart';
+import 'package:anymex/widgets/common/translatable_text.dart';
+import 'package:anymex/widgets/common/translation_language_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -1841,13 +1844,27 @@ class _CommentSectionState extends State<CommentSection>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSpoilerText(
-                      text: comment.commentText,
-                      isSpoiler: isSpoiler,
-                      theme: theme,
-                      colorScheme: colorScheme,
-                      fontSize: 14,
-                    ),
+                    if (comment.commentText.trim().isNotEmpty)
+                      TranslatableSynopsis(
+                        text: comment.commentText,
+                        autoTranslate:
+                            TranslationService.autoTranslateComments,
+                        contentBuilder: (ctx, text) => _buildSpoilerText(
+                          text: text,
+                          isSpoiler: isSpoiler,
+                          theme: theme,
+                          colorScheme: colorScheme,
+                          fontSize: 14,
+                        ),
+                      )
+                    else
+                      _buildSpoilerText(
+                        text: comment.commentText,
+                        isSpoiler: isSpoiler,
+                        theme: theme,
+                        colorScheme: colorScheme,
+                        fontSize: 14,
+                      ),
                     if (effectiveLocked)
                       Padding(
                         padding: const EdgeInsets.only(top: 6),
@@ -2137,6 +2154,56 @@ class _CommentSectionState extends State<CommentSection>
                         Clipboard.setData(
                             ClipboardData(text: comment.commentText));
                         snackBar(context.l10n.commentCopiedToClipboard);
+                      },
+                    ),
+                    _buildTextMenuOption(
+                      context: context,
+                      label: context.l10n.translate,
+                      onTap: () async {
+                        Navigator.pop(ctx);
+                        var lang = TranslationService.targetLanguage;
+                        if (lang.isEmpty) {
+                          final picked = await showTranslationLanguagePicker(
+                              context,
+                              allowOff: false);
+                          if (picked == null || picked.isEmpty) return;
+                          lang = picked;
+                        }
+                        try {
+                          final translated = await TranslationService.instance
+                              .translate(comment.commentText, to: lang);
+                          if (!context.mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (dCtx) => AlertDialog(
+                              title: Text(
+                                dCtx.l10n.translatedLang(
+                                    TranslationService.languageName(lang)),
+                              ),
+                              content: SingleChildScrollView(
+                                child: SelectableText(translated),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(dCtx);
+                                    showTranslationLanguagePicker(context,
+                                        allowOff: false);
+                                  },
+                                  child: Text(dCtx.l10n.changeLanguage),
+                                ),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(dCtx),
+                                  child: Text(dCtx.l10n.close),
+                                ),
+                              ],
+                            ),
+                          );
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          snackBar(
+                              context.l10n.translationFailed(e.toString()));
+                        }
                       },
                     ),
                     if (isOwnComment) ...[

@@ -266,6 +266,10 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Service Settings' => l10n.serviceSettings,
     'Configure AniList, MAL & Simkl carousels, titles and API settings' => l10n.serviceSettingsDesc,
     'Service Overrides' => l10n.serviceOverrides,
+    'Home Custom Lists' => l10n.homeCustomLists,
+    'Library Custom Lists' => l10n.libraryCustomLists,
+    'AniList Custom Lists' => l10n.anilistCustomLists,
+    'MAL Tag Lists' => l10n.malTagLists,
     'Title Language Override' => l10n.titleLanguageOverride,
     'Browse & Home Carousels' => l10n.browseAndHomeCarousels,
     'Visible Carousels' => l10n.visibleCarousels,
@@ -291,5 +295,6 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Watch & Reading History' => l10n.watchAndReadingHistory,
     'App Settings & Preferences' => l10n.appSettingsAndPreferences,
     'Watch & Read Statistics' => l10n.watchAndReadStatistics,
+    'Show Repo Creator Badge' => l10n.showRepoCreatorBadge,
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

@@ -1055,6 +1055,27 @@ abstract final class SettingsRegistry {
           searchTags: ['english', 'romaji', 'native', 'override', 'mal', 'anilist'],
         ),
         SettingItem(
+          title: 'Library Custom Lists',
+          category: 'Service Settings',
+          section: 'Home Custom Lists',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['custom list', 'home', 'library', 'carousel', 'pin'],
+        ),
+        SettingItem(
+          title: 'AniList Custom Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['anilist', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
+          title: 'MAL Tag Lists',
+          category: 'Service Settings',
+          section: 'Browse & Home Carousels',
+          icon: Icons.bookmarks_outlined,
+          searchTags: ['mal', 'myanimelist', 'tags', 'custom list', 'home', 'carousel'],
+        ),
+        SettingItem(
           title: 'Visible Carousels',
           category: 'Service Settings',
           section: 'Browse & Home Carousels',
@@ -1353,6 +1374,12 @@ abstract final class SettingsRegistry {
           category: 'Extensions',
           icon: Icons.auto_stories_outlined,
           searchTags: ['novel sources', 'lnreader', 'light novels'],
+        ),
+        SettingItem(
+          title: 'Show Repo Creator Badge',
+          category: 'Extensions',
+          icon: Icons.alternate_email_rounded,
+          searchTags: ['repo', 'creator', 'author', 'badge', 'extensions'],
         ),
         SettingItem(
           title: 'Available Add-ons',

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/crash_detector.dart';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/utils/function.dart';
@@ -21,8 +22,10 @@ import 'package:anymex/screens/settings/sub_settings/settings_addons.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 
 class SettingsExtensions extends StatefulWidget {
   final Function()? onSave;
@@ -310,7 +313,25 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                 padding: EdgeInsets.symmetric(horizontal: hPad),
                 child: _buildTypeBar(),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: hPad),
+                child: Obx(() {
+                  final settings = Get.find<Settings>();
+                  return AnymeXSectionBuilder(
+                    children: [
+                      AnymeXTile.toggle(
+                        icon: Icons.alternate_email_rounded,
+                        title: context.l10n.showRepoCreatorBadge,
+                        subtitle: context.l10n.showRepoCreatorBadgeDesc,
+                        value: settings.showExtensionRepoBadge.value,
+                        onChanged: settings.saveShowExtensionRepoBadge,
+                      ),
+                    ],
+                  );
+                }),
+              ),
+              const SizedBox(height: 14),
               _buildBody(hPad),
             ] else
               Padding(

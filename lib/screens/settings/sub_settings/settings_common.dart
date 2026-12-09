@@ -3,6 +3,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/l10n/locale_controller.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_episode_metadata.dart';
+import 'package:anymex/services/translation_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
@@ -10,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/translation_language_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -56,6 +58,76 @@ class _SettingsCommonState extends State<SettingsCommon> {
                       onTap: () => _showLanguageDialog(context),
                     );
                   }),
+                  AnymeXTile(
+                    icon: Icons.translate_rounded,
+                    title: context.l10n.translateTo,
+                    subtitle: TranslationService.targetLanguage.isEmpty
+                        ? context.l10n.offTapToChooseLanguage
+                        : TranslationService.languageName(
+                            TranslationService.targetLanguage),
+                    onTap: () async {
+                      final picked =
+                          await showTranslationLanguagePicker(context);
+                      if (picked != null && mounted) setState(() {});
+                    },
+                  ),
+                  if (TranslationService.targetLanguage.isNotEmpty) ...[
+                    AnymeXTile.toggle(
+                      icon: Icons.auto_awesome_rounded,
+                      title: context.l10n.autoTranslate,
+                      subtitle: context.l10n.autoTranslateDesc,
+                      value: TranslationService.autoTranslateDescriptions,
+                      onChanged: (v) {
+                        TranslationService.setAutoTranslateDescriptions(v);
+                        setState(() {});
+                      },
+                    ),
+                    if (TranslationService.autoTranslateDescriptions) ...[
+                      AnymeXTile.toggle(
+                        icon: Icons.movie_outlined,
+                        title: context.l10n.autoTranslateMediaDescriptions,
+                        subtitle:
+                            context.l10n.autoTranslateMediaDescriptionsDesc,
+                        value: TranslationService.autoTranslateMedia,
+                        onChanged: (v) {
+                          TranslationService.setAutoTranslateMedia(v);
+                          setState(() {});
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.person_outline_rounded,
+                        title: context.l10n.autoTranslateCharacterBios,
+                        subtitle:
+                            context.l10n.autoTranslateCharacterBiosDesc,
+                        value: TranslationService.autoTranslateCharacterBio,
+                        onChanged: (v) {
+                          TranslationService.setAutoTranslateCharacterBio(v);
+                          setState(() {});
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.badge_outlined,
+                        title: context.l10n.autoTranslateProfileBios,
+                        subtitle:
+                            context.l10n.autoTranslateProfileBiosDesc,
+                        value: TranslationService.autoTranslateProfileBio,
+                        onChanged: (v) {
+                          TranslationService.setAutoTranslateProfileBio(v);
+                          setState(() {});
+                        },
+                      ),
+                      AnymeXTile.toggle(
+                        icon: Icons.comment_outlined,
+                        title: context.l10n.autoTranslateComments,
+                        subtitle: context.l10n.autoTranslateCommentsDesc,
+                        value: TranslationService.autoTranslateComments,
+                        onChanged: (v) {
+                          TranslationService.setAutoTranslateComments(v);
+                          setState(() {});
+                        },
+                      ),
+                    ],
+                  ],
                   AnymeXTile(
                     icon: Icons.subtitles_outlined,
                     title: context.l10n.episodeMetadata,

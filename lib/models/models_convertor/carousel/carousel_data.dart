@@ -7,6 +7,8 @@ class CarouselData {
   String? englishTitle;
   String? poster;
   String? extraData;
+  String? userScore;
+  String? rating;
   String? source;
   String? args;
   ServicesType servicesType;
@@ -24,6 +26,8 @@ class CarouselData {
     this.englishTitle,
     this.poster,
     this.extraData,
+    this.userScore,
+    this.rating,
     this.source,
     this.args,
     required this.servicesType,
