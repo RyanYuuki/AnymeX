@@ -3,6 +3,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -30,6 +31,7 @@ class OfflineStorageController extends GetxController {
       : null;
 
   final Map<String, Future<void>> _activeWrites = {};
+  final RxList<String> hiddenCustomListKeys = <String>[].obs;
   final RxList<CustomList> allCustomLists = <CustomList>[].obs;
   final Rx<Map<String, List<OfflineMedia>>> resolvedCustomListMedia =
       Rx<Map<String, List<OfflineMedia>>>({});
@@ -39,9 +41,34 @@ class OfflineStorageController extends GetxController {
   Timer? _offlineMediaDebounce;
   int _customListCacheGeneration = 0;
 
+  void _loadHiddenCustomLists() {
+    final saved = General.hiddenCustomLists.get<List<dynamic>>([]);
+    hiddenCustomListKeys.value = saved.map((e) => e.toString()).toList();
+  }
+
+  bool isCustomListHidden(String? listName, int mediaTypeIndex) {
+    if (listName == null || listName.isEmpty) return false;
+    return hiddenCustomListKeys.contains('${mediaTypeIndex}_$listName');
+  }
+
+  Future<void> toggleCustomListHidden(
+      String? listName, int mediaTypeIndex) async {
+    if (listName == null || listName.isEmpty) return;
+    final key = '${mediaTypeIndex}_$listName';
+    if (hiddenCustomListKeys.contains(key)) {
+      hiddenCustomListKeys.remove(key);
+    } else {
+      hiddenCustomListKeys.add(key);
+    }
+    General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+    customListsRevision.value++;
+    update();
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _loadHiddenCustomLists();
     _cleanupDuplicateOfflineMedias();
     _ensureDefaultListsExist();
     _watchCustomListsReactive();
@@ -566,6 +593,13 @@ class OfflineStorageController extends GetxController {
       await isar.customLists.delete(list.id);
     });
 
+    final key = '${mediaType.index}_$listName';
+    if (hiddenCustomListKeys.remove(key)) {
+      General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+      customListsRevision.value++;
+      update();
+    }
+
     Logger.i('Removed custom list: $listName');
   }
 
@@ -586,6 +620,14 @@ class OfflineStorageController extends GetxController {
       list.listName = newName;
       await isar.customLists.put(list);
     });
+
+    final oldKey = '${mediaType.index}_$oldName';
+    if (hiddenCustomListKeys.remove(oldKey)) {
+      hiddenCustomListKeys.add('${mediaType.index}_$newName');
+      General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+      customListsRevision.value++;
+      update();
+    }
 
     Logger.i('Renamed list: $oldName -> $newName');
   }
