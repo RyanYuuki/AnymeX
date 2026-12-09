@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:anymex/screens/settings/registry/settings_model.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_about.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_cloud_sync.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_comments.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
@@ -1431,6 +1432,58 @@ abstract final class SettingsRegistry {
           category: 'Storage & Backup',
           icon: Icons.warning_rounded,
           searchTags: ['wipe', 'default', 'reset all', 'danger'],
+        ),
+      ],
+    ),
+    SettingsCategory(
+      id: 'cloud_sync',
+      groupTitle: 'Data, Network & System',
+      title: 'Cloud Sync',
+      description: 'Cross-device sync via WebDAV & cloud storage',
+      icon: Icons.cloud_sync_outlined,
+      destination: () => const SettingsCloudSync(),
+      items: [
+        SettingItem(
+          title: 'Sync on App Launch',
+          category: 'Cloud Sync',
+          section: 'Sync Automation',
+          icon: Icons.bolt_rounded,
+          searchTags: ['cloud', 'webdav', 'gist', 'auto sync'],
+        ),
+        SettingItem(
+          title: 'Sync on Exit',
+          category: 'Cloud Sync',
+          section: 'Sync Automation',
+          icon: Icons.exit_to_app_rounded,
+          searchTags: ['cloud', 'webdav', 'gist', 'auto sync'],
+        ),
+        SettingItem(
+          title: 'Library',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.video_library_rounded,
+          searchTags: ['cloud', 'sync', 'anime', 'manga', 'novel', 'custom lists'],
+        ),
+        SettingItem(
+          title: 'Watch & Reading History',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.history_rounded,
+          searchTags: ['cloud', 'sync', 'progress', 'episodes', 'chapters'],
+        ),
+        SettingItem(
+          title: 'App Settings & Preferences',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.tune_rounded,
+          searchTags: ['cloud', 'sync', 'settings', 'preferences'],
+        ),
+        SettingItem(
+          title: 'Watch & Read Statistics',
+          category: 'Cloud Sync',
+          section: 'Synced Data',
+          icon: Icons.query_stats_rounded,
+          searchTags: ['cloud', 'sync', 'stats', 'daily'],
         ),
       ],
     ),

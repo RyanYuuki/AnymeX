@@ -428,6 +428,24 @@ enum CommentKeys {
   renderBanners,
 }
 
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
+}
+
 enum NetworkKeys {
   enableDoh,
   customDnsUrl,
