@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:http/http.dart' as http;
 
@@ -67,6 +68,70 @@ class GistProgressEntry {
       };
 }
 
+
+/// Parses a GitHub "get gist" response off the UI thread.
+Map<String, dynamic> _parseGistBody(Map<String, dynamic> args) {
+  final fileName = args['fileName'] as String;
+  final data = json.decode(args['body'] as String) as Map<String, dynamic>;
+  final file =
+      (data['files'] as Map<String, dynamic>?)?[fileName] as Map<String, dynamic>?;
+  final content = (file?['content'] as String?) ?? '';
+  final raw = content.trim().isEmpty
+      ? <String, dynamic>{}
+      : json.decode(content) as Map<String, dynamic>;
+  return {
+    'raw': raw,
+    'content': content,
+    'updatedAt': data['updated_at'] as String?,
+    'size': (file?['size'] as num?)?.toInt() ?? content.length,
+  };
+}
+
+Map<String, dynamic> _decodeJsonMap(String content) {
+  if (content.trim().isEmpty) return <String, dynamic>{};
+  return json.decode(content) as Map<String, dynamic>;
+}
+
+/// Builds the PATCH body (one entry per line content) off the UI thread.
+String _buildGistPatchBody(Map<String, dynamic> args) {
+  final data = Map<String, dynamic>.from(args['data'] as Map);
+  final entries = data.entries.toList()..sort((a, b) => a.key.compareTo(b.key));
+  String content;
+  if (entries.isEmpty) {
+    content = '{}';
+  } else {
+    final buffer = StringBuffer('{\n');
+    for (var i = 0; i < entries.length; i++) {
+      final isLast = i == entries.length - 1;
+      buffer.write(
+          '  ${json.encode(entries[i].key)}: ${json.encode(entries[i].value)}${isLast ? '' : ','}\n');
+    }
+    buffer.write('}');
+    content = buffer.toString();
+  }
+  return json.encode({
+    'files': {
+      args['fileName'] as String: {'content': content},
+    },
+  });
+}
+
+class GistMetadata {
+  final String? etag;
+  final String? updatedAt;
+  final int sizeBytes;
+  const GistMetadata({this.etag, this.updatedAt, this.sizeBytes = 0});
+}
+
+class _GistCache {
+  final String gistId;
+  final String etag;
+  final String content;
+  final String? updatedAt;
+  final int size;
+  const _GistCache(this.gistId, this.etag, this.content, this.updatedAt, this.size);
+}
+
 enum GistRemoveResult { removed, notFound, failed }
 
 const _kRequestTimeout = Duration(seconds: 10);
@@ -129,18 +194,21 @@ class GistSyncService {
 
   String? _token;
   String? _gistId;
+  _GistCache? _cache;
 
   bool get isReady => _token != null && _token!.isNotEmpty;
 
   void setToken(String token) {
     _token = token.trim();
     _gistId = null;
+    _cache = null;
     Logger.i('[GistSync] Token set');
   }
 
   void clear() {
     _token = null;
     _gistId = null;
+    _cache = null;
     Logger.i('[GistSync] Cleared');
   }
 
@@ -223,23 +291,77 @@ class GistSyncService {
     return null;
   }
 
-  Future<Map<String, dynamic>> _downloadRawByGistId(String gistId) async {
+  /// Conditional GET of the gist. Sends `If-None-Match` when a cached copy
+  /// exists so an unchanged gist costs a 304 (no body, no rate-limit hit).
+  /// Returns `null` on failure. With [needRaw] false a 304 skips decoding.
+  Future<({Map<String, dynamic> raw, GistMetadata meta})?> _fetchSnapshot(
+    String gistId, {
+    bool needRaw = true,
+  }) async {
+    final cached = _cache?.gistId == gistId ? _cache : null;
+    final headers = {..._headers};
+    if (cached != null) headers['If-None-Match'] = cached.etag;
+
     final resp = await _resilientGet(
       Uri.parse('$_apiBase/gists/$gistId'),
-      _headers,
+      headers,
     );
+
+    if (resp.statusCode == 304 && cached != null) {
+      final raw = needRaw
+          ? await compute(_decodeJsonMap, cached.content)
+          : <String, dynamic>{};
+      return (
+        raw: raw,
+        meta: GistMetadata(
+          etag: cached.etag,
+          updatedAt: cached.updatedAt,
+          sizeBytes: cached.size,
+        ),
+      );
+    }
+
     if (resp.statusCode != 200) {
       if (resp.statusCode == 404) {
         _gistId = null;
+        _cache = null;
       }
-      return {};
+      return null;
     }
 
-    final data = json.decode(resp.body) as Map<String, dynamic>;
-    final content = ((data['files'] as Map<String, dynamic>?)?[_fileName]
-        as Map<String, dynamic>?)?['content'] as String?;
-    if (content == null || content.trim().isEmpty) return {};
-    return json.decode(content) as Map<String, dynamic>;
+    final parsed = await compute(
+        _parseGistBody, {'body': resp.body, 'fileName': _fileName});
+    final etag = resp.headers['etag'];
+    final meta = GistMetadata(
+      etag: etag,
+      updatedAt: parsed['updatedAt'] as String?,
+      sizeBytes: parsed['size'] as int,
+    );
+    _cache = etag == null
+        ? null
+        : _GistCache(gistId, etag, parsed['content'] as String,
+            meta.updatedAt, meta.sizeBytes);
+    return (raw: parsed['raw'] as Map<String, dynamic>, meta: meta);
+  }
+
+  Future<Map<String, dynamic>> _downloadRawByGistId(String gistId) async {
+    final snap = await _fetchSnapshot(gistId);
+    return snap?.raw ?? {};
+  }
+
+  /// Cheap change-detection info for the sync gist (ETag / updated_at / size).
+  /// Returns `null` if the gist does not exist or the request failed.
+  Future<GistMetadata?> fetchMetadata() async {
+    if (!isReady) throw StateError('Sync service is not ready.');
+    try {
+      final gistId = await _findExistingGistId();
+      if (gistId == null) return null;
+      final snap = await _fetchSnapshot(gistId, needRaw: false);
+      return snap?.meta;
+    } catch (e) {
+      Logger.e('[GistSync] fetchMetadata: $e');
+      return null;
+    }
   }
 
   Future<Map<String, dynamic>> _downloadRaw({int retryAttempt = 0}) async {
@@ -330,16 +452,15 @@ class GistSyncService {
       final gistId = await _ensureGistId();
       if (gistId == null) return;
 
+      final body = await compute(
+          _buildGistPatchBody, {'data': data, 'fileName': _fileName});
       final resp = await _resilientPatch(
         Uri.parse('$_apiBase/gists/$gistId'),
         _headers,
-        body: json.encode({
-          'files': {
-            _fileName: {'content': _encodeOneEntryPerLine(data)},
-          },
-        }),
+        body: body,
       );
       if (resp.statusCode != 200) {
+        _cache = null;
         if (resp.statusCode == 404) {
           _gistId = null;
           if (retryAttempt < 1) {
@@ -347,6 +468,23 @@ class GistSyncService {
           }
         }
         Logger.e('[GistSync] Upload failed: ${resp.statusCode}');
+        return;
+      }
+
+      // Refresh the conditional-GET cache from the PATCH response so the next
+      // sync can check ETag instead of re-downloading our own upload.
+      final etag = resp.headers['etag'];
+      if (etag == null) {
+        _cache = null;
+        return;
+      }
+      try {
+        final parsed = await compute(
+            _parseGistBody, {'body': resp.body, 'fileName': _fileName});
+        _cache = _GistCache(gistId, etag, parsed['content'] as String,
+            parsed['updatedAt'] as String?, parsed['size'] as int);
+      } catch (_) {
+        _cache = null;
       }
     } catch (e) {
       Logger.e('[GistSync] _upload: $e');
@@ -358,24 +496,6 @@ class GistSyncService {
     await _upload(data);
   }
 
-  String _encodeOneEntryPerLine(Map<String, dynamic> data) {
-    if (data.isEmpty) return '{}';
-
-    final entries = data.entries.toList()
-      ..sort((a, b) => a.key.compareTo(b.key));
-
-    final buffer = StringBuffer('{\n');
-    for (var i = 0; i < entries.length; i++) {
-      final entry = entries[i];
-      final encodedKey = json.encode(entry.key);
-      final encodedValue = json.encode(entry.value);
-      final isLast = i == entries.length - 1;
-      buffer.write('  $encodedKey: $encodedValue${isLast ? '' : ','}\n');
-    }
-    buffer.write('}');
-    return buffer.toString();
-  }
-
   Future<Map<String, dynamic>> syncNow({int retryAttempt = 0}) async {
     if (!isReady) throw StateError('Sync service is not ready.');
 
@@ -384,26 +504,14 @@ class GistSyncService {
       throw Exception('Unable to create or locate the AnymeX sync gist.');
     }
 
-    final resp = await _resilientGet(
-      Uri.parse('$_apiBase/gists/$gistId'),
-      _headers,
-    );
-    if (resp.statusCode != 200) {
-      if (resp.statusCode == 404) {
-        _gistId = null;
-        if (retryAttempt < 1) {
-          return syncNow(retryAttempt: retryAttempt + 1);
-        }
+    final snap = await _fetchSnapshot(gistId);
+    if (snap == null) {
+      if (_gistId == null && retryAttempt < 1) {
+        return syncNow(retryAttempt: retryAttempt + 1);
       }
-      throw Exception('GitHub returned HTTP ${resp.statusCode}.');
+      throw Exception('GitHub request for the sync gist failed.');
     }
-
-    final data = json.decode(resp.body) as Map<String, dynamic>;
-    final content = ((data['files'] as Map<String, dynamic>?)?[_fileName]
-        as Map<String, dynamic>?)?['content'] as String?;
-
-    if (content == null || content.trim().isEmpty) return {};
-    return json.decode(content) as Map<String, dynamic>;
+    return snap.raw;
   }
 
   Future<bool> deleteSyncGist() async {
@@ -420,6 +528,7 @@ class GistSyncService {
     if (resp.statusCode == 204) {
       Logger.i('[GistSync] Deleted gist: $gistId');
       _gistId = null;
+      _cache = null;
       return true;
     }
 

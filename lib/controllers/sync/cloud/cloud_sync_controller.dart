@@ -23,7 +23,108 @@ import 'cloud_sync_provider.dart';
 import 'webdav_provider.dart';
 import 'gist_cloud_sync_provider.dart';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+
+
+const _librarySectionKeys = [
+  'anime',
+  'manga',
+  'novel',
+  'customLists',
+  'sourceMappings',
+];
+const _settingsSectionKeys = ['settings'];
+const _statsSectionKeys = ['dailyActivities', 'mediaStats'];
+
+dynamic _canonicalizeJson(dynamic value) {
+  if (value is Map) {
+    final sortedKeys = value.keys.toList()
+      ..sort((a, b) => a.toString().compareTo(b.toString()));
+    return {for (final k in sortedKeys) k.toString(): _canonicalizeJson(value[k])};
+  }
+  if (value is List) return value.map(_canonicalizeJson).toList();
+  return value;
+}
+
+String _dayKeyOf(dynamic raw) {
+  final s = raw?.toString() ?? '';
+  return s.length >= 10 ? s.substring(0, 10) : s;
+}
+
+List<dynamic> _normalizeSection(
+    String key, List<dynamic> list, Set<String> excludedSettingKeys) {
+  String keyOf(dynamic e, List<String> fields) => e is Map
+      ? fields.map((f) => e[f]?.toString() ?? '').join('_')
+      : '';
+
+  var items = list.map(_canonicalizeJson).toList();
+  switch (key) {
+    case 'anime':
+    case 'manga':
+    case 'novel':
+      items.sort((a, b) =>
+          keyOf(a, const ['id']).compareTo(keyOf(b, const ['id'])));
+      break;
+    case 'customLists':
+      for (final e in items) {
+        if (e is Map && e['mediaIds'] is List) {
+          e['mediaIds'] = (e['mediaIds'] as List).map((x) => x.toString()).toList()
+            ..sort();
+        }
+      }
+      items.sort((a, b) => keyOf(a, const ['listName', 'mediaTypeIndex'])
+          .compareTo(keyOf(b, const ['listName', 'mediaTypeIndex'])));
+      break;
+    case 'settings':
+      items = items
+          .where((e) =>
+              e is! Map || !excludedSettingKeys.contains(e['key']?.toString()))
+          .toList();
+      items.sort((a, b) =>
+          keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
+      break;
+    case 'sourceMappings':
+      items.sort((a, b) =>
+          keyOf(a, const ['key']).compareTo(keyOf(b, const ['key'])));
+      break;
+    case 'dailyActivities':
+      for (final e in items) {
+        if (e is Map) {
+          e['date'] = _dayKeyOf(e['date']);
+          if (e['activeMediaIds'] is List) {
+            e['activeMediaIds'] =
+                (e['activeMediaIds'] as List).map((x) => x.toString()).toList()
+                  ..sort();
+          }
+        }
+      }
+      items.sort((a, b) =>
+          keyOf(a, const ['date']).compareTo(keyOf(b, const ['date'])));
+      break;
+    case 'mediaStats':
+      items.sort((a, b) =>
+          keyOf(a, const ['mediaId']).compareTo(keyOf(b, const ['mediaId'])));
+      break;
+  }
+  return items;
+}
+
+/// Hashes only the synced *content* sections (whitelist), so wrapper/metadata
+/// fields that differ between providers (schemaVersion, progress, timestamp,
+/// lastUpdated, appVersion, platform...) can never change the hash.
+/// Runs in a background isolate.
+String _hashPayloadInIsolate(Map<String, dynamic> args) {
+  final payload = Map<String, dynamic>.from(args['payload'] as Map);
+  final keys = (args['keys'] as List).cast<String>();
+  final excluded = (args['excluded'] as List).cast<String>().toSet();
+  final normalized = <String, dynamic>{
+    for (final k in keys)
+      k: _normalizeSection(
+          k, payload[k] is List ? payload[k] as List : const [], excluded),
+  };
+  return sha256.convert(utf8.encode(jsonEncode(normalized))).toString();
+}
 
 enum CloudSyncStatus { idle, syncing, success, error }
 
@@ -41,6 +142,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     CloudSyncKeys.lastSyncSuccess.name,
     CloudSyncKeys.lastSyncError.name,
     CloudSyncKeys.lastPayloadHash.name,
+    CloudSyncKeys.lastRemoteVersion.name,
   };
 
   final selectedProvider = 'webdav'.obs;
@@ -69,6 +171,40 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
   Timer? _autoSyncDebounceTimer;
   Timer? _launchSyncTimer;
   DateTime? _lastAutoSyncAt;
+
+  List<String> get _activeSectionKeys => [
+        if (syncLibrary.value) ..._librarySectionKeys,
+        if (syncSettings.value) ..._settingsSectionKeys,
+        if (syncStats.value) ..._statsSectionKeys,
+      ];
+
+  bool get _allSectionsEnabled =>
+      syncLibrary.value && syncSettings.value && syncStats.value;
+
+  /// Prevents a section the user turned off locally from being wiped on the
+  /// remote by an upload that carries empty lists for it.
+  Map<String, dynamic> _withRemoteForDisabledSections(
+      Map<String, dynamic> local, Map<String, dynamic> remote) {
+    final active = _activeSectionKeys.toSet();
+    final out = Map<String, dynamic>.from(local);
+    for (final key in [
+      ..._librarySectionKeys,
+      ..._settingsSectionKeys,
+      ..._statsSectionKeys,
+    ]) {
+      if (!active.contains(key) && remote[key] != null) out[key] = remote[key];
+    }
+    return out;
+  }
+
+  Future<String> _hashPayload(Map<String, dynamic> payload) {
+    final keys = _activeSectionKeys;
+    return compute(_hashPayloadInIsolate, {
+      'payload': {for (final k in keys) k: payload[k]},
+      'keys': keys,
+      'excluded': _excludedSyncSettingKeys.toList(),
+    });
+  }
 
   @override
   void onInit() {
@@ -341,46 +477,86 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       syncStatus.value = CloudSyncStatus.syncing;
       statusMessage.value = 'Syncing with cloud...';
 
-      // 1. Gather local state and its canonical payload hash
-      final localData = await _buildLocalPayload();
-      final localHash = _computePayloadHash(localData);
+      final provider = _activeProvider!;
       final lastPayloadHash = CloudSyncKeys.lastPayloadHash.get<String>('');
+      final lastRemoteVersion = CloudSyncKeys.lastRemoteVersion.get<String>('');
+      final sectionsSig = _activeSectionKeys.join(',');
 
-      // 2. Fetch remote state via active provider
-      final remoteData = await _activeProvider!.downloadData();
+      // 1. Cheap probe first (ETag / modified+size). A failed probe just means
+      // "unknown" and falls through to the full path below.
+      CloudFileMetadata? meta;
+      try {
+        meta = await provider.getMetadata();
+      } catch (e) {
+        Logger.w('CloudSync: metadata probe failed: $e');
+      }
+      final remoteVersion = meta?.version;
+      final remoteUnchanged = remoteVersion != null &&
+          lastPayloadHash.isNotEmpty &&
+          lastRemoteVersion == '$sectionsSig|$remoteVersion';
+
+      // 2. Local state and its canonical, section-scoped hash (isolate)
+      final localData = await _buildLocalPayload();
+      final localHash = await _hashPayload(localData);
+
       var mergedRemote = false;
+      String? versionToStore;
 
-      if (remoteData == null) {
-        // First time sync: upload local state
-        await _activeProvider!.uploadData(localData);
+      Future<String?> uploadAndGetVersion(Map<String, dynamic> data) async {
+        await provider.uploadData(data);
+        try {
+          return (await provider.getMetadata())?.version;
+        } catch (_) {
+          return null;
+        }
+      }
+
+      if (remoteUnchanged && localHash == lastPayloadHash) {
+        // Nothing changed on either side: no download, no upload.
+        Logger.d('CloudSync: remote and local unchanged, nothing to do');
+        versionToStore = remoteVersion;
+      } else if (remoteUnchanged && _allSectionsEnabled) {
+        // Remote untouched since our last sync and local already contains it,
+        // so a plain upload is safe and needs no download.
+        versionToStore = await uploadAndGetVersion(localData);
         CloudSyncKeys.lastPayloadHash.set(localHash);
       } else {
-        final remoteHash = _computePayloadHash(remoteData);
-        if (remoteHash == localHash) {
-          if (lastPayloadHash != localHash) {
-            CloudSyncKeys.lastPayloadHash.set(localHash);
-          }
-          Logger.d(
-              'CloudSync: local and remote payloads match ($localHash), skipping upload');
-        } else {
-          // Smart merge remote into local Isar
-          await _mergeRemoteIntoLocal(remoteData);
-          mergedRemote = true;
+        final remoteData = await provider.downloadData();
 
-          // Build updated merged payload and upload only if it differs from remote
-          final mergedData = await _buildLocalPayload();
-          final mergedHash = _computePayloadHash(mergedData);
-          if (mergedHash != remoteHash) {
-            await _activeProvider!.uploadData(mergedData);
-          } else {
+        if (remoteData == null) {
+          // First time sync: upload local state
+          versionToStore = await uploadAndGetVersion(localData);
+          CloudSyncKeys.lastPayloadHash.set(localHash);
+        } else {
+          final remoteHash = await _hashPayload(remoteData);
+          if (remoteHash == localHash) {
             Logger.d(
-                'CloudSync: merged payload matches remote ($mergedHash), skipping upload');
-          }
-          if (lastPayloadHash != mergedHash) {
+                'CloudSync: local and remote payloads match ($localHash), skipping upload');
+            versionToStore = remoteVersion;
+            CloudSyncKeys.lastPayloadHash.set(localHash);
+          } else {
+            // Smart merge remote into local Isar
+            await _mergeRemoteIntoLocal(remoteData);
+            mergedRemote = true;
+
+            // Upload only if the merged state still differs from remote
+            final mergedData = await _buildLocalPayload();
+            final mergedHash = await _hashPayload(mergedData);
+            if (mergedHash != remoteHash) {
+              versionToStore = await uploadAndGetVersion(
+                  _withRemoteForDisabledSections(mergedData, remoteData));
+            } else {
+              Logger.d(
+                  'CloudSync: merged payload matches remote ($mergedHash), skipping upload');
+              versionToStore = remoteVersion;
+            }
             CloudSyncKeys.lastPayloadHash.set(mergedHash);
           }
         }
       }
+
+      CloudSyncKeys.lastRemoteVersion.set(
+          versionToStore == null ? '' : '$sectionsSig|$versionToStore');
 
       final now = DateTime.now();
       _lastAutoSyncAt = now;
@@ -396,7 +572,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
       // Refresh UI controllers only if remote data was merged locally
       if (mergedRemote && Get.isRegistered<LibraryController>()) {
-        Get.delete<LibraryController>();
+        await Get.find<LibraryController>().refreshFromDatabase();
       }
     } catch (e, stack) {
       Logger.e('CloudSync error: $e\n$stack');
@@ -408,47 +584,6 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     } finally {
       isBusy.value = false;
     }
-  }
-
-  /// Computes a deterministic SHA-256 hash over synced data fields, ignoring
-  /// volatile metadata such as `timestamp`, `appVersion`, and `platform`.
-  String _computePayloadHash(Map<String, dynamic> payload) {
-    final normalized = <String, dynamic>{};
-    for (final entry in payload.entries) {
-      if (entry.key == 'timestamp' ||
-          entry.key == 'appVersion' ||
-          entry.key == 'platform') {
-        continue;
-      }
-      if (entry.key == 'settings' && entry.value is List) {
-        final filteredSettings = (entry.value as List)
-            .where((item) =>
-                item is! Map ||
-                !_excludedSyncSettingKeys.contains(item['key']?.toString()))
-            .toList();
-        normalized[entry.key] = _canonicalizeJson(filteredSettings);
-      } else {
-        normalized[entry.key] = _canonicalizeJson(entry.value);
-      }
-    }
-    final encoded = jsonEncode(_canonicalizeJson(normalized));
-    return sha256.convert(utf8.encode(encoded)).toString();
-  }
-
-  dynamic _canonicalizeJson(dynamic value) {
-    if (value is Map) {
-      final sortedKeys = value.keys.toList()
-        ..sort((a, b) => a.toString().compareTo(b.toString()));
-      final result = <String, dynamic>{};
-      for (final key in sortedKeys) {
-        result[key.toString()] = _canonicalizeJson(value[key]);
-      }
-      return result;
-    }
-    if (value is List) {
-      return value.map(_canonicalizeJson).toList();
-    }
-    return value;
   }
 
   Future<Map<String, dynamic>> _buildLocalPayload() async {
@@ -477,12 +612,14 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         ? await isar.customLists.where().findAll()
         : <CustomList>[];
 
+    final needsKv = syncSettings.value || syncLibrary.value;
+    final allKv = needsKv
+        ? await isar.collection<KeyValue>().where().findAll()
+        : <KeyValue>[];
+
     // Safely gather settings (excluding any auth tokens or sessions)
     final settingsList = syncSettings.value
-        ? isar
-            .collection<KeyValue>()
-            .where()
-            .findAllSync()
+        ? allKv
             .where((e) {
               final lower = e.key.toLowerCase();
               return !e.key.startsWith('AuthKeys_') &&
@@ -497,10 +634,7 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
 
     // Source mappings (sticky source, sticky server, mapped media title)
     final sourceMappings = syncLibrary.value
-        ? isar
-            .collection<KeyValue>()
-            .where()
-            .findAllSync()
+        ? allKv
             .where((e) =>
                 e.key.startsWith('stickySource_') ||
                 e.key.startsWith('stickyServer_') ||
@@ -510,30 +644,35 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
             .toList()
         : <Map<String, dynamic>>[];
 
-    // Gather daily activity and stats
+    // Gather daily activity and stats. Days are exported as date-only
+    // (yyyy-MM-dd, UTC) so devices in different time zones agree on the day.
     final dailyActivities = syncStats.value
-        ? isar.dailyActivitys.where().findAllSync().map((e) => {
-              'date': e.date.toIso8601String(),
-              'watchTimeMinutes': e.watchTimeMinutes,
-              'readTimeMinutes': e.readTimeMinutes,
-              'episodesWatched': e.episodesWatched,
-              'chaptersRead': e.chaptersRead,
-              'activeMediaIds': e.activeMediaIds,
-            }).toList()
+        ? (await isar.dailyActivitys.where().findAll())
+            .map((e) => {
+                  'date': _dayKeyOf(e.date.toUtc().toIso8601String()),
+                  'watchTimeMinutes': e.watchTimeMinutes,
+                  'readTimeMinutes': e.readTimeMinutes,
+                  'episodesWatched': e.episodesWatched,
+                  'chaptersRead': e.chaptersRead,
+                  'activeMediaIds': e.activeMediaIds,
+                })
+            .toList()
         : <Map<String, dynamic>>[];
 
     final mediaStats = syncStats.value
-        ? isar.mediaStats.where().findAllSync().map((e) => {
-              'mediaId': e.mediaId,
-              'title': e.title,
-              'type': e.type,
-              'poster': e.poster,
-              'cover': e.cover,
-              'totalTimeMinutes': e.totalTimeMinutes,
-              'totalUnitsConsumed': e.totalUnitsConsumed,
-              'lastInteracted': e.lastInteracted.toIso8601String(),
-              'interactionCount': e.interactionCount,
-            }).toList()
+        ? (await isar.mediaStats.where().findAll())
+            .map((e) => {
+                  'mediaId': e.mediaId,
+                  'title': e.title,
+                  'type': e.type,
+                  'poster': e.poster,
+                  'cover': e.cover,
+                  'totalTimeMinutes': e.totalTimeMinutes,
+                  'totalUnitsConsumed': e.totalUnitsConsumed,
+                  'lastInteracted': e.lastInteracted.toIso8601String(),
+                  'interactionCount': e.interactionCount,
+                })
+            .toList()
         : <Map<String, dynamic>>[];
 
     final packageInfo = await PackageInfo.fromPlatform();
@@ -651,27 +790,111 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         }
       }
 
-      // 6. Merge Stats
+      // 6. Merge Stats (per-day / per-media, never blind overwrite)
       if (remoteData['dailyActivities'] is List && syncStats.value) {
-        final remoteActivities = remoteData['dailyActivities'] as List;
-        for (final item in remoteActivities) {
-          if (item is Map) {
-            final dtStr = item['date'] as String?;
-            if (dtStr != null) {
-              final dt = DateTime.tryParse(dtStr);
-              if (dt != null) {
-                final act = DailyActivity()
-                  ..date = dt
-                  ..watchTimeMinutes = item['watchTimeMinutes'] as int? ?? 0
-                  ..readTimeMinutes = item['readTimeMinutes'] as int? ?? 0
-                  ..episodesWatched = item['episodesWatched'] as int? ?? 0
-                  ..chaptersRead = item['chaptersRead'] as int? ?? 0
-                  ..activeMediaIds =
-                      (item['activeMediaIds'] as List?)?.cast<String>() ?? [];
-                await isar.dailyActivitys.put(act);
-              }
+        for (final item in remoteData['dailyActivities'] as List) {
+          if (item is! Map) continue;
+          final parts = _dayKeyOf(item['date']).split('-');
+          if (parts.length != 3) continue;
+          final y = int.tryParse(parts[0]);
+          final m = int.tryParse(parts[1]);
+          final d = int.tryParse(parts[2]);
+          if (y == null || m == null || d == null) continue;
+          // Same normalization StatsTracker uses for its unique `date` index.
+          final day = DateTime.utc(y, m, d);
+
+          final existing =
+              await isar.dailyActivitys.where().dateEqualTo(day).findFirst();
+          final act = existing ?? (DailyActivity()..date = day);
+          var changed = existing == null;
+
+          int remoteInt(String k) => (item[k] as num?)?.toInt() ?? 0;
+          // Both devices accumulate the same day, so take the max instead of
+          // summing (summing would double-count on every sync).
+          void maxInto(int current, int remote, void Function(int) set) {
+            if (remote > current) {
+              set(remote);
+              changed = true;
             }
           }
+
+          maxInto(act.watchTimeMinutes, remoteInt('watchTimeMinutes'),
+              (v) => act.watchTimeMinutes = v);
+          maxInto(act.readTimeMinutes, remoteInt('readTimeMinutes'),
+              (v) => act.readTimeMinutes = v);
+          maxInto(act.episodesWatched, remoteInt('episodesWatched'),
+              (v) => act.episodesWatched = v);
+          maxInto(act.chaptersRead, remoteInt('chaptersRead'),
+              (v) => act.chaptersRead = v);
+
+          final remoteIds = (item['activeMediaIds'] as List?)
+                  ?.map((e) => e.toString())
+                  .toList() ??
+              const <String>[];
+          final ids = List<String>.from(act.activeMediaIds);
+          for (final id in remoteIds) {
+            if (!ids.contains(id)) {
+              ids.add(id);
+              changed = true;
+            }
+          }
+          act.activeMediaIds = ids;
+
+          if (changed) await isar.dailyActivitys.put(act);
+        }
+      }
+
+      if (remoteData['mediaStats'] is List && syncStats.value) {
+        for (final item in remoteData['mediaStats'] as List) {
+          if (item is! Map) continue;
+          final mediaId = item['mediaId']?.toString();
+          if (mediaId == null || mediaId.isEmpty) continue;
+
+          final remoteLast = DateTime.tryParse(
+                  item['lastInteracted']?.toString() ?? '') ??
+              DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+          final rTime = (item['totalTimeMinutes'] as num?)?.toInt() ?? 0;
+          final rUnits = (item['totalUnitsConsumed'] as num?)?.toInt() ?? 0;
+          final rCount = (item['interactionCount'] as num?)?.toInt() ?? 0;
+
+          final existing =
+              await isar.mediaStats.where().mediaIdEqualTo(mediaId).findFirst();
+          if (existing == null) {
+            await isar.mediaStats.put(MediaStats()
+              ..mediaId = mediaId
+              ..title = item['title']?.toString() ?? ''
+              ..type = item['type']?.toString() ?? ''
+              ..poster = item['poster']?.toString()
+              ..cover = item['cover']?.toString()
+              ..totalTimeMinutes = rTime
+              ..totalUnitsConsumed = rUnits
+              ..lastInteracted = remoteLast
+              ..interactionCount = rCount);
+            continue;
+          }
+
+          var changed = false;
+          if (rTime > existing.totalTimeMinutes) {
+            existing.totalTimeMinutes = rTime;
+            changed = true;
+          }
+          if (rUnits > existing.totalUnitsConsumed) {
+            existing.totalUnitsConsumed = rUnits;
+            changed = true;
+          }
+          if (rCount > existing.interactionCount) {
+            existing.interactionCount = rCount;
+            changed = true;
+          }
+          if (remoteLast.isAfter(existing.lastInteracted)) {
+            existing.lastInteracted = remoteLast;
+            final t = item['title']?.toString();
+            if (t != null && t.isNotEmpty) existing.title = t;
+            existing.poster = item['poster']?.toString() ?? existing.poster;
+            existing.cover = item['cover']?.toString() ?? existing.cover;
+            changed = true;
+          }
+          if (changed) await isar.mediaStats.put(existing);
         }
       }
     });

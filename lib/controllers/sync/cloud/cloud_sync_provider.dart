@@ -11,6 +11,18 @@ class CloudFileMetadata {
     this.etag,
   });
 
+  /// Opaque version token for the remote file. Prefers the ETag, otherwise
+  /// falls back to modified time + size. `null` when nothing usable is known.
+  String? get version {
+    final tag = etag;
+    if (tag != null && tag.isNotEmpty) return 'etag:$tag';
+    final modified = modifiedTime;
+    if (modified != null) {
+      return 'mod:${modified.millisecondsSinceEpoch}:$sizeBytes';
+    }
+    return null;
+  }
+
   @override
   String toString() =>
       'CloudFileMetadata(name: $name, size: $sizeBytes, modified: $modifiedTime)';

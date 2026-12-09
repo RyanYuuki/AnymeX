@@ -128,12 +128,15 @@ class GistCloudSyncProvider implements CloudSyncProvider {
     _ensureToken();
     if (!_service.isReady) return null;
 
-    final hasGist = await _service.hasSyncGist();
-    if (!hasGist) return null;
+    // Conditional request: an unchanged gist answers 304 with no body.
+    final meta = await _service.fetchMetadata();
+    if (meta == null) return null;
 
-    return const CloudFileMetadata(
+    return CloudFileMetadata(
       name: 'anymex_progress.json',
-      sizeBytes: 0,
+      sizeBytes: meta.sizeBytes,
+      modifiedTime: meta.updatedAt == null ? null : DateTime.tryParse(meta.updatedAt!),
+      etag: meta.etag,
     );
   }
 

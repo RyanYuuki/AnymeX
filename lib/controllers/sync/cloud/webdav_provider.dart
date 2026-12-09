@@ -1,8 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:http/http.dart' as http;
 import 'cloud_sync_provider.dart';
+
+List<int> _encodeGzipJson(Map<String, dynamic> data) =>
+    gzip.encode(utf8.encode(jsonEncode(data)));
+
+Map<String, dynamic> _decodeGzipJson(List<int> bytes) =>
+    jsonDecode(utf8.decode(gzip.decode(bytes))) as Map<String, dynamic>;
 
 class WebDavProvider implements CloudSyncProvider {
   static const String syncFileName = 'anymex_cloud_sync.json.gz';
@@ -175,7 +182,7 @@ class WebDavProvider implements CloudSyncProvider {
 
   @override
   Future<void> uploadData(Map<String, dynamic> data) async {
-    final compressed = gzip.encode(utf8.encode(jsonEncode(data)));
+    final compressed = await compute(_encodeGzipJson, data);
     await uploadFile(syncFileName, compressed);
   }
 
@@ -183,8 +190,7 @@ class WebDavProvider implements CloudSyncProvider {
   Future<Map<String, dynamic>?> downloadData() async {
     final bytes = await downloadFile(syncFileName);
     if (bytes == null || bytes.isEmpty) return null;
-    final decompressed = utf8.decode(gzip.decode(bytes));
-    return jsonDecode(decompressed) as Map<String, dynamic>;
+    return compute(_decodeGzipJson, bytes);
   }
 
   @override
