@@ -12,3 +12,5 @@ analyzer:
     - macos/**
     - linux/**
     - test/**
+    - packages/**
+    - "**/*.g.dart"
