@@ -8841,6 +8841,8 @@
   "alarmManagerSubtitle": "Fights battery optimization, may use more battery",
   "alarmInterval": "Alarm interval",
   "useAction": "Use",
+  "showSeparateNotifications": "Show separate notifications",
+  "separateNotificationsSubtitle": "Show each AniList notification individually instead of merging into a digest",
   "serviceSettings": "Service Settings",
   "serviceSettingsDesc": "Configure AniList, MAL & Simkl carousels, titles and API settings",
   "serviceOverrides": "Service Overrides",

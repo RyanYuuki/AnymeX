@@ -145,7 +145,8 @@ class AnilistNotificationService extends GetxService {
 
       if (eligible.isEmpty) return;
 
-      if (eligible.length <= 3) {
+      final separate = AnilistBackgroundSync.separateNotifications;
+      if (separate || eligible.length <= 3) {
         for (final item in eligible) {
           NotificationService.instance.showRichNotification(
             id: item.id != 0
@@ -161,6 +162,8 @@ class AnilistNotificationService extends GetxService {
               'source': 'anilist',
               'kind': item.kind.name,
               'media_id': item.mediaId,
+              'is_manga': item.mediaType?.toUpperCase() == 'MANGA',
+              'media_type': item.mediaType,
               'user_id': item.userId,
               'activity_id': item.activityId,
             }),

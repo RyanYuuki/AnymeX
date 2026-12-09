@@ -9,6 +9,7 @@ import 'package:anymex/screens/anime/widgets/comments/media_comments_page.dart';
 import 'package:anymex/screens/downloads/download_screen.dart';
 import 'package:anymex/screens/notifications/announcement_sheet.dart';
 import 'package:anymex/screens/notifications/notification_screen.dart';
+import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/deeplink.dart';
 import 'package:anymex/utils/function.dart';
@@ -184,6 +185,12 @@ class NotificationService extends GetxController {
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
+    final launchDetails = await local.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp == true &&
+        launchDetails?.notificationResponse != null) {
+      _onNotificationTapped(launchDetails!.notificationResponse!);
+    }
+
     if (Platform.isAndroid) {
       final androidPlugin = local.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
@@ -356,6 +363,20 @@ class NotificationService extends GetxController {
     }
   }
 
+  bool _ensureNavReadyOrRetry(Map<String, dynamic> data, int attempts) {
+    if (Get.isRegistered<ServiceHandler>() && Get.context != null) {
+      return true;
+    }
+    if (attempts >= 300) {
+      Logger.i('Notification nav timed out after 60s');
+      return false;
+    }
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _navigateFromNotification(data, attempts: attempts + 1);
+    });
+    return false;
+  }
+
   void _navigateFromNotification(Map<String, dynamic> data,
       {int attempts = 0}) {
     final rawUrl = data['url']?.toString() ??
@@ -377,6 +398,8 @@ class NotificationService extends GetxController {
     }
 
     if (data['source'] == 'anilist') {
+      if (!_ensureNavReadyOrRetry(data, attempts)) return;
+
       final mediaId = data['media_id']?.toString();
       final isManga = data['is_manga'] == true ||
           data['media_type']?.toString().toLowerCase() == 'manga';
@@ -390,6 +413,14 @@ class NotificationService extends GetxController {
               media: media,
               tag: 'notification_$mediaId',
             ));
+        return;
+      }
+      final rawUserId = data['user_id'];
+      final parsedUserId = rawUserId is int
+          ? rawUserId
+          : int.tryParse(rawUserId?.toString() ?? '');
+      if (parsedUserId != null) {
+        navigate(() => UserProfilePage(userId: parsedUserId));
         return;
       }
       navigate(() => const NotificationScreen());
@@ -427,16 +458,7 @@ class NotificationService extends GetxController {
       return;
     }
 
-    if (!Get.isRegistered<ServiceHandler>() || Get.context == null) {
-      if (attempts >= 300) {
-        Logger.i('Notification nav timed out after 60s');
-        return;
-      }
-      Future.delayed(const Duration(milliseconds: 200), () {
-        _navigateFromNotification(data, attempts: attempts + 1);
-      });
-      return;
-    }
+    if (!_ensureNavReadyOrRetry(data, attempts)) return;
 
     final type = mediaType.toLowerCase();
     final isManga = type == 'manga' || type == 'novel';

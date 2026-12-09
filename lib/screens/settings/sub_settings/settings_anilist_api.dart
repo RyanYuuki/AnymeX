@@ -836,6 +836,17 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
               setState(() {});
             },
           ),
+          AnymeXTile.toggle(
+            icon: Icons.notifications_none_rounded,
+            title: context.l10n.showSeparateNotifications,
+            subtitle: context.l10n.separateNotificationsSubtitle,
+            value: AnilistBackgroundSync.separateNotifications,
+            onChanged: (v) {
+              KvHelper.set(kSeparateNotificationsKey, v);
+              AnilistBackgroundSync.syncSettings();
+              setState(() {});
+            },
+          ),
           if (AnilistBackgroundSync.supported)
             AnymeXTile.toggle(
               icon: Icons.alarm_rounded,

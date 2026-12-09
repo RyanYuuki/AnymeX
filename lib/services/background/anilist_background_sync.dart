@@ -24,6 +24,7 @@ const int kAnilistAlarmId = 7421;
 
 const String kUseAlarmKey = 'anilist_use_alarm_manager';
 const String kAlarmIntervalKey = 'anilist_alarm_interval_minutes';
+const String kSeparateNotificationsKey = 'anilist_separate_notifications';
 const int kDefaultAlarmInterval = 5;
 
 class _Store {
@@ -97,6 +98,9 @@ class AnilistBackgroundSync {
   static bool get useAlarm =>
       supported && KvHelper.get<bool>(kUseAlarmKey, defaultVal: false);
 
+  static bool get separateNotifications =>
+      KvHelper.get<bool>(kSeparateNotificationsKey, defaultVal: true);
+
   static int get alarmInterval =>
       KvHelper.get<int>(kAlarmIntervalKey, defaultVal: kDefaultAlarmInterval);
 
@@ -163,6 +167,7 @@ class AnilistBackgroundSync {
           'country': General.appCountryCode.get<String>('US'),
           'useAlarm': useAlarm,
           'alarmInterval': alarmInterval,
+          'separate': separateNotifications,
         }),
       );
     } catch (e) {
@@ -608,7 +613,8 @@ class AnilistBackgroundSync {
       importance: Importance.defaultImportance,
     ));
 
-    if (eligible.length <= 3) {
+    final separate = settings['separate'] != false;
+    if (separate || eligible.length <= 3) {
       for (final item in eligible) {
         await _show(plugin, l10n, item);
       }
@@ -673,6 +679,11 @@ class AnilistBackgroundSync {
       AppLocalizations l10n, Map<String, dynamic> n) async {
     final type = (n['type'] as String?) ?? '';
     final airing = type.contains('AIRING');
+    final mediaMap = n['media'] as Map?;
+    final mediaId = n['animeId'] ?? n['mediaId'] ?? mediaMap?['id'];
+    final mediaType = mediaMap?['type']?.toString();
+    final isManga = mediaType?.toUpperCase() == 'MANGA';
+    final userId = n['userId'] ?? (n['user'] as Map?)?['id'];
     final title = airing
         ? (_mediaTitle(n) ?? l10n.notifAnimeAiring)
         : ((n['user'] as Map?)?['name'] as String? ?? l10n.notifSocialAlert);
@@ -686,8 +697,10 @@ class AnilistBackgroundSync {
         'kind': airing
             ? 'airing'
             : (type.contains('FOLLOWING') ? 'social' : 'activity'),
-        'media_id': n['animeId'],
-        'user_id': n['userId'],
+        'media_id': mediaId,
+        'is_manga': isManga,
+        'media_type': mediaType,
+        'user_id': userId,
         'activity_id': n['activityId'],
       }),
     );
