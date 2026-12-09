@@ -10,6 +10,8 @@ class PillItem {
 
   final String? iconUrl;
 
+  final String? badgeIconUrl;
+
   final IconData? icon;
 
   final bool isSelected;
@@ -25,6 +27,7 @@ class PillItem {
   const PillItem({
     this.label = '',
     this.iconUrl,
+    this.badgeIconUrl,
     this.icon,
     required this.isSelected,
     required this.onTap,
@@ -254,13 +257,38 @@ class AnymeXPills extends StatelessWidget {
           ),
           const SizedBox(width: 4),
         ] else if (item.iconUrl != null && item.iconUrl!.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: AnymeXImage(
-              width: 16,
-              height: 16,
-              imageUrl: item.iconUrl!,
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: AnymeXImage(
+                  width: 17,
+                  height: 17,
+                  imageUrl: item.iconUrl!,
+                ),
+              ),
+              if (item.badgeIconUrl != null && item.badgeIconUrl!.isNotEmpty)
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(1),
+                    decoration: BoxDecoration(
+                      color: item.isSelected ? colors.primary : colors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(
+                      child: AnymeXImage(
+                        width: 8,
+                        height: 8,
+                        radius: 4,
+                        imageUrl: item.badgeIconUrl!,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 6),
         ],

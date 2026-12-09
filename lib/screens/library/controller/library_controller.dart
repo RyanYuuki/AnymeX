@@ -75,6 +75,14 @@ class LibraryController extends GetxController {
     _setupCustomListsSubscription();
   }
 
+  /// Re-subscribes to the database streams so data changed behind the
+  /// controller's back (e.g. cloud sync merge) is reflected without
+  /// destroying the controller and its UI state.
+  Future<void> refreshFromDatabase() async {
+    _setupCustomListsSubscription();
+    await _updateSourceStream();
+  }
+
   void _setupCustomListsSubscription() {
     _customListsSubscription?.cancel();
     _customListsSubscription = offlineStorage.watchCustomLists(type.value).listen((lists) {

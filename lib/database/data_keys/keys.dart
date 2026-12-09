@@ -36,6 +36,10 @@ enum General {
   wrongTitleIsCardView,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
+  homeCustomLists,
+  anilistHomeCustomLists,
+  malHomeTagLists,
+  showExtensionRepoBadge,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
@@ -453,6 +457,24 @@ enum CommentKeys {
   renderNameplates,
   renderProfileEffects,
   renderBanners,
+}
+
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
 }
 
 enum NetworkKeys {

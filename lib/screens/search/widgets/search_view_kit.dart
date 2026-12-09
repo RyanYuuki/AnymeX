@@ -396,25 +396,50 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
               child: Row(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(7),
-                    child: (widget.source.iconUrl?.isNotEmpty ?? false)
-                        ? AnymeXImage(
-                            imageUrl: widget.source.iconUrl!,
-                            width: 24,
-                            height: 24,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            width: 24,
-                            height: 24,
-                            color: colors.surfaceContainerHighest,
-                            child: Icon(
-                              Icons.extension_rounded,
-                              size: 15,
-                              color: colors.onSurfaceVariant,
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(7),
+                        child: (widget.source.iconUrl?.isNotEmpty ?? false)
+                            ? AnymeXImage(
+                                imageUrl: widget.source.iconUrl!,
+                                width: 26,
+                                height: 26,
+                                fit: BoxFit.cover,
+                              )
+                            : Container(
+                                width: 26,
+                                height: 26,
+                                color: colors.surfaceContainerHighest,
+                                child: Icon(
+                                  Icons.extension_rounded,
+                                  size: 15,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                      ),
+                      if (widget.source.managerIcon.isNotEmpty)
+                        Positioned(
+                          bottom: -3,
+                          right: -3,
+                          child: Container(
+                            padding: const EdgeInsets.all(1.5),
+                            decoration: BoxDecoration(
+                              color: colors.surface,
+                              shape: BoxShape.circle,
+                            ),
+                            child: ClipOval(
+                              child: AnymeXImage(
+                                imageUrl: widget.source.managerIcon,
+                                width: 11,
+                                height: 11,
+                                radius: 5.5,
+                              ),
                             ),
                           ),
+                        ),
+                    ],
                   ),
                   const SizedBox(width: 10),
                   Expanded(

@@ -92,6 +92,10 @@ class MalService extends GetxController implements BaseService, OnlineService {
   RxList<TrackedMedia> animeList = <TrackedMedia>[].obs;
   @override
   RxList<TrackedMedia> mangaList = <TrackedMedia>[].obs;
+  final Rx<Map<String, List<TrackedMedia>>> animeTagLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final Rx<Map<String, List<TrackedMedia>>> mangaTagLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
 
   // Anime Lists
   RxList<Media> trendingAnimes = <Media>[].obs;
@@ -588,6 +592,20 @@ class MalService extends GetxController implements BaseService, OnlineService {
             }).toList(),
           );
         }),
+        Obx(() {
+          if (!isLoggedIn.value) return const SizedBox.shrink();
+          final animeTags = animeTagLists.value;
+          final mangaTags = mangaTagLists.value;
+          final resolved =
+              settings.resolveMalTagListsMap(animeTags, mangaTags);
+          return buildScopedHomeListCarousels(
+            context,
+            resolvedMap: resolved,
+            animeLists: animeTags,
+            mangaLists: mangaTags,
+            variant: DataVariant.anilist,
+          );
+        }),
       ],
       buildSectionIfNotEmpty("Trending Animes", trendingAnimes),
       buildSectionIfNotEmpty("Popular Animes", popularAnimes),
@@ -602,14 +620,27 @@ class MalService extends GetxController implements BaseService, OnlineService {
   @override
   Rx<Profile> profileData = Profile().obs;
 
+  Map<String, List<TrackedMedia>> _extractTagLists(List<TrackedMedia> entries) {
+    final result = <String, List<TrackedMedia>>{};
+    for (final entry in entries) {
+      for (final tag in entry.listTags) {
+        final trimmed = tag.trim();
+        if (trimmed.isEmpty) continue;
+        result.putIfAbsent(trimmed, () => []).add(entry);
+      }
+    }
+    return result;
+  }
+
   Future<void> fetchUserAnimeList() async {
     final sort = Get.find<Settings>().malListSortOrder.value;
     final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status,alternative_titles&limit=1000&sort=$sort&nsfw=1',
+        'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
         useAuthHeader: true);
     animeList.value = (data['data'] as List<dynamic>)
         .map((e) => TrackedMedia.fromMAL(e))
         .toList();
+    animeTagLists.value = _extractTagLists(animeList);
     continueWatching.value = animeList
         .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
         .toList();
@@ -621,11 +652,12 @@ class MalService extends GetxController implements BaseService, OnlineService {
         .value
         .replaceFirst('anime_', 'manga_');
     final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status,alternative_titles&limit=1000&sort=$sort&nsfw=1',
+        'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
         useAuthHeader: true);
     mangaList.value = (data['data'] as List<dynamic>)
         .map((e) => TrackedMedia.fromMAL(e))
         .toList();
+    mangaTagLists.value = _extractTagLists(mangaList);
     continueReading.value = mangaList
         .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
         .toList();
@@ -938,6 +970,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
     final isAnime = params.isAnime;
     final startedAt = params.startedAt;
     final completedAt = params.completedAt;
+    final listTags = params.listTags;
 
     var token = AuthKeys.malAuthToken.get<String?>();
     if (token == null) return;
@@ -959,6 +992,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
         'num_chapters_read': progress.toString(),
       if (startedAt != null) 'start_date': formatMalDate(startedAt),
       if (completedAt != null) 'finish_date': formatMalDate(completedAt),
+      if (listTags != null) 'tags': listTags.join(','),
     };
 
     var req = await _client.put(
@@ -990,17 +1024,36 @@ class MalService extends GetxController implements BaseService, OnlineService {
       throw Exception('MAL list update failed (${req.statusCode})');
     }
 
-    final newMedia = currentMedia.value
-      ..episodeCount = progress.toString()
-      ..watchingStatus = status
-      ..score = score.toString();
-    currentMedia.value = newMedia;
+    final updatedMedia = currentMedia.value;
+    if (progress != null) updatedMedia.episodeCount = progress.toString();
+    if (status != null) updatedMedia.watchingStatus = status;
+    if (score != null) updatedMedia.score = score.toString();
+    if (listTags != null) {
+      final cleanTags = listTags
+          .map((t) => t.trim())
+          .where((t) => t.isNotEmpty)
+          .toList();
+      updatedMedia.listTags = cleanTags;
+      final list = isAnime ? animeList : mangaList;
+      final idx = list.indexWhere((e) => e.id == listId || e.idMal == listId);
+      if (idx != -1) {
+        list[idx].listTags = cleanTags;
+      }
+      if (isAnime) {
+        animeTagLists.value = _extractTagLists(animeList);
+      } else {
+        mangaTagLists.value = _extractTagLists(mangaList);
+      }
+    }
+    currentMedia.value = updatedMedia;
     Logger.i('$isAnime: $body');
     if (isAnime) {
       fetchUserAnimeList();
     } else {
       fetchUserMangaList();
     }
+
+    if (!params.crossSync) return;
 
     String? resolvedAnilistId;
     if ((params.syncIds?.isNotEmpty ?? false) && params.syncIds?[0] != null) {
@@ -1143,6 +1196,8 @@ class MalService extends GetxController implements BaseService, OnlineService {
     profileData.value = Profile();
     // animeList.value = [];
     // mangaList.value = [];
+    animeTagLists.value = {};
+    mangaTagLists.value = {};
     continueWatching.value = [];
     continueReading.value = [];
   }

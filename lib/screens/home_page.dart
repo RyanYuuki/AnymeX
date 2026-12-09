@@ -2,6 +2,8 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math' as math;
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -135,6 +137,73 @@ class _HomePageState extends State<HomePage> {
     });
   }
 
+  Widget _buildCustomListsSection(
+    BuildContext context,
+    Settings settings,
+    OfflineStorageController offlineStorageController,
+  ) {
+    return Obx(() {
+      offlineStorageController.customListsRevision.value;
+      final resolvedMap = settings
+          .resolveHomeCustomListsMap(offlineStorageController.allCustomLists);
+      final enabledKeys = resolvedMap.entries
+          .where((e) => e.value)
+          .map((e) => e.key)
+          .toList();
+      if (enabledKeys.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      final byKey = <String, CustomList>{};
+      for (final list in offlineStorageController.allCustomLists) {
+        final name = list.listName?.trim() ?? '';
+        if (name.isEmpty) continue;
+        byKey[Settings.homeCustomListKey(list.mediaTypeIndex, name)] = list;
+      }
+
+      final activeEntries = <({CustomList list, List<dynamic> items})>[];
+      final nameCounts = <String, int>{};
+      for (final key in enabledKeys) {
+        final list = byKey[key];
+        if (list == null) continue;
+        final items = offlineStorageController.getCachedCustomListMedia(list);
+        if (items.isEmpty) continue;
+        final lowerName = (list.listName ?? '').trim().toLowerCase();
+        nameCounts[lowerName] = (nameCounts[lowerName] ?? 0) + 1;
+        activeEntries.add((list: list, items: items));
+      }
+
+      if (activeEntries.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      return Column(
+        children: activeEntries.map((entry) {
+          final list = entry.list;
+          final rawName = (list.listName ?? '').trim();
+          final type = ItemType.values[
+              list.mediaTypeIndex.clamp(0, ItemType.values.length - 1)];
+          final duplicateName =
+              (nameCounts[rawName.toLowerCase()] ?? 0) > 1;
+          final typeLabel = switch (type) {
+            ItemType.anime => context.l10n.anime,
+            ItemType.novel => context.l10n.novel,
+            ItemType.manga => context.l10n.manga,
+          };
+          final title =
+              duplicateName ? '$rawName ($typeLabel)' : rawName;
+
+          return ReusableCarousel(
+            data: entry.items,
+            title: title,
+            type: type,
+            variant: DataVariant.offline,
+          );
+        }).toList(),
+      );
+    });
+  }
+
   List<Widget> _buildHomeWidgets({
     required BuildContext context,
     required ServiceHandler serviceHandler,
@@ -144,6 +213,7 @@ class _HomePageState extends State<HomePage> {
     final baseWidgets = serviceHandler.homeWidgets(context);
     final localSections = <Widget>[
       _buildNewEpisodesSection(),
+      _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
