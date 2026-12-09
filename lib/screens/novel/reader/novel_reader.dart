@@ -20,14 +20,14 @@ class NovelReader extends StatefulWidget {
   final Chapter chapter;
   final Media media;
   final List<Chapter> chapters;
-  final Source source;
+  final Source? source;
 
   const NovelReader({
     super.key,
     required this.chapter,
     required this.media,
     required this.chapters,
-    required this.source,
+    this.source,
   });
 
   @override

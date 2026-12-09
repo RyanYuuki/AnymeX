@@ -436,12 +436,13 @@ class DownloadController extends GetxController {
   void _initForegroundTask() {
     if (!Platform.isAndroid && !Platform.isIOS) return;
 
+    final ctx = Get.context;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'anymex_downloads',
-        channelName: Get.context!.l10n.anymexDownloads,
-        channelDescription:
-            Get.context!.l10n.persistentBackgroundDownloadingService,
+        channelName: ctx?.l10n.anymexDownloads ?? 'AnymeX Downloads',
+        channelDescription: ctx?.l10n.persistentBackgroundDownloadingService ??
+            'Persistent background downloading service',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
       ),

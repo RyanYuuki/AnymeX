@@ -34,6 +34,7 @@ enum General {
   unifiedLibrary,
   joinDialogShowCount,
   wrongTitleIsCardView,
+  hiddenCustomLists,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
   homeCustomLists,
@@ -454,5 +455,14 @@ enum NetworkKeys {
   verifyTls,
   customUserAgent,
   fetchedUserAgent,
+}
+
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
 }
 
