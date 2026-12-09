@@ -14,6 +14,7 @@ import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/widgets/rate_and_complete_dialog.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -203,6 +204,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   final RxBool longPressPageActionsEnabled = true.obs;
   final RxBool autoWebtoonMode = false.obs;
   final RxBool navigateByNumber = false.obs;
+  bool _wasAlreadyCompletedAndRated = false;
+  Future<dynamic>? _routeCompleted;
+
+  void attachRouteCompletion(Future<dynamic>? routeCompleted) {
+    _routeCompleted = routeCompleted;
+  }
   final RxBool displayRefreshEnabled = false.obs;
   final RxInt displayRefreshDurationMs = 200.obs;
   final RxInt displayRefreshInterval = 1.obs;
@@ -799,11 +806,24 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
                   isAnime: false));
             }
           }
+          _maybePromptCompletionRating(newProgress, hasNextChapter);
         }
       }
     } catch (e) {
       Logger.i('Error during final save: ${e.toString()}');
     }
+  }
+
+  void _maybePromptCompletionRating(int progress, bool hasNextChapter) {
+    if (isPreview) return;
+    RateAndCompleteDialog.maybeScheduleAfterExit(
+      media: media,
+      progress: progress,
+      isAnime: false,
+      hasNextItem: hasNextChapter,
+      alreadyCompletedAndRated: _wasAlreadyCompletedAndRated,
+      routeCompleted: _routeCompleted,
+    );
   }
 
   Future<void> _syncCloudProgressOnExit(Chapter chapter) async {
@@ -1565,6 +1585,12 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
   Future<void> init(Media data, List<Chapter> chList, Chapter curCh) async {
     media = data;
+    _wasAlreadyCompletedAndRated = shouldTrack
+        ? RateAndCompleteDialog.isAlreadyCompletedAndRated(
+            data,
+            isAnime: false,
+          )
+        : false;
     final sortedList = List<Chapter>.from(chList);
     sortedList.sort((a, b) {
       final aNum = a.number ?? 0.0;

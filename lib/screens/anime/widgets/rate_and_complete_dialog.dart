@@ -5,6 +5,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/track/track_binding.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -21,43 +22,146 @@ import 'package:iconsax/iconsax.dart';
 class RateAndCompleteDialog extends StatefulWidget {
   final Media media;
   final int progress;
+  final bool isAnime;
   final int? season;
 
   const RateAndCompleteDialog({
     super.key,
     required this.media,
     required this.progress,
+    this.isAnime = true,
     this.season,
   });
 
-  static void scheduleAfterPlayerExit({
+  static bool isAlreadyCompletedAndRated(
+    Media media, {
+    required bool isAnime,
+  }) {
+    if (media.serviceType == ServicesType.extensions) {
+      if (!Get.isRegistered<TrackBindingController>()) return false;
+      final bindings = Get.find<TrackBindingController>().getBindingsFor(media.id);
+      return bindings.isNotEmpty &&
+          bindings.every(
+              (b) => b.status.toUpperCase() == 'COMPLETED' && (b.score ?? 0) > 0);
+    }
+
+    final service = media.serviceType.onlineService;
+    final list = isAnime ? service.animeList : service.mangaList;
+    final cur = service.currentMedia.value.id == media.id
+        ? service.currentMedia.value
+        : list.firstWhereOrNull(
+            (e) => e.id == media.id || e.mediaListId == media.id,
+          );
+    final initStatus = (cur?.watchingStatus ?? '').toUpperCase();
+    final initScore = double.tryParse(cur?.score ?? '0') ?? 0.0;
+    return initStatus == 'COMPLETED' && initScore > 0;
+  }
+
+  static void maybeScheduleAfterExit({
     required Media media,
     required int progress,
+    required bool isAnime,
+    required bool hasNextItem,
+    required bool alreadyCompletedAndRated,
     int? season,
+    Future<dynamic>? routeCompleted,
   }) {
-    Future.delayed(const Duration(milliseconds: 450), () {
-      final ctx = Get.context ?? Get.overlayContext;
-      if (ctx == null || !ctx.mounted) return;
-      if (Get.isDialogOpen ?? false) return;
+    if (alreadyCompletedAndRated || progress <= 0) return;
+    if (!General.promptToRateOnCompletion.get<bool>(true)) return;
 
-      if (media.serviceType == ServicesType.extensions) {
-        if (!Get.isRegistered<TrackBindingController>()) return;
-        final trackCtrl = Get.find<TrackBindingController>();
-        if (!trackCtrl.hasAnyBinding(media.id)) return;
-      } else {
-        if (!media.serviceType.onlineService.isLoggedIn.value) return;
-      }
-
-      showDialog<void>(
-        context: ctx,
-        barrierDismissible: true,
-        builder: (_) => RateAndCompleteDialog(
-          media: media,
-          progress: progress,
-          season: season,
-        ),
+    if (media.serviceType == ServicesType.extensions) {
+      if (!Get.isRegistered<TrackBindingController>()) return;
+      final bindings = Get.find<TrackBindingController>().getBindingsFor(media.id);
+      final reachedFinal = bindings.any((b) => hasReachedFinalMediaProgress(
+            progress: progress,
+            totalCountRaw: b.totalEpisodes,
+            mediaStatus: media.status,
+            hasNextItem: hasNextItem,
+            canMarkComplete: true,
+          ));
+      if (!reachedFinal) return;
+      scheduleAfterRouteExit(
+        media: media,
+        progress: progress,
+        isAnime: isAnime,
+        season: season,
+        routeCompleted: routeCompleted,
       );
-    });
+      return;
+    }
+
+    final service = media.serviceType.onlineService;
+    if (!service.isLoggedIn.value) return;
+    final list = isAnime ? service.animeList : service.mangaList;
+    final fallbackEntry = service.currentMedia.value.id == media.id
+        ? service.currentMedia.value
+        : list.firstWhereOrNull(
+            (e) => e.id == media.id || e.mediaListId == media.id,
+          );
+    final isSimklMultiSeason = isAnime &&
+        media.serviceType == ServicesType.simkl &&
+        season != null &&
+        season > 1;
+    final reachedFinal = hasReachedFinalMediaProgress(
+      progress: progress,
+      totalCountRaw: isAnime ? media.totalEpisodes : media.totalChapters,
+      fallbackTotalCountRaw: fallbackEntry?.totalEpisodes,
+      mediaStatus: media.status,
+      hasNextItem: hasNextItem,
+      canMarkComplete: true,
+      ignoreTotalCountComparison: isSimklMultiSeason,
+    );
+    if (!reachedFinal) return;
+
+    scheduleAfterRouteExit(
+      media: media,
+      progress: progress,
+      isAnime: isAnime,
+      season: season,
+      routeCompleted: routeCompleted,
+    );
+  }
+
+  static void scheduleAfterRouteExit({
+    required Media media,
+    required int progress,
+    bool isAnime = true,
+    int? season,
+    Future<dynamic>? routeCompleted,
+  }) {
+    Future<void> showWhenReady() async {
+      if (routeCompleted != null) {
+        try {
+          await routeCompleted;
+        } catch (_) {}
+      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = Get.context ?? Get.overlayContext;
+        if (ctx == null || !ctx.mounted) return;
+        if (Get.isDialogOpen ?? false) return;
+
+        if (media.serviceType == ServicesType.extensions) {
+          if (!Get.isRegistered<TrackBindingController>()) return;
+          final trackCtrl = Get.find<TrackBindingController>();
+          if (!trackCtrl.hasAnyBinding(media.id)) return;
+        } else {
+          if (!media.serviceType.onlineService.isLoggedIn.value) return;
+        }
+
+        showDialog<void>(
+          context: ctx,
+          barrierDismissible: true,
+          builder: (_) => RateAndCompleteDialog(
+            media: media,
+            progress: progress,
+            isAnime: isAnime,
+            season: season,
+          ),
+        );
+      });
+    }
+
+    unawaited(showWhenReady());
   }
 
   @override
@@ -156,8 +260,8 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
   @override
   void initState() {
     super.initState();
-    _markCompleted = true;
     double initialNormalized = 0.0;
+    bool isRepeating = false;
 
     if (_isExtension) {
       if (Get.isRegistered<TrackBindingController>()) {
@@ -166,14 +270,17 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
         if (bindings.isNotEmpty) {
           initialNormalized = bindings.first.score ?? 0.0;
           _fallbackStatus = bindings.first.status;
+          isRepeating = bindings
+              .any((b) => b.status.trim().toUpperCase() == 'REPEATING');
         }
       }
     } else {
       final service = widget.media.serviceType.onlineService;
+      final list = widget.isAnime ? service.animeList : service.mangaList;
       final TrackedMedia? tracked =
           service.currentMedia.value.id == widget.media.id
               ? service.currentMedia.value
-              : service.animeList.firstWhereOrNull(
+              : list.firstWhereOrNull(
                   (e) =>
                       e.id == widget.media.id ||
                       e.mediaListId == widget.media.id,
@@ -182,10 +289,13 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
         initialNormalized = double.tryParse(tracked.score ?? '0') ?? 0.0;
         if ((tracked.watchingStatus ?? '').isNotEmpty) {
           _fallbackStatus = tracked.watchingStatus!;
+          isRepeating =
+              _fallbackStatus.trim().toUpperCase() == 'REPEATING';
         }
       }
     }
 
+    _markCompleted = !isRepeating;
     _localScore = _normalizedToFormat(initialNormalized);
   }
 
@@ -222,11 +332,11 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
           status: targetStatus,
           progress: widget.progress,
           score: scoreParam,
-          isAnime: true,
+          isAnime: widget.isAnime,
           season: widget.season,
           completedAt: completedDate,
         ));
-        service.setCurrentMedia(widget.media.id);
+        service.setCurrentMedia(widget.media.id, isManga: !widget.isAnime);
 
         if (Get.isRegistered<MediaDetailsController>()) {
           final detailsCtrl = Get.find<MediaDetailsController>();
@@ -400,7 +510,9 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
                     ),
                     const SizedBox(height: 4),
                     AnymeXText(
-                      context.l10n.finishedSeriesWantToRate,
+                      widget.isAnime
+                          ? context.l10n.finishedSeriesWantToRate
+                          : context.l10n.finishedMangaWantToRate,
                       size: 12,
                       color: colorScheme.onSurfaceVariant,
                       maxLines: 2,

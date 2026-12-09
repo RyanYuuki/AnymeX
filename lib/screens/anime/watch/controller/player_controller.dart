@@ -306,7 +306,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   bool _hasTrackedCompletedOnline = false;
   bool _hasTrackedInitialLocal = false;
   bool _wasAlreadyCompletedAndRated = false;
+  Future<dynamic>? _routeCompleted;
   Timer? _rpcSeekDebounceTimer;
+
+  void attachRouteCompletion(Future<dynamic>? routeCompleted) {
+    _routeCompleted = routeCompleted;
+  }
   bool _hasAutoSelectedPreferredSub = false;
   aniskip.EpisodeSkipTimes? skipTimes;
   final RxList<PlaybackChapter> chapters = <PlaybackChapter>[].obs;
@@ -3450,79 +3455,23 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void _captureInitialTrackingSnapshot() {
-    if (anilistData.serviceType == ServicesType.extensions) {
-      if (!Get.isRegistered<TrackBindingController>()) {
-        _wasAlreadyCompletedAndRated = false;
-        return;
-      }
-      final bindings =
-          Get.find<TrackBindingController>().getBindingsFor(anilistData.id);
-      _wasAlreadyCompletedAndRated = bindings.isNotEmpty &&
-          bindings.every(
-              (b) => b.status.toUpperCase() == 'COMPLETED' && (b.score ?? 0) > 0);
-      return;
-    }
-
-    final service = anilistData.serviceType.onlineService;
-    final cur = service.currentMedia.value.id == anilistData.id
-        ? service.currentMedia.value
-        : service.animeList.firstWhereOrNull(
-            (e) => e.id == anilistData.id || e.mediaListId == anilistData.id,
-          );
-    final initStatus = (cur?.watchingStatus ?? '').toUpperCase();
-    final initScore = double.tryParse(cur?.score ?? '0') ?? 0.0;
-    _wasAlreadyCompletedAndRated = initStatus == 'COMPLETED' && initScore > 0;
+    _wasAlreadyCompletedAndRated =
+        RateAndCompleteDialog.isAlreadyCompletedAndRated(
+      anilistData,
+      isAnime: true,
+    );
   }
 
   void _maybePromptCompletionRating() {
-    if (isPreview || _wasAlreadyCompletedAndRated) return;
-    if (!General.promptToRateOnCompletion.get<bool>(true)) return;
-
-    final currEpisodeNum = currentEpisode.value.number.toInt();
-    if (currEpisodeNum <= 0) return;
-
-    final detectedSeason = extractSeason(currentEpisode.value);
-    if (anilistData.serviceType == ServicesType.extensions) {
-      if (!Get.isRegistered<TrackBindingController>()) return;
-      final trackCtrl = Get.find<TrackBindingController>();
-      final bindings = trackCtrl.getBindingsFor(anilistData.id);
-      final reachedFinal = bindings.any((b) => hasReachedFinalMediaProgress(
-            progress: currEpisodeNum,
-            totalCountRaw: b.totalEpisodes,
-            mediaStatus: anilistData.status,
-            hasNextItem: hasNextEpisode,
-            canMarkComplete: true,
-          ));
-      if (!reachedFinal) return;
-      RateAndCompleteDialog.scheduleAfterPlayerExit(
-        media: anilistData,
-        progress: currEpisodeNum,
-        season: detectedSeason,
-      );
-      return;
-    }
-
-    final service = anilistData.serviceType.onlineService;
-    if (!service.isLoggedIn.value) return;
-    final isSimklMultiSeason =
-        anilistData.serviceType == ServicesType.simkl &&
-            detectedSeason != null &&
-            detectedSeason > 1;
-    final reachedFinal = hasReachedFinalMediaProgress(
-      progress: currEpisodeNum,
-      totalCountRaw: anilistData.totalEpisodes,
-      fallbackTotalCountRaw: service.currentMedia.value.totalEpisodes,
-      mediaStatus: anilistData.status,
-      hasNextItem: hasNextEpisode,
-      canMarkComplete: true,
-      ignoreTotalCountComparison: isSimklMultiSeason,
-    );
-    if (!reachedFinal) return;
-
-    RateAndCompleteDialog.scheduleAfterPlayerExit(
+    if (isPreview) return;
+    RateAndCompleteDialog.maybeScheduleAfterExit(
       media: anilistData,
-      progress: currEpisodeNum,
-      season: detectedSeason,
+      progress: currentEpisode.value.number.toInt(),
+      isAnime: true,
+      hasNextItem: hasNextEpisode,
+      alreadyCompletedAndRated: _wasAlreadyCompletedAndRated,
+      season: extractSeason(currentEpisode.value),
+      routeCompleted: _routeCompleted,
     );
   }
 
