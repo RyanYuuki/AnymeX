@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -258,11 +259,15 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
   void _onTap(Chapter chapter) async {
     final isNovel = widget.anilistData?.mediaType == ItemType.novel;
+    final isLocal =
+        LocalLibraryPaths.isLocalMediaId(widget.anilistData?.id) ||
+            chapter.sourceName == 'local';
     final activeSource = isNovel
         ? _sourceController.activeNovelSource.value
         : _sourceController.activeMangaSource.value;
 
-    if (activeSource == null || widget.anilistData == null) return;
+    if (widget.anilistData == null) return;
+    if (!isLocal && activeSource == null) return;
 
     if (isNovel) {
       await navigate(() => NovelReader(
@@ -279,7 +284,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           '${mediaData.id}_${mediaData.serviceType.name}_${mediaData.type}';
 
       bool shouldTrackValue = false;
-      final isLoggedInOnline = _auth.isLoggedIn.value &&
+      final isLoggedInOnline = !isLocal &&
+          _auth.isLoggedIn.value &&
           _auth.serviceType.value != ServicesType.extensions;
 
       if (isLoggedInOnline) {

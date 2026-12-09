@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
@@ -71,6 +72,28 @@ class EpisodeListBuilder extends StatefulWidget {
     required Media anilistData,
     bool bypassDialog = false,
   }) async {
+    if ((episode.source == 'local' ||
+            LocalLibraryPaths.isLocalMediaId(anilistData.id)) &&
+        (episode.link?.isNotEmpty ?? false)) {
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : hive.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      await navigate(() => WatchScreen(
+            episodeSrc: localTrack,
+            currentEpisode: episode,
+            episodeList: episodeList,
+            anilistData: anilistData,
+            episodeTracks: [localTrack],
+            shouldTrack: false,
+          ));
+      return;
+    }
+
     final colors = context.colors;
     await AnymeXSheet(
       showDragHandle: true,

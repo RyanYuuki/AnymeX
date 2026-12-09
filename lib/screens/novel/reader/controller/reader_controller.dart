@@ -7,6 +7,8 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/local_library/local_archive_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -25,13 +27,13 @@ class NovelReaderController extends GetxController {
   Chapter initialChapter;
   List<Chapter> chapters;
   Media media;
-  Source source;
+  Source? source;
 
   NovelReaderController({
     required this.initialChapter,
     required this.chapters,
     required this.media,
-    required this.source,
+    this.source,
   });
 
   Rx<Chapter> currentChapter = Chapter().obs;
@@ -327,8 +329,15 @@ class NovelReaderController extends GetxController {
     try {
       loadingState.value = LoadingState.loading;
       _saveTracking();
-      final data = await source.methods.getNovelContent(
-          currentChapter.value.title ?? '', currentChapter.value.link ?? '');
+      final String? data;
+      if (LocalLibraryPaths.isLocalMediaId(media.id) ||
+          currentChapter.value.sourceName == 'local') {
+        data = await LocalArchiveService.readLocalNovelChapterContent(
+            currentChapter.value);
+      } else {
+        data = await source?.methods.getNovelContent(
+            currentChapter.value.title ?? '', currentChapter.value.link ?? '');
+      }
       if (data != null && data.isNotEmpty) {
         final processedContent = _buildHtml(data);
         _rawNovelContent = processedContent;

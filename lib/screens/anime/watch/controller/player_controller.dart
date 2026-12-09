@@ -483,8 +483,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     selectedAudioChannelLayout.value =
         PlayerKeys.audioChannelLayout.get<String>('auto');
     _activeUseLibass = PlayerKeys.useLibass.get<bool>(false);
+    final isLocalEpisode = currentEpisode.value.source == 'local';
     _initializePlayer();
-    if (!isOffline.value) {
+    if (!isOffline.value && !isLocalEpisode) {
       _initializeAniSkip();
     }
     _initializePersistentListeners();
@@ -1963,6 +1964,45 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       selectedVideo.value = offlineVideo;
 
       _loadLocalSubtitles();
+      applySavedProfile();
+      return;
+    }
+
+    if (episode.source == 'local' &&
+        episode.link != null &&
+        episode.link!.isNotEmpty) {
+      await _trackLocally(syncToCloud: false);
+      _basePlayer.pause();
+      resetListeners();
+      isEpisodePaneOpened.value = false;
+      isChaptersPaneOpened.value = false;
+      isSourcePaneOpened.value = false;
+      isTracksPaneOpened.value = false;
+      isAudioPaneOpened.value = false;
+      isSyncSubsPaneOpened.value = false;
+      isSpeedPaneOpened.value = false;
+      isWatchTogetherPaneOpened.value = false;
+      isTorrentFilesPaneOpened.value = false;
+      isSettingsPaneOpened.value = false;
+      isCastPaneOpened.value = false;
+      currentEpisode.value = episode;
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : model.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      episodeTracks.value = [localTrack];
+      selectedVideo.value = localTrack;
+      final localStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
+      await _basePlayer.open(
+        localTrack.url,
+        startPosition: Duration(milliseconds: localStamp),
+      );
+      await _basePlayer.setRate(_sessionSpeed);
+      _extractSubtitles();
       applySavedProfile();
       return;
     }

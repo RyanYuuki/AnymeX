@@ -6,6 +6,7 @@ import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/local_library/local_library_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
@@ -23,6 +24,7 @@ import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/core/metadata/models/episode_metadata.dart';
 import 'package:anymex/core/metadata/episode_metadata_service.dart';
 import 'package:anymex/models/animethemes/anime_theme.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
 import 'package:anymex/utils/anime_themes_api.dart';
 import 'package:anymex/utils/function.dart';
@@ -195,6 +197,12 @@ class MediaDetailsController extends GetxController {
     isAnilistLoading.value = cached == null;
     isSecondaryLoading.value = !hasSecondaryCached;
 
+    final isLocalInitial = LocalLibraryPaths.isLocalMediaId(initialMedia.id);
+    if (isLocalInitial) {
+      isAnilistLoading.value = false;
+      isSecondaryLoading.value = false;
+    }
+
     final isDirectInitial =
         initialMedia.serviceType == ServicesType.extensions &&
             initialMedia.id.isNotEmpty &&
@@ -336,6 +344,7 @@ class MediaDetailsController extends GetxController {
             : sourceController.activeNovelSource);
 
     _activeSourceWorker = ever<d.Source?>(targetRx, (newSource) {
+      if (LocalLibraryPaths.isLocalMediaId(media.value.id)) return;
       if (newSource != null &&
           newSource.id != activeSource.value?.id &&
           _isInitialFetchDone) {
@@ -585,6 +594,11 @@ class MediaDetailsController extends GetxController {
     anifyEpisodes.clear();
     chapterList.clear();
 
+    if (LocalLibraryPaths.isLocalMediaId(media.value.id)) {
+      await _loadLocalMediaContent(reqId);
+      return;
+    }
+
     final source = activeSource.value;
     if (source == null) {
       isLoading.value = false;
@@ -741,6 +755,68 @@ class MediaDetailsController extends GetxController {
             Get.context!.l10n.noMatchFoundForInSource(media.value.title, source.name ?? '');
         searchedTitle.value = Get.context!.l10n.noMatchFound;
       }
+    }
+  }
+
+  Future<void> _loadLocalMediaContent(int reqId) async {
+    try {
+      final scanned = await LocalLibraryController.to.findOrScanById(
+        media.value.id,
+        media.value.mediaType,
+      );
+      if (_isStaleSourceRequest(reqId)) return;
+
+      final localEntry = scanned ?? offlineMedia.value;
+      if (localEntry != null) {
+        if ((localEntry.poster?.isNotEmpty ?? false) &&
+            (media.value.poster.isEmpty || media.value.poster == '?')) {
+          media.value.poster = localEntry.poster!;
+          media.value.cover = localEntry.cover ?? localEntry.poster;
+        }
+        if ((localEntry.description?.isNotEmpty ?? false) &&
+            (media.value.description.isEmpty ||
+                media.value.description == '?')) {
+          media.value.description = localEntry.description!;
+        }
+      }
+
+      if (isAnime) {
+        final eps = List<Episode>.from(localEntry?.episodes ?? const []);
+        rawEpisodes.assignAll(eps);
+        episodeList.assignAll(_renewEpisodeData(eps));
+        searchedTitle.value = 'Local Folder (${episodeList.length} eps)';
+        if (episodeList.isEmpty) {
+          episodeError.value = true;
+          errorType.value = 'empty';
+          errorMessage.value =
+              'No local video files found for this entry. Try rescanning.';
+        } else {
+          media.value.totalEpisodes = episodeList.length.toString();
+        }
+      } else {
+        final chs = List<Chapter>.from(localEntry?.chapters ?? const []);
+        chapterList.assignAll(chs);
+        searchedTitle.value = 'Local Folder (${chapterList.length} chs)';
+        if (chapterList.isNotEmpty) {
+          media.value.totalChapters = chapterList.length.toString();
+          media.value.altMediaContent = chapterList.toList();
+          refreshProgress();
+        } else {
+          episodeError.value = true;
+          errorType.value = 'empty';
+          errorMessage.value =
+              'No local chapters found for this entry. Try rescanning.';
+        }
+      }
+      media.refresh();
+    } catch (e) {
+      Logger.e('Failed to load local media content: $e');
+      episodeError.value = true;
+      errorType.value = 'detail';
+      errorMessage.value = e.toString();
+    } finally {
+      isLoading.value = false;
+      _isInitialFetchDone = true;
     }
   }
 

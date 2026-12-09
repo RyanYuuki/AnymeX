@@ -455,3 +455,9 @@ enum NetworkKeys {
   fetchedUserAgent,
 }
 
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+}
+

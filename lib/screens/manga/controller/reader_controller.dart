@@ -15,6 +15,7 @@ import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/local_library/local_archive_service.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -293,21 +294,21 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<List<PageUrl>> _fetchChapterPages(Chapter chapter) async {
-    if (chapter.localPath != null &&
-        Directory(chapter.localPath!).existsSync()) {
-      final dir = Directory(chapter.localPath!);
-      final files = dir
-          .listSync()
-          .whereType<File>()
-          .where((f) =>
-              f.path.endsWith('.jpg') ||
-              f.path.endsWith('.jpeg') ||
-              f.path.endsWith('.png') ||
-              f.path.endsWith('.webp'))
-          .toList();
-      files.sort((a, b) => a.path.compareTo(b.path));
-      return files.map((f) => PageUrl(f.path)).toList();
-    } else if (chapter.link != null &&
+    final localPath = chapter.localPath;
+    if (localPath != null && localPath.isNotEmpty) {
+      if (Directory(localPath).existsSync()) {
+        final paths =
+            LocalArchiveService.listSortedImagesInDirectory(localPath);
+        return paths.map((imgPath) => PageUrl(imgPath)).toList();
+      }
+      if (File(localPath).existsSync() &&
+          LocalArchiveService.isMangaArchive(localPath)) {
+        final extracted =
+            await LocalArchiveService.extractMangaArchiveToTemp(localPath);
+        return extracted.map((imgPath) => PageUrl(imgPath)).toList();
+      }
+    }
+    if (chapter.link != null &&
         chapter.link!.isNotEmpty &&
         sourceController.activeMangaSource.value != null) {
       return await sourceController.activeMangaSource.value!.methods

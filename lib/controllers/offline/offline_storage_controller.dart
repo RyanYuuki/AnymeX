@@ -862,7 +862,7 @@ class OfflineStorageController extends GetxController {
     Media original,
     List<Chapter>? chapters,
     Chapter? currentChapter,
-    Source source,
+    Source? source,
   ) async {
     if (_isIncognito) return;
     if (currentChapter != null &&
@@ -883,7 +883,7 @@ class OfflineStorageController extends GetxController {
         if (existingNovel != null) {
           existingNovel.chapters = chapters;
           if (currentChapter != null) {
-            currentChapter.sourceName = source.name;
+            currentChapter.sourceName = source?.name ?? currentChapter.sourceName;
           }
           existingNovel.currentChapter = currentChapter;
           if (original.title.isNotEmpty &&
@@ -1036,8 +1036,9 @@ class OfflineStorageController extends GetxController {
       bool isNewChapter = false;
       await isar.writeTxn(() async {
         existingManga!.readChapters ??= [];
-        chapter.sourceName =
-            source?.name ?? sourceController.activeMangaSource.value?.name;
+        chapter.sourceName = source?.name ??
+            chapter.sourceName ??
+            sourceController.activeMangaSource.value?.name;
         chapter.lastReadTime = DateTime.now().millisecondsSinceEpoch;
 
         final index = existingManga.readChapters!

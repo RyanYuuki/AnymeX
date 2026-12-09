@@ -10,6 +10,7 @@ import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/local_library/local_library_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
@@ -316,6 +317,7 @@ void _initializeGetxController() async {
     Get.put(Settings());
     Get.put(LocaleController());
     Get.put(OfflineStorageController());
+    Get.put(LocalLibraryController(), permanent: true);
     Get.put(AnilistAuth());
     Get.put(CommunityService());
     Get.put(AnilistData());

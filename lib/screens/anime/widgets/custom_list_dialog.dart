@@ -261,8 +261,8 @@ class _CustomListDialogState extends State<CustomListDialog> {
   }
 }
 
-void showCustomListDialog(BuildContext context, Media media) {
-  showDialog(
+Future<void> showCustomListDialog(BuildContext context, Media media) {
+  return showDialog(
     context: context,
     builder: (context) => CustomListDialog(
       original: media,
