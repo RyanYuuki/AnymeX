@@ -101,41 +101,49 @@ bool is_image_entry(const RARHeaderDataEx& hdr, const std::string& name) {
          ext == ".webp" || ext == ".gif" || ext == ".bmp";
 }
 
+bool is_ascii_digit(char ch) {
+  return std::isdigit(static_cast<unsigned char>(ch)) != 0;
+}
+
+int compare_digit_runs(const std::string& a, size_t& ia, const std::string& b, size_t& ib) {
+  size_t za = ia;
+  while (za < a.size() && a[za] == '0') ++za;
+  size_t ea = za;
+  while (ea < a.size() && is_ascii_digit(a[ea])) ++ea;
+
+  size_t zb = ib;
+  while (zb < b.size() && b[zb] == '0') ++zb;
+  size_t eb = zb;
+  while (eb < b.size() && is_ascii_digit(b[eb])) ++eb;
+
+  const size_t la = ea - za;
+  const size_t lb = eb - zb;
+  if (la != lb) return la < lb ? -1 : 1;
+
+  for (size_t k = 0; k < la; ++k) {
+    if (a[za + k] != b[zb + k]) return a[za + k] < b[zb + k] ? -1 : 1;
+  }
+
+  const size_t raw_a = ea - ia;
+  const size_t raw_b = eb - ib;
+  ia = ea;
+  ib = eb;
+  if (raw_a != raw_b) return raw_a < raw_b ? -1 : 1;
+  return 0;
+}
+
 bool natural_less(const std::string& a, const std::string& b) {
   size_t ia = 0;
   size_t ib = 0;
   while (ia < a.size() && ib < b.size()) {
-    bool da = std::isdigit(static_cast<unsigned char>(a[ia])) != 0;
-    bool db = std::isdigit(static_cast<unsigned char>(b[ib])) != 0;
-    if (da && db) {
-      size_t za = ia;
-      while (za < a.size() && a[za] == '0') ++za;
-      size_t ea = za;
-      while (ea < a.size() && std::isdigit(static_cast<unsigned char>(a[ea]))) ++ea;
-
-      size_t zb = ib;
-      while (zb < b.size() && b[zb] == '0') ++zb;
-      size_t eb = zb;
-      while (eb < b.size() && std::isdigit(static_cast<unsigned char>(b[eb]))) ++eb;
-
-      size_t la = ea - za;
-      size_t lb = eb - zb;
-      if (la != lb) return la < lb;
-      for (size_t k = 0; k < la; ++k) {
-        if (a[za + k] != b[zb + k]) return a[za + k] < b[zb + k];
-      }
-      if ((ea - ia) != (eb - ib)) return (ea - ia) < (eb - ib);
-      ia = ea;
-      ib = eb;
-    } else {
-      unsigned char ca = static_cast<unsigned char>(
-          std::tolower(static_cast<unsigned char>(a[ia])));
-      unsigned char cb = static_cast<unsigned char>(
-          std::tolower(static_cast<unsigned char>(b[ib])));
-      if (ca != cb) return ca < cb;
-      ++ia;
-      ++ib;
+    if (is_ascii_digit(a[ia]) && is_ascii_digit(b[ib])) {
+      int cmp = compare_digit_runs(a, ia, b, ib);
+      if (cmp != 0) return cmp < 0;
+      continue;
     }
+    const auto ca = static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(a[ia++])));
+    const auto cb = static_cast<unsigned char>(std::tolower(static_cast<unsigned char>(b[ib++])));
+    if (ca != cb) return ca < cb;
   }
   return a.size() < b.size();
 }
@@ -282,102 +290,27 @@ std::string join_path_utf8(const char* dir_utf8, const std::string& file_name) {
   return dir + file_name;
 }
 
-}  // namespace
+int32_t extract_single_entry(
+    HANDLE hArc,
+    StreamWriteContext& ctx,
+    const std::string& out_path) {
+  ctx.active_file = open_file_wb_utf8(out_path);
+  if (ctx.active_file == nullptr) return -4;
 
-extern "C" {
+  const int proc_res = RARProcessFile(hArc, RAR_TEST, nullptr, nullptr);
+  std::fclose(ctx.active_file);
+  ctx.active_file = nullptr;
 
-ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_cover(
-    const char* archive_path_utf8,
-    const char* target_cover_path_utf8) {
-  if (archive_path_utf8 == nullptr || target_cover_path_utf8 == nullptr) {
-    return -1;
+  if (ctx.write_error) return -5;
+  if (proc_res != ERAR_SUCCESS && proc_res != ERAR_BAD_DATA) {
+    return -proc_res;
   }
-
-  std::vector<ImageCandidate> candidates;
-  int list_rc = collect_sorted_image_candidates(archive_path_utf8, candidates);
-  if (list_rc != 0) return list_rc;
-  if (candidates.empty()) return -2;
-
-  const size_t target_index = candidates.front().orig_index;
-  StreamWriteContext ctx;
-  int open_res = ERAR_SUCCESS;
-#ifdef _WIN_ALL
-  std::wstring wide_holder;
-#endif
-  HANDLE hArc = open_rar_archive(
-      archive_path_utf8,
-      RAR_OM_EXTRACT,
-      &ctx,
-#ifdef _WIN_ALL
-      wide_holder,
-#endif
-      &open_res);
-  if (hArc == nullptr || open_res != ERAR_SUCCESS) {
-    if (hArc != nullptr) RARCloseArchive(hArc);
-    return open_res != ERAR_SUCCESS ? -open_res : -1;
-  }
-
-  RARHeaderDataEx hdr;
-  size_t index = 0;
-  int result = -3;
-  while (true) {
-    std::memset(&hdr, 0, sizeof(hdr));
-    int read_res = RARReadHeaderEx(hArc, &hdr);
-    if (read_res != ERAR_SUCCESS) {
-      if (read_res != ERAR_END_ARCHIVE) result = -read_res;
-      break;
-    }
-
-    if (index == target_index) {
-      ctx.active_file = open_file_wb_utf8(target_cover_path_utf8);
-      if (ctx.active_file == nullptr) {
-        result = -4;
-        break;
-      }
-      int proc_res = RARProcessFile(hArc, RAR_TEST, nullptr, nullptr);
-      std::fclose(ctx.active_file);
-      ctx.active_file = nullptr;
-      if (ctx.write_error || (proc_res != ERAR_SUCCESS && proc_res != ERAR_BAD_DATA)) {
-        result = proc_res != ERAR_SUCCESS ? -proc_res : -5;
-      } else {
-        result = 0;
-      }
-      break;
-    }
-
-    int skip_res = RARProcessFile(hArc, RAR_SKIP, nullptr, nullptr);
-    if (skip_res != ERAR_SUCCESS) {
-      result = -skip_res;
-      break;
-    }
-    ++index;
-  }
-
-  RARCloseArchive(hArc);
-  return result;
+  return 0;
 }
 
-ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_images(
+int32_t extract_mapped_entries(
     const char* archive_path_utf8,
-    const char* dest_dir_utf8) {
-  if (archive_path_utf8 == nullptr || dest_dir_utf8 == nullptr) {
-    return -1;
-  }
-
-  std::vector<ImageCandidate> candidates;
-  int list_rc = collect_sorted_image_candidates(archive_path_utf8, candidates);
-  if (list_rc != 0) return list_rc;
-  if (candidates.empty()) return 0;
-
-  std::map<size_t, std::string> index_to_path;
-  for (size_t i = 0; i < candidates.size(); ++i) {
-    std::string ext = extract_extension_lower(candidates[i].name);
-    if (ext.empty()) ext = ".jpg";
-    char buf[64];
-    std::snprintf(buf, sizeof(buf), "page_%04zu%s", i, ext.c_str());
-    index_to_path[candidates[i].orig_index] = join_path_utf8(dest_dir_utf8, buf);
-  }
-
+    const std::map<size_t, std::string>& index_to_path) {
   StreamWriteContext ctx;
   int open_res = ERAR_SUCCESS;
 #ifdef _WIN_ALL
@@ -401,40 +334,21 @@ ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_images(
   int32_t extracted = 0;
   int32_t error_code = 0;
 
-  while (true) {
+  while (extracted < static_cast<int32_t>(index_to_path.size())) {
     std::memset(&hdr, 0, sizeof(hdr));
-    int read_res = RARReadHeaderEx(hArc, &hdr);
+    const int read_res = RARReadHeaderEx(hArc, &hdr);
     if (read_res != ERAR_SUCCESS) {
-      if (read_res != ERAR_END_ARCHIVE) {
-        error_code = -read_res;
-      }
+      if (read_res != ERAR_END_ARCHIVE) error_code = -read_res;
       break;
     }
 
-    auto it = index_to_path.find(index);
+    const auto it = index_to_path.find(index);
     if (it != index_to_path.end()) {
-      ctx.active_file = open_file_wb_utf8(it->second);
-      if (ctx.active_file == nullptr) {
-        error_code = -4;
-        break;
-      }
-      int proc_res = RARProcessFile(hArc, RAR_TEST, nullptr, nullptr);
-      std::fclose(ctx.active_file);
-      ctx.active_file = nullptr;
-      if (ctx.write_error) {
-        error_code = -5;
-        break;
-      }
-      if (proc_res != ERAR_SUCCESS && proc_res != ERAR_BAD_DATA) {
-        error_code = -proc_res;
-        break;
-      }
+      error_code = extract_single_entry(hArc, ctx, it->second);
+      if (error_code != 0) break;
       ++extracted;
-      if (extracted == static_cast<int32_t>(index_to_path.size())) {
-        break;
-      }
     } else {
-      int skip_res = RARProcessFile(hArc, RAR_SKIP, nullptr, nullptr);
+      const int skip_res = RARProcessFile(hArc, RAR_SKIP, nullptr, nullptr);
       if (skip_res != ERAR_SUCCESS) {
         error_code = -skip_res;
         break;
@@ -445,6 +359,53 @@ ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_images(
 
   RARCloseArchive(hArc);
   return error_code != 0 ? error_code : extracted;
+}
+
+}  // namespace
+
+extern "C" {
+
+ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_cover(
+    const char* archive_path_utf8,
+    const char* target_cover_path_utf8) {
+  if (archive_path_utf8 == nullptr || target_cover_path_utf8 == nullptr) {
+    return -1;
+  }
+
+  std::vector<ImageCandidate> candidates;
+  const int list_rc = collect_sorted_image_candidates(archive_path_utf8, candidates);
+  if (list_rc != 0) return list_rc;
+  if (candidates.empty()) return -2;
+
+  std::map<size_t, std::string> target_map;
+  target_map[candidates.front().orig_index] = target_cover_path_utf8;
+  const int32_t rc = extract_mapped_entries(archive_path_utf8, target_map);
+  if (rc < 0) return rc;
+  return rc == 1 ? 0 : -3;
+}
+
+ANYMEX_UNRAR_EXPORT int32_t anymex_unrar_extract_images(
+    const char* archive_path_utf8,
+    const char* dest_dir_utf8) {
+  if (archive_path_utf8 == nullptr || dest_dir_utf8 == nullptr) {
+    return -1;
+  }
+
+  std::vector<ImageCandidate> candidates;
+  const int list_rc = collect_sorted_image_candidates(archive_path_utf8, candidates);
+  if (list_rc != 0) return list_rc;
+  if (candidates.empty()) return 0;
+
+  std::map<size_t, std::string> index_to_path;
+  for (size_t i = 0; i < candidates.size(); ++i) {
+    std::string ext = extract_extension_lower(candidates[i].name);
+    if (ext.empty()) ext = ".jpg";
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), "page_%04zu%s", i, ext.c_str());
+    index_to_path[candidates[i].orig_index] = join_path_utf8(dest_dir_utf8, buf);
+  }
+
+  return extract_mapped_entries(archive_path_utf8, index_to_path);
 }
 
 }  // extern "C"
