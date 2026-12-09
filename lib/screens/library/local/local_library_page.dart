@@ -118,6 +118,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
 
   void _showFoldersDialog() {
     final type = _activeType;
+    _controller.refreshNoMediaStates();
     showDialog(
       context: context,
       builder: (dialogCtx) => Obx(() {
@@ -126,6 +127,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
             ? LocalLibraryPaths.typeSubfolderName(type)
             : p.join(root, LocalLibraryPaths.typeSubfolderName(type));
         final customFolders = _controller.customFoldersForType(type);
+        final hideDefault = _controller.isDefaultHiddenFromGallery(type);
 
         return AnymeXDialog(
           title: 'Local Folders (${type.name.toUpperCase()})',
@@ -151,6 +153,16 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                         subtitle: defaultPath,
                         showChevron: false,
                       ),
+                      if (Platform.isAndroid)
+                        AnymeXTile.toggle(
+                          icon: Icons.visibility_off_outlined,
+                          title: 'Hide from Gallery (.nomedia)',
+                          subtitle:
+                              'Prevents Android Gallery from scanning ${type.name} files',
+                          value: hideDefault,
+                          onChanged: (value) => _controller
+                              .setDefaultHiddenFromGallery(type, value),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 14),
@@ -181,6 +193,33 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                                 _controller.removeCustomFolder(type, folder);
                               },
                             ),
+                            customContent: Platform.isAndroid
+                                ? Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: AnymeXText(
+                                            'Hide from Gallery (.nomedia)',
+                                            size: 12,
+                                            color:
+                                                context.colors.onSurfaceVariant,
+                                          ),
+                                        ),
+                                        Switch(
+                                          value: _controller
+                                              .isCustomFolderHiddenFromGallery(
+                                                  folder),
+                                          onChanged: (value) => _controller
+                                              .setCustomFolderNoMedia(
+                                                  folder, value),
+                                        ),
+                                      ],
+                                    ),
+                                  )
+                                : null,
                           ),
                     ],
                   ),

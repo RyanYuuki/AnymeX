@@ -74,12 +74,62 @@ class LocalLibraryPaths {
     return p.join(root, typeSubfolderName(type));
   }
 
+  static LocalLibraryKeys _hideFromGalleryKey(ItemType type) => switch (type) {
+        ItemType.anime => LocalLibraryKeys.hideAnimeFromGallery,
+        ItemType.manga => LocalLibraryKeys.hideMangaFromGallery,
+        ItemType.novel => LocalLibraryKeys.hideNovelFromGallery,
+      };
+
+  static bool isDefaultHiddenFromGallery(ItemType type) =>
+      _hideFromGalleryKey(type).get<bool>(true);
+
+  static void setDefaultHiddenFromGallery(ItemType type, bool hide) {
+    _hideFromGalleryKey(type).set(hide);
+  }
+
+  static Future<bool> hasNoMediaFile(String folderPath) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await File(p.join(folderPath, '.nomedia')).exists();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<bool> setFolderNoMedia(String folderPath, bool hide,
+      {bool createDirIfMissing = false}) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      final dir = Directory(folderPath);
+      final file = File(p.join(folderPath, '.nomedia'));
+      if (hide) {
+        if (!await dir.exists()) {
+          if (!createDirIfMissing) return false;
+          await dir.create(recursive: true);
+        }
+        if (!await file.exists()) {
+          await file.create();
+        }
+        return true;
+      }
+      if (await file.exists()) {
+        await file.delete();
+      }
+      return false;
+    } catch (_) {
+      return await hasNoMediaFile(folderPath);
+    }
+  }
+
   static Future<void> ensureDefaultFolders() async {
     try {
       for (final type in ItemType.values) {
         final dir = Directory(await resolveTypeSubfolder(type));
         if (!await dir.exists()) {
           await dir.create(recursive: true);
+        }
+        if (Platform.isAndroid && isDefaultHiddenFromGallery(type)) {
+          await setFolderNoMedia(dir.path, true);
         }
       }
     } catch (_) {

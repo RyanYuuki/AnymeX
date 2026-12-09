@@ -8,6 +8,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
     show ItemType;
 import 'package:get/get.dart';
 import 'package:isar_community/isar.dart';
+import 'package:path/path.dart' as p;
 
 class LocalLibraryController extends GetxController {
   static LocalLibraryController get to => Get.isRegistered<LocalLibraryController>()
@@ -27,11 +28,19 @@ class LocalLibraryController extends GetxController {
   final RxList<String> customMangaFolders = <String>[].obs;
   final RxList<String> customNovelFolders = <String>[].obs;
 
+  final RxMap<ItemType, bool> defaultHiddenFromGallery = <ItemType, bool>{
+    ItemType.anime: true,
+    ItemType.manga: true,
+    ItemType.novel: true,
+  }.obs;
+  final RxMap<String, bool> customFolderNoMedia = <String, bool>{}.obs;
+
   bool _hasScannedOnce = false;
 
   @override
   void onInit() {
     super.onInit();
+    _loadDefaultNoMediaPrefs();
     _loadCustomFolders();
     _initPaths();
   }
@@ -39,6 +48,51 @@ class LocalLibraryController extends GetxController {
   Future<void> _initPaths() async {
     defaultRootPath.value = await LocalLibraryPaths.resolveDefaultRootPath();
     hasPermission.value = await LocalLibraryPaths.hasStoragePermission();
+    await refreshNoMediaStates();
+  }
+
+  void _loadDefaultNoMediaPrefs() {
+    for (final type in ItemType.values) {
+      defaultHiddenFromGallery[type] =
+          LocalLibraryPaths.isDefaultHiddenFromGallery(type);
+    }
+  }
+
+  Future<void> refreshNoMediaStates() async {
+    _loadDefaultNoMediaPrefs();
+    final updated = <String, bool>{};
+    for (final type in ItemType.values) {
+      for (final folder in customFoldersForType(type)) {
+        final key = p.normalize(folder);
+        updated[key] = await LocalLibraryPaths.hasNoMediaFile(key);
+      }
+    }
+    customFolderNoMedia.assignAll(updated);
+  }
+
+  bool isDefaultHiddenFromGallery(ItemType type) =>
+      defaultHiddenFromGallery[type] ??
+      LocalLibraryPaths.isDefaultHiddenFromGallery(type);
+
+  bool isCustomFolderHiddenFromGallery(String folder) =>
+      customFolderNoMedia[p.normalize(folder)] ?? false;
+
+  Future<void> setDefaultHiddenFromGallery(ItemType type, bool hide) async {
+    LocalLibraryPaths.setDefaultHiddenFromGallery(type, hide);
+    defaultHiddenFromGallery[type] = hide;
+    final folder = await LocalLibraryPaths.resolveTypeSubfolder(type);
+    await LocalLibraryPaths.setFolderNoMedia(
+      folder,
+      hide,
+      createDirIfMissing: true,
+    );
+  }
+
+  Future<void> setCustomFolderNoMedia(String folder, bool hide) async {
+    final normalized = p.normalize(folder);
+    final actualState =
+        await LocalLibraryPaths.setFolderNoMedia(normalized, hide);
+    customFolderNoMedia[normalized] = actualState;
   }
 
   void _loadCustomFolders() {
@@ -135,6 +189,7 @@ class LocalLibraryController extends GetxController {
       list.add(path);
       LocalLibraryPaths.setCustomFolders(type, list);
       _loadCustomFolders();
+      await refreshNoMediaStates();
       await scanType(type);
     }
   }
@@ -143,6 +198,7 @@ class LocalLibraryController extends GetxController {
     final list = List<String>.from(customFoldersForType(type))..remove(path);
     LocalLibraryPaths.setCustomFolders(type, list);
     _loadCustomFolders();
+    await refreshNoMediaStates();
     await scanType(type);
   }
 

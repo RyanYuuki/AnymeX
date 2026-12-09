@@ -460,5 +460,8 @@ enum LocalLibraryKeys {
   customAnimeFolders,
   customMangaFolders,
   customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
 }
 
