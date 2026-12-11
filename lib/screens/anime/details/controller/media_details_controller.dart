@@ -100,14 +100,27 @@ class MediaDetailsController extends GetxController {
   final RxBool isSecondaryLoading = false.obs;
   final RxList<AnimeTheme> animeThemes = <AnimeTheme>[].obs;
   final RxBool isThemesLoading = false.obs;
+  final RxBool showAllOpenings = false.obs;
+  final RxBool showAllEndings = false.obs;
 
   Future<void> fetchAnimeThemes() async {
     if (!isAnime) return;
-    final id = initialMedia.id.toString();
+    final current = media.value;
+    final id = current.id.isNotEmpty ? current.id : initialMedia.id.toString();
     if (id.isEmpty) return;
+    final rawTitle = current.romajiTitle.isNotEmpty &&
+            current.romajiTitle != '?' &&
+            current.romajiTitle != '??'
+        ? current.romajiTitle
+        : current.title;
     isThemesLoading.value = true;
     try {
-      final list = await AnimeThemesAPI.searchAnimeThemes(id);
+      final list = await AnimeThemesAPI.searchAnimeThemes(
+        id,
+        serviceType: current.serviceType,
+        idMal: current.idMal,
+        fallbackTitle: rawTitle,
+      );
       if (!isClosed) {
         animeThemes.assignAll(list);
       }

@@ -10,7 +10,6 @@ import 'package:anymex/screens/anime/details/controller/media_details_controller
 import 'package:anymex/screens/anime/details/media_details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
 import 'package:anymex/screens/anime/themes/anime_theme_dialog.dart';
-import 'package:anymex/screens/anime/themes/anime_theme_view.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
 import 'package:anymex/screens/anime/widgets/social_section.dart';
 import 'package:anymex/screens/news/news_page.dart';
@@ -60,6 +59,8 @@ Widget buildMediaStatsSection(
             )
           : null;
   final seasonsCard = buildSeasonsSection(context, media);
+  final themesCard =
+      controller.isAnime ? buildThemesSection(context, controller) : null;
   final extrasCard = controller.isAnime
       ? buildExtrasSection(context, media, controller)
       : null;
@@ -91,6 +92,7 @@ Widget buildMediaStatsSection(
         MapEntry(altTitlesCard, _estimateAltTitlesHeight(media)),
       if (friendsCard != null) MapEntry(friendsCard, _estimateFriendsHeight()),
       if (seasonsCard != null) MapEntry(seasonsCard, _estimateSeasonsHeight()),
+      if (themesCard != null) MapEntry(themesCard, 220),
       if (extrasCard != null) MapEntry(extrasCard, _estimateExtrasHeight()),
     ];
 
@@ -137,6 +139,7 @@ Widget buildMediaStatsSection(
     if (altTitlesCard != null) altTitlesCard,
     if (friendsCard != null) friendsCard,
     if (seasonsCard != null) seasonsCard,
+    if (themesCard != null) themesCard,
     if (extrasCard != null) extrasCard,
   ];
 
@@ -1446,6 +1449,25 @@ Widget buildThemesSection(
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
+                      if (theme.episodes != null &&
+                              theme.episodes!.isNotEmpty ||
+                          theme.isCreditless ||
+                          theme.resolution != null) ...[
+                        const SizedBox(height: 2),
+                        AnymeXText(
+                          [
+                            if (theme.episodes != null &&
+                                theme.episodes!.isNotEmpty)
+                              'Ep ${theme.episodes}',
+                            if (theme.isCreditless) 'NC',
+                            if (theme.resolution != null) '${theme.resolution}p',
+                          ].join(' • '),
+                          size: 10.5,
+                          color: colors.onSurfaceVariant.withValues(alpha: 0.75),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -1456,6 +1478,36 @@ Widget buildThemesSection(
                 ),
               ],
             ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildShowMoreButton({
+      required bool expanded,
+      required int hiddenCount,
+      required Color accentColor,
+      required VoidCallback onTap,
+    }) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            minimumSize: Size.zero,
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: Icon(
+            expanded ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+            size: 18,
+            color: accentColor,
+          ),
+          label: AnymeXText(
+            expanded ? 'Show less' : 'Show more ($hiddenCount)',
+            size: 12,
+            variant: TextVariant.semiBold,
+            color: accentColor,
           ),
         ),
       );
@@ -1475,9 +1527,22 @@ Widget buildThemesSection(
           ),
         ),
       );
-      for (final op in ops) {
+      final showAllOps = controller.showAllOpenings.value;
+      final visibleOps =
+          (!showAllOps && ops.length > 2) ? ops.take(2).toList() : ops;
+      for (final op in visibleOps) {
         final globalIndex = themes.indexOf(op);
         items.add(buildThemeTile(op, globalIndex));
+      }
+      if (ops.length > 2) {
+        items.add(
+          buildShowMoreButton(
+            expanded: showAllOps,
+            hiddenCount: ops.length - 2,
+            accentColor: colors.primary,
+            onTap: () => controller.showAllOpenings.toggle(),
+          ),
+        );
       }
     }
 
@@ -1494,9 +1559,22 @@ Widget buildThemesSection(
           ),
         ),
       );
-      for (final ed in eds) {
+      final showAllEds = controller.showAllEndings.value;
+      final visibleEds =
+          (!showAllEds && eds.length > 2) ? eds.take(2).toList() : eds;
+      for (final ed in visibleEds) {
         final globalIndex = themes.indexOf(ed);
         items.add(buildThemeTile(ed, globalIndex));
+      }
+      if (eds.length > 2) {
+        items.add(
+          buildShowMoreButton(
+            expanded: showAllEds,
+            hiddenCount: eds.length - 2,
+            accentColor: colors.secondary,
+            onTap: () => controller.showAllEndings.toggle(),
+          ),
+        );
       }
     }
 
@@ -1825,24 +1903,6 @@ Widget buildExtrasSection(
           margin: EdgeInsets.zero,
           children: [
             if (isAnime) ...[
-              AnymeXTile(
-                icon: Icons.music_note_rounded,
-                title: context.l10n.openingsEndings,
-                subtitle: context.l10n.viewOpeningAndEndingThemes,
-                onTap: () {
-                  if (controller.animeThemes.isNotEmpty) {
-                    AnimeThemePlayerDialog.show(
-                      context,
-                      themes: controller.animeThemes.toList(),
-                      initialIndex: 0,
-                      animeDetails: mediaData,
-                    );
-                  } else {
-                    navigate(
-                        () => AnimeThemePlayerPage(animeDetails: mediaData));
-                  }
-                },
-              ),
               AnymeXTile(
                 icon: Icons.playlist_play_rounded,
                 title: context.l10n.watchOrder,

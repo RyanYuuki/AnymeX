@@ -7,7 +7,6 @@ import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
-import 'package:anymex/screens/anime/themes/anime_theme_view.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/screens/news/news_page.dart';
@@ -277,64 +276,6 @@ class AnimeStats extends StatelessWidget {
         title: context.l10n.others,
         child: Column(
           children: [
-            GestureDetector(
-              onTap: () {
-                navigate(() => AnimeThemePlayerPage(animeDetails: data));
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.opaque(0.4),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outline.opaque(0.2),
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary
-                            .opaque(0.15, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.music_note_rounded,
-                        size: 22,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnymeXText(context.l10n.openingsEndings,
-                            variant: TextVariant.bold,
-                            size: 14,
-                          ),
-                          const SizedBox(height: 4),
-                          AnymeXText(context.l10n.viewOpeningAndEndingThemes,
-                            variant: TextVariant.regular,
-                            size: 13,
-                            color: colorScheme.onSurface.opaque(0.6),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 20,
-                      color: colorScheme.primary.opaque(0.7),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
              FutureBuilder<List<NewsItem>>(
               future: MangaAnimeUtil.getAnimeNews(data),
               builder: (context, snapshot) {

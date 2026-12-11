@@ -9,7 +9,6 @@ import 'package:anymex/screens/anime/details/controller/media_details_controller
 import 'package:anymex/screens/anime/details/media_details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
 import 'package:anymex/screens/anime/themes/anime_theme_dialog.dart';
-import 'package:anymex/screens/anime/themes/anime_theme_view.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
 import 'package:anymex/screens/anime/widgets/social_section.dart';
 import 'package:anymex/screens/news/news_page.dart';
@@ -1711,24 +1710,6 @@ Widget buildExtrasSection(
           margin: EdgeInsets.zero,
           children: [
             if (isAnime) ...[
-              AnymeXTile(
-                icon: Icons.music_note_rounded,
-                title: context.l10n.openingsEndings,
-                subtitle: context.l10n.viewOpeningAndEndingThemes,
-                onTap: () {
-                  if (controller.animeThemes.isNotEmpty) {
-                    AnimeThemePlayerDialog.show(
-                      context,
-                      themes: controller.animeThemes.toList(),
-                      initialIndex: 0,
-                      animeDetails: mediaData,
-                    );
-                  } else {
-                    navigate(
-                        () => AnimeThemePlayerPage(animeDetails: mediaData));
-                  }
-                },
-              ),
               AnymeXTile(
                 icon: Icons.playlist_play_rounded,
                 title: context.l10n.watchOrder,

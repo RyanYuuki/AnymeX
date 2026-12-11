@@ -1,103 +1,191 @@
+class AnimeThemeVideo {
+  final String? basename;
+  final String link;
+  final String tags;
+  final int? resolution;
+  final bool nc;
+  final bool subbed;
+  final bool uncen;
+  final String? audioLink;
+  final int? audioSize;
+
+  const AnimeThemeVideo({
+    this.basename,
+    required this.link,
+    this.tags = '',
+    this.resolution,
+    this.nc = false,
+    this.subbed = false,
+    this.uncen = false,
+    this.audioLink,
+    this.audioSize,
+  });
+
+  factory AnimeThemeVideo.fromGraphQl(Map<String, dynamic> json) {
+    final audio = json['audio'] as Map<String, dynamic>?;
+    return AnimeThemeVideo(
+      basename: json['basename']?.toString(),
+      link: json['link']?.toString() ?? '',
+      tags: json['tags']?.toString() ?? '',
+      resolution: json['resolution'] is int ? json['resolution'] as int : null,
+      nc: json['nc'] == true,
+      subbed: json['subbed'] == true,
+      uncen: json['uncen'] == true,
+      audioLink: audio?['link']?.toString(),
+      audioSize: audio?['size'] is int ? audio!['size'] as int : null,
+    );
+  }
+}
+
+class AnimeThemeEntry {
+  final int? version;
+  final String? episodes;
+  final String? notes;
+  final bool nsfw;
+  final bool spoiler;
+  final List<AnimeThemeVideo> videos;
+
+  const AnimeThemeEntry({
+    this.version,
+    this.episodes,
+    this.notes,
+    this.nsfw = false,
+    this.spoiler = false,
+    this.videos = const [],
+  });
+
+  factory AnimeThemeEntry.fromGraphQl(Map<String, dynamic> json) {
+    final videosMap = json['videos'];
+    final nodes = videosMap is Map ? videosMap['nodes'] as List? : null;
+    final parsedVideos = (nodes ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(AnimeThemeVideo.fromGraphQl)
+        .where((v) => v.link.isNotEmpty)
+        .toList()
+      ..sort((a, b) {
+        if (a.nc != b.nc) return a.nc ? -1 : 1;
+        return (b.resolution ?? 0).compareTo(a.resolution ?? 0);
+      });
+
+    return AnimeThemeEntry(
+      version: json['version'] is int ? json['version'] as int : null,
+      episodes: json['episodes']?.toString(),
+      notes: json['notes']?.toString(),
+      nsfw: json['nsfw'] == true,
+      spoiler: json['spoiler'] == true,
+      videos: parsedVideos,
+    );
+  }
+}
+
 class AnimeTheme {
   final String title;
   final String artist;
   final String type;
   final int? sequence;
+  final String? slug;
+  final String? groupName;
   final String? videoUrl;
   final String? audioUrl;
   final List<String> tags;
+  final List<AnimeThemeEntry> entries;
 
   AnimeTheme({
     required this.title,
     required this.artist,
     required this.type,
     this.sequence,
+    this.slug,
+    this.groupName,
     this.videoUrl,
     this.audioUrl,
     this.tags = const [],
+    this.entries = const [],
   });
 
-  factory AnimeTheme.fromJson(Map<String, dynamic> json) {
-    // Extract song title
-    String title = 'Unknown Title';
-    if (json['song'] != null && json['song']['title'] != null) {
-      title = json['song']['title'];
-    } else if (json['sequence'] != null) {
-      title = '${json['type']} ${json['sequence']}';
-    }
+  AnimeThemeEntry? get primaryEntry =>
+      entries.isNotEmpty ? entries.first : null;
 
-    // Extract artist
-    String artist = '';
-    if (json['song'] != null && json['song']['artists'] != null) {
-      final artistsData = json['song']['artists'];
-      if (artistsData is List) {
-        final artists = artistsData;
-        artist = artists
-            .map((a) => a is Map ? (a['name'] ?? '') : '')
-            .where((name) => name.isNotEmpty)
-            .join(', ');
+  AnimeThemeVideo? get primaryVideo {
+    for (final entry in entries) {
+      if (entry.videos.isNotEmpty) return entry.videos.first;
+    }
+    return null;
+  }
+
+  String? get episodes => primaryEntry?.episodes;
+  String? get notes => primaryEntry?.notes;
+  bool get isCreditless => primaryVideo?.nc ?? false;
+  int? get resolution => primaryVideo?.resolution;
+
+  factory AnimeTheme.fromGraphQl(Map<String, dynamic> json) {
+    final typeStr = json['type']?.toString() ?? 'Unknown';
+    final seq = json['sequence'] is int ? json['sequence'] as int : null;
+    final slugStr = json['slug']?.toString();
+    final groupMap = json['group'] as Map<String, dynamic>?;
+    final groupName = groupMap?['name']?.toString();
+
+    final songMap = json['song'] as Map<String, dynamic>?;
+    final songTitleMap = songMap?['title'] as Map<String, dynamic>?;
+    final romajiSong = songTitleMap?['romaji']?.toString();
+    final nativeSong = songTitleMap?['native']?.toString();
+
+    String title = (romajiSong != null && romajiSong.trim().isNotEmpty)
+        ? romajiSong.trim()
+        : (nativeSong != null && nativeSong.trim().isNotEmpty)
+            ? nativeSong.trim()
+            : seq != null
+                ? '$typeStr $seq'
+                : typeStr;
+
+    final performances = songMap?['performances'] as List? ?? const [];
+    final artistParts = <String>[];
+    for (final perf in performances) {
+      if (perf is! Map<String, dynamic>) continue;
+      final artistMap = perf['artist'] as Map<String, dynamic>?;
+      final nameMap = artistMap?['name'] as Map<String, dynamic>?;
+      final mainName = nameMap?['main']?.toString().trim() ?? '';
+      final asRole = perf['as']?.toString().trim() ?? '';
+      if (mainName.isNotEmpty) {
+        artistParts.add(asRole.isNotEmpty ? '$mainName ($asRole)' : mainName);
       }
     }
 
-    // Extract video URL and audio URL
-    String? videoUrl;
-    String? audioUrl;
-    List<String> tags = [];
+    final rawEntries = json['animethemeentries'] as List? ?? const [];
+    final parsedEntries = rawEntries
+        .whereType<Map<String, dynamic>>()
+        .map(AnimeThemeEntry.fromGraphQl)
+        .toList();
 
-    try {
-      if (json['animethemeentries'] != null) {
-        final entriesData = json['animethemeentries'];
-        if (entriesData is List) {
-          final entries = entriesData;
-          if (entries.isNotEmpty && entries[0] is Map) {
-            final entry = entries[0] as Map<String, dynamic>;
-            if (entry['videos'] != null && entry['videos'] is List) {
-              final videos = entry['videos'] as List;
-              if (videos.isNotEmpty && videos[0] is Map) {
-                final video = videos[0] as Map<String, dynamic>;
-
-                // Extract video URL
-                if (video['link'] != null) {
-                  videoUrl = video['link'].toString();
-                }
-
-                // Extract tags
-                if (video['tags'] != null) {
-                  final tagsData = video['tags'];
-                  if (tagsData is List) {
-                    tags = tagsData.map((tag) => tag.toString()).toList();
-                  } else if (tagsData is String) {
-                    tags = [tagsData];
-                  }
-                }
-
-                // Extract audio URL if available
-                if (video['audio'] != null && video['audio'] is Map) {
-                  final audio = video['audio'] as Map<String, dynamic>;
-                  if (audio['link'] != null) {
-                    audioUrl = audio['link'].toString();
-                  }
-                }
-              }
-            }
-          }
-        }
+    AnimeThemeVideo? bestVideo;
+    for (final entry in parsedEntries) {
+      if (entry.videos.isNotEmpty) {
+        bestVideo = entry.videos.first;
+        break;
       }
-    } catch (e) {
-      // If there's any error in parsing video/audio data, continue with basic info
-      print('Error parsing video/audio data: $e');
+    }
+
+    final parsedTags = <String>[];
+    if (bestVideo != null && bestVideo.tags.trim().isNotEmpty) {
+      parsedTags.add(bestVideo.tags.trim());
     }
 
     return AnimeTheme(
       title: title,
-      artist: artist,
-      type: json['type']?.toString() ?? 'Unknown',
-      sequence: json['sequence'] is int ? json['sequence'] : null,
-      videoUrl: videoUrl,
-      audioUrl: audioUrl,
-      tags: tags,
+      artist: artistParts.join(', '),
+      type: typeStr,
+      sequence: seq,
+      slug: slugStr,
+      groupName: groupName,
+      videoUrl: bestVideo?.link,
+      audioUrl: bestVideo?.audioLink,
+      tags: parsedTags,
+      entries: parsedEntries,
     );
   }
+
+  factory AnimeTheme.fromJson(Map<String, dynamic> json) =>
+      AnimeTheme.fromGraphQl(json);
 
   @override
   String toString() {
