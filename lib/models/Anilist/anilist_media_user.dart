@@ -39,6 +39,8 @@ class TrackedMedia {
   DateTime? endDate;
 
   String? romajiTitle;
+  String? englishTitle;
+  String? nativeTitle;
 
   String get displayTitle {
     if (Get.isRegistered<Settings>()) {
@@ -49,8 +51,17 @@ class TrackedMedia {
           romajiTitle!.trim().isNotEmpty &&
           romajiTitle != '?') {
         return romajiTitle!;
-      }
-      if (overrideLang == 'ENGLISH') {
+      } else if (overrideLang == 'NATIVE' &&
+          nativeTitle != null &&
+          nativeTitle!.trim().isNotEmpty &&
+          nativeTitle != '?') {
+        return nativeTitle!;
+      } else if (overrideLang == 'ENGLISH') {
+        if (englishTitle != null &&
+            englishTitle!.trim().isNotEmpty &&
+            englishTitle != '?') {
+          return englishTitle!;
+        }
         return title ?? '?';
       }
       if (settings.useAlternateTitle.value) {
@@ -202,6 +213,8 @@ class TrackedMedia {
     this.idMal,
     this.title,
     this.romajiTitle,
+    this.englishTitle,
+    this.nativeTitle,
     this.poster,
     this.episodeCount,
     this.chapterCount,
@@ -384,31 +397,47 @@ class TrackedMedia {
   }
 
   factory TrackedMedia.fromMAL(Map<String, dynamic> json) {
-    final isMangaResolved = json['node']?['num_chapters'] != null || json['list_status']?['num_chapters_read'] != null;
+    final node = json['node'] as Map<String, dynamic>? ?? {};
+    final listStatus = json['list_status'] as Map<String, dynamic>? ?? {};
+    final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+    final rawTitle = node['title']?.toString();
+    final enTitle = altTitles?['en']?.toString();
+    final jaTitle = altTitles?['ja']?.toString();
+    final isMangaResolved = node['num_chapters'] != null ||
+        listStatus['num_chapters_read'] != null;
     return TrackedMedia(
-      id: json['node']['id']?.toString(),
-      idMal: json['node']['id']?.toString(),
-      title: json['node']['title'],
+      id: node['id']?.toString(),
+      idMal: node['id']?.toString(),
+      title: rawTitle,
+      romajiTitle: rawTitle,
+      englishTitle: (enTitle != null && enTitle.trim().isNotEmpty)
+          ? enTitle
+          : null,
+      nativeTitle: (jaTitle != null && jaTitle.trim().isNotEmpty)
+          ? jaTitle
+          : null,
       servicesType: ServicesType.mal,
-      poster: json['node']['main_picture']?['large'] ?? json['node']['main_picture']?['medium'] ?? '',
+      poster: node['main_picture']?['large'] ??
+          node['main_picture']?['medium'] ??
+          '',
       chapterCount:
-          json['node']?['list_status']?['num_chapters_read']?.toString() ?? '?',
-      episodeCount: json['list_status']?['num_chapters_read']?.toString() ??
-          json['list_status']?['num_episodes_watched']?.toString() ??
+          node['list_status']?['num_chapters_read']?.toString() ?? '?',
+      episodeCount: listStatus['num_chapters_read']?.toString() ??
+          listStatus['num_episodes_watched']?.toString() ??
           '?',
-      totalEpisodes: json['node']?['num_episodes']?.toString() ??
-          json['node']?['num_chapters']?.toString() ??
+      totalEpisodes: node['num_episodes']?.toString() ??
+          node['num_chapters']?.toString() ??
           '?',
-      rating: json['node']?['mean']?.toString() ?? '?',
-      watchingStatus: returnConvertedStatus(json['list_status']['status']),
-      score: json['list_status']['score'] != null
-          ? (json['list_status']['score'] * 10).toString()
+      rating: node['mean']?.toString() ?? '?',
+      watchingStatus: returnConvertedStatus(listStatus['status']),
+      score: listStatus['score'] != null
+          ? (listStatus['score'] * 10).toString()
           : null,
       type: isMangaResolved ? 'MANGA' : 'ANIME',
-      mediaListId: json['node']['id']?.toString(),
-      startedAt: _parseMalDate(json['list_status']?['start_date']),
-      completedAt: _parseMalDate(json['list_status']?['finish_date']),
-      listTags: _parseMalListTags(json['list_status']?['tags']),
+      mediaListId: node['id']?.toString(),
+      startedAt: _parseMalDate(listStatus['start_date']),
+      completedAt: _parseMalDate(listStatus['finish_date']),
+      listTags: _parseMalListTags(listStatus['tags']),
     );
   }
 }

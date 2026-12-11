@@ -444,7 +444,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
 
   Future<Media> fetchWithToken(String url) async {
     const newField =
-        "fields=mean,status,media_type,synopsis,genres,type,num_episodes,num_chapters,studio,start_date,end_date,source,rating,rank,popularity,favorites,studios,statistics,recommendations";
+        "fields=mean,status,media_type,synopsis,alternative_titles,genres,type,num_episodes,num_chapters,studio,start_date,end_date,source,rating,rank,popularity,favorites,studios,statistics,recommendations";
 
     final data = await fetchMAL('$url?$newField') as Map<String, dynamic>;
     cacheController.addCache(data, ServicesType.mal);

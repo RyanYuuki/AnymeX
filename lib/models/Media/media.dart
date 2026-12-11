@@ -33,43 +33,54 @@ class Media {
       final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
       if (overrideLang == 'ROMAJI' &&
           romajiTitle.isNotEmpty &&
-          romajiTitle != '?') {
+          romajiTitle != '?' &&
+          romajiTitle != '??') {
         return romajiTitle;
       } else if (overrideLang == 'NATIVE' &&
           nativeTitle != null &&
           nativeTitle!.isNotEmpty &&
-          nativeTitle != '?') {
+          nativeTitle != '?' &&
+          nativeTitle != '??') {
         return nativeTitle!;
       } else if (overrideLang == 'ENGLISH') {
         if (englishTitle != null &&
             englishTitle!.isNotEmpty &&
-            englishTitle != '?') {
+            englishTitle != '?' &&
+            englishTitle != '??') {
           return englishTitle!;
         }
         return title;
       }
 
       if (settings.useAlternateTitle.value) {
-        if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+        if (romajiTitle.isNotEmpty &&
+            romajiTitle != '?' &&
+            romajiTitle != '??') {
           return romajiTitle;
         }
       }
     }
-    if (Get.isRegistered<AnilistAuth>() &&
+    if (serviceType == ServicesType.anilist &&
+        Get.isRegistered<AnilistAuth>() &&
         Get.find<AnilistAuth>().isLoggedIn.value) {
       final lang =
           Get.find<AnilistAuth>().cachedSettings?.titleLanguage.toUpperCase();
-      if (lang == 'ROMAJI' && romajiTitle.isNotEmpty && romajiTitle != '?') {
+      if (lang == 'ROMAJI' &&
+          romajiTitle.isNotEmpty &&
+          romajiTitle != '?' &&
+          romajiTitle != '??') {
         return romajiTitle;
       } else if (lang == 'NATIVE' &&
           nativeTitle != null &&
           nativeTitle!.isNotEmpty &&
-          nativeTitle != '?') {
+          nativeTitle != '?' &&
+          nativeTitle != '??') {
         return nativeTitle!;
       } else if (lang == 'ENGLISH' &&
           englishTitle != null &&
           englishTitle!.isNotEmpty &&
-          englishTitle != '?') {
+          englishTitle != '?' &&
+          englishTitle != '??') {
         return englishTitle!;
       }
     }
@@ -253,20 +264,20 @@ class Media {
             rawTitle['userPreferred']?.toString() ??
             rawTitle['english']?.toString())
         : rawTitle?.toString();
-    final String parsedTitle =
+    final String? trimmedEnglish =
         (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-            ? englishCandidate
-            : (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-                ? romajiCandidate
-                : '??';
-    final String parsedRomaji =
+            ? englishCandidate.trim()
+            : null;
+    final String? trimmedRomaji =
         (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-            ? romajiCandidate
-            : (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-                ? englishCandidate
-                : '??';
-    final String? parsedNative = (rawAltTitles is Map)
-        ? rawAltTitles['ja']?.toString()
+            ? romajiCandidate.trim()
+            : null;
+    final String parsedTitle = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String parsedRomaji = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String? parsedNative = (rawAltTitles is Map &&
+            rawAltTitles['ja'] != null &&
+            rawAltTitles['ja'].toString().trim().isNotEmpty)
+        ? rawAltTitles['ja'].toString().trim()
         : null;
 
     final dynamic rawMainPic = node['main_picture'];
@@ -312,7 +323,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
-      englishTitle: englishCandidate,
+      englishTitle: trimmedEnglish,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -459,20 +470,20 @@ class Media {
             rawTitle['userPreferred']?.toString() ??
             rawTitle['english']?.toString())
         : rawTitle?.toString();
-    final String parsedTitle =
+    final String? trimmedEnglish =
         (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-            ? englishCandidate
-            : (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-                ? romajiCandidate
-                : '??';
-    final String parsedRomaji =
+            ? englishCandidate.trim()
+            : null;
+    final String? trimmedRomaji =
         (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-            ? romajiCandidate
-            : (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-                ? englishCandidate
-                : '??';
-    final String? parsedNative = (rawAltTitles is Map)
-        ? rawAltTitles['ja']?.toString()
+            ? romajiCandidate.trim()
+            : null;
+    final String parsedTitle = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String parsedRomaji = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String? parsedNative = (rawAltTitles is Map &&
+            rawAltTitles['ja'] != null &&
+            rawAltTitles['ja'].toString().trim().isNotEmpty)
+        ? rawAltTitles['ja'].toString().trim()
         : null;
 
     final dynamic rawMainPic = node['main_picture'];
@@ -543,7 +554,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
-      englishTitle: englishCandidate,
+      englishTitle: trimmedEnglish,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -1501,6 +1512,7 @@ class Media {
         id: data.id!.toString(),
         romajiTitle: data.romajiTitle ?? data.title ?? '?',
         englishTitle: data.englishTitle ?? data.title ?? '?',
+        nativeTitle: data.nativeTitle,
         title: data.title ?? data.englishTitle ?? '?',
         poster: data.poster ?? '?',
         rating: data.extraData ?? '0.0',
