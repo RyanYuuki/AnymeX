@@ -374,14 +374,11 @@ class _MainAppState extends State<MainApp> {
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     final shortcuts = ShortcutService.maybe;
 
-    // User-configurable shortcuts (see Settings > Keyboard Shortcuts).
     if (shortcuts != null) {
       final result = shortcuts.handle(event, ShortcutScope.global);
       if (result == KeyEventResult.handled) return result;
     }
 
-    // Built-in fallback so Esc / F11 / Alt+Enter keep working when the user
-    // switched custom shortcuts off.
     if (shortcuts == null || !shortcuts.enabled.value) {
       if (event is KeyDownEvent &&
           event.logicalKey == LogicalKeyboardKey.escape) {
@@ -406,7 +403,6 @@ class _MainAppState extends State<MainApp> {
       }
     }
 
-    // Plain Enter has always been swallowed here.
     if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
       return KeyEventResult.handled;
     }
@@ -619,8 +615,6 @@ class _FilterScreenState extends State<FilterScreen> {
 
   VoidCallback? _unregisterShortcuts;
 
-  /// Keyboard shortcut: jump to a main tab (no-op if the tab is hidden in the
-  /// user's navigation order). Closes any pushed pages on top first.
   void _goToTab(String tabKey) {
     final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
     final i = tabs.indexOf(tabKey);

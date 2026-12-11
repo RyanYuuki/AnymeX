@@ -12,9 +12,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:window_manager/window_manager.dart';
 
-/// Registers the app-wide shortcuts (window, theme, settings pages, back).
-/// Tab navigation and search are registered by the home screen itself since
-/// they need its state. Returns a function that removes the handlers again.
 VoidCallback registerGlobalShortcutHandlers() {
   final service = ShortcutService.maybe;
   if (service == null) return () {};
@@ -64,7 +61,6 @@ VoidCallback registerGlobalShortcutHandlers() {
   }
 
   return service.registerHandlers({
-    // Back / exit fullscreen (same behaviour Escape always had)
     'nav.back': () {
       if (AnymeXTitleBar.isFullScreen.value) {
         AnymeXTitleBar.setFullScreen(false);
@@ -76,11 +72,9 @@ VoidCallback registerGlobalShortcutHandlers() {
       }
     },
 
-    // Window
     'window.fullscreen': () => AnymeXTitleBar.toggleFullScreen(),
     'window.minimize': () => windowManager.minimize(),
 
-    // Theme
     'theme.toggle': () => theme()?.toggleTheme(),
     'theme.light': () => theme()?.setLightMode(),
     'theme.dark': () => theme()?.setDarkMode(),
@@ -90,7 +84,6 @@ VoidCallback registerGlobalShortcutHandlers() {
       t?.toggleOled(!t.isOled);
     },
 
-    // Tracker service
     'service.anilist': () => Get.find<ServiceHandler>()
         .changeService(ServicesType.anilist),
     'service.mal': () => Get.find<ServiceHandler>()
@@ -101,7 +94,6 @@ VoidCallback registerGlobalShortcutHandlers() {
     'library.openAnimeMovieList': openAnimeMovieList,
     'library.openMangaShowsList': openMangaShowsList,
 
-    // Settings pages
     'settings.open': () => navigate(() => const SettingsPage()),
     'settings.shortcuts': () => navigate(() => const SettingsShortcuts()),
     'settings.theme': () => openSettingsCategory('theme'),

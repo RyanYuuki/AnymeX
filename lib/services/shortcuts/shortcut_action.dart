@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:anymex/services/shortcuts/shortcut_binding.dart';
 import 'package:flutter/services.dart';
 
-/// Where a shortcut is active. Scoped shortcuts win over [global] ones.
 enum ShortcutScope {
   global('General'),
   player('Video Player'),
@@ -15,7 +14,6 @@ enum ShortcutScope {
   const ShortcutScope(this.label);
 }
 
-/// One thing the user can trigger with the keyboard.
 class ShortcutAction {
   final String id;
   final String title;
@@ -24,11 +22,8 @@ class ShortcutAction {
   final List<ShortcutBinding> defaults;
   final List<String> searchTags;
 
-  /// Fire again while the key is held (seek, volume, scrolling).
   final bool allowRepeat;
 
-  /// Do nothing while the video player / a reader is open
-  /// (e.g. switching tabs behind the player).
   final bool blockInImmersive;
 
   const ShortcutAction({
@@ -52,8 +47,6 @@ ShortcutBinding _k(LogicalKeyboardKey k,
         {bool ctrl = false, bool alt = false, bool shift = false}) =>
     ShortcutBinding.key(k, ctrl: ctrl, alt: alt, shift: shift);
 
-/// Every shortcut the app knows about. The [ShortcutAction.id] is what gets
-/// persisted, so never rename an id once released.
 abstract final class ShortcutActions {
   static const _nav = 'Navigation';
   static const _service = 'Tracker Service';

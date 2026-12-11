@@ -2,10 +2,6 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
-/// A single key combination, e.g. `Ctrl+Shift+K` or `Space`.
-///
-/// Stored by [LogicalKeyboardKey.keyId] so it survives restarts and is
-/// independent of the key label.
 class ShortcutBinding {
   final int keyId;
   final bool ctrl;
@@ -21,7 +17,6 @@ class ShortcutBinding {
     this.meta = false,
   });
 
-  /// Plain key without modifiers.
   factory ShortcutBinding.key(LogicalKeyboardKey key,
           {bool ctrl = false,
           bool alt = false,
@@ -30,14 +25,12 @@ class ShortcutBinding {
       ShortcutBinding(key.keyId,
           ctrl: ctrl, alt: alt, shift: shift, meta: meta);
 
-  /// "Primary" modifier: Cmd on macOS, Ctrl everywhere else.
   factory ShortcutBinding.mod(LogicalKeyboardKey key,
           {bool alt = false, bool shift = false}) =>
       Platform.isMacOS
           ? ShortcutBinding(key.keyId, meta: true, alt: alt, shift: shift)
           : ShortcutBinding(key.keyId, ctrl: true, alt: alt, shift: shift);
 
-  /// Captures the combination currently being pressed.
   static ShortcutBinding? fromEvent(KeyEvent event) {
     final key = event.logicalKey;
     if (isModifierKey(key)) return null;
@@ -102,7 +95,6 @@ class ShortcutBinding {
   }
 
 
-  /// Human readable parts, e.g. `['Ctrl', 'Shift', 'K']` or `['⌘', 'K']`.
   List<String> get displayParts {
     final mac = Platform.isMacOS;
     return [

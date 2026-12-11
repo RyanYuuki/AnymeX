@@ -61,7 +61,6 @@ class _ReadingPageState extends State<ReadingPage> {
     super.dispose();
   }
 
-  // ------------------------------------------------ configurable shortcuts
 
   void _step({required bool next}) {
     final currentPage = controller.currentPageIndex.value;
@@ -94,15 +93,12 @@ class _ReadingPageState extends State<ReadingPage> {
     if (shortcuts != null &&
         ShortcutService.isSupported &&
         shortcuts.enabled.value) {
-      // Unmatched keys bubble up to the global shortcuts (Esc, F11, ...).
       return shortcuts.handle(event, ShortcutScope.mangaReader);
     }
     _handleKeyEvent(event);
     return KeyEventResult.ignored;
   }
 
-  /// Original hard-coded arrow-key navigation; used on non-desktop platforms
-  /// or when the user turned custom shortcuts off.
   void _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
       final currentPage = controller.currentPageIndex.value;

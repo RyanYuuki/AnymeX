@@ -130,7 +130,6 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     super.dispose();
   }
 
-  // ------------------------------------------------ configurable shortcuts
 
   void _registerShortcuts() {
     final c = widget.controller;
@@ -901,14 +900,11 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (shortcuts != null &&
         ShortcutService.isSupported &&
         shortcuts.enabled.value) {
-      // Falls through (ignored) to the global shortcuts when nothing matches.
       return shortcuts.handle(event, ShortcutScope.player);
     }
     return _handleLegacyKeyboard(node, event);
   }
 
-  /// Original hard-coded keys; used on non-desktop platforms or when the user
-  /// turned custom shortcuts off.
   KeyEventResult _handleLegacyKeyboard(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent) {
       final isControlPressed = HardwareKeyboard.instance.isControlPressed;

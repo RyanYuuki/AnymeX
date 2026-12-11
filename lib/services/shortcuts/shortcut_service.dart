@@ -9,29 +9,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 
-/// Keeps the user's key bindings and routes key events to the screens that
-/// registered handlers for them.
-///
-/// * Defaults come from [ShortcutActions].
-/// * Only differences from the defaults are stored (so new defaults shipped in
-///   later versions still reach users who never touched an action).
-/// * An action with an empty override list is "deleted" by the user.
 class ShortcutService extends GetxService {
   static const _overridesKey = 'keyboard_shortcuts_overrides_v1';
   static const _enabledKey = 'keyboard_shortcuts_enabled_v1';
 
-  /// Shortcuts are a desktop feature (macOS, Linux and Windows).
   static bool get isSupported =>
       Platform.isMacOS || Platform.isLinux || Platform.isWindows;
 
   static ShortcutService? get maybe =>
       Get.isRegistered<ShortcutService>() ? Get.find<ShortcutService>() : null;
 
-  /// Bumped on every change so UIs can rebuild with `Obx`.
   final RxInt revision = 0.obs;
   final RxBool enabled = true.obs;
 
-  /// While true (key-recording dialog open) no shortcut fires.
   final RxBool isRecording = false.obs;
 
   final Map<String, List<ShortcutBinding>> _overrides = {};
@@ -97,10 +87,6 @@ class ShortcutService extends GetxService {
   bool get hasAnyCustomization =>
       ShortcutActions.all.any((a) => isCustomized(a));
 
-  /// Actions that would clash with [binding] if it were assigned to [action].
-  ///
-  /// Two actions clash when they share a scope, or when one of them is global
-  /// (a scoped binding would shadow the global one while that screen is open).
   List<ShortcutAction> conflictsFor(
       ShortcutBinding binding, ShortcutAction action) {
     return [
@@ -170,10 +156,6 @@ class ShortcutService extends GetxService {
   }
 
 
-  /// Registers callbacks for [actions]. Call the returned function in
-  /// `dispose()`. If [immersive] is true, actions flagged with
-  /// `blockInImmersive` (tab switching, opening settings) are suppressed for
-  /// as long as these handlers are alive (video player / reader open).
   VoidCallback registerHandlers(Map<String, VoidCallback> actions,
       {bool immersive = false}) {
     _handlers.addAll(actions);
@@ -197,9 +179,6 @@ class ShortcutService extends GetxService {
         ctx.findAncestorWidgetOfExactType<EditableText>() != null;
   }
 
-  /// Returns [KeyEventResult.handled] when [event] triggered a shortcut of
-  /// [scope]. Global shortcuts are handled by the root focus node and by
-  /// the reader/player when they forward unmatched events.
   KeyEventResult handle(KeyEvent event, ShortcutScope scope) {
     if (!isSupported || !enabled.value || isRecording.value) {
       return KeyEventResult.ignored;
@@ -223,7 +202,6 @@ class ShortcutService extends GetxService {
 
       for (final b in bindingsFor(action)) {
         if (!b.matches(event)) continue;
-        // Don't steal plain typing keys from text fields.
         if (typing && !_allowedWhileTyping(b)) continue;
         handler();
         return KeyEventResult.handled;

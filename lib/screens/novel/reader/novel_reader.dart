@@ -66,7 +66,6 @@ class _NovelReaderState extends State<NovelReader>
     super.dispose();
   }
 
-  // ------------------------------------------------ configurable shortcuts
 
   void _scrollBy(double factor) {
     final sc = controller.scrollController;
@@ -111,7 +110,6 @@ class _NovelReaderState extends State<NovelReader>
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    // Unmatched keys bubble up to the global shortcuts (Esc, F11, ...).
     return ShortcutService.maybe?.handle(event, ShortcutScope.novelReader) ??
         KeyEventResult.ignored;
   }

@@ -8,8 +8,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-/// Lists every keyboard shortcut, lets the user search, change, add, delete
-/// and reset them.
 class SettingsShortcuts extends StatefulWidget {
   const SettingsShortcuts({super.key});
 
@@ -40,7 +38,6 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
         b.displayParts.join('+'),
       ],
     ].join(' ').toLowerCase();
-    // every word in the query must appear somewhere
     return q
         .split(RegExp(r'\s+'))
         .where((w) => w.isNotEmpty)
@@ -80,10 +77,10 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
           replacing: replacing,
         ),
       );
-      if (result == null) return; // cancelled
+      if (result == null) return;
       final binding = result.binding;
       if (binding == null) {
-        _service.resetAction(action); // Backspace => back to default
+        _service.resetAction(action);
         return;
       }
       if (replacing != null) {
@@ -118,7 +115,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
       }),
       body: Builder(
         builder: (ctx) => Obx(() {
-          _service.revision.value; // rebuild on any change
+          _service.revision.value;
           final enabled = _service.enabled.value;
           final q = _search.text.trim().toLowerCase();
           final scheme = Theme.of(ctx).colorScheme;
@@ -429,7 +426,7 @@ class _KeyChip extends StatelessWidget {
 
 
 class _RecordResult {
-  final ShortcutBinding? binding; // null => reset to default
+  final ShortcutBinding? binding;
   final bool replaceConflicts;
   const _RecordResult.bind(ShortcutBinding this.binding,
       {this.replaceConflicts = false});
@@ -438,9 +435,6 @@ class _RecordResult {
         replaceConflicts = false;
 }
 
-/// Compact recorder: press a combo and it is applied immediately.
-/// Esc cancels, Backspace resets to default, and if the combo is taken the
-/// user can press another one or choose "Rebind anyway".
 class _RecordDialog extends StatefulWidget {
   final ShortcutAction action;
   final ShortcutService service;
@@ -477,11 +471,11 @@ class _RecordDialogState extends State<_RecordDialog> {
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.handled;
     final b = ShortcutBinding.fromEvent(event);
-    if (b == null) return KeyEventResult.handled; // only modifiers so far
+    if (b == null) return KeyEventResult.handled;
 
     final plain = !b.ctrl && !b.alt && !b.shift && !b.meta;
     if (plain && event.logicalKey == LogicalKeyboardKey.escape) {
-      _finish(null); // cancel
+      _finish(null);
       return KeyEventResult.handled;
     }
     if (plain && event.logicalKey == LogicalKeyboardKey.backspace) {
@@ -498,7 +492,7 @@ class _RecordDialogState extends State<_RecordDialog> {
         _conflicts = conflicts;
       });
     }
-    return KeyEventResult.handled; // swallow everything while recording
+    return KeyEventResult.handled;
   }
 
   @override
