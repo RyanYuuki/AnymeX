@@ -82,7 +82,6 @@ class ShortcutBinding {
         kb.isMetaPressed == meta;
   }
 
-  // ---------------------------------------------------------------- storage
 
   String serialize() =>
       '$keyId:${ctrl ? 1 : 0}${alt ? 1 : 0}${shift ? 1 : 0}${meta ? 1 : 0}';
@@ -102,7 +101,6 @@ class ShortcutBinding {
     );
   }
 
-  // ---------------------------------------------------------------- display
 
   /// Human readable parts, e.g. `['Ctrl', 'Shift', 'K']` or `['⌘', 'K']`.
   List<String> get displayParts {

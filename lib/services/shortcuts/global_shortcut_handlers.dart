@@ -98,7 +98,6 @@ VoidCallback registerGlobalShortcutHandlers() {
     'service.simkl': () => Get.find<ServiceHandler>()
         .changeService(ServicesType.simkl),
 
-    // Current tracker's online lists
     'library.openAnimeMovieList': openAnimeMovieList,
     'library.openMangaShowsList': openMangaShowsList,
 

@@ -46,7 +46,6 @@ class ShortcutService extends GetxService {
     _load();
   }
 
-  // ---------------------------------------------------------------- storage
 
   void _load() {
     enabled.value = KvHelper.get<bool>(_enabledKey, defaultVal: true);
@@ -85,7 +84,6 @@ class ShortcutService extends GetxService {
     revision.value++;
   }
 
-  // ---------------------------------------------------------------- queries
 
   List<ShortcutBinding> bindingsFor(ShortcutAction action) =>
       _overrides[action.id] ?? action.defaults;
@@ -116,7 +114,6 @@ class ShortcutService extends GetxService {
     ];
   }
 
-  // -------------------------------------------------------------- mutations
 
   void addBinding(ShortcutAction action, ShortcutBinding binding,
       {bool replaceConflicts = false}) {
@@ -172,7 +169,6 @@ class ShortcutService extends GetxService {
     _save();
   }
 
-  // --------------------------------------------------------------- handlers
 
   /// Registers callbacks for [actions]. Call the returned function in
   /// `dispose()`. If [immersive] is true, actions flagged with
@@ -193,7 +189,6 @@ class ShortcutService extends GetxService {
     };
   }
 
-  // --------------------------------------------------------------- dispatch
 
   bool _isTyping() {
     final ctx = FocusManager.instance.primaryFocus?.context;

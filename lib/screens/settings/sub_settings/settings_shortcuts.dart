@@ -259,7 +259,6 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
   }
 }
 
-// =============================================================== action row
 
 class _ActionRow extends StatelessWidget {
   final ShortcutAction action;
@@ -428,7 +427,6 @@ class _KeyChip extends StatelessWidget {
   }
 }
 
-// ============================================================ record dialog
 
 class _RecordResult {
   final ShortcutBinding? binding; // null => reset to default

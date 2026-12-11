@@ -55,7 +55,6 @@ ShortcutBinding _k(LogicalKeyboardKey k,
 /// Every shortcut the app knows about. The [ShortcutAction.id] is what gets
 /// persisted, so never rename an id once released.
 abstract final class ShortcutActions {
-  // ---------------------------------------------------------------- global
   static const _nav = 'Navigation';
   static const _service = 'Tracker Service';
   static const _library = 'Library';
@@ -65,7 +64,6 @@ abstract final class ShortcutActions {
   static const _window = 'Window';
 
   static final List<ShortcutAction> global = [
-    // Navigation (tabs)
     ShortcutAction(
         id: 'nav.home', title: 'Go to Home', category: _nav,
         scope: ShortcutScope.global, blockInImmersive: true,
@@ -137,7 +135,6 @@ abstract final class ShortcutActions {
         defaults: [_k(_L.escape), _mod(_L.bracketLeft)],
         searchTags: ['close', 'escape', 'return', 'pop']),
 
-    // Tracker service
     ShortcutAction(
         id: 'service.anilist', title: 'Switch to AniList',
         category: _service, scope: ShortcutScope.global,
@@ -151,7 +148,6 @@ abstract final class ShortcutActions {
         category: _service, scope: ShortcutScope.global,
         blockInImmersive: true, searchTags: ['tracker', 'account']),
 
-    // Settings
     ShortcutAction(
         id: 'settings.open', title: 'Open Settings', category: _settings,
         scope: ShortcutScope.global, blockInImmersive: true,
@@ -233,7 +229,6 @@ abstract final class ShortcutActions {
         scope: ShortcutScope.global, blockInImmersive: true,
         searchTags: ['version', 'updates']),
 
-    // Appearance
     ShortcutAction(
         id: 'theme.toggle', title: 'Toggle Light / Dark Theme',
         category: _appearance, scope: ShortcutScope.global,
@@ -252,7 +247,6 @@ abstract final class ShortcutActions {
         id: 'theme.oled', title: 'Toggle OLED Mode', category: _appearance,
         scope: ShortcutScope.global, searchTags: ['black', 'amoled']),
 
-    // Window
     ShortcutAction(
         id: 'window.fullscreen', title: 'Toggle Fullscreen',
         category: _window, scope: ShortcutScope.global,
@@ -268,7 +262,6 @@ abstract final class ShortcutActions {
         searchTags: ['hide']),
   ];
 
-  // ---------------------------------------------------------------- player
   static const _pb = 'Playback';
   static const _pv = 'Volume & Display';
   static const _pe = 'Episodes';
@@ -380,7 +373,6 @@ abstract final class ShortcutActions {
         defaults: [_k(_L.digit0, ctrl: true)]),
   ];
 
-  // ---------------------------------------------------------- manga reader
   static const _rp = 'Pages';
   static const _rc = 'Chapters';
   static const _rv = 'View';
@@ -420,7 +412,6 @@ abstract final class ShortcutActions {
         scope: ShortcutScope.mangaReader, defaults: [_k(_L.keyF)]),
   ];
 
-  // ---------------------------------------------------------- novel reader
   static const _ns = 'Scrolling';
   static const _nc = 'Chapters';
   static const _nt = 'Text';
@@ -475,7 +466,6 @@ abstract final class ShortcutActions {
         scope: ShortcutScope.novelReader, defaults: [_k(_L.keyF)]),
   ];
 
-  // ---------------------------------------------------------- media search
   static const _s = 'Search';
 
   static final List<ShortcutAction> search = [
