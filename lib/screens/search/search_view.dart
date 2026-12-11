@@ -948,7 +948,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
               child: _buildFilterPaneContent(),
             ),
           ],
-        ));
+        )));
   }
 
   Widget _buildFilterPaneContent() {

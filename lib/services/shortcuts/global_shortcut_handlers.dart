@@ -38,7 +38,7 @@ VoidCallback registerGlobalShortcutHandlers() {
         ? 'Movies'
         : 'Anime List';
     navigate(() => AnimeList(
-          data: handler.animeList.removeDupes(),
+          data: handler.animeList.toList().removeDupes(),
           title: title,
         ));
   }
@@ -49,12 +49,12 @@ VoidCallback registerGlobalShortcutHandlers() {
       case ServicesType.anilist:
       case ServicesType.mal:
         navigate(() => AnilistMangaList(
-              data: handler.mangaList.removeDupes(),
+              data: handler.mangaList.toList().removeDupes(),
             ));
         return;
       case ServicesType.simkl:
         navigate(() => AnimeList(
-              data: handler.mangaList.removeDupes(),
+              data: handler.mangaList.toList().removeDupes(),
               title: 'Shows',
             ));
         return;
