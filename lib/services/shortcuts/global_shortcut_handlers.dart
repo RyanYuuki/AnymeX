@@ -1,5 +1,6 @@
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/library/online/anime_list.dart';
 import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/screens/settings/registry/settings_registry.dart';
