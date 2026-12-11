@@ -110,8 +110,10 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    final isSimkl = anilistAuth.serviceType.value == ServicesType.simkl;
     _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
-      'animeList.openRandom': _openRandom,
+      'animeList.openRandom': _openRandomAnimeOrMovie,
+      if (isSimkl) 'mangaList.openRandom': _openRandomMangaOrShow,
     });
     _tabScrollController = ScrollController();
     final savedSortModeIndex = KvHelper.get<int>('online_anime_sort_mode',
@@ -339,11 +341,21 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
     return result;
   }
 
-  void _openRandom() {
+  void _openRandomAnimeOrMovie() {
+    final isSimkl = anilistAuth.serviceType.value == ServicesType.simkl;
+    _openRandomFrom(isSimkl ? anilistAuth.animeList : activeMediaList);
+  }
+
+  void _openRandomMangaOrShow() {
+    if (anilistAuth.serviceType.value == ServicesType.simkl) {
+      _openRandomFrom(anilistAuth.mangaList);
+    }
+  }
+
+  void _openRandomFrom(List<TrackedMedia> source) {
     final orderedTabs = _isReversed ? tabs.reversed.toList() : tabs;
     final currentTabName = orderedTabs[_tabController?.index ?? 0];
-    final animeList = activeMediaList;
-    final items = _applyFilters(_getFilteredList(animeList, currentTabName));
+    final items = _applyFilters(_getFilteredList(source, currentTabName));
     if (items.isEmpty) return;
     final random = items[Random().nextInt(items.length)];
     final media = CardData.fromTrackedMedia(random);

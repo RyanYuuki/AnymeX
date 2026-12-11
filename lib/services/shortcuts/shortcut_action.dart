@@ -10,7 +10,8 @@ enum ShortcutScope {
   mangaReader('Manga Reader'),
   novelReader('Novel Reader'),
   mediaSearch('Media Search'),
-  onlineAnimeList('Online Anime List');
+  onlineAnimeList('Online Anime/Movie List'),
+  onlineMangaShowsList('Online Manga/Shows List');
 
   final String label;
   const ShortcutScope(this.label);
@@ -491,9 +492,16 @@ abstract final class ShortcutActions {
 
   static final List<ShortcutAction> onlineAnimeList = [
     ShortcutAction(
-        id: 'animeList.openRandom', title: 'Open Random List Entry',
+        id: 'animeList.openRandom', title: 'Open Random Anime/Movie Entry',
         category: _al, scope: ShortcutScope.onlineAnimeList,
-        searchTags: ['anime', 'simkl', 'show', 'movie', 'shuffle']),
+        searchTags: ['anime', 'simkl', 'movie', 'shuffle']),
+  ];
+
+  static final List<ShortcutAction> onlineMangaShowsList = [
+    ShortcutAction(
+        id: 'mangaList.openRandom', title: 'Open Random Manga/Show Entry',
+        category: _al, scope: ShortcutScope.onlineMangaShowsList,
+        searchTags: ['manga', 'simkl', 'show', 'shuffle']),
   ];
 
   static final List<ShortcutAction> all = [
@@ -503,6 +511,7 @@ abstract final class ShortcutActions {
     ...novel,
     ...search,
     ...onlineAnimeList,
+    ...onlineMangaShowsList,
   ];
 
   static final Map<String, ShortcutAction> byId = {
