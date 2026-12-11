@@ -20,6 +20,7 @@
 .idea/
 # Ignore build artifacts accidentally dropped in test/, but keep tests tracked.
 test/*
+!test/*.dart
 # Visual Studio Code related
 .classpath
 .project

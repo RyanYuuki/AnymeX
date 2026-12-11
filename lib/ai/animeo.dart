@@ -57,6 +57,36 @@ class AnimeSproutOptions {
       if (music) 'music': 'true',
     };
   }
+
+  /// Stable segment capturing every filter flag, so changing any option
+  /// produces a distinct [RecommendationCache] entry instead of returning
+  /// stale page-1 results fetched under the previous options (see #669).
+  String get cacheKeySegment =>
+      'exs=${extraSeasons ? 1 : 0},movies=${movies ? 1 : 0},'
+      'specials=${specials ? 1 : 0},music=${music ? 1 : 0}';
+}
+
+/// Builds the [RecommendationCache] base key for a recommendations request.
+///
+/// [options] only affect the AnimeSprout fetch, which runs solely for anime
+/// (`!isManga`) page 1, so its segment is included in the key exactly then.
+/// Folding it in unconditionally would needlessly fragment the cache for
+/// manga and later pages; omitting it entirely returned stale results when
+/// filters changed (see #669). The page itself is appended by
+/// [RecommendationCache], so it is deliberately not part of this key.
+String recommendationCacheKey({
+  required bool isManga,
+  required int page,
+  required String userName,
+  required bool isAL,
+  required bool isAdult,
+  AnimeSproutOptions options = const AnimeSproutOptions(),
+}) {
+  final base =
+      '${isManga ? 'manga' : 'anime'}:$userName:${isAL ? 'al' : 'mal'}:${isAdult ? 'adult' : 'sfw'}';
+  final sproutSegment =
+      (!isManga && page == 1) ? ':${options.cacheKeySegment}' : '';
+  return '$base$sproutSegment';
 }
 
 Future<List<Media>> getAiRecommendations(
@@ -77,8 +107,14 @@ Future<List<Media>> getAiRecommendations(
     return [];
   }
 
-  final cacheKey =
-      '${isManga ? 'manga' : 'anime'}:$userName:${isAL ? 'al' : 'mal'}:${isAdult ? 'adult' : 'sfw'}';
+  final cacheKey = recommendationCacheKey(
+    isManga: isManga,
+    page: page,
+    userName: userName,
+    isAL: isAL,
+    isAdult: isAdult,
+    options: options,
+  );
 
   if (!refresh) {
     final cached = RecommendationCache.get(cacheKey, page);
