@@ -1,5 +1,7 @@
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/screens/library/online/anime_list.dart';
+import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/screens/settings/registry/settings_registry.dart';
 import 'package:anymex/screens/settings/settings.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_shortcuts.dart';
@@ -28,6 +30,38 @@ VoidCallback registerGlobalShortcutHandlers() {
 
   ThemeController? theme() =>
       Get.isRegistered<ThemeController>() ? Get.find<ThemeController>() : null;
+
+  void openAnimeMovieList() {
+    final handler = Get.find<ServiceHandler>();
+    if (handler.serviceType.value == ServicesType.extensions) return;
+    final title = handler.serviceType.value == ServicesType.simkl
+        ? 'Movies'
+        : 'Anime List';
+    navigate(() => AnimeList(
+          data: handler.animeList.removeDupes(),
+          title: title,
+        ));
+  }
+
+  void openMangaShowsList() {
+    final handler = Get.find<ServiceHandler>();
+    switch (handler.serviceType.value) {
+      case ServicesType.anilist:
+      case ServicesType.mal:
+        navigate(() => AnilistMangaList(
+              data: handler.mangaList.removeDupes(),
+            ));
+        return;
+      case ServicesType.simkl:
+        navigate(() => AnimeList(
+              data: handler.mangaList.removeDupes(),
+              title: 'Shows',
+            ));
+        return;
+      case ServicesType.extensions:
+        return;
+    }
+  }
 
   return service.registerHandlers({
     // Back / exit fullscreen (same behaviour Escape always had)
@@ -63,6 +97,10 @@ VoidCallback registerGlobalShortcutHandlers() {
         .changeService(ServicesType.mal),
     'service.simkl': () => Get.find<ServiceHandler>()
         .changeService(ServicesType.simkl),
+
+    // Current tracker's online lists
+    'library.openAnimeMovieList': openAnimeMovieList,
+    'library.openMangaShowsList': openMangaShowsList,
 
     // Settings pages
     'settings.open': () => navigate(() => const SettingsPage()),

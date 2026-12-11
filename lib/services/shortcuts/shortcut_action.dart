@@ -9,9 +9,7 @@ enum ShortcutScope {
   player('Video Player'),
   mangaReader('Manga Reader'),
   novelReader('Novel Reader'),
-  mediaSearch('Media Search'),
-  onlineAnimeList('Online Anime/Movie List'),
-  onlineMangaShowsList('Online Manga/Shows List');
+  mediaSearch('Media Search');
 
   final String label;
   const ShortcutScope(this.label);
@@ -121,6 +119,14 @@ abstract final class ShortcutActions {
         id: 'library.openLocal', title: 'Open Local Library',
         category: _library, scope: ShortcutScope.global,
         blockInImmersive: true, searchTags: ['folders', 'offline']),
+    ShortcutAction(
+        id: 'library.openAnimeMovieList', title: 'Open Anime/Movie List',
+        category: _library, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['anilist', 'mal', 'simkl', 'anime', 'movies']),
+    ShortcutAction(
+        id: 'library.openMangaShowsList', title: 'Open Manga/Shows List',
+        category: _library, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['anilist', 'mal', 'simkl', 'manga', 'shows']),
     ShortcutAction(
         id: 'history.search', title: 'Search History', category: _history,
         scope: ShortcutScope.global, blockInImmersive: true,
@@ -487,31 +493,12 @@ abstract final class ShortcutActions {
         searchTags: ['filter', 'genres', 'sort']),
   ];
 
-  // --------------------------------------------------------- online anime list
-  static const _al = 'List Actions';
-
-  static final List<ShortcutAction> onlineAnimeList = [
-    ShortcutAction(
-        id: 'animeList.openRandom', title: 'Open Random Anime/Movie Entry',
-        category: _al, scope: ShortcutScope.onlineAnimeList,
-        searchTags: ['anime', 'simkl', 'movie', 'shuffle']),
-  ];
-
-  static final List<ShortcutAction> onlineMangaShowsList = [
-    ShortcutAction(
-        id: 'mangaList.openRandom', title: 'Open Random Manga/Show Entry',
-        category: _al, scope: ShortcutScope.onlineMangaShowsList,
-        searchTags: ['manga', 'simkl', 'show', 'shuffle']),
-  ];
-
   static final List<ShortcutAction> all = [
     ...global,
     ...player,
     ...manga,
     ...novel,
     ...search,
-    ...onlineAnimeList,
-    ...onlineMangaShowsList,
   ];
 
   static final Map<String, ShortcutAction> byId = {

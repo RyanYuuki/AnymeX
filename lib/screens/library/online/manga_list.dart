@@ -18,8 +18,6 @@ import 'package:get/get.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/database/kv_helper.dart';
-import 'package:anymex/services/shortcuts/shortcut_action.dart';
-import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -72,9 +70,6 @@ class AnilistMangaList extends StatefulWidget {
 class _AnilistMangaListState extends State<AnilistMangaList>
     with TickerProviderStateMixin {
   final anilistAuth = Get.find<ServiceHandler>();
-  final FocusNode _shortcutFocusNode =
-      FocusNode(debugLabel: 'OnlineMangaListShortcuts');
-  VoidCallback? _unregisterShortcuts;
   late final List<String> _allTabs;
 
   List<TrackedMedia> get activeMediaList {
@@ -108,9 +103,6 @@ class _AnilistMangaListState extends State<AnilistMangaList>
   @override
   void initState() {
     super.initState();
-    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
-      'mangaList.openRandom': _openRandom,
-    });
     _tabScrollController = ScrollController();
     final savedSortModeIndex = KvHelper.get<int>('online_manga_sort_mode',
         defaultVal: _MangaSortMode.lastUpdated.index);
@@ -179,14 +171,12 @@ class _AnilistMangaListState extends State<AnilistMangaList>
 
   @override
   void dispose() {
-    _unregisterShortcuts?.call();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.animation?.removeListener(_onTabChanged);
     _tabController?.dispose();
     _selectedTabIndex.dispose();
     _tabScrollController.dispose();
     _searchController.dispose();
-    _shortcutFocusNode.dispose();
     super.dispose();
   }
 
@@ -781,15 +771,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
       tabFilteredItems[tab] = _applyFilters(_getFilteredList(mangaList, tab));
     }
 
-    return Focus(
-      focusNode: _shortcutFocusNode,
-      autofocus: true,
-      onKeyEvent: (_, event) => ShortcutService.maybe?.handle(
-            event,
-            ShortcutScope.onlineMangaShowsList,
-          ) ??
-          KeyEventResult.ignored,
-      child: AnymeXScaffold(
+    return AnymeXScaffold(
       showHeader: true,
       headerTitle: widget.title ?? 'Manga List',
       headerSubtitle: _selectedGenres.isNotEmpty
@@ -873,6 +855,6 @@ class _AnilistMangaListState extends State<AnilistMangaList>
           );
         },
       ),
-    ));
+    );
   }
 }
