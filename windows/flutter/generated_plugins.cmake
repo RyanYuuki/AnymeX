@@ -12,6 +12,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_qjs
   flutter_tts
   isar_community_flutter_libs
+  local_auth_windows
   anymex_extension_runtime_bridge
   media_kit_libs_windows_video
   permission_handler_windows
