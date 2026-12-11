@@ -162,6 +162,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       'player.mute': c.toggleMute,
       'player.fullscreen': c.toggleFullScreen,
       'player.toggleControls': () => c.toggleControls(),
+      'player.toggleTimestampMode': c.toggleTimestampMode,
       'player.videoFit': c.toggleVideoFit,
       'player.nextEpisode': () {
         if (c.hasNextEpisode) c.navigator(true);

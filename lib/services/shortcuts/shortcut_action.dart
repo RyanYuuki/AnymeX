@@ -105,6 +105,10 @@ abstract final class ShortcutActions {
         defaults: [_mod(_L.keyK), _mod(_L.keyF)],
         searchTags: ['find', 'quick search']),
     ShortcutAction(
+        id: 'library.search', title: 'Search Library', category: _nav,
+        scope: ShortcutScope.global, blockInImmersive: true,
+        searchTags: ['find', 'filter', 'my library']),
+    ShortcutAction(
         id: 'nav.back', title: 'Go Back / Exit Fullscreen', category: _nav,
         scope: ShortcutScope.global,
         defaults: [_k(_L.escape), _mod(_L.bracketLeft)],
@@ -301,6 +305,10 @@ abstract final class ShortcutActions {
         id: 'player.toggleControls', title: 'Show / Hide Controls',
         category: _pv, scope: ShortcutScope.player,
         defaults: [_k(_L.keyH)], searchTags: ['ui', 'overlay']),
+    ShortcutAction(
+        id: 'player.toggleTimestampMode', title: 'Toggle Playback Time Display',
+        category: _pv, scope: ShortcutScope.player,
+        searchTags: ['remaining', 'elapsed', 'timestamp']),
     ShortcutAction(
         id: 'player.videoFit', title: 'Cycle Video Fit', category: _pv,
         scope: ShortcutScope.player, defaults: [_k(_L.keyZ)],

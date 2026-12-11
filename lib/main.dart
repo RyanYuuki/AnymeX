@@ -36,6 +36,7 @@ import 'package:anymex/screens/anime/home_page.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
 import 'package:anymex/screens/extensions/ExtensionScreen.dart';
 import 'package:anymex/screens/home_page.dart';
+import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
@@ -600,6 +601,7 @@ class _FilterScreenState extends State<FilterScreen> {
       'nav.stats': () => _goToTab('Stats'),
       'nav.extensions': () => _goToTab('Extensions'),
       'nav.search': () => _handleTabDoubleTap('Home'),
+      'library.search': _openLibrarySearch,
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -622,6 +624,18 @@ class _FilterScreenState extends State<FilterScreen> {
     setState(() {
       _selectedIndex = i + 1;
       _mobileSelectedIndex = i;
+    });
+  }
+
+  void _openLibrarySearch() {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    if (!tabs.contains('Library')) return;
+
+    _goToTab('Library');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !Get.isRegistered<LibraryController>()) return;
+      final library = Get.find<LibraryController>();
+      if (!library.isSearchActive.value) library.toggleSearch();
     });
   }
 

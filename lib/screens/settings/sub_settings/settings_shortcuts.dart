@@ -135,6 +135,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
           }
 
           var anyResult = false;
+          final sectionMode = q.isEmpty ? 'browse' : 'search';
           for (final scope in ShortcutScope.values) {
             final actions = ShortcutActions.all
                 .where((a) => a.scope == scope && _matches(a, q))
@@ -142,42 +143,54 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
             if (actions.isEmpty) continue;
             anyResult = true;
 
-            children.add(Padding(
-              padding: const EdgeInsets.fromLTRB(4, 20, 4, 4),
-              child: Text(
+            final byCategory = <String, List<ShortcutAction>>{};
+            for (final a in actions) {
+              byCategory.putIfAbsent(a.category, () => []).add(a);
+            }
+            children.add(ExpansionTile(
+              key: PageStorageKey<String>(
+                  'shortcut-scope-${scope.name}-$sectionMode'),
+              initiallyExpanded: q.isNotEmpty || scope == ShortcutScope.global,
+              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+              childrenPadding: const EdgeInsets.only(left: 12),
+              title: Text(
                 scope.label,
                 style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
                       color: scheme.primary,
                       fontWeight: FontWeight.w700,
                     ),
               ),
+              subtitle: Text('${actions.length} actions'),
+              children: [
+                for (final entry in byCategory.entries)
+                  ExpansionTile(
+                    key: PageStorageKey<String>(
+                        'shortcut-category-${scope.name}-${entry.key}-$sectionMode'),
+                    initiallyExpanded:
+                        q.isNotEmpty || entry.key == byCategory.keys.first,
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+                    childrenPadding: const EdgeInsets.only(left: 8, right: 4),
+                    title: Text(
+                      entry.key,
+                      style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            letterSpacing: 0.5,
+                          ),
+                    ),
+                    subtitle: Text('${entry.value.length} actions'),
+                    children: [
+                      for (final a in entry.value)
+                        _ActionRow(
+                          action: a,
+                          service: _service,
+                          dimmed: !enabled,
+                          onAdd: () => _record(a),
+                          onEdit: (b) => _record(a, replacing: b),
+                        ),
+                    ],
+                  ),
+              ],
             ));
-
-            final byCategory = <String, List<ShortcutAction>>{};
-            for (final a in actions) {
-              byCategory.putIfAbsent(a.category, () => []).add(a);
-            }
-            byCategory.forEach((category, list) {
-              children.add(Padding(
-                padding: const EdgeInsets.fromLTRB(4, 12, 4, 6),
-                child: Text(
-                  category.toUpperCase(),
-                  style: Theme.of(ctx).textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                        letterSpacing: 1.1,
-                      ),
-                ),
-              ));
-              for (final a in list) {
-                children.add(_ActionRow(
-                  action: a,
-                  service: _service,
-                  dimmed: !enabled,
-                  onAdd: () => _record(a),
-                  onEdit: (b) => _record(a, replacing: b),
-                ));
-              }
-            });
           }
 
           if (!anyResult) {
