@@ -3,6 +3,9 @@ import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/screens/manga/widgets/reader/reader_view.dart';
 import 'package:anymex/screens/manga/widgets/reader/themes/setup/themed_controls.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -29,12 +32,14 @@ class _ReadingPageState extends State<ReadingPage> {
   late final ReaderController controller =
       Get.put(ReaderController(shouldTrack: widget.shouldTrack));
   final FocusNode _focusNode = FocusNode();
+  VoidCallback? _unregisterShortcuts;
 
   @override
   void initState() {
     super.initState();
     controller.init(
         widget.anilistData, widget.chapterList, widget.currentChapter);
+    _registerShortcuts();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _focusNode.requestFocus();
@@ -49,12 +54,55 @@ class _ReadingPageState extends State<ReadingPage> {
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     _focusNode.dispose();
     Get.delete<ReaderController>();
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     super.dispose();
   }
 
+  // ------------------------------------------------ configurable shortcuts
+
+  void _step({required bool next}) {
+    final currentPage = controller.currentPageIndex.value;
+    final totalPages = controller.pageList.length;
+    if (next) {
+      if (currentPage < totalPages) controller.navigateToPage(currentPage);
+    } else {
+      if (currentPage > 1) controller.navigateToPage(currentPage - 2);
+    }
+  }
+
+  void _registerShortcuts() {
+    bool reversed() => controller.readingDirection.value.reversed;
+
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'reader.nextPage': () => _step(next: true),
+      'reader.prevPage': () => _step(next: false),
+      'reader.pageRight': () => _step(next: !reversed()),
+      'reader.pageLeft': () => _step(next: reversed()),
+      'reader.nextChapter': () => controller.chapterNavigator(true),
+      'reader.prevChapter': () => controller.chapterNavigator(false),
+      'reader.toggleControls': controller.toggleControls,
+      'reader.autoScroll': controller.toggleAutoScroll,
+      'reader.fullscreen': () => AnymeXTitleBar.toggleFullScreen(),
+    }, immersive: true);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    final shortcuts = ShortcutService.maybe;
+    if (shortcuts != null &&
+        ShortcutService.isSupported &&
+        shortcuts.enabled.value) {
+      // Unmatched keys bubble up to the global shortcuts (Esc, F11, ...).
+      return shortcuts.handle(event, ShortcutScope.mangaReader);
+    }
+    _handleKeyEvent(event);
+    return KeyEventResult.ignored;
+  }
+
+  /// Original hard-coded arrow-key navigation; used on non-desktop platforms
+  /// or when the user turned custom shortcuts off.
   void _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
       final currentPage = controller.currentPageIndex.value;
@@ -90,10 +138,10 @@ class _ReadingPageState extends State<ReadingPage> {
 
   @override
   Widget build(BuildContext context) {
-    return KeyboardListener(
+    return Focus(
       focusNode: _focusNode,
       autofocus: true,
-      onKeyEvent: _handleKeyEvent,
+      onKeyEvent: _onKey,
       child: GestureDetector(
         onTap: () {
           _focusNode.requestFocus();

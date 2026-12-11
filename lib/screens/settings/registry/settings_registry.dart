@@ -13,6 +13,7 @@ import 'package:anymex/screens/settings/sub_settings/settings_network.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_reader.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_shortcuts.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_storage_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_theme.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui.dart';
@@ -963,6 +964,53 @@ abstract final class SettingsRegistry {
         ),
       ],
     ),
+    if (Platform.isMacOS || Platform.isLinux || Platform.isWindows)
+      SettingsCategory(
+        id: 'shortcuts',
+        groupTitle: 'Media & Playback',
+        title: 'Keyboard Shortcuts',
+        description:
+            'View, search, change, delete & reset hotkeys for the app, player and readers',
+        icon: Icons.keyboard_rounded,
+        destination: () => const SettingsShortcuts(),
+        items: [
+          SettingItem(
+            title: 'Keyboard Shortcuts',
+            category: 'Keyboard Shortcuts',
+            section: 'Shortcuts',
+            icon: Icons.keyboard_rounded,
+            searchTags: [
+              'hotkeys',
+              'keybindings',
+              'keys',
+              'keyboard',
+              'ctrl',
+              'cmd',
+              'macos',
+              'linux',
+              'player shortcuts',
+              'reader shortcuts',
+              'search shortcuts',
+              'change key',
+              'delete shortcut',
+            ],
+          ),
+          SettingItem(
+            title: 'Enable Keyboard Shortcuts',
+            category: 'Keyboard Shortcuts',
+            section: 'Shortcuts',
+            icon: Icons.toggle_on_rounded,
+            searchTags: ['disable hotkeys', 'turn off keyboard'],
+          ),
+          SettingItem(
+            title: 'Reset Shortcuts',
+            category: 'Keyboard Shortcuts',
+            section: 'Shortcuts',
+            icon: Icons.restart_alt_rounded,
+            searchTags: ['defaults', 'restore keys'],
+          ),
+        ],
+      ),
     SettingsCategory(
       id: 'downloads',
       groupTitle: 'Data, Network & System',

@@ -298,5 +298,12 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'App Settings & Preferences' => l10n.appSettingsAndPreferences,
     'Watch & Read Statistics' => l10n.watchAndReadStatistics,
     'Show Repo Creator Badge' => l10n.showRepoCreatorBadge,
+    // Keyboard shortcuts (English only until translations are added)
+    'Keyboard Shortcuts' => 'Keyboard Shortcuts',
+    'View, search, change, delete & reset hotkeys for the app, player and readers' =>
+      'View, search, change, delete & reset hotkeys for the app, player and readers',
+    'Shortcuts' => 'Shortcuts',
+    'Enable Keyboard Shortcuts' => 'Enable Keyboard Shortcuts',
+    'Reset Shortcuts' => 'Reset Shortcuts',
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

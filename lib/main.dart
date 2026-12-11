@@ -41,6 +41,9 @@ import 'package:anymex/screens/library/history_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/services/shortcuts/global_shortcut_handlers.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
@@ -340,6 +343,7 @@ void _initializeGetxController() async {
     Get.put(AnilistNotificationService(), permanent: true);
     Get.put(NotificationController(), permanent: true);
     Get.put(StatsTracker());
+    Get.put(ShortcutService(), permanent: true);
     Get.lazyPut(() => CacheController());
     Get.lazyPut(() => MediaModeController());
     Get.lazyPut(() => DownloadSearchController());
@@ -362,31 +366,45 @@ class _MainAppState extends State<MainApp> {
 
   late FocusNode focusNode;
 
+  VoidCallback? _unregisterShortcuts;
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_isFullScreen) {
-        AnymeXTitleBar.setFullScreen(false);
-      } else {
-        BuildContext escapeContext = Get.context!;
-        if (Navigator.of(escapeContext).canPop()) {
-          Navigator.pop(escapeContext);
+    final shortcuts = ShortcutService.maybe;
+
+    // User-configurable shortcuts (see Settings > Keyboard Shortcuts).
+    if (shortcuts != null) {
+      final result = shortcuts.handle(event, ShortcutScope.global);
+      if (result == KeyEventResult.handled) return result;
+    }
+
+    // Built-in fallback so Esc / F11 / Alt+Enter keep working when the user
+    // switched custom shortcuts off.
+    if (shortcuts == null || !shortcuts.enabled.value) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        if (_isFullScreen) {
+          AnymeXTitleBar.setFullScreen(false);
+        } else {
+          BuildContext escapeContext = Get.context!;
+          if (Navigator.of(escapeContext).canPop()) {
+            Navigator.pop(escapeContext);
+          }
         }
-      }
-      return KeyEventResult.handled;
-    } else if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.f11) {
-      AnymeXTitleBar.toggleFullScreen();
-      return KeyEventResult.handled;
-    } else if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.enter) {
-      final isAltPressed = HardwareKeyboard.instance.logicalKeysPressed
-              .contains(LogicalKeyboardKey.altLeft) ||
-          HardwareKeyboard.instance.logicalKeysPressed
-              .contains(LogicalKeyboardKey.altRight);
-      if (isAltPressed) {
+        return KeyEventResult.handled;
+      } else if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.f11) {
         AnymeXTitleBar.toggleFullScreen();
+        return KeyEventResult.handled;
+      } else if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.enter &&
+          HardwareKeyboard.instance.isAltPressed) {
+        AnymeXTitleBar.toggleFullScreen();
+        return KeyEventResult.handled;
       }
+    }
+
+    // Plain Enter has always been swallowed here.
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -400,6 +418,7 @@ class _MainAppState extends State<MainApp> {
         .addListener(() => _isFullScreen = AnymeXTitleBar.isFullScreen.value);
 
     focusNode = FocusNode();
+    _unregisterShortcuts = registerGlobalShortcutHandlers();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -440,6 +459,7 @@ class _MainAppState extends State<MainApp> {
   @override
   void dispose() {
     Logger.dispose();
+    _unregisterShortcuts?.call();
     focusNode.dispose();
     super.dispose();
   }
@@ -569,11 +589,39 @@ class _FilterScreenState extends State<FilterScreen> {
     _mobileSelectedIndex = 0;
     _selectedIndex = 1;
 
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'nav.home': () => _goToTab('Home'),
+      'nav.discover': () => _goToTab('Discover'),
+      'nav.anime': () => _goToTab('Anime'),
+      'nav.manga': () => _goToTab('Manga'),
+      'nav.novel': () => _goToTab('Novel'),
+      'nav.library': () => _goToTab('Library'),
+      'nav.history': () => _goToTab('History'),
+      'nav.stats': () => _goToTab('Stats'),
+      'nav.extensions': () => _goToTab('Extensions'),
+      'nav.search': () => _handleTabDoubleTap('Home'),
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final settings = Get.find<Settings>();
       settings.checkForUpdates(context);
       settings.showWelcomeDialog(context);
       _checkVersionChangelog(context);
+    });
+  }
+
+  VoidCallback? _unregisterShortcuts;
+
+  /// Keyboard shortcut: jump to a main tab (no-op if the tab is hidden in the
+  /// user's navigation order). Closes any pushed pages on top first.
+  void _goToTab(String tabKey) {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    final i = tabs.indexOf(tabKey);
+    if (i == -1) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _selectedIndex = i + 1;
+      _mobileSelectedIndex = i;
     });
   }
 
@@ -856,6 +904,7 @@ class _FilterScreenState extends State<FilterScreen> {
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     Logger.dispose();
     super.dispose();
   }

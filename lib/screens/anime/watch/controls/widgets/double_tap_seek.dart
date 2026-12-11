@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:anymex/widgets/animation/animations.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/services.dart';
@@ -74,11 +76,13 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   late AnimationController _glowAnimationController;
   late Animation<double> _glowAnimation;
   late final FocusNode _playerFocusNode;
+  VoidCallback? _unregisterShortcuts;
 
   @override
   void initState() {
     super.initState();
     _playerFocusNode = FocusNode(debugLabel: 'PlayerKeyboardShortcuts');
+    _registerShortcuts();
     _speedAnimationController = AnimationController(
       duration: const Duration(milliseconds: 300),
       vsync: this,
@@ -121,8 +125,58 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _rightTapTimer?.cancel();
     _speedAnimationController.dispose();
     _glowAnimationController.dispose();
+    _unregisterShortcuts?.call();
     _playerFocusNode.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------ configurable shortcuts
+
+  void _registerShortcuts() {
+    final c = widget.controller;
+
+    void stepSpeed(double delta) {
+      final next = (c.playbackSpeed.value + delta).clamp(0.25, 4.0).toDouble();
+      c.setRate(double.parse(next.toStringAsFixed(2)));
+      c.onUserInteraction();
+    }
+
+    void stepVolume(double delta) {
+      final next = (c.volume.value + delta).clamp(0.0, 2.0).toDouble();
+      c.setVolume(double.parse(next.toStringAsFixed(2)));
+      c.onUserInteraction();
+    }
+
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'player.playPause': c.togglePlayPause,
+      'player.seekForward': _handleRightSeek,
+      'player.seekBackward': _handleLeftSeek,
+      'player.seekForwardLong': () => c.megaSeek(30),
+      'player.seekBackwardLong': () => c.megaSeek(-30),
+      'player.skipSegment': c.performSkipAction,
+      'player.speedUp': () => stepSpeed(0.25),
+      'player.speedDown': () => stepSpeed(-0.25),
+      'player.speedReset': () => c.setRate(1.0),
+      'player.volumeUp': () => stepVolume(0.05),
+      'player.volumeDown': () => stepVolume(-0.05),
+      'player.mute': c.toggleMute,
+      'player.fullscreen': c.toggleFullScreen,
+      'player.toggleControls': () => c.toggleControls(),
+      'player.videoFit': c.toggleVideoFit,
+      'player.nextEpisode': () {
+        if (c.hasNextEpisode) c.navigator(true);
+      },
+      'player.prevEpisode': () {
+        if (c.hasPreviousEpisode) c.navigator(false);
+      },
+      for (var i = 1; i <= 6; i++)
+        'player.shader$i': () {
+          if (!c.isNativePlayer) c.applyShaderByIndex(i - 1);
+        },
+      'player.shaderClear': () {
+        if (!c.isNativePlayer) c.clearShaders();
+      },
+    }, immersive: true);
   }
 
   void _refocusPlayerForShortcuts() {
@@ -824,6 +878,19 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
   KeyEventResult _handleKeyboard(FocusNode node, KeyEvent event) {
     if (widget.controller.isLocked.value) return KeyEventResult.ignored;
+    final shortcuts = ShortcutService.maybe;
+    if (shortcuts != null &&
+        ShortcutService.isSupported &&
+        shortcuts.enabled.value) {
+      // Falls through (ignored) to the global shortcuts when nothing matches.
+      return shortcuts.handle(event, ShortcutScope.player);
+    }
+    return _handleLegacyKeyboard(node, event);
+  }
+
+  /// Original hard-coded keys; used on non-desktop platforms or when the user
+  /// turned custom shortcuts off.
+  KeyEventResult _handleLegacyKeyboard(FocusNode node, KeyEvent event) {
     if (event is KeyDownEvent) {
       final isControlPressed = HardwareKeyboard.instance.isControlPressed;
       if (isControlPressed && !widget.controller.isNativePlayer) {
