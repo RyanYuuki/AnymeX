@@ -16,6 +16,8 @@ import 'package:anymex/screens/search/widgets/inline_search_history.dart';
 import 'package:anymex/screens/search/widgets/search_filter_kit.dart';
 import 'package:anymex/screens/search/widgets/search_view_kit.dart';
 import 'package:anymex/screens/search/widgets/search_widgets.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/screens/settings/misc/sauce_finder_view.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -118,6 +120,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   bool _extensionFiltersLoaded = false;
 
   final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _shortcutFocusNode = FocusNode(debugLabel: 'SearchShortcuts');
+  VoidCallback? _unregisterShortcuts;
 
   final Map<String, List<ExtensionSearchItem>> _allSourcesCache = {};
   final Map<String, List<Media>> _singleSourceCache = {};
@@ -142,9 +146,19 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _selectedSource != null ||
       effectiveType == ItemType.novel;
 
+  bool get _canOpenServiceFilters =>
+      !isExtensionMode &&
+      (_searchServiceType == ServicesType.anilist ||
+          _searchServiceType == ServicesType.mal);
+
   @override
   void initState() {
     super.initState();
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'search.cycleMediaType': _cycleSearchMediaType,
+      'search.cycleService': _cycleSearchService,
+      'search.openFilters': _openSearchFilters,
+    });
     isAdult = General.hideAdultContent.get(true)
         ? false
         : General.searchIsAdult.get(false);
@@ -840,17 +854,25 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     _resultsScrollController
       ..removeListener(_onResultsScroll)
       ..dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _shortcutFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnymeXScaffold(
+    return Focus(
+      focusNode: _shortcutFocusNode,
+      autofocus: true,
+      onKeyEvent: (_, event) =>
+          ShortcutService.maybe?.handle(event, ShortcutScope.mediaSearch) ??
+          KeyEventResult.ignored,
+      child: AnymeXScaffold(
         resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
@@ -1036,6 +1058,35 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     }
   }
 
+  void _cycleSearchMediaType() {
+    const types = ItemType.values;
+    final index = types.indexOf(effectiveType);
+    if (index == -1 || types.length < 2) return;
+    _switchMediaType(types[(index + 1) % types.length]);
+  }
+
+  void _cycleSearchService() {
+    final availableServices = ServicesType.values.where((service) {
+      return switch (effectiveType) {
+        ItemType.anime => true,
+        ItemType.manga => service != ServicesType.simkl,
+        ItemType.novel => service == ServicesType.extensions,
+      };
+    }).toList();
+    if (availableServices.length < 2) return;
+    final index = availableServices.indexOf(_searchServiceType);
+    final nextIndex = index < 0 ? 0 : (index + 1) % availableServices.length;
+    _switchSearchService(availableServices[nextIndex]);
+  }
+
+  void _openSearchFilters() {
+    if (isExtensionMode) {
+      if (_extensionFilterList.isNotEmpty) _showExtensionFilterSheet();
+    } else if (_canOpenServiceFilters) {
+      _showFilterBottomSheet();
+    }
+  }
+
   Widget _buildModernSearchBar() {
     final hintText = _selectedSource != null
         ? context.l10n.searchTargetEllipsis(_selectedSource!.name ?? '')
@@ -1043,9 +1094,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             .searchTargetEllipsis(effectiveType.name.capitalizeFirst ?? '');
 
     final colors = Theme.of(context).colorScheme;
-    final canFilterService = !isExtensionMode &&
-        (_searchServiceType == ServicesType.anilist ||
-            _searchServiceType == ServicesType.mal);
+    final canFilterService = _canOpenServiceFilters;
     final activeFilterCount = _countActiveFilters();
 
     return AnymeXSearchBar(

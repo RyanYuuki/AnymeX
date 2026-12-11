@@ -39,6 +39,7 @@ import 'package:anymex/screens/home_page.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
+import 'package:anymex/screens/library/local/local_library_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
@@ -50,6 +51,7 @@ import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
 import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
+import 'package:anymex/widgets/header/header.dart' show showLibrarySortSheet;
 import 'package:anymex/widgets/common/home_continue_button.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/services/fcm_service.dart'
@@ -602,6 +604,9 @@ class _FilterScreenState extends State<FilterScreen> {
       'nav.extensions': () => _goToTab('Extensions'),
       'nav.search': () => _handleTabDoubleTap('Home'),
       'library.search': _openLibrarySearch,
+      'library.sortOptions': _openLibrarySortOptions,
+      'library.openLocal': _openLocalLibrary,
+      'history.search': _openHistorySearch,
     });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -628,14 +633,46 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   void _openLibrarySearch() {
-    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
-    if (!tabs.contains('Library')) return;
+    _withLibraryController((library) {
+      if (!library.isSearchActive.value) library.toggleSearch();
+    });
+  }
 
-    _goToTab('Library');
+  void _openLibrarySortOptions() {
+    _withLibraryController((library) => showLibrarySortSheet(context, library));
+  }
+
+  void _withLibraryController(void Function(LibraryController) action) {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    if (tabs.contains('Library')) {
+      _goToTab('Library');
+    } else {
+      navigate(() => const MyLibrary());
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !Get.isRegistered<LibraryController>()) return;
-      final library = Get.find<LibraryController>();
-      if (!library.isSearchActive.value) library.toggleSearch();
+      action(Get.find<LibraryController>());
+    });
+  }
+
+  void _openLocalLibrary() {
+    final type = Get.isRegistered<LibraryController>()
+        ? Get.find<LibraryController>().type.value
+        : Get.find<MediaModeController>().mode;
+    navigate(() => LocalLibraryPage(initialType: type));
+  }
+
+  void _openHistorySearch() {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    if (tabs.contains('History')) {
+      _goToTab('History');
+    } else {
+      navigate(() => const AnymeXHistoryPage());
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !Get.isRegistered<HistorySearchController>()) return;
+      final history = Get.find<HistorySearchController>();
+      if (!history.isSearchActive.value) history.toggleSearch();
     });
   }
 

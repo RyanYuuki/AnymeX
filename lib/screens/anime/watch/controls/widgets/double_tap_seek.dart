@@ -163,6 +163,24 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       'player.fullscreen': c.toggleFullScreen,
       'player.toggleControls': () => c.toggleControls(),
       'player.toggleTimestampMode': c.toggleTimestampMode,
+      'player.openChaptersPane': () {
+        c.isChaptersPaneOpened.value = true;
+      },
+      'player.openEpisodePlaylist': () {
+        c.isEpisodePaneOpened.value = true;
+      },
+      'player.openSubtitlesPane': () {
+        c.isTracksPaneOpened.value = true;
+      },
+      'player.openAudioPane': () {
+        c.isAudioPaneOpened.value = true;
+      },
+      'player.openSourceQualityPane': () {
+        c.isSourcePaneOpened.value = true;
+      },
+      'player.openSubtitleSyncPane': () {
+        c.isSyncSubsPaneOpened.value = true;
+      },
       'player.videoFit': c.toggleVideoFit,
       'player.nextEpisode': () {
         if (c.hasNextEpisode) c.navigator(true);

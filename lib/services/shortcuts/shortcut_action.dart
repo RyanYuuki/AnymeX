@@ -8,7 +8,9 @@ enum ShortcutScope {
   global('General'),
   player('Video Player'),
   mangaReader('Manga Reader'),
-  novelReader('Novel Reader');
+  novelReader('Novel Reader'),
+  mediaSearch('Media Search'),
+  onlineAnimeList('Online Anime List');
 
   final String label;
   const ShortcutScope(this.label);
@@ -57,6 +59,8 @@ abstract final class ShortcutActions {
   // ---------------------------------------------------------------- global
   static const _nav = 'Navigation';
   static const _service = 'Tracker Service';
+  static const _library = 'Library';
+  static const _history = 'History';
   static const _settings = 'Open Settings Pages';
   static const _appearance = 'Appearance';
   static const _window = 'Window';
@@ -108,6 +112,18 @@ abstract final class ShortcutActions {
         id: 'library.search', title: 'Search Library', category: _nav,
         scope: ShortcutScope.global, blockInImmersive: true,
         searchTags: ['find', 'filter', 'my library']),
+    ShortcutAction(
+        id: 'library.sortOptions', title: 'Open Library Sort & Layout Options',
+        category: _library, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['sort', 'layout']),
+    ShortcutAction(
+        id: 'library.openLocal', title: 'Open Local Library',
+        category: _library, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['folders', 'offline']),
+    ShortcutAction(
+        id: 'history.search', title: 'Search History', category: _history,
+        scope: ShortcutScope.global, blockInImmersive: true,
+        searchTags: ['find', 'filter', 'recent']),
     ShortcutAction(
         id: 'nav.back', title: 'Go Back / Exit Fullscreen', category: _nav,
         scope: ShortcutScope.global,
@@ -310,6 +326,30 @@ abstract final class ShortcutActions {
         category: _pv, scope: ShortcutScope.player,
         searchTags: ['remaining', 'elapsed', 'timestamp']),
     ShortcutAction(
+        id: 'player.openChaptersPane', title: 'Open Chapters & Timestamps',
+        category: _pe, scope: ShortcutScope.player,
+        searchTags: ['pane', 'timestamps']),
+    ShortcutAction(
+        id: 'player.openEpisodePlaylist', title: 'Open Episode Playlist',
+        category: _pe, scope: ShortcutScope.player,
+        searchTags: ['episodes', 'playlist']),
+    ShortcutAction(
+        id: 'player.openSubtitlesPane', title: 'Open Subtitle Pane',
+        category: _pv, scope: ShortcutScope.player,
+        searchTags: ['captions', 'tracks']),
+    ShortcutAction(
+        id: 'player.openAudioPane', title: 'Open Audio Track Pane',
+        category: _pv, scope: ShortcutScope.player,
+        searchTags: ['sound']),
+    ShortcutAction(
+        id: 'player.openSourceQualityPane', title: 'Open Source & Quality Pane',
+        category: _pv, scope: ShortcutScope.player,
+        searchTags: ['server', 'resolution']),
+    ShortcutAction(
+        id: 'player.openSubtitleSyncPane', title: 'Open Subtitle Sync Pane',
+        category: _pv, scope: ShortcutScope.player,
+        searchTags: ['sync', 'offset']),
+    ShortcutAction(
         id: 'player.videoFit', title: 'Cycle Video Fit', category: _pv,
         scope: ShortcutScope.player, defaults: [_k(_L.keyZ)],
         searchTags: ['aspect ratio', 'zoom', 'cover', 'contain']),
@@ -428,11 +468,41 @@ abstract final class ShortcutActions {
         scope: ShortcutScope.novelReader, defaults: [_k(_L.keyF)]),
   ];
 
+  // ---------------------------------------------------------- media search
+  static const _s = 'Search';
+
+  static final List<ShortcutAction> search = [
+    ShortcutAction(
+        id: 'search.cycleMediaType', title: 'Cycle Search Media Type',
+        category: _s, scope: ShortcutScope.mediaSearch,
+        searchTags: ['anime', 'manga', 'novel', 'switch']),
+    ShortcutAction(
+        id: 'search.cycleService', title: 'Cycle Available Search Service',
+        category: _s, scope: ShortcutScope.mediaSearch,
+        searchTags: ['anilist', 'mal', 'simkl', 'extensions', 'tracker']),
+    ShortcutAction(
+        id: 'search.openFilters', title: 'Open Search Filters',
+        category: _s, scope: ShortcutScope.mediaSearch,
+        searchTags: ['filter', 'genres', 'sort']),
+  ];
+
+  // --------------------------------------------------------- online anime list
+  static const _al = 'List Actions';
+
+  static final List<ShortcutAction> onlineAnimeList = [
+    ShortcutAction(
+        id: 'animeList.openRandom', title: 'Open Random List Entry',
+        category: _al, scope: ShortcutScope.onlineAnimeList,
+        searchTags: ['anime', 'simkl', 'show', 'movie', 'shuffle']),
+  ];
+
   static final List<ShortcutAction> all = [
     ...global,
     ...player,
     ...manga,
     ...novel,
+    ...search,
+    ...onlineAnimeList,
   ];
 
   static final Map<String, ShortcutAction> byId = {

@@ -8,6 +8,8 @@ import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/media_items/media_item.dart';
@@ -67,6 +69,9 @@ class AnimeList extends StatefulWidget {
 
 class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   final anilistAuth = Get.find<ServiceHandler>();
+  final FocusNode _shortcutFocusNode =
+      FocusNode(debugLabel: 'OnlineAnimeListShortcuts');
+  VoidCallback? _unregisterShortcuts;
   late final List<String> _allTabs;
 
   List<TrackedMedia> get activeMediaList {
@@ -105,6 +110,9 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'animeList.openRandom': _openRandom,
+    });
     _tabScrollController = ScrollController();
     final savedSortModeIndex = KvHelper.get<int>('online_anime_sort_mode',
         defaultVal: _SortMode.lastUpdated.index);
@@ -193,12 +201,14 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     _tabController?.removeListener(_onTabChanged);
     _tabController?.animation?.removeListener(_onTabChanged);
     _tabController?.dispose();
     _selectedTabIndex.dispose();
     _tabScrollController.dispose();
     _searchController.dispose();
+    _shortcutFocusNode.dispose();
     super.dispose();
   }
 
@@ -786,7 +796,15 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
       tabFilteredItems[tab] = _applyFilters(_getFilteredList(animeList, tab));
     }
 
-    return AnymeXScaffold(
+    return Focus(
+      focusNode: _shortcutFocusNode,
+      autofocus: true,
+      onKeyEvent: (_, event) => ShortcutService.maybe?.handle(
+            event,
+            ShortcutScope.onlineAnimeList,
+          ) ??
+          KeyEventResult.ignored,
+      child: AnymeXScaffold(
       showHeader: true,
       headerTitle: widget.title ?? 'Anime List',
       headerSubtitle: _selectedGenres.isNotEmpty
@@ -870,6 +888,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
           );
         },
       ),
+    ),
     );
   }
 }
