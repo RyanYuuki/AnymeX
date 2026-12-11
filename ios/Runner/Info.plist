@@ -139,6 +139,16 @@
         <key>CFBundleURLSchemes</key>
         <array>
           <string>aniyomi</string>
+          <string>mihon</string>
+          <string>kotatsu</string>
+          <string>lnreader</string>
+          <string>legado</string>
+          <string>tsundoku</string>
+          <string>ireader</string>
+          <string>stremio</string>
+          <string>nuvio</string>
+          <string>dar</string>
+          <string>sugoireads</string>
         </array>
       </dict>
     </array>

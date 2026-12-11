@@ -67,13 +67,70 @@ class Deeplink {
       return;
     }
 
+    final scheme = uri.scheme.toLowerCase();
+    final effectiveUri = (scheme == 'mihon' &&
+            !illegalSchemes.contains('mihon') &&
+            uri.queryParameters['url'] != null)
+        ? Uri(
+            scheme: 'tachiyomi',
+            host: 'add-repo',
+            queryParameters: {'url': uri.queryParameters['url']!},
+          )
+        : uri;
+    final effectiveScheme = effectiveUri.scheme.toLowerCase();
+
+    if (effectiveScheme == 'sora' &&
+        effectiveUri.host.toLowerCase() == 'add-repo') {
+      final soraManager = extensionManager?.managers.firstWhereOrNull(
+        (m) => m.schemes.contains('sora'),
+      );
+      if (soraManager != null) {
+        final qp = effectiveUri.queryParameters;
+        final typeParam = (qp['type'] ?? 'anime').toLowerCase();
+        final url = qp['url'];
+        final animeUrl = qp['anime_url'];
+        final mangaUrl = qp['manga_url'];
+        final novelUrl = qp['novel_url'];
+        bool added = false;
+        snackBar(Get.context!.l10n.addingRepoPleaseWait);
+        if (animeUrl != null && animeUrl.isNotEmpty) {
+          await extensionManager!.addRepos(
+              [animeUrl], ItemType.anime, soraManager.id);
+          added = true;
+        }
+        if (mangaUrl != null && mangaUrl.isNotEmpty) {
+          await extensionManager!.addRepos(
+              [mangaUrl], ItemType.manga, soraManager.id);
+          added = true;
+        }
+        if (novelUrl != null && novelUrl.isNotEmpty) {
+          await extensionManager!.addRepos(
+              [novelUrl], ItemType.novel, soraManager.id);
+          added = true;
+        }
+        if (!added && url != null && url.isNotEmpty) {
+          final itemType = typeParam == 'manga'
+              ? ItemType.manga
+              : (typeParam == 'novel' ? ItemType.novel : ItemType.anime);
+          await extensionManager!.addRepos([url], itemType, soraManager.id);
+          added = true;
+        }
+        snackBar(
+          added
+              ? Get.context!.l10n.addedRepoLinksSuccessfully
+              : Get.context!.l10n.missingInvalidLinkParams,
+        );
+        return;
+      }
+    }
+
     if (extensionManager == null ||
-        !illegalSchemes.contains(uri.scheme.toLowerCase())) {
+        !illegalSchemes.contains(effectiveScheme)) {
       return;
     }
 
     bool isRepoAdded = false;
-    if (uri.scheme.toLowerCase() == 'kotatsu') {
+    if (effectiveScheme == 'kotatsu') {
       snackBar(
           Get.context!.l10n.addingKotatsuRepositoryThisWillTake);
     } else {
@@ -81,9 +138,9 @@ class Deeplink {
     }
     final manager = extensionManager.managers;
     for (final handler in manager) {
-      print('Matching ${uri.scheme} with ${handler.schemes.toString()}');
-      if (handler.schemes.contains(uri.scheme.toLowerCase())) {
-        handler.handleSchemes(uri);
+      print('Matching $effectiveScheme with ${handler.schemes.toString()}');
+      if (handler.schemes.contains(effectiveScheme)) {
+        handler.handleSchemes(effectiveUri);
         isRepoAdded = true;
         break;
       }

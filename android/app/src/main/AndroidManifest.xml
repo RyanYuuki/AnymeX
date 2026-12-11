@@ -119,7 +119,21 @@
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="sora" />
-        </intent-filter>  
+        </intent-filter>
+
+        <intent-filter android:label="Add Repo">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="mihon" />
+            <data android:scheme="kotatsu" />
+            <data android:scheme="lnreader" />
+            <data android:scheme="legado" />
+            <data android:scheme="tsundoku" />
+            <data android:scheme="ireader" />
+            <data android:scheme="stremio" />
+            <data android:scheme="nuvio" />
+        </intent-filter>
 
         <intent-filter android:label="Add Player Theme">
             <action android:name="android.intent.action.VIEW" />
