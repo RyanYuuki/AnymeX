@@ -56,6 +56,7 @@ ShortcutBinding _k(LogicalKeyboardKey k,
 abstract final class ShortcutActions {
   // ---------------------------------------------------------------- global
   static const _nav = 'Navigation';
+  static const _service = 'Tracker Service';
   static const _settings = 'Open Settings Pages';
   static const _appearance = 'Appearance';
   static const _window = 'Window';
@@ -108,6 +109,20 @@ abstract final class ShortcutActions {
         scope: ShortcutScope.global,
         defaults: [_k(_L.escape), _mod(_L.bracketLeft)],
         searchTags: ['close', 'escape', 'return', 'pop']),
+
+    // Tracker service
+    ShortcutAction(
+        id: 'service.anilist', title: 'Switch to AniList',
+        category: _service, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['tracker', 'account']),
+    ShortcutAction(
+        id: 'service.mal', title: 'Switch to MyAnimeList',
+        category: _service, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['tracker', 'mal', 'account']),
+    ShortcutAction(
+        id: 'service.simkl', title: 'Switch to SIMKL',
+        category: _service, scope: ShortcutScope.global,
+        blockInImmersive: true, searchTags: ['tracker', 'account']),
 
     // Settings
     ShortcutAction(

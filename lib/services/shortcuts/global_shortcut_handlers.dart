@@ -1,4 +1,5 @@
 import 'package:anymex/controllers/theme.dart';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/settings/registry/settings_registry.dart';
 import 'package:anymex/screens/settings/settings.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_shortcuts.dart';
@@ -54,6 +55,14 @@ VoidCallback registerGlobalShortcutHandlers() {
       final t = theme();
       t?.toggleOled(!t.isOled);
     },
+
+    // Tracker service
+    'service.anilist': () => Get.find<ServiceHandler>()
+        .changeService(ServicesType.anilist),
+    'service.mal': () => Get.find<ServiceHandler>()
+        .changeService(ServicesType.mal),
+    'service.simkl': () => Get.find<ServiceHandler>()
+        .changeService(ServicesType.simkl),
 
     // Settings pages
     'settings.open': () => navigate(() => const SettingsPage()),
