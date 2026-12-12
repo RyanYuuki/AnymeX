@@ -868,7 +868,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     return Focus(
       focusNode: _shortcutFocusNode,
-      autofocus: true,
+      autofocus: !widget.autoFocus,
       onKeyEvent: (_, event) =>
           ShortcutService.maybe?.handle(event, ShortcutScope.mediaSearch) ??
           KeyEventResult.ignored,

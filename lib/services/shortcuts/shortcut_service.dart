@@ -192,6 +192,7 @@ class ShortcutService extends GetxService {
 
     final typing = _isTyping();
     final isRepeat = event is KeyRepeatEvent;
+    var handled = false;
 
     for (final action in ShortcutActions.all) {
       if (action.scope != scope) continue;
@@ -204,10 +205,11 @@ class ShortcutService extends GetxService {
         if (!b.matches(event)) continue;
         if (typing && !_allowedWhileTyping(b)) continue;
         handler();
-        return KeyEventResult.handled;
+        handled = true;
+        break;
       }
     }
-    return KeyEventResult.ignored;
+    return handled ? KeyEventResult.handled : KeyEventResult.ignored;
   }
 
   bool _allowedWhileTyping(ShortcutBinding b) {

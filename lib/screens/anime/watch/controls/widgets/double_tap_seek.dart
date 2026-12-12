@@ -114,6 +114,15 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   @override
+  void didUpdateWidget(covariant DoubleTapSeekWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      _unregisterShortcuts?.call();
+      _registerShortcuts();
+    }
+  }
+
+  @override
   void dispose() {
     _leftHideTimer?.cancel();
     _rightHideTimer?.cancel();
@@ -132,66 +141,75 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
 
   void _registerShortcuts() {
-    final c = widget.controller;
-
     void stepSpeed(double delta) {
+      final c = widget.controller;
       final next = (c.playbackSpeed.value + delta).clamp(0.25, 4.0).toDouble();
       c.setRate(double.parse(next.toStringAsFixed(2)));
       c.onUserInteraction();
     }
 
     void stepVolume(double delta) {
+      final c = widget.controller;
       final next = (c.volume.value + delta).clamp(0.0, 2.0).toDouble();
       c.setVolume(double.parse(next.toStringAsFixed(2)));
       c.onUserInteraction();
     }
 
+    void togglePane(Rx<bool> Function(PlayerController) select) {
+      final c = widget.controller;
+      final pane = select(c);
+      final wasOpen = pane.value;
+      c.closePanes();
+      if (!wasOpen) {
+        pane.value = true;
+      }
+      c.onUserInteraction();
+    }
+
     _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
-      'player.playPause': c.togglePlayPause,
+      'player.playPause': () => widget.controller.togglePlayPause(),
       'player.seekForward': _handleRightSeek,
       'player.seekBackward': _handleLeftSeek,
-      'player.seekForwardLong': () => c.megaSeek(30),
-      'player.seekBackwardLong': () => c.megaSeek(-30),
-      'player.skipSegment': c.performSkipAction,
+      'player.seekForwardLong': () => widget.controller.megaSeek(30),
+      'player.seekBackwardLong': () => widget.controller.megaSeek(-30),
+      'player.skipSegment': () => widget.controller.performSkipAction(),
       'player.speedUp': () => stepSpeed(0.25),
       'player.speedDown': () => stepSpeed(-0.25),
-      'player.speedReset': () => c.setRate(1.0),
+      'player.speedReset': () => widget.controller.setRate(1.0),
       'player.volumeUp': () => stepVolume(0.05),
       'player.volumeDown': () => stepVolume(-0.05),
-      'player.mute': c.toggleMute,
-      'player.fullscreen': c.toggleFullScreen,
-      'player.toggleControls': () => c.toggleControls(),
-      'player.toggleTimestampMode': c.toggleTimestampMode,
-      'player.openChaptersPane': () {
-        c.isChaptersPaneOpened.value = true;
-      },
-      'player.openEpisodePlaylist': () {
-        c.isEpisodePaneOpened.value = true;
-      },
-      'player.openSubtitlesPane': () {
-        c.isTracksPaneOpened.value = true;
-      },
-      'player.openAudioPane': () {
-        c.isAudioPaneOpened.value = true;
-      },
-      'player.openSourceQualityPane': () {
-        c.isSourcePaneOpened.value = true;
-      },
-      'player.openSubtitleSyncPane': () {
-        c.isSyncSubsPaneOpened.value = true;
-      },
-      'player.videoFit': c.toggleVideoFit,
+      'player.mute': () => widget.controller.toggleMute(),
+      'player.fullscreen': () => widget.controller.toggleFullScreen(),
+      'player.toggleControls': () => widget.controller.toggleControls(),
+      'player.toggleTimestampMode': () =>
+          widget.controller.toggleTimestampMode(),
+      'player.openChaptersPane': () =>
+          togglePane((c) => c.isChaptersPaneOpened),
+      'player.openEpisodePlaylist': () =>
+          togglePane((c) => c.isEpisodePaneOpened),
+      'player.openSubtitlesPane': () =>
+          togglePane((c) => c.isTracksPaneOpened),
+      'player.openAudioPane': () => togglePane((c) => c.isAudioPaneOpened),
+      'player.openSourceQualityPane': () =>
+          togglePane((c) => c.isSourcePaneOpened),
+      'player.openSubtitleSyncPane': () =>
+          togglePane((c) => c.isSyncSubsPaneOpened),
+      'player.videoFit': () => widget.controller.toggleVideoFit(),
       'player.nextEpisode': () {
+        final c = widget.controller;
         if (c.hasNextEpisode) c.navigator(true);
       },
       'player.prevEpisode': () {
+        final c = widget.controller;
         if (c.hasPreviousEpisode) c.navigator(false);
       },
       for (var i = 1; i <= 6; i++)
         'player.shader$i': () {
+          final c = widget.controller;
           if (!c.isNativePlayer) c.applyShaderByIndex(i - 1);
         },
       'player.shaderClear': () {
+        final c = widget.controller;
         if (!c.isNativePlayer) c.clearShaders();
       },
     }, immersive: true);

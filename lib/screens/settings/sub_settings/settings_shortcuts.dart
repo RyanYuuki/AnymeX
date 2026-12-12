@@ -1,8 +1,13 @@
 import 'dart:io';
 
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_binding.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -45,21 +50,17 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
   }
 
   Future<void> _confirmResetAll() async {
+    final l10n = context.l10n;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reset all shortcuts?'),
-        content: const Text(
-            'Every shortcut goes back to its default. Your custom keys '
-            'and deleted shortcuts will be restored to the defaults.'),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Reset all')),
-        ],
+      builder: (_) => AnymeXDialog(
+        title: l10n.resetAllShortcutsTitle,
+        message: l10n.resetAllShortcutsMessage,
+        cancelText: l10n.cancel,
+        confirmText: l10n.resetAll,
+        cancelResultGetter: () => false,
+        confirmResultGetter: () => true,
+        onConfirm: () {},
       ),
     );
     if (ok == true) _service.resetAll();
@@ -97,18 +98,19 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Keyboard Shortcuts',
+      headerTitle: l10n.keyboardShortcuts,
       headerEnableSearch: true,
       headerSearchController: _search,
-      headerSearchHint: 'Search actions or keys (e.g. "volume", "ctrl k")',
+      headerSearchHint: l10n.searchShortcutsHint,
       onHeaderSearchChanged: (_) => setState(() {}),
       onHeaderSearchClear: () => setState(() {}),
       headerAction: Obx(() {
         _service.revision.value;
         return IconButton(
-          tooltip: 'Reset all to defaults',
+          tooltip: l10n.resetAllToDefaults,
           icon: const Icon(Icons.restart_alt_rounded),
           onPressed: _service.hasAnyCustomization ? _confirmResetAll : null,
         );
@@ -119,6 +121,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
           final enabled = _service.enabled.value;
           final q = _search.text.trim().toLowerCase();
           final scheme = Theme.of(ctx).colorScheme;
+          final ctxL10n = ctx.l10n;
 
           final children = <Widget>[];
 
@@ -126,8 +129,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
             children.add(_buildMasterSwitch(ctx, enabled));
             children.add(const SizedBox(height: 8));
             if (!ShortcutService.isSupported) {
-              children.add(_infoBanner(ctx,
-                  'Keyboard shortcuts are only available on desktop (macOS, Linux and Windows).'));
+              children.add(_infoBanner(ctx, ctxL10n.keyboardShortcutsDesktopOnly));
             }
           }
 
@@ -150,14 +152,16 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
               initiallyExpanded: q.isNotEmpty || scope == ShortcutScope.global,
               tilePadding: const EdgeInsets.symmetric(horizontal: 4),
               childrenPadding: const EdgeInsets.only(left: 12),
-              title: Text(
+              title: AnymeXText.bold(
                 scope.label,
-                style: Theme.of(ctx).textTheme.titleMedium?.copyWith(
-                      color: scheme.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
+                size: 16,
+                color: scheme.primary,
               ),
-              subtitle: Text('${actions.length} actions'),
+              subtitle: AnymeXText(
+                ctxL10n.shortcutActionCount(actions.length),
+                size: 12,
+                color: scheme.onSurfaceVariant,
+              ),
               children: [
                 for (final entry in byCategory.entries)
                   ExpansionTile(
@@ -167,14 +171,17 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
                         q.isNotEmpty || entry.key == byCategory.keys.first,
                     tilePadding: const EdgeInsets.symmetric(horizontal: 4),
                     childrenPadding: const EdgeInsets.only(left: 8, right: 4),
-                    title: Text(
+                    title: AnymeXText.semiBold(
                       entry.key,
-                      style: Theme.of(ctx).textTheme.labelLarge?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                            letterSpacing: 0.5,
-                          ),
+                      size: 14,
+                      color: scheme.onSurfaceVariant,
+                      style: const TextStyle(letterSpacing: 0.5),
                     ),
-                    subtitle: Text('${entry.value.length} actions'),
+                    subtitle: AnymeXText(
+                      ctxL10n.shortcutActionCount(entry.value.length),
+                      size: 12,
+                      color: scheme.onSurfaceVariant,
+                    ),
                     children: [
                       for (final a in entry.value)
                         _ActionRow(
@@ -198,9 +205,12 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
                   Icon(Icons.search_off_rounded,
                       size: 56, color: scheme.onSurface.withOpacity(0.2)),
                   const SizedBox(height: 12),
-                  Text('No shortcuts match "$q"',
-                      style: TextStyle(
-                          color: scheme.onSurface.withOpacity(0.5))),
+                  AnymeXText(
+                    ctxL10n.noShortcutsMatch(q),
+                    color: scheme.onSurface.withOpacity(0.5),
+                    textAlign: TextAlign.center,
+                    maxLines: 3,
+                  ),
                 ],
               ),
             ));
@@ -217,45 +227,37 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
   }
 
   Widget _buildMasterSwitch(BuildContext ctx, bool enabled) {
-    final scheme = Theme.of(ctx).colorScheme;
-    return Container(
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: SwitchListTile(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        secondary: Icon(Icons.keyboard_rounded, color: scheme.primary),
-        title: const Text('Enable keyboard shortcuts'),
-        subtitle: Text(Platform.isMacOS
-            ? 'Click a key combo to change it, × to delete it, + to add another. ⌘ is Command.'
-            : 'Click a key combo to change it, × to delete it, + to add another.'),
-        value: enabled,
-        onChanged: _service.setEnabled,
-      ),
+    final l10n = ctx.l10n;
+    return AnymeXTile.toggle(
+      icon: Icons.keyboard_rounded,
+      title: l10n.enableKeyboardShortcuts,
+      subtitle: Platform.isMacOS ? l10n.shortcutsHintMac : l10n.shortcutsHint,
+      value: enabled,
+      onChanged: _service.setEnabled,
     );
   }
 
   Widget _infoBanner(BuildContext ctx, String text) {
     final scheme = Theme.of(ctx).colorScheme;
-    return Container(
+    return AnymeXContainer(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.secondaryContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
+      color: scheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(12),
       child: Row(children: [
         Icon(Icons.info_outline_rounded, color: scheme.onSecondaryContainer),
         const SizedBox(width: 10),
         Expanded(
-            child: Text(text,
-                style: TextStyle(color: scheme.onSecondaryContainer))),
+          child: AnymeXText(
+            text,
+            color: scheme.onSecondaryContainer,
+            maxLines: 4,
+          ),
+        ),
       ]),
     );
   }
 }
-
 
 class _ActionRow extends StatelessWidget {
   final ShortcutAction action;
@@ -275,21 +277,20 @@ class _ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final bindings = service.bindingsFor(action);
     final customized = service.isCustomized(action);
 
     return Opacity(
       opacity: dimmed ? 0.5 : 1,
-      child: Container(
+      child: AnymeXContainer(
         margin: const EdgeInsets.only(bottom: 8),
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(16),
-          border: customized
-              ? Border.all(color: scheme.primary.withOpacity(0.5))
-              : null,
-        ),
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(16),
+        border: customized
+            ? Border.all(color: scheme.primary.withOpacity(0.5))
+            : null,
         child: Row(
           children: [
             Expanded(
@@ -297,19 +298,19 @@ class _ActionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(action.title,
-                      style: Theme.of(context)
-                          .textTheme
-                          .bodyLarge
-                          ?.copyWith(fontWeight: FontWeight.w600)),
+                  AnymeXText.semiBold(
+                    action.title,
+                    size: 15,
+                    maxLines: 3,
+                  ),
                   if (customized)
                     Padding(
                       padding: const EdgeInsets.only(top: 2),
-                      child: Text('Customized',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
-                              ?.copyWith(color: scheme.primary)),
+                      child: AnymeXText(
+                        l10n.customized,
+                        size: 11,
+                        color: scheme.primary,
+                      ),
                     ),
                 ],
               ),
@@ -324,10 +325,11 @@ class _ActionRow extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   if (bindings.isEmpty)
-                    Text('Not set',
-                        style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontStyle: FontStyle.italic)),
+                    AnymeXText(
+                      l10n.notSet,
+                      color: scheme.onSurfaceVariant,
+                      fontStyle: FontStyle.italic,
+                    ),
                   for (final b in bindings)
                     _KeyChip(
                       binding: b,
@@ -335,17 +337,15 @@ class _ActionRow extends StatelessWidget {
                       onDelete: () => service.removeBinding(action, b),
                     ),
                   Tooltip(
-                    message: 'Add another shortcut',
+                    message: l10n.addAnotherShortcut,
                     child: InkWell(
                       borderRadius: BorderRadius.circular(8),
                       onTap: onAdd,
-                      child: Container(
+                      child: AnymeXContainer(
                         padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                              color: scheme.outlineVariant, width: 1),
-                        ),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: scheme.outlineVariant, width: 1),
                         child: Icon(Icons.add_rounded,
                             size: 16, color: scheme.onSurfaceVariant),
                       ),
@@ -358,7 +358,7 @@ class _ActionRow extends StatelessWidget {
               width: 40,
               child: customized
                   ? IconButton(
-                      tooltip: 'Reset to default',
+                      tooltip: l10n.resetToDefault,
                       icon: const Icon(Icons.restart_alt_rounded, size: 20),
                       onPressed: () => service.resetAction(action),
                     )
@@ -385,30 +385,27 @@ class _KeyChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     return Tooltip(
-      message: 'Click to change',
+      message: l10n.clickToChange,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
         onTap: onTap,
-        child: Container(
+        child: AnymeXContainer(
           padding: const EdgeInsets.only(left: 10, right: 4, top: 4, bottom: 4),
-          decoration: BoxDecoration(
-            color: scheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: scheme.outlineVariant),
-          ),
+          color: scheme.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: scheme.outlineVariant),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(binding.display,
-                  style: const TextStyle(
-                      fontWeight: FontWeight.w600, fontSize: 13)),
+              AnymeXText.semiBold(binding.display, size: 13),
               const SizedBox(width: 2),
               InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: onDelete,
                 child: Tooltip(
-                  message: 'Delete this shortcut',
+                  message: l10n.deleteThisShortcut,
                   child: Padding(
                     padding: const EdgeInsets.all(3),
                     child: Icon(Icons.close_rounded,
@@ -423,7 +420,6 @@ class _KeyChip extends StatelessWidget {
     );
   }
 }
-
 
 class _RecordResult {
   final ShortcutBinding? binding;
@@ -498,80 +494,81 @@ class _RecordDialogState extends State<_RecordDialog> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final captured = _captured;
+    final hasConflicts = captured != null && _conflicts.isNotEmpty;
 
     return Focus(
       focusNode: _focus,
       autofocus: true,
       onKeyEvent: _onKey,
-      child: Dialog(
-        backgroundColor: scheme.surfaceContainerHigh,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 380),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+      child: AnymeXDialog(
+        title: widget.action.title,
+        width: 400,
+        cancelText: l10n.cancel,
+        cancelResultGetter: () => null,
+        onCancel: () => _done = true,
+        confirmText: hasConflicts ? l10n.rebindAnyway : l10n.resetToDefault,
+        isConfirmEnabled:
+            hasConflicts || widget.service.isCustomized(widget.action),
+        confirmResultGetter: () => hasConflicts
+            ? _RecordResult.bind(captured, replaceConflicts: true)
+            : const _RecordResult.reset(),
+        onConfirm: () => _done = true,
+        contentWidget: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
               children: [
-                Text(widget.action.title,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleSmall
-                        ?.copyWith(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.keyboard_outlined,
-                        size: 20, color: scheme.onSurfaceVariant),
-                    const SizedBox(width: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: scheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: _conflicts.isEmpty
-                                ? scheme.outlineVariant
-                                : scheme.error),
-                      ),
-                      child: Text(
-                        captured?.display ?? 'Press new combination…',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w600, fontSize: 14),
-                      ),
+                Icon(Icons.keyboard_outlined,
+                    size: 20, color: scheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: AnymeXContainer(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 8),
+                    color: scheme.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: _conflicts.isEmpty
+                          ? scheme.outlineVariant
+                          : scheme.error,
                     ),
-                  ],
-                ),
-                if (captured != null && _conflicts.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Already used by ${_conflicts.map((c) => '"${c.title}"').join(', ')}',
-                    style: TextStyle(color: scheme.error, fontSize: 13),
-                  ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: OutlinedButton(
-                      onPressed: () => _finish(_RecordResult.bind(captured,
-                          replaceConflicts: true)),
-                      child: const Text(
-                          'Rebind anyway (current command loses it)'),
+                    child: AnymeXText.semiBold(
+                      captured?.display ?? l10n.pressNewCombination,
+                      size: 14,
                     ),
                   ),
-                ],
-                const SizedBox(height: 12),
-                Text(
-                  'Esc to cancel · Backspace to reset · press a new combo after a conflict',
-                  style: TextStyle(
-                      color: scheme.onSurfaceVariant.withOpacity(0.7),
-                      fontSize: 12),
                 ),
               ],
             ),
-          ),
+            if (hasConflicts) ...[
+              const SizedBox(height: 10),
+              AnymeXText(
+                l10n.shortcutAlreadyUsedBy(
+                  _conflicts.map((c) => '"${c.title}"').join(', '),
+                ),
+                size: 13,
+                color: scheme.error,
+                maxLines: 5,
+              ),
+              const SizedBox(height: 4),
+              AnymeXText(
+                l10n.rebindConflictNote,
+                size: 12,
+                color: scheme.onSurfaceVariant,
+                maxLines: 3,
+              ),
+            ],
+            const SizedBox(height: 12),
+            AnymeXText(
+              l10n.recordShortcutInstructions,
+              size: 12,
+              color: scheme.onSurfaceVariant.withOpacity(0.7),
+              maxLines: 3,
+            ),
+          ],
         ),
       ),
     );

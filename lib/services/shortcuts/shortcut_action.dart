@@ -99,7 +99,12 @@ abstract final class ShortcutActions {
         defaults: [_mod(_L.keyK), _mod(_L.keyF)],
         searchTags: ['find', 'quick search']),
     ShortcutAction(
-        id: 'library.search', title: 'Search Library', category: _nav,
+        id: 'nav.back', title: 'Go Back / Exit Fullscreen', category: _nav,
+        scope: ShortcutScope.global,
+        defaults: [_k(_L.escape), _mod(_L.bracketLeft)],
+        searchTags: ['close', 'escape', 'return', 'pop']),
+    ShortcutAction(
+        id: 'library.search', title: 'Search Library', category: _library,
         scope: ShortcutScope.global, blockInImmersive: true,
         searchTags: ['find', 'filter', 'my library']),
     ShortcutAction(
@@ -122,11 +127,6 @@ abstract final class ShortcutActions {
         id: 'history.search', title: 'Search History', category: _history,
         scope: ShortcutScope.global, blockInImmersive: true,
         searchTags: ['find', 'filter', 'recent']),
-    ShortcutAction(
-        id: 'nav.back', title: 'Go Back / Exit Fullscreen', category: _nav,
-        scope: ShortcutScope.global,
-        defaults: [_k(_L.escape), _mod(_L.bracketLeft)],
-        searchTags: ['close', 'escape', 'return', 'pop']),
 
     ShortcutAction(
         id: 'service.anilist', title: 'Switch to AniList',

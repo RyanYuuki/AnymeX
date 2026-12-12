@@ -403,9 +403,6 @@ class _MainAppState extends State<MainApp> {
       }
     }
 
-    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.enter) {
-      return KeyEventResult.handled;
-    }
     return KeyEventResult.ignored;
   }
 
@@ -627,26 +624,21 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   void _openLibrarySearch() {
-    _withLibraryController((library) {
-      if (!library.isSearchActive.value) library.toggleSearch();
-    });
+    _openTabOrPageAndRun<LibraryController>(
+      'Library',
+      () => const MyLibrary(),
+      (library) {
+        if (!library.isSearchActive.value) library.toggleSearch();
+      },
+    );
   }
 
   void _openLibrarySortOptions() {
-    _withLibraryController((library) => showLibrarySortSheet(context, library));
-  }
-
-  void _withLibraryController(void Function(LibraryController) action) {
-    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
-    if (tabs.contains('Library')) {
-      _goToTab('Library');
-    } else {
-      navigate(() => const MyLibrary());
-    }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !Get.isRegistered<LibraryController>()) return;
-      action(Get.find<LibraryController>());
-    });
+    _openTabOrPageAndRun<LibraryController>(
+      'Library',
+      () => const MyLibrary(),
+      (library) => showLibrarySortSheet(Get.context ?? context, library),
+    );
   }
 
   void _openLocalLibrary() {
@@ -657,17 +649,43 @@ class _FilterScreenState extends State<FilterScreen> {
   }
 
   void _openHistorySearch() {
+    _openTabOrPageAndRun<HistorySearchController>(
+      'History',
+      () => const AnymeXHistoryPage(),
+      (history) {
+        if (!history.isSearchActive.value) history.toggleSearch();
+      },
+    );
+  }
+
+  void _openTabOrPageAndRun<T>(
+    String tabKey,
+    Widget Function() pageBuilder,
+    void Function(T) action,
+  ) {
     final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
-    if (tabs.contains('History')) {
-      _goToTab('History');
+    if (tabs.contains(tabKey)) {
+      _goToTab(tabKey);
     } else {
-      navigate(() => const AnymeXHistoryPage());
+      navigate(pageBuilder);
     }
+    _runWhenRegistered<T>(action);
+  }
+
+  void _runWhenRegistered<T>(
+    void Function(T) action, {
+    int remainingFrames = 15,
+  }) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !Get.isRegistered<HistorySearchController>()) return;
-      final history = Get.find<HistorySearchController>();
-      if (!history.isSearchActive.value) history.toggleSearch();
+      if (!mounted) return;
+      if (Get.isRegistered<T>()) {
+        action(Get.find<T>());
+        return;
+      }
+      if (remainingFrames <= 0) return;
+      _runWhenRegistered<T>(action, remainingFrames: remainingFrames - 1);
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _checkVersionChangelog(BuildContext context) async {

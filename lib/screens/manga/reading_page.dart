@@ -95,11 +95,10 @@ class _ReadingPageState extends State<ReadingPage> {
         shortcuts.enabled.value) {
       return shortcuts.handle(event, ShortcutScope.mangaReader);
     }
-    _handleKeyEvent(event);
-    return KeyEventResult.ignored;
+    return _handleKeyEvent(event);
   }
 
-  void _handleKeyEvent(KeyEvent event) {
+  KeyEventResult _handleKeyEvent(KeyEvent event) {
     if (event is KeyDownEvent) {
       final currentPage = controller.currentPageIndex.value;
       final totalPages = controller.pageList.length;
@@ -124,12 +123,15 @@ class _ReadingPageState extends State<ReadingPage> {
         if (currentPage < totalPages) {
           controller.navigateToPage(currentPage);
         }
+        return KeyEventResult.handled;
       } else if (isPrev) {
         if (currentPage > 1) {
           controller.navigateToPage(currentPage - 2);
         }
+        return KeyEventResult.handled;
       }
     }
+    return KeyEventResult.ignored;
   }
 
   @override
