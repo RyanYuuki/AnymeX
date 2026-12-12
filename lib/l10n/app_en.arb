@@ -8993,5 +8993,50 @@
   "noTagsAdded": "No tags added",
   "addTagHint": "Add tag (e.g. Favorites)",
   "noCustomListsSelected": "Not in any custom list",
-  "addCustomListHint": "Add custom list (e.g. Favorites)"
+  "addCustomListHint": "Add custom list (e.g. Favorites)",
+  "keyboardShortcuts": "Keyboard Shortcuts",
+  "keyboardShortcutsDesc": "View, search, change, delete & reset hotkeys for the app, player and readers",
+  "shortcuts": "Shortcuts",
+  "enableKeyboardShortcuts": "Enable Keyboard Shortcuts",
+  "resetShortcuts": "Reset Shortcuts",
+  "searchShortcutsHint": "Search actions or keys (e.g. \"volume\", \"ctrl k\")",
+  "resetAllToDefaults": "Reset all to defaults",
+  "resetAllShortcutsTitle": "Reset all shortcuts?",
+  "resetAllShortcutsMessage": "Every shortcut goes back to its default. Your custom keys and deleted shortcuts will be restored to the defaults.",
+  "resetAll": "Reset all",
+  "keyboardShortcutsDesktopOnly": "Keyboard shortcuts are only available on desktop (macOS, Linux and Windows).",
+  "shortcutActionCount": "{count, plural, =1{1 action} other{{count} actions}}",
+  "@shortcutActionCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noShortcutsMatch": "No shortcuts match \"{query}\"",
+  "@noShortcutsMatch": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "shortcutsHintMac": "Click a key combo to change it, × to delete it, + to add another. ⌘ is Command.",
+  "shortcutsHint": "Click a key combo to change it, × to delete it, + to add another.",
+  "customized": "Customized",
+  "addAnotherShortcut": "Add another shortcut",
+  "clickToChange": "Click to change",
+  "deleteThisShortcut": "Delete this shortcut",
+  "pressNewCombination": "Press new combination…",
+  "shortcutAlreadyUsedBy": "Already used by {actions}",
+  "@shortcutAlreadyUsedBy": {
+    "placeholders": {
+      "actions": {
+        "type": "String"
+      }
+    }
+  },
+  "rebindAnyway": "Rebind anyway",
+  "rebindConflictNote": "Current command loses this shortcut if you rebind.",
+  "recordShortcutInstructions": "Esc to cancel · Backspace to reset · press a new combo after a conflict"
 }

@@ -36,16 +36,22 @@ import 'package:anymex/screens/anime/home_page.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
 import 'package:anymex/screens/extensions/ExtensionScreen.dart';
 import 'package:anymex/screens/home_page.dart';
+import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
+import 'package:anymex/screens/library/local/local_library_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/services/shortcuts/global_shortcut_handlers.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
 import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
+import 'package:anymex/widgets/header/header.dart' show showLibrarySortSheet;
 import 'package:anymex/widgets/common/home_continue_button.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/services/fcm_service.dart'
@@ -340,6 +346,7 @@ void _initializeGetxController() async {
     Get.put(AnilistNotificationService(), permanent: true);
     Get.put(NotificationController(), permanent: true);
     Get.put(StatsTracker());
+    Get.put(ShortcutService(), permanent: true);
     Get.lazyPut(() => CacheController());
     Get.lazyPut(() => MediaModeController());
     Get.lazyPut(() => DownloadSearchController());
@@ -362,33 +369,40 @@ class _MainAppState extends State<MainApp> {
 
   late FocusNode focusNode;
 
+  VoidCallback? _unregisterShortcuts;
+
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_isFullScreen) {
-        AnymeXTitleBar.setFullScreen(false);
-      } else {
-        BuildContext escapeContext = Get.context!;
-        if (Navigator.of(escapeContext).canPop()) {
-          Navigator.pop(escapeContext);
-        }
-      }
-      return KeyEventResult.handled;
-    } else if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.f11) {
-      AnymeXTitleBar.toggleFullScreen();
-      return KeyEventResult.handled;
-    } else if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.enter) {
-      final isAltPressed = HardwareKeyboard.instance.logicalKeysPressed
-              .contains(LogicalKeyboardKey.altLeft) ||
-          HardwareKeyboard.instance.logicalKeysPressed
-              .contains(LogicalKeyboardKey.altRight);
-      if (isAltPressed) {
-        AnymeXTitleBar.toggleFullScreen();
-      }
-      return KeyEventResult.handled;
+    final shortcuts = ShortcutService.maybe;
+
+    if (shortcuts != null) {
+      final result = shortcuts.handle(event, ShortcutScope.global);
+      if (result == KeyEventResult.handled) return result;
     }
+
+    if (shortcuts == null || !shortcuts.enabled.value) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        if (_isFullScreen) {
+          AnymeXTitleBar.setFullScreen(false);
+        } else {
+          BuildContext escapeContext = Get.context!;
+          if (Navigator.of(escapeContext).canPop()) {
+            Navigator.pop(escapeContext);
+          }
+        }
+        return KeyEventResult.handled;
+      } else if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.f11) {
+        AnymeXTitleBar.toggleFullScreen();
+        return KeyEventResult.handled;
+      } else if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.enter &&
+          HardwareKeyboard.instance.isAltPressed) {
+        AnymeXTitleBar.toggleFullScreen();
+        return KeyEventResult.handled;
+      }
+    }
+
     return KeyEventResult.ignored;
   }
 
@@ -400,6 +414,7 @@ class _MainAppState extends State<MainApp> {
         .addListener(() => _isFullScreen = AnymeXTitleBar.isFullScreen.value);
 
     focusNode = FocusNode();
+    _unregisterShortcuts = registerGlobalShortcutHandlers();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -440,6 +455,7 @@ class _MainAppState extends State<MainApp> {
   @override
   void dispose() {
     Logger.dispose();
+    _unregisterShortcuts?.call();
     focusNode.dispose();
     super.dispose();
   }
@@ -569,12 +585,107 @@ class _FilterScreenState extends State<FilterScreen> {
     _mobileSelectedIndex = 0;
     _selectedIndex = 1;
 
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'nav.home': () => _goToTab('Home'),
+      'nav.discover': () => _goToTab('Discover'),
+      'nav.anime': () => _goToTab('Anime'),
+      'nav.manga': () => _goToTab('Manga'),
+      'nav.novel': () => _goToTab('Novel'),
+      'nav.library': () => _goToTab('Library'),
+      'nav.history': () => _goToTab('History'),
+      'nav.stats': () => _goToTab('Stats'),
+      'nav.extensions': () => _goToTab('Extensions'),
+      'nav.search': () => _handleTabDoubleTap('Home'),
+      'library.search': _openLibrarySearch,
+      'library.sortOptions': _openLibrarySortOptions,
+      'library.openLocal': _openLocalLibrary,
+      'history.search': _openHistorySearch,
+    });
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final settings = Get.find<Settings>();
       settings.checkForUpdates(context);
       settings.showWelcomeDialog(context);
       _checkVersionChangelog(context);
     });
+  }
+
+  VoidCallback? _unregisterShortcuts;
+
+  void _goToTab(String tabKey) {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    final i = tabs.indexOf(tabKey);
+    if (i == -1) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    setState(() {
+      _selectedIndex = i + 1;
+      _mobileSelectedIndex = i;
+    });
+  }
+
+  void _openLibrarySearch() {
+    _openTabOrPageAndRun<LibraryController>(
+      'Library',
+      () => const MyLibrary(),
+      (library) {
+        if (!library.isSearchActive.value) library.toggleSearch();
+      },
+    );
+  }
+
+  void _openLibrarySortOptions() {
+    _openTabOrPageAndRun<LibraryController>(
+      'Library',
+      () => const MyLibrary(),
+      (library) => showLibrarySortSheet(Get.context ?? context, library),
+    );
+  }
+
+  void _openLocalLibrary() {
+    final type = Get.isRegistered<LibraryController>()
+        ? Get.find<LibraryController>().type.value
+        : Get.find<MediaModeController>().mode;
+    navigate(() => LocalLibraryPage(initialType: type));
+  }
+
+  void _openHistorySearch() {
+    _openTabOrPageAndRun<HistorySearchController>(
+      'History',
+      () => const AnymeXHistoryPage(),
+      (history) {
+        if (!history.isSearchActive.value) history.toggleSearch();
+      },
+    );
+  }
+
+  void _openTabOrPageAndRun<T>(
+    String tabKey,
+    Widget Function() pageBuilder,
+    void Function(T) action,
+  ) {
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), Get.find<Settings>());
+    if (tabs.contains(tabKey)) {
+      _goToTab(tabKey);
+    } else {
+      navigate(pageBuilder);
+    }
+    _runWhenRegistered<T>(action);
+  }
+
+  void _runWhenRegistered<T>(
+    void Function(T) action, {
+    int remainingFrames = 15,
+  }) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (Get.isRegistered<T>()) {
+        action(Get.find<T>());
+        return;
+      }
+      if (remainingFrames <= 0) return;
+      _runWhenRegistered<T>(action, remainingFrames: remainingFrames - 1);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _checkVersionChangelog(BuildContext context) async {
@@ -856,6 +967,7 @@ class _FilterScreenState extends State<FilterScreen> {
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     Logger.dispose();
     super.dispose();
   }

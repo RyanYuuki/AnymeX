@@ -8,7 +8,10 @@ import 'package:anymex/screens/novel/reader/widgets/bottom_controls.dart';
 import 'package:anymex/screens/novel/reader/widgets/novel_content.dart';
 import 'package:anymex/screens/novel/reader/widgets/settings_view.dart';
 import 'package:anymex/screens/novel/reader/widgets/top_controls.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -37,6 +40,8 @@ class NovelReader extends StatefulWidget {
 class _NovelReaderState extends State<NovelReader>
     with TickerProviderStateMixin {
   late NovelReaderController controller;
+  final FocusNode _focusNode = FocusNode(debugLabel: 'NovelReaderShortcuts');
+  VoidCallback? _unregisterShortcuts;
 
   @override
   void initState() {
@@ -47,16 +52,79 @@ class _NovelReaderState extends State<NovelReader>
       media: widget.media,
       source: widget.source,
     ));
+    _registerShortcuts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
   }
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
+    _focusNode.dispose();
     Get.delete<NovelReaderController>();
     super.dispose();
   }
 
+
+  void _scrollBy(double factor) {
+    final sc = controller.scrollController;
+    if (!sc.hasClients) return;
+    final pos = sc.position;
+    final target = (pos.pixels + pos.viewportDimension * factor)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+        .toDouble();
+    sc.animateTo(target,
+        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+  }
+
+  void _scrollToEdge({required bool bottom}) {
+    final sc = controller.scrollController;
+    if (!sc.hasClients) return;
+    final pos = sc.position;
+    sc.animateTo(bottom ? pos.maxScrollExtent : pos.minScrollExtent,
+        duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
+  void _registerShortcuts() {
+    final c = controller;
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'novel.scrollDown': () => _scrollBy(0.8),
+      'novel.scrollUp': () => _scrollBy(-0.8),
+      'novel.scrollTop': () => _scrollToEdge(bottom: false),
+      'novel.scrollBottom': () => _scrollToEdge(bottom: true),
+      'novel.nextChapter': () {
+        if (c.canGoNext.value) c.goToNextChapter();
+      },
+      'novel.prevChapter': () {
+        if (c.canGoPrevious.value) c.goToPreviousChapter();
+      },
+      'novel.fontIncrease': c.increaseFontSize,
+      'novel.fontDecrease': c.decreaseFontSize,
+      'novel.toggleControls': c.toggleControls,
+      'novel.toggleSettings': c.toggleSettings,
+      'novel.toggleTts': () => c.toggleTtsPlayback(),
+      'novel.autoScroll': c.toggleAutoScroll,
+      'novel.fullscreen': () => AnymeXTitleBar.toggleFullScreen(),
+    }, immersive: true);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    return ShortcutService.maybe?.handle(event, ShortcutScope.novelReader) ??
+        KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: _buildReader(context),
+    );
+  }
+
+  Widget _buildReader(BuildContext context) {
     return Obx(() {
       Widget content = Scaffold(
         backgroundColor: controller.useSystemReaderTheme
