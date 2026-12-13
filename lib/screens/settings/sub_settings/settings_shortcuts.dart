@@ -1,17 +1,46 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_binding.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+
+sealed class _ShortcutPageItem {
+  const _ShortcutPageItem();
+}
+
+class _MasterSectionItem extends _ShortcutPageItem {
+  const _MasterSectionItem();
+}
+
+class _ScopeSectionItem extends _ShortcutPageItem {
+  final ShortcutScope scope;
+  final Map<String, List<ShortcutAction>> byCategory;
+
+  const _ScopeSectionItem({
+    required this.scope,
+    required this.byCategory,
+  });
+}
+
+class _EmptySearchItem extends _ShortcutPageItem {
+  final String query;
+
+  const _EmptySearchItem(this.query);
+}
 
 class SettingsShortcuts extends StatefulWidget {
   const SettingsShortcuts({super.key});
@@ -24,11 +53,35 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
   final TextEditingController _search = TextEditingController();
   late final ShortcutService _service = ShortcutService.maybe ??
       Get.put(ShortcutService(), permanent: true);
+  final Set<String> _expandedCategories = <String>{};
+  Timer? _searchDebounce;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final firstGlobal = ShortcutActions.all
+        .where((a) => a.scope == ShortcutScope.global)
+        .firstOrNull;
+    if (firstGlobal != null) {
+      _expandedCategories
+          .add('${ShortcutScope.global.name}::${firstGlobal.category}');
+    }
+  }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _onSearchChanged(String value) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 150), () {
+      if (!mounted) return;
+      setState(() => _query = value.trim().toLowerCase());
+    });
   }
 
   bool _matches(ShortcutAction a, String q) {
@@ -49,6 +102,38 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
         .every(haystack.contains);
   }
 
+  IconData _categoryIcon(String category) {
+    final lower = category.toLowerCase();
+    if (lower.contains('navigation')) return Icons.explore_outlined;
+    if (lower.contains('tracker') || lower.contains('service')) {
+      return Icons.sync_rounded;
+    }
+    if (lower.contains('library')) return Icons.video_library_outlined;
+    if (lower.contains('history')) return Icons.history_rounded;
+    if (lower.contains('settings')) return Icons.settings_outlined;
+    if (lower.contains('appearance')) return Icons.palette_outlined;
+    if (lower.contains('window')) return Icons.desktop_windows_outlined;
+    if (lower.contains('playback') || lower.contains('control')) {
+      return Icons.play_arrow_rounded;
+    }
+    if (lower.contains('audio') || lower.contains('volume')) {
+      return Icons.volume_up_outlined;
+    }
+    if (lower.contains('subtitle')) return Icons.subtitles_outlined;
+    if (lower.contains('shader') || lower.contains('video')) {
+      return Icons.tune_rounded;
+    }
+    if (lower.contains('pane')) return Icons.view_sidebar_outlined;
+    if (lower.contains('scroll') || lower.contains('page')) {
+      return Icons.swap_vert_rounded;
+    }
+    if (lower.contains('chapter')) return Icons.skip_next_rounded;
+    if (lower.contains('tts') || lower.contains('speech')) {
+      return Icons.record_voice_over_outlined;
+    }
+    return Icons.keyboard_rounded;
+  }
+
   Future<void> _confirmResetAll() async {
     final l10n = context.l10n;
     final ok = await showDialog<bool>(
@@ -66,7 +151,8 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
     if (ok == true) _service.resetAll();
   }
 
-  Future<void> _record(ShortcutAction action, {ShortcutBinding? replacing}) async {
+  Future<void> _record(ShortcutAction action,
+      {ShortcutBinding? replacing}) async {
     _service.isRecording.value = true;
     try {
       final result = await showDialog<_RecordResult>(
@@ -96,17 +182,272 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
     }
   }
 
+  List<_ShortcutPageItem> _buildItems(String q) {
+    final items = <_ShortcutPageItem>[];
+    if (q.isEmpty) {
+      items.add(const _MasterSectionItem());
+    }
+
+    var anyResult = false;
+    for (final scope in ShortcutScope.values) {
+      final actions = ShortcutActions.all
+          .where((a) => a.scope == scope && _matches(a, q))
+          .toList();
+      if (actions.isEmpty) continue;
+      anyResult = true;
+
+      final byCategory = <String, List<ShortcutAction>>{};
+      for (final a in actions) {
+        byCategory.putIfAbsent(a.category, () => []).add(a);
+      }
+      items.add(_ScopeSectionItem(scope: scope, byCategory: byCategory));
+    }
+
+    if (!anyResult) {
+      items.add(_EmptySearchItem(q));
+    }
+    return items;
+  }
+
+  Widget _buildMasterSection(BuildContext ctx, bool enabled) {
+    final colors = ctx.colors;
+    final l10n = ctx.l10n;
+
+    return AnymeXSectionBuilder(
+      children: [
+        AnymeXTile.toggle(
+          icon: Icons.keyboard_rounded,
+          title: l10n.enableKeyboardShortcuts,
+          subtitle:
+              Platform.isMacOS ? l10n.shortcutsHintMac : l10n.shortcutsHint,
+          value: enabled,
+          onChanged: _service.setEnabled,
+        ),
+        if (!ShortcutService.isSupported)
+          AnymeXTile(
+            icon: Icons.info_outline_rounded,
+            iconColor: colors.onSecondaryContainer,
+            iconBackgroundColor: colors.secondaryContainer,
+            title: l10n.keyboardShortcutsDesktopOnly,
+            showChevron: false,
+          ),
+      ],
+    );
+  }
+
+  Widget _buildKeyPills(
+    BuildContext context,
+    ShortcutAction action,
+    List<ShortcutBinding> bindings,
+    bool customized,
+  ) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final foregroundColor =
+        customized ? colors.onPrimary : colors.onSurfaceVariant;
+
+    return AnymeXPills(
+      style: PillStyle.connective,
+      wrap: true,
+      scrollable: false,
+      outerRadius: 12,
+      innerRadius: 4,
+      gap: 3,
+      scrollPadding: const EdgeInsets.only(top: 6),
+      items: [
+        if (bindings.isEmpty)
+          PillItem(
+            isSelected: false,
+            onTap: () => _record(action),
+            child: AnymeXText(
+              l10n.notSet,
+              size: 12,
+              color: colors.onSurfaceVariant,
+              fontStyle: FontStyle.italic,
+            ),
+          ),
+        for (final b in bindings)
+          PillItem(
+            isSelected: customized,
+            onTap: () => _record(action, replacing: b),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnymeXText.semiBold(
+                  b.display,
+                  size: 12,
+                  color: foregroundColor,
+                ),
+                const SizedBox(width: 6),
+                Tooltip(
+                  message: l10n.deleteThisShortcut,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => _service.removeBinding(action, b),
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 14,
+                      color: foregroundColor.withValues(alpha: 0.8),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        PillItem(
+          isSelected: false,
+          onTap: () => _record(action),
+          child: Tooltip(
+            message: l10n.addAnotherShortcut,
+            child: Icon(
+              Icons.add_rounded,
+              size: 16,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionTile(
+    BuildContext context,
+    ShortcutAction action, {
+    required bool enabled,
+  }) {
+    final colors = context.colors;
+    final l10n = context.l10n;
+    final bindings = _service.bindingsFor(action);
+    final customized = _service.isCustomized(action);
+
+    return Opacity(
+      opacity: enabled ? 1.0 : 0.5,
+      child: AnymeXTile(
+        title: action.title,
+        showChevron: false,
+        onTap: () => _record(action),
+        subtitleWidget: _buildKeyPills(context, action, bindings, customized),
+        trailing: customized
+            ? IconButton(
+                tooltip: l10n.resetToDefault,
+                icon: Icon(
+                  Icons.restart_alt_rounded,
+                  size: 20,
+                  color: colors.primary,
+                ),
+                onPressed: () => _service.resetAction(action),
+              )
+            : null,
+      ),
+    );
+  }
+
+  Widget _buildScopeSection(
+    BuildContext ctx,
+    _ScopeSectionItem item, {
+    required bool enabled,
+  }) {
+    final l10n = ctx.l10n;
+
+    return AnymeXSectionBuilder(
+      title: item.scope.label,
+      children: [
+        for (final entry in item.byCategory.entries)
+          _buildCategoryExpansionTile(
+            ctx,
+            scope: item.scope,
+            category: entry.key,
+            actions: entry.value,
+            enabled: enabled,
+            l10n: l10n,
+          ),
+      ],
+    );
+  }
+
+  AnymeXExpansionTile _buildCategoryExpansionTile(
+    BuildContext ctx, {
+    required ShortcutScope scope,
+    required String category,
+    required List<ShortcutAction> actions,
+    required bool enabled,
+    required dynamic l10n,
+  }) {
+    final expansionId = '${scope.name}::$category';
+    final isExpanded =
+        _query.isNotEmpty || _expandedCategories.contains(expansionId);
+
+    return AnymeXExpansionTile(
+      key: PageStorageKey<String>(
+        'shortcut-cat-$expansionId-${_query.isEmpty ? 'browse' : 'search'}',
+      ),
+      icon: _categoryIcon(category),
+      title: category,
+      subtitle: l10n.shortcutActionCount(actions.length),
+      initialExpanded: isExpanded,
+      contentMargin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      onExpansionChanged: (expanded) {
+        if (_query.isNotEmpty) return;
+        setState(() {
+          if (expanded) {
+            _expandedCategories.add(expansionId);
+          } else {
+            _expandedCategories.remove(expansionId);
+          }
+        });
+      },
+      content: isExpanded
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final action in actions)
+                  _buildActionTile(ctx, action, enabled: enabled),
+              ],
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+
+  Widget _buildEmptySearch(BuildContext ctx, String query) {
+    final colors = ctx.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 80),
+      child: Column(
+        children: [
+          Icon(
+            Icons.search_off_rounded,
+            size: 56,
+            color: colors.onSurface.withValues(alpha: 0.2),
+          ),
+          const SizedBox(height: 12),
+          AnymeXText(
+            ctx.l10n.noShortcutsMatch(query),
+            color: colors.onSurface.withValues(alpha: 0.5),
+            textAlign: TextAlign.center,
+            maxLines: 3,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final horizontalPadding = isDesktop ? 24.0 : 16.0;
+
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: l10n.keyboardShortcuts,
       headerEnableSearch: true,
       headerSearchController: _search,
       headerSearchHint: l10n.searchShortcutsHint,
-      onHeaderSearchChanged: (_) => setState(() {}),
-      onHeaderSearchClear: () => setState(() {}),
+      onHeaderSearchChanged: _onSearchChanged,
+      onHeaderSearchClear: () {
+        _searchDebounce?.cancel();
+        setState(() => _query = '');
+      },
       headerAction: Obx(() {
         _service.revision.value;
         return IconButton(
@@ -119,303 +460,27 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
         builder: (ctx) => Obx(() {
           _service.revision.value;
           final enabled = _service.enabled.value;
-          final q = _search.text.trim().toLowerCase();
-          final scheme = Theme.of(ctx).colorScheme;
-          final ctxL10n = ctx.l10n;
+          final items = _buildItems(_query);
 
-          final children = <Widget>[];
-
-          if (q.isEmpty) {
-            children.add(_buildMasterSwitch(ctx, enabled));
-            children.add(const SizedBox(height: 8));
-            if (!ShortcutService.isSupported) {
-              children.add(_infoBanner(ctx, ctxL10n.keyboardShortcutsDesktopOnly));
-            }
-          }
-
-          var anyResult = false;
-          final sectionMode = q.isEmpty ? 'browse' : 'search';
-          for (final scope in ShortcutScope.values) {
-            final actions = ShortcutActions.all
-                .where((a) => a.scope == scope && _matches(a, q))
-                .toList();
-            if (actions.isEmpty) continue;
-            anyResult = true;
-
-            final byCategory = <String, List<ShortcutAction>>{};
-            for (final a in actions) {
-              byCategory.putIfAbsent(a.category, () => []).add(a);
-            }
-            children.add(ExpansionTile(
-              key: PageStorageKey<String>(
-                  'shortcut-scope-${scope.name}-$sectionMode'),
-              initiallyExpanded: q.isNotEmpty || scope == ShortcutScope.global,
-              tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-              childrenPadding: const EdgeInsets.only(left: 12),
-              title: AnymeXText.bold(
-                scope.label,
-                size: 16,
-                color: scheme.primary,
-              ),
-              subtitle: AnymeXText(
-                ctxL10n.shortcutActionCount(actions.length),
-                size: 12,
-                color: scheme.onSurfaceVariant,
-              ),
-              children: [
-                for (final entry in byCategory.entries)
-                  ExpansionTile(
-                    key: PageStorageKey<String>(
-                        'shortcut-category-${scope.name}-${entry.key}-$sectionMode'),
-                    initiallyExpanded:
-                        q.isNotEmpty || entry.key == byCategory.keys.first,
-                    tilePadding: const EdgeInsets.symmetric(horizontal: 4),
-                    childrenPadding: const EdgeInsets.only(left: 8, right: 4),
-                    title: AnymeXText.semiBold(
-                      entry.key,
-                      size: 14,
-                      color: scheme.onSurfaceVariant,
-                      style: const TextStyle(letterSpacing: 0.5),
-                    ),
-                    subtitle: AnymeXText(
-                      ctxL10n.shortcutActionCount(entry.value.length),
-                      size: 12,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                    children: [
-                      for (final a in entry.value)
-                        _ActionRow(
-                          action: a,
-                          service: _service,
-                          dimmed: !enabled,
-                          onAdd: () => _record(a),
-                          onEdit: (b) => _record(a, replacing: b),
-                        ),
-                    ],
-                  ),
-              ],
-            ));
-          }
-
-          if (!anyResult) {
-            children.add(Padding(
-              padding: const EdgeInsets.only(top: 80),
-              child: Column(
-                children: [
-                  Icon(Icons.search_off_rounded,
-                      size: 56, color: scheme.onSurface.withOpacity(0.2)),
-                  const SizedBox(height: 12),
-                  AnymeXText(
-                    ctxL10n.noShortcutsMatch(q),
-                    color: scheme.onSurface.withOpacity(0.5),
-                    textAlign: TextAlign.center,
-                    maxLines: 3,
-                  ),
-                ],
-              ),
-            ));
-          }
-
-          return ListView(
+          return ListView.builder(
             padding: EdgeInsets.fromLTRB(
-                16, AnymeXHeaderScope.of(ctx), 16, 40),
-            children: children,
+              horizontalPadding,
+              AnymeXHeaderScope.of(ctx) + 8,
+              horizontalPadding,
+              40,
+            ),
+            itemCount: items.length,
+            itemBuilder: (context, index) {
+              final item = items[index];
+              return switch (item) {
+                _MasterSectionItem() => _buildMasterSection(ctx, enabled),
+                _ScopeSectionItem() =>
+                  _buildScopeSection(ctx, item, enabled: enabled),
+                _EmptySearchItem() => _buildEmptySearch(ctx, item.query),
+              };
+            },
           );
         }),
-      ),
-    );
-  }
-
-  Widget _buildMasterSwitch(BuildContext ctx, bool enabled) {
-    final l10n = ctx.l10n;
-    return AnymeXTile.toggle(
-      icon: Icons.keyboard_rounded,
-      title: l10n.enableKeyboardShortcuts,
-      subtitle: Platform.isMacOS ? l10n.shortcutsHintMac : l10n.shortcutsHint,
-      value: enabled,
-      onChanged: _service.setEnabled,
-    );
-  }
-
-  Widget _infoBanner(BuildContext ctx, String text) {
-    final scheme = Theme.of(ctx).colorScheme;
-    return AnymeXContainer(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(12),
-      color: scheme.secondaryContainer,
-      borderRadius: BorderRadius.circular(12),
-      child: Row(children: [
-        Icon(Icons.info_outline_rounded, color: scheme.onSecondaryContainer),
-        const SizedBox(width: 10),
-        Expanded(
-          child: AnymeXText(
-            text,
-            color: scheme.onSecondaryContainer,
-            maxLines: 4,
-          ),
-        ),
-      ]),
-    );
-  }
-}
-
-class _ActionRow extends StatelessWidget {
-  final ShortcutAction action;
-  final ShortcutService service;
-  final bool dimmed;
-  final VoidCallback onAdd;
-  final ValueChanged<ShortcutBinding> onEdit;
-
-  const _ActionRow({
-    required this.action,
-    required this.service,
-    required this.dimmed,
-    required this.onAdd,
-    required this.onEdit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
-    final bindings = service.bindingsFor(action);
-    final customized = service.isCustomized(action);
-
-    return Opacity(
-      opacity: dimmed ? 0.5 : 1,
-      child: AnymeXContainer(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        color: scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(16),
-        border: customized
-            ? Border.all(color: scheme.primary.withOpacity(0.5))
-            : null,
-        child: Row(
-          children: [
-            Expanded(
-              flex: 4,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnymeXText.semiBold(
-                    action.title,
-                    size: 15,
-                    maxLines: 3,
-                  ),
-                  if (customized)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2),
-                      child: AnymeXText(
-                        l10n.customized,
-                        size: 11,
-                        color: scheme.primary,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 5,
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  if (bindings.isEmpty)
-                    AnymeXText(
-                      l10n.notSet,
-                      color: scheme.onSurfaceVariant,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  for (final b in bindings)
-                    _KeyChip(
-                      binding: b,
-                      onTap: () => onEdit(b),
-                      onDelete: () => service.removeBinding(action, b),
-                    ),
-                  Tooltip(
-                    message: l10n.addAnotherShortcut,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      onTap: onAdd,
-                      child: AnymeXContainer(
-                        padding: const EdgeInsets.all(6),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(
-                            color: scheme.outlineVariant, width: 1),
-                        child: Icon(Icons.add_rounded,
-                            size: 16, color: scheme.onSurfaceVariant),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            SizedBox(
-              width: 40,
-              child: customized
-                  ? IconButton(
-                      tooltip: l10n.resetToDefault,
-                      icon: const Icon(Icons.restart_alt_rounded, size: 20),
-                      onPressed: () => service.resetAction(action),
-                    )
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _KeyChip extends StatelessWidget {
-  final ShortcutBinding binding;
-  final VoidCallback onTap;
-  final VoidCallback onDelete;
-
-  const _KeyChip({
-    required this.binding,
-    required this.onTap,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final l10n = context.l10n;
-    return Tooltip(
-      message: l10n.clickToChange,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: onTap,
-        child: AnymeXContainer(
-          padding: const EdgeInsets.only(left: 10, right: 4, top: 4, bottom: 4),
-          color: scheme.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: scheme.outlineVariant),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnymeXText.semiBold(binding.display, size: 13),
-              const SizedBox(width: 2),
-              InkWell(
-                borderRadius: BorderRadius.circular(10),
-                onTap: onDelete,
-                child: Tooltip(
-                  message: l10n.deleteThisShortcut,
-                  child: Padding(
-                    padding: const EdgeInsets.all(3),
-                    child: Icon(Icons.close_rounded,
-                        size: 14, color: scheme.onSurfaceVariant),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -493,7 +558,7 @@ class _RecordDialogState extends State<_RecordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final l10n = context.l10n;
     final captured = _captured;
     final hasConflicts = captured != null && _conflicts.isNotEmpty;
@@ -522,18 +587,18 @@ class _RecordDialogState extends State<_RecordDialog> {
             Row(
               children: [
                 Icon(Icons.keyboard_outlined,
-                    size: 20, color: scheme.onSurfaceVariant),
+                    size: 20, color: colors.onSurfaceVariant),
                 const SizedBox(width: 10),
                 Expanded(
                   child: AnymeXContainer(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 8),
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(8),
+                    color: colors.surfaceContainerHighest,
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: _conflicts.isEmpty
-                          ? scheme.outlineVariant
-                          : scheme.error,
+                          ? colors.outlineVariant
+                          : colors.error,
                     ),
                     child: AnymeXText.semiBold(
                       captured?.display ?? l10n.pressNewCombination,
@@ -550,14 +615,14 @@ class _RecordDialogState extends State<_RecordDialog> {
                   _conflicts.map((c) => '"${c.title}"').join(', '),
                 ),
                 size: 13,
-                color: scheme.error,
+                color: colors.error,
                 maxLines: 5,
               ),
               const SizedBox(height: 4),
               AnymeXText(
                 l10n.rebindConflictNote,
                 size: 12,
-                color: scheme.onSurfaceVariant,
+                color: colors.onSurfaceVariant,
                 maxLines: 3,
               ),
             ],
@@ -565,7 +630,7 @@ class _RecordDialogState extends State<_RecordDialog> {
             AnymeXText(
               l10n.recordShortcutInstructions,
               size: 12,
-              color: scheme.onSurfaceVariant.withOpacity(0.7),
+              color: colors.onSurfaceVariant.withValues(alpha: 0.7),
               maxLines: 3,
             ),
           ],

@@ -964,53 +964,52 @@ abstract final class SettingsRegistry {
         ),
       ],
     ),
-    if (Platform.isMacOS || Platform.isLinux || Platform.isWindows)
-      SettingsCategory(
-        id: 'shortcuts',
-        groupTitle: 'Media & Playback',
-        title: 'Keyboard Shortcuts',
-        description:
-            'View, search, change, delete & reset hotkeys for the app, player and readers',
-        icon: Icons.keyboard_rounded,
-        destination: () => const SettingsShortcuts(),
-        items: [
-          SettingItem(
-            title: 'Keyboard Shortcuts',
-            category: 'Keyboard Shortcuts',
-            section: 'Shortcuts',
-            icon: Icons.keyboard_rounded,
-            searchTags: [
-              'hotkeys',
-              'keybindings',
-              'keys',
-              'keyboard',
-              'ctrl',
-              'cmd',
-              'macos',
-              'linux',
-              'player shortcuts',
-              'reader shortcuts',
-              'search shortcuts',
-              'change key',
-              'delete shortcut',
-            ],
-          ),
-          SettingItem(
-            title: 'Enable Keyboard Shortcuts',
-            category: 'Keyboard Shortcuts',
-            section: 'Shortcuts',
-            icon: Icons.toggle_on_rounded,
-            searchTags: ['disable hotkeys', 'turn off keyboard'],
-          ),
-          SettingItem(
-            title: 'Reset Shortcuts',
-            category: 'Keyboard Shortcuts',
-            section: 'Shortcuts',
-            icon: Icons.restart_alt_rounded,
-            searchTags: ['defaults', 'restore keys'],
-          ),
-        ],
-      ),
+    SettingsCategory(
+      id: 'shortcuts',
+      groupTitle: 'Media & Playback',
+      title: 'Keyboard Shortcuts',
+      description:
+          'View, search, change, delete & reset hotkeys for the app, player and readers',
+      icon: Icons.keyboard_rounded,
+      destination: () => const SettingsShortcuts(),
+      items: [
+        SettingItem(
+          title: 'Keyboard Shortcuts',
+          category: 'Keyboard Shortcuts',
+          section: 'Shortcuts',
+          icon: Icons.keyboard_rounded,
+          searchTags: [
+            'hotkeys',
+            'keybindings',
+            'keys',
+            'keyboard',
+            'ctrl',
+            'cmd',
+            'macos',
+            'linux',
+            'player shortcuts',
+            'reader shortcuts',
+            'search shortcuts',
+            'change key',
+            'delete shortcut',
+          ],
+        ),
+        SettingItem(
+          title: 'Enable Keyboard Shortcuts',
+          category: 'Keyboard Shortcuts',
+          section: 'Shortcuts',
+          icon: Icons.toggle_on_rounded,
+          searchTags: ['disable hotkeys', 'turn off keyboard'],
+        ),
+        SettingItem(
+          title: 'Reset Shortcuts',
+          category: 'Keyboard Shortcuts',
+          section: 'Shortcuts',
+          icon: Icons.restart_alt_rounded,
+          searchTags: ['defaults', 'restore keys'],
+        ),
+      ],
+    ),
     SettingsCategory(
       id: 'downloads',
       groupTitle: 'Data, Network & System',
@@ -1060,7 +1059,8 @@ abstract final class SettingsRegistry {
       id: 'services',
       groupTitle: 'Accounts & Social',
       title: 'Service Settings',
-      description: 'Configure AniList, MAL & Simkl carousels, titles and API settings',
+      description:
+          'Configure AniList, MAL & Simkl carousels, titles and API settings',
       icon: Icons.tune_rounded,
       destination: () => const SettingsServices(),
       items: [
@@ -1107,14 +1107,28 @@ abstract final class SettingsRegistry {
           category: 'Service Settings',
           section: 'Service Overrides',
           icon: Icons.star_rate_rounded,
-          searchTags: ['rate', 'score', 'popup', 'complete', 'review', 'rating'],
+          searchTags: [
+            'rate',
+            'score',
+            'popup',
+            'complete',
+            'review',
+            'rating'
+          ],
         ),
         SettingItem(
           title: 'Title Language Override',
           category: 'Service Settings',
           section: 'Service Overrides',
           icon: Icons.translate_rounded,
-          searchTags: ['english', 'romaji', 'native', 'override', 'mal', 'anilist'],
+          searchTags: [
+            'english',
+            'romaji',
+            'native',
+            'override',
+            'mal',
+            'anilist'
+          ],
         ),
         SettingItem(
           title: 'Library Custom Lists',
@@ -1135,14 +1149,28 @@ abstract final class SettingsRegistry {
           category: 'Service Settings',
           section: 'Browse & Home Carousels',
           icon: Icons.bookmarks_outlined,
-          searchTags: ['mal', 'myanimelist', 'tags', 'custom list', 'home', 'carousel'],
+          searchTags: [
+            'mal',
+            'myanimelist',
+            'tags',
+            'custom list',
+            'home',
+            'carousel'
+          ],
         ),
         SettingItem(
           title: 'Visible Carousels',
           category: 'Service Settings',
           section: 'Browse & Home Carousels',
           icon: Icons.view_carousel_rounded,
-          searchTags: ['trending', 'popular', 'anilist', 'mal', 'simkl', 'home'],
+          searchTags: [
+            'trending',
+            'popular',
+            'anilist',
+            'mal',
+            'simkl',
+            'home'
+          ],
         ),
         SettingItem(
           title: 'Default List Sort Order',
@@ -1524,7 +1552,14 @@ abstract final class SettingsRegistry {
           category: 'Cloud Sync',
           section: 'Synced Data',
           icon: Icons.video_library_rounded,
-          searchTags: ['cloud', 'sync', 'anime', 'manga', 'novel', 'custom lists'],
+          searchTags: [
+            'cloud',
+            'sync',
+            'anime',
+            'manga',
+            'novel',
+            'custom lists'
+          ],
         ),
         SettingItem(
           title: 'Watch & Reading History',
