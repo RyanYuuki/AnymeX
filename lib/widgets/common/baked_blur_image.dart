@@ -9,6 +9,7 @@ import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:anymex/utils/mesh_blur_helper.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 
 typedef _BakedRaster = ({int width, int height, Uint8List pixels});
 
@@ -240,7 +241,7 @@ class BakedBlurImage extends StatefulWidget {
     double blurAmount = 20.0,
     bool isMesh = false,
   }) async {
-    if (url.isEmpty) return null;
+    if (url.isEmpty || blurAmount <= 0) return null;
     final cacheKey = '$isMesh|$saturation|$blurAmount|$url';
     final existingImage = _cacheStore[cacheKey];
     if (existingImage != null) {
@@ -291,7 +292,7 @@ class BakedBlurImage extends StatefulWidget {
     double blurAmount = 20.0,
     bool isMesh = false,
   }) {
-    if (url.isEmpty) return Future.value(null);
+    if (url.isEmpty || blurAmount <= 0) return Future.value(null);
     final cacheKey = '$isMesh|$saturation|$blurAmount|$url';
     final existingImage = _cacheStore[cacheKey];
     if (existingImage != null) {
@@ -374,6 +375,14 @@ class _BakedBlurImageState extends State<BakedBlurImage> {
 
   void _requestBackdrop() async {
     final currentId = ++_activeRunId;
+    if (widget.blurAmount <= 0) {
+      if (_renderedImage != null && mounted) {
+        setState(() => _renderedImage = null);
+      } else {
+        _renderedImage = null;
+      }
+      return;
+    }
     final primaryKey =
         '${widget.isMesh}|${widget.saturation}|${widget.blurAmount}|${widget.url}';
     final instantHit = BakedBlurImage._cacheStore[primaryKey];
@@ -453,8 +462,72 @@ class _BakedBlurImageState extends State<BakedBlurImage> {
     });
   }
 
+  Widget _applyPostEffects(Widget child) {
+    Widget content = child;
+    if (widget.brightness != 1.0) {
+      final b = widget.brightness;
+      content = ColorFiltered(
+        colorFilter: ColorFilter.matrix([
+          b, 0, 0, 0, 0,
+          0, b, 0, 0, 0,
+          0, 0, b, 0, 0,
+          0, 0, 0, 1, 0,
+        ]),
+        child: content,
+      );
+    }
+
+    if (widget.fadeBottom) {
+      final fadeDistance = (widget.blurAmount * 2.5).clamp(32.0, 140.0);
+      return ClipRect(
+        child: ShaderMask(
+          shaderCallback: (bounds) {
+            if (bounds.height <= 0) {
+              return const LinearGradient(
+                colors: [Colors.transparent, Colors.transparent],
+              ).createShader(bounds);
+            }
+            final fadeStart =
+                ((bounds.height - fadeDistance) / bounds.height).clamp(0.4, 0.85);
+            final fadeEnd =
+                ((bounds.height - 12.0) / bounds.height).clamp(fadeStart + 0.02, 0.95);
+            return LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0.0, fadeStart, fadeEnd, 1.0],
+              colors: const [
+                Colors.black,
+                Colors.black,
+                Colors.transparent,
+                Colors.transparent,
+              ],
+            ).createShader(bounds);
+          },
+          blendMode: BlendMode.dstIn,
+          child: content,
+        ),
+      );
+    }
+
+    return ClipRect(child: content);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (widget.blurAmount <= 0) {
+      return _applyPostEffects(
+        AnymeXImage(
+          imageUrl: widget.url,
+          errorImage: widget.fallback,
+          radius: 0,
+          fit: widget.fit,
+          width: widget.width ?? double.infinity,
+          height: widget.height ?? double.infinity,
+          color: widget.color,
+        ),
+      );
+    }
+
     final image = _renderedImage;
 
     Widget content = image == null
@@ -467,7 +540,7 @@ class _BakedBlurImageState extends State<BakedBlurImage> {
             filterQuality: FilterQuality.medium,
           );
 
-    if (image != null && widget.isMesh) {
+    if (image != null && widget.isMesh && widget.blurAmount > 0) {
       content = ImageFiltered(
         imageFilter: ui.ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: content,
@@ -481,52 +554,7 @@ class _BakedBlurImageState extends State<BakedBlurImage> {
       );
     }
 
-    if (image != null && widget.brightness != 1.0) {
-      final b = widget.brightness;
-      content = ColorFiltered(
-        colorFilter: ColorFilter.matrix([
-          b, 0, 0, 0, 0,
-          0, b, 0, 0, 0,
-          0, 0, b, 0, 0,
-          0, 0, 0, 1, 0,
-        ]),
-        child: content,
-      );
-    }
-
-    if (image != null && widget.fadeBottom) {
-      final fadeDistance = (widget.blurAmount * 2.5).clamp(32.0, 140.0);
-      content = ClipRect(
-        child: ShaderMask(
-            shaderCallback: (bounds) {
-              if (bounds.height <= 0) {
-                return const LinearGradient(
-                  colors: [Colors.transparent, Colors.transparent],
-                ).createShader(bounds);
-              }
-              final fadeStart =
-                  ((bounds.height - fadeDistance) / bounds.height).clamp(0.4, 0.85);
-              final fadeEnd =
-                  ((bounds.height - 12.0) / bounds.height).clamp(fadeStart + 0.02, 0.95);
-              return LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                stops: [0.0, fadeStart, fadeEnd, 1.0],
-                colors: const [
-                  Colors.black,
-                  Colors.black,
-                  Colors.transparent,
-                  Colors.transparent,
-                ],
-              ).createShader(bounds);
-            },
-            blendMode: BlendMode.dstIn,
-            child: content,
-          ),
-        );
-      } else {
-        content = ClipRect(child: content);
-      }
+    content = image != null ? _applyPostEffects(content) : ClipRect(child: content);
 
     return AnimatedOpacity(
       opacity: image == null ? 0.0 : 1.0,

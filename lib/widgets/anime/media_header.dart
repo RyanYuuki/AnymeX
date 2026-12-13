@@ -109,72 +109,124 @@ class MediaHeader extends StatelessWidget {
               final brightness =
                   UISettingsKeys.detailsBackdropBrightness.get<double>(1.0);
 
-              Widget content = isBaked
-                  ? BakedBlurImage(
-                      url: blurSourceUrl,
-                      fallback: blurFallbackUrl,
-                      saturation: 1.0,
-                      blurAmount: blurAmount,
-                      brightness: brightness,
-                      color: blurColor,
-                      fit: BoxFit.cover,
+              Widget content;
+              if (blurAmount <= 0) {
+                content = ShaderMask(
+                  shaderCallback: (bounds) {
+                    return const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.0, 0.60, 1.0],
+                      colors: [
+                        Colors.black,
+                        Colors.black,
+                        Colors.transparent,
+                      ],
+                    ).createShader(bounds);
+                  },
+                  blendMode: BlendMode.dstIn,
+                  child: ColorFiltered(
+                    colorFilter: ColorFilter.matrix([
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                    ]),
+                    child: AnymeXImage(
+                      imageUrl: blurSourceUrl,
+                      errorImage: blurFallbackUrl,
+                      radius: 0,
                       height: headerHeight,
                       width: double.infinity,
-                      fadeBottom: true,
-                      isMesh: isMesh,
-                    )
-                  : ShaderMask(
-                      shaderCallback: (bounds) {
-                        return const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0.0, 0.60, 1.0],
-                          colors: [
-                            Colors.black,
-                            Colors.black,
-                            Colors.transparent,
-                          ],
-                        ).createShader(bounds);
-                      },
-                      blendMode: BlendMode.dstIn,
-                      child: ColorFiltered(
-                        colorFilter: ColorFilter.matrix([
-                          brightness,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          brightness,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          brightness,
-                          0,
-                          0,
-                          0,
-                          0,
-                          0,
-                          1,
-                          0,
-                        ]),
-                        child: ImageFiltered(
-                          imageFilter: ImageFilter.blur(
-                              sigmaX: blurAmount, sigmaY: blurAmount),
-                          child: AnymeXImage(
-                            imageUrl: blurSourceUrl,
-                            errorImage: blurFallbackUrl,
-                            radius: 0,
-                            height: headerHeight,
-                            width: double.infinity,
-                            color: blurColor,
-                            fit: BoxFit.cover,
+                      color: blurColor,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                );
+              } else {
+                content = isBaked
+                    ? BakedBlurImage(
+                        url: blurSourceUrl,
+                        fallback: blurFallbackUrl,
+                        saturation: 1.0,
+                        blurAmount: blurAmount,
+                        brightness: brightness,
+                        color: blurColor,
+                        fit: BoxFit.cover,
+                        height: headerHeight,
+                        width: double.infinity,
+                        fadeBottom: true,
+                        isMesh: isMesh,
+                      )
+                    : ShaderMask(
+                        shaderCallback: (bounds) {
+                          return const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.0, 0.60, 1.0],
+                            colors: [
+                              Colors.black,
+                              Colors.black,
+                              Colors.transparent,
+                            ],
+                          ).createShader(bounds);
+                        },
+                        blendMode: BlendMode.dstIn,
+                        child: ColorFiltered(
+                          colorFilter: ColorFilter.matrix([
+                            brightness,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            brightness,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            brightness,
+                            0,
+                            0,
+                            0,
+                            0,
+                            0,
+                            1,
+                            0,
+                          ]),
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                                sigmaX: blurAmount, sigmaY: blurAmount),
+                            child: AnymeXImage(
+                              imageUrl: blurSourceUrl,
+                              errorImage: blurFallbackUrl,
+                              radius: 0,
+                              height: headerHeight,
+                              width: double.infinity,
+                              color: blurColor,
+                              fit: BoxFit.cover,
+                            ),
                           ),
                         ),
-                      ),
-                    );
+                      );
+              }
 
               return RepaintBoundary(
                 child: content,

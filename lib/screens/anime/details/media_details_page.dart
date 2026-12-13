@@ -481,6 +481,43 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                   width: double.infinity,
                   color: gradientBgColor,
                 );
+              } else if (blurAmount <= 0) {
+                child = KeyedSubtree(
+                  key: const ValueKey('blur_none'),
+                  child: ColorFiltered(
+                    colorFilter: ColorFilter.matrix([
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      brightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                    ]),
+                    child: AnymeXImage(
+                      imageUrl: blurSourceUrl,
+                      errorImage: blurFallbackUrl,
+                      radius: 0,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: height ?? double.infinity,
+                      color: blurColor,
+                    ),
+                  ),
+                );
               } else {
                 child = KeyedSubtree(
                   key: const ValueKey('blur_actual'),

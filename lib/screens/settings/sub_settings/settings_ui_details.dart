@@ -276,11 +276,12 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                       icon: Icons.blur_linear_rounded,
                       title: context.l10n.blurAmount,
                       subtitle: context.l10n.adjustFrostedBlurIntensity,
-                      value: blurAmount.value,
-                      min: 2.0,
+                      value: blurAmount.value.clamp(0.0, 50.0),
+                      min: 0.0,
                       max: 50.0,
-                      divisions: 48,
-                      valueTransformer: (val) => '${val.toInt()} px',
+                      divisions: 50,
+                      valueTransformer: (val) =>
+                          val <= 0 ? 'Off' : '${val.toInt()} px',
                       onChanged: (val) {
                         blurAmount.value = val;
                         _blurDebounceTimer?.cancel();
@@ -416,59 +417,96 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
               height: height ?? double.infinity,
             );
           }
-          final blurWidget = isBaked
-              ? BakedBlurImage(
-                  url: blurUrl,
-                  fallback: blurFallback,
-                  saturation: 1.0,
-                  blurAmount: currentBlur,
-                  brightness: currentBrightness,
-                  color: blurColor,
-                  fit: BoxFit.cover,
-                  height: height,
-                  width: double.infinity,
-                  fadeBottom: fadeBottom,
-                  isMesh: isMesh,
-                )
-              : ColorFiltered(
-                  colorFilter: ColorFilter.matrix([
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                  ]),
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(
-                        sigmaX: currentBlur, sigmaY: currentBlur),
-                    child: AnymeXImage(
-                      imageUrl: blurUrl,
-                      errorImage: blurFallback,
-                      radius: 0,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: height ?? double.infinity,
-                      color: blurColor,
+          final Widget blurWidget;
+          if (currentBlur <= 0) {
+            blurWidget = ColorFiltered(
+              colorFilter: ColorFilter.matrix([
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+              ]),
+              child: AnymeXImage(
+                imageUrl: blurUrl,
+                errorImage: blurFallback,
+                radius: 0,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: height ?? double.infinity,
+                color: blurColor,
+              ),
+            );
+          } else {
+            blurWidget = isBaked
+                ? BakedBlurImage(
+                    url: blurUrl,
+                    fallback: blurFallback,
+                    saturation: 1.0,
+                    blurAmount: currentBlur,
+                    brightness: currentBrightness,
+                    color: blurColor,
+                    fit: BoxFit.cover,
+                    height: height,
+                    width: double.infinity,
+                    fadeBottom: fadeBottom,
+                    isMesh: isMesh,
+                  )
+                : ColorFiltered(
+                    colorFilter: ColorFilter.matrix([
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                    ]),
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(
+                          sigmaX: currentBlur, sigmaY: currentBlur),
+                      child: AnymeXImage(
+                        imageUrl: blurUrl,
+                        errorImage: blurFallback,
+                        radius: 0,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: height ?? double.infinity,
+                        color: blurColor,
+                      ),
                     ),
-                  ),
-                );
+                  );
+          }
 
-          if (fadeBottom && !isBaked) {
+          if (fadeBottom && (!isBaked || currentBlur <= 0)) {
             return ShaderMask(
               shaderCallback: (bounds) {
                 return const LinearGradient(

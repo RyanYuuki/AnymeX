@@ -425,6 +425,25 @@ class _ProfilePageState extends State<ProfilePage>
             color: gradientBgColor,
           );
         }
+        if (blurAmount <= 0) {
+          return ColorFiltered(
+            colorFilter: ColorFilter.matrix([
+              brightness, 0, 0, 0, 0,
+              0, brightness, 0, 0, 0,
+              0, 0, brightness, 0, 0,
+              0, 0, 0, 1, 0,
+            ]),
+            child: AnymeXImage(
+              imageUrl: blurSourceUrl,
+              errorImage: blurFallbackUrl,
+              radius: 0,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: height ?? double.infinity,
+              color: blurColor,
+            ),
+          );
+        }
         return isBaked
             ? BakedBlurImage(
                 url: blurSourceUrl,
