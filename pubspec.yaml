@@ -142,6 +142,7 @@ dependencies:
     better_native_video_player: ^1.10.0
     anymex_unrar:
         path: packages/anymex_unrar
+    youtube_explode_dart: ^3.1.0
 
 dev_dependencies:
     build_runner: ^2.4.11

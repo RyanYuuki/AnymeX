@@ -527,6 +527,7 @@ class MediaDetailsController extends GetxController {
       final prevFriends = media.value.friendsWatching;
       final prevRelations = media.value.relations;
       final prevRecs = media.value.recommendations;
+      final prevTrailer = media.value.trailer;
       media.value = fullMedia;
       if (prevAlt != null && media.value.altMediaContent == null) {
         media.value.altMediaContent = prevAlt;
@@ -543,6 +544,9 @@ class MediaDetailsController extends GetxController {
       }
       if (prevRecs.isNotEmpty && media.value.recommendations.isEmpty) {
         media.value.recommendations = prevRecs;
+      }
+      if (prevTrailer != null && media.value.trailer == null) {
+        media.value.trailer = prevTrailer;
       }
       if (fullMedia.nextAiringEpisode != null) {
         startCountdown(fullMedia.nextAiringEpisode!.airingAt);

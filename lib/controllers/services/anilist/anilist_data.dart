@@ -1386,7 +1386,8 @@ averageScore
     final cachedData = await AnilistCache.instance.get('media_details_$id');
     if (cachedData is Map<String, dynamic> &&
         cachedData['relations'] != null &&
-        cachedData['recommendations'] != null) {
+        cachedData['recommendations'] != null &&
+        cachedData.containsKey('trailer')) {
       media.mergeSecondaryData(cachedData, pageJson: cachedData['page']);
       cacheController.addCache(cachedData, ServicesType.anilist);
       return;
@@ -1433,6 +1434,7 @@ averageScore
           if (mediaJson['staffPreview'] != null) {
             cached['staffPreview'] = mediaJson['staffPreview'];
           }
+          cached['trailer'] = mediaJson['trailer'];
           if (page != null) {
             cached['page'] = page;
           }

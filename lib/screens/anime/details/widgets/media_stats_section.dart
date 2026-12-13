@@ -10,6 +10,7 @@ import 'package:anymex/screens/anime/details/controller/media_details_controller
 import 'package:anymex/screens/anime/details/media_details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
 import 'package:anymex/screens/anime/themes/anime_theme_dialog.dart';
+import 'package:anymex/screens/anime/details/widgets/trailer_embed_section.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
 import 'package:anymex/screens/anime/widgets/social_section.dart';
 import 'package:anymex/screens/news/news_page.dart';
@@ -61,6 +62,10 @@ Widget buildMediaStatsSection(
   final seasonsCard = buildSeasonsSection(context, media);
   final themesCard =
       controller.isAnime ? buildThemesSection(context, controller) : null;
+  final trailerCard =
+      (controller.isAnime && media.trailer != null && media.trailer!.isYoutube)
+          ? buildTrailerSection(context, media)
+          : null;
   final extrasCard = controller.isAnime
       ? buildExtrasSection(context, media, controller)
       : null;
@@ -92,6 +97,7 @@ Widget buildMediaStatsSection(
         MapEntry(altTitlesCard, _estimateAltTitlesHeight(media)),
       if (friendsCard != null) MapEntry(friendsCard, _estimateFriendsHeight()),
       if (seasonsCard != null) MapEntry(seasonsCard, _estimateSeasonsHeight()),
+      if (trailerCard != null) MapEntry(trailerCard, 260),
       if (themesCard != null) MapEntry(themesCard, 220),
       if (extrasCard != null) MapEntry(extrasCard, _estimateExtrasHeight()),
     ];
@@ -139,6 +145,7 @@ Widget buildMediaStatsSection(
     if (altTitlesCard != null) altTitlesCard,
     if (friendsCard != null) friendsCard,
     if (seasonsCard != null) seasonsCard,
+    if (trailerCard != null) trailerCard,
     if (themesCard != null) themesCard,
     if (extrasCard != null) extrasCard,
   ];
@@ -1890,6 +1897,18 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
   }
 
   return _buildSection(uiLabel(Get.context!.l10n, 'Seasons'), [cards], colors);
+}
+
+Widget buildTrailerSection(BuildContext context, Media mediaData) {
+  final trailer = mediaData.trailer;
+  if (trailer == null || !trailer.isYoutube) {
+    return const SizedBox.shrink();
+  }
+  return _buildSection(
+    'Trailer',
+    [TrailerEmbedPlayer(trailer: trailer)],
+    context.colors,
+  );
 }
 
 Widget buildExtrasSection(

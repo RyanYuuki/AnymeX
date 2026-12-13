@@ -118,6 +118,11 @@ const detailsSecondaryQuery = '''
           url
           site
         }
+        trailer {
+          id
+          site
+          thumbnail
+        }
         relations {
           edges {
             relationType
