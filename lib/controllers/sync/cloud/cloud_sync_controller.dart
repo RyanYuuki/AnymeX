@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -310,14 +311,6 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
           _rebuildProvider();
           isConnected.value = true;
         }
-      } else {
-        // Fallback: Check if GitHub token exists
-        final token = SyncKeys.gistGithubToken.get<String>('');
-        if (token.isNotEmpty) {
-          selectedProvider.value = 'gist';
-          _rebuildProvider();
-          isConnected.value = true;
-        }
       }
     } catch (e) {
       Logger.w('CloudSyncController: failed to load preferences: $e');
@@ -428,7 +421,14 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
       CloudSyncKeys.webdavUrl.set('');
       CloudSyncKeys.webdavUsername.set('');
       CloudSyncKeys.webdavPassword.set('');
+    } else if (selectedProvider.value == 'gist') {
+      SyncKeys.gistGithubToken.delete();
+      SyncKeys.gistGithubUsername.delete();
+      if (Get.isRegistered<GistSyncController>()) {
+        await Get.find<GistSyncController>().logout();
+      }
     }
+    selectedProvider.value = '';
     CloudSyncKeys.provider.set('');
     CloudSyncKeys.lastPayloadHash.set('');
     CloudSyncKeys.lastRemoteVersion.set('');
