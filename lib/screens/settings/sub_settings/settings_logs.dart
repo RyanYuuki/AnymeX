@@ -20,7 +20,12 @@ class SettingsLogs extends StatefulWidget {
 }
 
 class _SettingsLogsState extends State<SettingsLogs> {
+  static const int _pageSize = 200;
+
   final List<LogEntry> _allLogs = [];
+  final List<LogEntry> _pendingLiveLogs = [];
+  final Map<LogLevel, int> _levelCounts = {};
+  List<LogEntry> _cachedFilteredLogs = const [];
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _searchController = TextEditingController();
   final Set<int> _expandedEntries = <int>{};
@@ -28,41 +33,59 @@ class _SettingsLogsState extends State<SettingsLogs> {
 
   StreamSubscription<LogEntry>? _logSubscription;
   StreamSubscription<void>? _clearSubscription;
+  Timer? _searchDebounce;
+  Timer? _liveFlushTimer;
   LogLevel? _selectedLevel;
   String _searchQuery = '';
   bool _autoScroll = true;
   bool _isUserScrolling = false;
   bool _isLoadingLogs = true;
   int _loadedSequenceCutoff = 0;
+  int _visibleWindow = _pageSize;
 
   @override
   void initState() {
     super.initState();
     _loadInitialLogs();
     _logSubscription = Logger.liveStream.listen((entry) {
-      if (!mounted) return;
-      if (_isLoadingLogs) return;
-      if (entry.sequenceId != null && entry.sequenceId! <= _loadedSequenceCutoff) {
+      if (!mounted || _isLoadingLogs) return;
+      if (entry.sequenceId != null &&
+          entry.sequenceId! <= _loadedSequenceCutoff) {
         return;
       }
-      setState(() {
-        _allLogs.add(entry);
-      });
-      if (_autoScroll && !_isUserScrolling) {
-        _scrollToBottom();
-      }
+      _pendingLiveLogs.add(entry);
+      _liveFlushTimer ??= Timer(const Duration(milliseconds: 120), _flushLiveLogs);
     });
 
     _clearSubscription = Logger.onClear.listen((_) {
       if (!mounted) return;
+      _pendingLiveLogs.clear();
+      _liveFlushTimer?.cancel();
+      _liveFlushTimer = null;
       setState(() {
         _allLogs.clear();
         _expandedEntries.clear();
         _expandedMessages.clear();
+        _visibleWindow = _pageSize;
+        _rebuildFilterCache();
       });
     });
 
     _scrollController.addListener(_onScroll);
+  }
+
+  void _flushLiveLogs() {
+    _liveFlushTimer = null;
+    if (!mounted || _pendingLiveLogs.isEmpty) return;
+    final batch = List<LogEntry>.from(_pendingLiveLogs);
+    _pendingLiveLogs.clear();
+    setState(() {
+      _allLogs.addAll(batch);
+      _rebuildFilterCache();
+    });
+    if (_autoScroll && !_isUserScrolling) {
+      _scrollToBottom();
+    }
   }
 
   Future<void> _loadInitialLogs() async {
@@ -79,6 +102,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
         ..addAll(postReadLive);
       _loadedSequenceCutoff = Logger.totalLoggedCount;
       _isLoadingLogs = false;
+      _visibleWindow = _pageSize;
+      _rebuildFilterCache();
     });
     if (_autoScroll) {
       _scrollToBottom();
@@ -87,6 +112,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _liveFlushTimer?.cancel();
     _logSubscription?.cancel();
     _clearSubscription?.cancel();
     _scrollController.removeListener(_onScroll);
@@ -111,32 +138,46 @@ class _SettingsLogsState extends State<SettingsLogs> {
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_scrollController.hasClients) return;
-      _scrollController.animateTo(
-        _scrollController.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
     });
   }
 
-  List<LogEntry> get _filteredLogs {
+  void _rebuildFilterCache() {
+    _levelCounts.clear();
     final query = _searchQuery.toLowerCase().trim();
-    return _allLogs.where((entry) {
+    final filtered = <LogEntry>[];
+
+    for (final entry in _allLogs) {
+      _levelCounts[entry.level] = (_levelCounts[entry.level] ?? 0) + 1;
       if (_selectedLevel != null && entry.level != _selectedLevel) {
-        return false;
+        continue;
       }
       if (query.isNotEmpty) {
-        return entry.message.toLowerCase().contains(query) ||
+        final matches = entry.message.toLowerCase().contains(query) ||
             entry.tag.toLowerCase().contains(query) ||
             (entry.error?.toString().toLowerCase().contains(query) ?? false);
+        if (!matches) continue;
       }
-      return true;
-    }).toList();
+      filtered.add(entry);
+    }
+    _cachedFilteredLogs = filtered;
+  }
+
+  void _onSearchChanged(String val) {
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 180), () {
+      if (!mounted) return;
+      setState(() {
+        _searchQuery = val;
+        _visibleWindow = _pageSize;
+        _rebuildFilterCache();
+      });
+    });
   }
 
   int _countForLevel(LogLevel? level) {
     if (level == null) return _allLogs.length;
-    return _allLogs.where((e) => e.level == level).length;
+    return _levelCounts[level] ?? 0;
   }
 
   Color _levelColor(LogLevel level, ThemeData theme) {
@@ -307,7 +348,11 @@ class _SettingsLogsState extends State<SettingsLogs> {
             label: 'ALL',
             count: _countForLevel(null),
             isSelected: _selectedLevel == null,
-            onTap: () => setState(() => _selectedLevel = null),
+            onTap: () => setState(() {
+              _selectedLevel = null;
+              _visibleWindow = _pageSize;
+              _rebuildFilterCache();
+            }),
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
@@ -315,7 +360,11 @@ class _SettingsLogsState extends State<SettingsLogs> {
             count: _countForLevel(LogLevel.error),
             isSelected: _selectedLevel == LogLevel.error,
             activeColor: Colors.redAccent,
-            onTap: () => setState(() => _selectedLevel = LogLevel.error),
+            onTap: () => setState(() {
+              _selectedLevel = LogLevel.error;
+              _visibleWindow = _pageSize;
+              _rebuildFilterCache();
+            }),
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
@@ -323,7 +372,11 @@ class _SettingsLogsState extends State<SettingsLogs> {
             count: _countForLevel(LogLevel.warning),
             isSelected: _selectedLevel == LogLevel.warning,
             activeColor: Colors.orangeAccent,
-            onTap: () => setState(() => _selectedLevel = LogLevel.warning),
+            onTap: () => setState(() {
+              _selectedLevel = LogLevel.warning;
+              _visibleWindow = _pageSize;
+              _rebuildFilterCache();
+            }),
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
@@ -331,7 +384,11 @@ class _SettingsLogsState extends State<SettingsLogs> {
             count: _countForLevel(LogLevel.info),
             isSelected: _selectedLevel == LogLevel.info,
             activeColor: Colors.lightBlueAccent,
-            onTap: () => setState(() => _selectedLevel = LogLevel.info),
+            onTap: () => setState(() {
+              _selectedLevel = LogLevel.info;
+              _visibleWindow = _pageSize;
+              _rebuildFilterCache();
+            }),
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
@@ -339,19 +396,24 @@ class _SettingsLogsState extends State<SettingsLogs> {
             count: _countForLevel(LogLevel.debug),
             isSelected: _selectedLevel == LogLevel.debug,
             activeColor: theme.colorScheme.onSurfaceVariant,
-            onTap: () => setState(() => _selectedLevel = LogLevel.debug),
+            onTap: () => setState(() {
+              _selectedLevel = LogLevel.debug;
+              _visibleWindow = _pageSize;
+              _rebuildFilterCache();
+            }),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLogTile(LogEntry entry, int index) {
+  Widget _buildLogTile(LogEntry entry) {
+    final entryKey = identityHashCode(entry);
     final theme = Theme.of(context);
     final color = _levelColor(entry.level, theme);
     final hasDetails = entry.error != null || entry.stackTrace != null;
-    final isExpanded = _expandedEntries.contains(index);
-    final isMessageExpanded = _expandedMessages.contains(index);
+    final isExpanded = _expandedEntries.contains(entryKey);
+    final isMessageExpanded = _expandedMessages.contains(entryKey);
     final isLongMessage =
         '\n'.allMatches(entry.message).length >= 4 || entry.message.length > 220;
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
@@ -382,9 +444,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
             ? () {
                 setState(() {
                   if (isExpanded) {
-                    _expandedEntries.remove(index);
+                    _expandedEntries.remove(entryKey);
                   } else {
-                    _expandedEntries.add(index);
+                    _expandedEntries.add(entryKey);
                   }
                 });
               }
@@ -470,9 +532,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
                   onTap: () {
                     setState(() {
                       if (isMessageExpanded) {
-                        _expandedMessages.remove(index);
+                        _expandedMessages.remove(entryKey);
                       } else {
-                        _expandedMessages.add(index);
+                        _expandedMessages.add(entryKey);
                       }
                     });
                   },
@@ -617,7 +679,10 @@ class _SettingsLogsState extends State<SettingsLogs> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final logs = _filteredLogs;
+    final logs = _cachedFilteredLogs;
+    final hasMoreOlder = logs.length > _visibleWindow;
+    final startOffset = hasMoreOlder ? logs.length - _visibleWindow : 0;
+    final visibleCount = logs.length - startOffset;
 
     return AnymeXScaffold(
       showHeader: true,
@@ -625,8 +690,15 @@ class _SettingsLogsState extends State<SettingsLogs> {
       headerEnableSearch: true,
       headerSearchController: _searchController,
       headerSearchHint: context.l10n.searchLogsHint,
-      onHeaderSearchChanged: (val) => setState(() => _searchQuery = val),
-      onHeaderSearchClear: () => setState(() => _searchQuery = ''),
+      onHeaderSearchChanged: _onSearchChanged,
+      onHeaderSearchClear: () {
+        _searchDebounce?.cancel();
+        setState(() {
+          _searchQuery = '';
+          _visibleWindow = _pageSize;
+          _rebuildFilterCache();
+        });
+      },
       headerBottom: _buildFilterChipsRow(),
       headerBottomHeight: 48.0,
       headerAction: Row(
@@ -695,9 +767,31 @@ class _SettingsLogsState extends State<SettingsLogs> {
             child: ListView.builder(
               controller: _scrollController,
               padding: EdgeInsets.fromLTRB(0, topPadding + 4, 0, 30),
-              itemCount: logs.length,
-              itemBuilder: (context, index) =>
-                  _buildLogTile(logs[index], index),
+              itemCount: visibleCount + (hasMoreOlder ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (hasMoreOlder && index == 0) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: TextButton.icon(
+                        onPressed: () {
+                          setState(() {
+                            _visibleWindow += _pageSize;
+                          });
+                        },
+                        icon: const Icon(Icons.history_rounded, size: 16),
+                        label: AnymeXText(
+                          'Load older logs ($startOffset remaining)',
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                        ),
+                      ),
+                    ),
+                  );
+                }
+                final logIndex = startOffset + index - (hasMoreOlder ? 1 : 0);
+                return _buildLogTile(logs[logIndex]);
+              },
             ),
           );
         },

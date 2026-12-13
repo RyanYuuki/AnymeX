@@ -6,6 +6,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/crash_detector.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -374,13 +375,13 @@ class Logger {
       if (await oldFile.exists()) {
         try {
           final oldContent = await oldFile.readAsString();
-          entries.addAll(_parseLogFileContent(oldContent));
+          entries.addAll(await compute(_parseLogFileContentIsolate, oldContent));
         } catch (_) {}
       }
       if (await currentFile.exists()) {
         try {
           final content = await currentFile.readAsString();
-          entries.addAll(_parseLogFileContent(content));
+          entries.addAll(await compute(_parseLogFileContentIsolate, content));
         } catch (_) {}
       }
     }
@@ -389,90 +390,6 @@ class Logger {
       return _memoryLogs.toList(growable: false);
     }
     return entries;
-  }
-
-  static List<LogEntry> _parseLogFileContent(String content) {
-    if (content.trim().isEmpty) return const [];
-    final headerPattern = RegExp(
-        r'^\[(\d{2}):(\d{2}):(\d{2})\.(\d{3})\]\[(DEBUG|INFO|WARN|ERROR)\]\[([^\]]+)\]\s?(.*)$');
-    final lines = content.split('\n');
-    final parsed = <LogEntry>[];
-
-    DateTime? currentTimestamp;
-    LogLevel currentLevel = LogLevel.info;
-    String currentTag = 'SYSTEM';
-    final msgBuffer = StringBuffer();
-    final errorBuffer = StringBuffer();
-    final stackBuffer = StringBuffer();
-    int section = 0;
-
-    void commitCurrent() {
-      if (currentTimestamp == null &&
-          msgBuffer.isEmpty &&
-          errorBuffer.isEmpty &&
-          stackBuffer.isEmpty) {
-        return;
-      }
-      final errText = errorBuffer.toString().trim();
-      final stackText = stackBuffer.toString().trim();
-      parsed.add(
-        LogEntry(
-          timestamp: currentTimestamp ?? DateTime.now(),
-          level: currentLevel,
-          tag: currentTag,
-          message: msgBuffer.toString().trimRight(),
-          error: errText.isEmpty ? null : errText,
-          stackTrace: stackText.isEmpty ? null : StackTrace.fromString(stackText),
-        ),
-      );
-      currentTimestamp = null;
-      msgBuffer.clear();
-      errorBuffer.clear();
-      stackBuffer.clear();
-      section = 0;
-    }
-
-    final now = DateTime.now();
-    for (final rawLine in lines) {
-      final line = rawLine.endsWith('\r')
-          ? rawLine.substring(0, rawLine.length - 1)
-          : rawLine;
-      final match = headerPattern.firstMatch(line);
-      if (match != null) {
-        commitCurrent();
-        final h = int.parse(match.group(1)!);
-        final m = int.parse(match.group(2)!);
-        final s = int.parse(match.group(3)!);
-        final ms = int.parse(match.group(4)!);
-        currentTimestamp = DateTime(now.year, now.month, now.day, h, m, s, ms);
-        currentLevel = switch (match.group(5)!) {
-          'DEBUG' => LogLevel.debug,
-          'WARN' => LogLevel.warning,
-          'ERROR' => LogLevel.error,
-          _ => LogLevel.info,
-        };
-        currentTag = match.group(6)!;
-        msgBuffer.write(match.group(7) ?? '');
-        section = 0;
-      } else if (currentTimestamp != null) {
-        if (line.startsWith('ERROR: ')) {
-          section = 1;
-          errorBuffer.writeln(line.substring(7));
-        } else if (line.startsWith('STACK: ')) {
-          section = 2;
-          stackBuffer.writeln(line.substring(7));
-        } else if (section == 1) {
-          errorBuffer.writeln(line);
-        } else if (section == 2) {
-          stackBuffer.writeln(line);
-        } else {
-          if (msgBuffer.isNotEmpty) msgBuffer.writeln();
-          msgBuffer.write(line);
-        }
-      }
-    }
-    commitCurrent();
-    return parsed;
   }
 
   static Future<String> getLogs() async {
@@ -689,4 +606,88 @@ Pretty Name: ${info.prettyName}
           level: 900, name: 'LOGGER');
     }
   }
+}
+
+List<LogEntry> _parseLogFileContentIsolate(String content) {
+  if (content.trim().isEmpty) return const [];
+  final headerPattern = RegExp(
+      r'^\[(\d{2}):(\d{2}):(\d{2})\.(\d{3})\]\[(DEBUG|INFO|WARN|ERROR)\]\[([^\]]+)\]\s?(.*)$');
+  final lines = content.split('\n');
+  final parsed = <LogEntry>[];
+
+  DateTime? currentTimestamp;
+  LogLevel currentLevel = LogLevel.info;
+  String currentTag = 'SYSTEM';
+  final msgBuffer = StringBuffer();
+  final errorBuffer = StringBuffer();
+  final stackBuffer = StringBuffer();
+  int section = 0;
+
+  void commitCurrent() {
+    if (currentTimestamp == null &&
+        msgBuffer.isEmpty &&
+        errorBuffer.isEmpty &&
+        stackBuffer.isEmpty) {
+      return;
+    }
+    final errText = errorBuffer.toString().trim();
+    final stackText = stackBuffer.toString().trim();
+    parsed.add(
+      LogEntry(
+        timestamp: currentTimestamp ?? DateTime.now(),
+        level: currentLevel,
+        tag: currentTag,
+        message: msgBuffer.toString().trimRight(),
+        error: errText.isEmpty ? null : errText,
+        stackTrace: stackText.isEmpty ? null : StackTrace.fromString(stackText),
+      ),
+    );
+    currentTimestamp = null;
+    msgBuffer.clear();
+    errorBuffer.clear();
+    stackBuffer.clear();
+    section = 0;
+  }
+
+  final now = DateTime.now();
+  for (final rawLine in lines) {
+    final line = rawLine.endsWith('\r')
+        ? rawLine.substring(0, rawLine.length - 1)
+        : rawLine;
+    final match = headerPattern.firstMatch(line);
+    if (match != null) {
+      commitCurrent();
+      final h = int.parse(match.group(1)!);
+      final m = int.parse(match.group(2)!);
+      final s = int.parse(match.group(3)!);
+      final ms = int.parse(match.group(4)!);
+      currentTimestamp = DateTime(now.year, now.month, now.day, h, m, s, ms);
+      currentLevel = switch (match.group(5)!) {
+        'DEBUG' => LogLevel.debug,
+        'WARN' => LogLevel.warning,
+        'ERROR' => LogLevel.error,
+        _ => LogLevel.info,
+      };
+      currentTag = match.group(6)!;
+      msgBuffer.write(match.group(7) ?? '');
+      section = 0;
+    } else if (currentTimestamp != null) {
+      if (line.startsWith('ERROR: ')) {
+        section = 1;
+        errorBuffer.writeln(line.substring(7));
+      } else if (line.startsWith('STACK: ')) {
+        section = 2;
+        stackBuffer.writeln(line.substring(7));
+      } else if (section == 1) {
+        errorBuffer.writeln(line);
+      } else if (section == 2) {
+        stackBuffer.writeln(line);
+      } else {
+        if (msgBuffer.isNotEmpty) msgBuffer.writeln();
+        msgBuffer.write(line);
+      }
+    }
+  }
+  commitCurrent();
+  return parsed;
 }
