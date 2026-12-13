@@ -2,6 +2,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/l10n/locale_controller.dart';
+import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_episode_metadata.dart';
 import 'package:anymex/services/translation_service.dart';
 import 'package:anymex/utils/function.dart';
@@ -26,7 +27,7 @@ class _SettingsCommonState extends State<SettingsCommon> {
   final settings = Get.find<Settings>();
 
   late bool hideAdultContent = General.hideAdultContent.get<bool>(true);
-  late bool unifiedLibrary = General.unifiedLibrary.get<bool>(false);
+  late bool unifiedLibrary = General.unifiedLibrary.get<bool>(true);
 
   @override
   Widget build(BuildContext context) {
@@ -145,6 +146,9 @@ class _SettingsCommonState extends State<SettingsCommon> {
                         unifiedLibrary = e;
                         General.unifiedLibrary.set(e);
                       });
+                      if (Get.isRegistered<LibraryController>()) {
+                        Get.find<LibraryController>().refreshFromDatabase();
+                      }
                     },
                   ),
                   AnymeXTile.toggle(

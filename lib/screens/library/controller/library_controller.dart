@@ -43,7 +43,6 @@ class LibraryController extends GetxController {
   final isLoading = false.obs;
 
   bool _isSwitchingCategory = false;
-  late bool _isUnified;
 
   List<OfflineMedia> get processedItems {
     final searched = applySearch(rawItems, searchQuery.value);
@@ -54,7 +53,6 @@ class LibraryController extends GetxController {
   void onInit() {
     super.onInit();
     _migrateGridDefaultToAuto();
-    _isUnified = General.unifiedLibrary.get<bool>(true);
     getPreferences();
     
     ever(type, (_) {
@@ -233,9 +231,10 @@ class LibraryController extends GetxController {
     }
     _loadSortPrefs();
     _isSwitchingCategory = false;
+    rawItems.clear();
+    isLoading.value = true;
 
     _setupCustomListsSubscription();
-    _updateSourceStream();
 
     Future.microtask(savePreferences);
   }
@@ -343,7 +342,8 @@ class LibraryController extends GetxController {
   }
 
   List<OfflineMedia> _filterByService(List<OfflineMedia> items) {
-    if (_isUnified) return items;
+    final isUnified = General.unifiedLibrary.get<bool>(true);
+    if (isUnified) return items;
     final currentServiceIndex = serviceHandler.serviceType.value.index;
     return items
         .where((e) =>
@@ -392,7 +392,7 @@ class LibraryController extends GetxController {
       String listName, ItemType type) {
     return offlineStorage
         .watchCustomListData(listName, type)
-        .map((data) => _filterByService(data.listData));
+        .map((data) => data.listData);
   }
 
   Stream<List<OfflineMedia>> getProcessedCustomListStream(
