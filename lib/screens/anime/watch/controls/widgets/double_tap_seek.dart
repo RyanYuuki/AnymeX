@@ -924,44 +924,70 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   KeyEventResult _handleLegacyKeyboard(FocusNode node, KeyEvent event) {
+    final key = event.logicalKey;
+    final isControlPressed = HardwareKeyboard.instance.isControlPressed;
+    final isShaderHotkey = !widget.controller.isNativePlayer &&
+        isControlPressed &&
+        (key == LogicalKeyboardKey.digit0 ||
+            key == LogicalKeyboardKey.digit1 ||
+            key == LogicalKeyboardKey.digit2 ||
+            key == LogicalKeyboardKey.digit3 ||
+            key == LogicalKeyboardKey.digit4 ||
+            key == LogicalKeyboardKey.digit5 ||
+            key == LogicalKeyboardKey.digit6);
+    final isNavOrPlaybackKey = key == LogicalKeyboardKey.arrowLeft ||
+        key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.space;
+
+    if (!isShaderHotkey && !isNavOrPlaybackKey) {
+      return KeyEventResult.ignored;
+    }
+
+    if (event is KeyUpEvent) {
+      return KeyEventResult.handled;
+    }
+
+    if (event is KeyRepeatEvent) {
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        _handleLeftSeek();
+      } else if (key == LogicalKeyboardKey.arrowRight) {
+        _handleRightSeek();
+      }
+      return KeyEventResult.handled;
+    }
+
     if (event is KeyDownEvent) {
-      final isControlPressed = HardwareKeyboard.instance.isControlPressed;
-      if (isControlPressed && !widget.controller.isNativePlayer) {
-        if (event.logicalKey == LogicalKeyboardKey.digit1) {
+      if (isShaderHotkey) {
+        if (key == LogicalKeyboardKey.digit1) {
           widget.controller.applyShaderByIndex(0);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit2) {
+        } else if (key == LogicalKeyboardKey.digit2) {
           widget.controller.applyShaderByIndex(1);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit3) {
+        } else if (key == LogicalKeyboardKey.digit3) {
           widget.controller.applyShaderByIndex(2);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit4) {
+        } else if (key == LogicalKeyboardKey.digit4) {
           widget.controller.applyShaderByIndex(3);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit5) {
+        } else if (key == LogicalKeyboardKey.digit5) {
           widget.controller.applyShaderByIndex(4);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit6) {
+        } else if (key == LogicalKeyboardKey.digit6) {
           widget.controller.applyShaderByIndex(5);
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.digit0) {
+        } else if (key == LogicalKeyboardKey.digit0) {
           widget.controller.clearShaders();
-          return KeyEventResult.handled;
         }
-      } else {
-        if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
-          _handleLeftSeek();
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
-          _handleRightSeek();
-          return KeyEventResult.handled;
-        } else if (event.logicalKey == LogicalKeyboardKey.space) {
-          widget.controller.togglePlayPause();
-          return KeyEventResult.handled;
-        }
+        return KeyEventResult.handled;
+      }
+
+      if (key == LogicalKeyboardKey.arrowLeft) {
+        _handleLeftSeek();
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.arrowRight) {
+        _handleRightSeek();
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.space) {
+        widget.controller.togglePlayPause();
+        return KeyEventResult.handled;
       }
     }
+
     return KeyEventResult.ignored;
   }
 
