@@ -140,7 +140,12 @@ class ChapterListBuilder extends StatefulWidget {
     required this.anilistData,
     this.selectedScanlatorIndex,
     this.onSettingsTap,
+    this.onChapterOpened,
   });
+
+  /// Called when the user opens a chapter, so the details page can keep
+  /// the current chapter number in sync.
+  final ValueChanged<Chapter>? onChapterOpened;
 
   @override
   State<ChapterListBuilder> createState() => _ChapterListBuilderState();
@@ -257,6 +262,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   }
 
   void _onTap(Chapter chapter) async {
+    widget.onChapterOpened?.call(chapter);
     final isNovel = widget.anilistData?.mediaType == ItemType.novel;
     final isLocal =
         LocalLibraryPaths.isLocalMediaId(widget.anilistData?.id) ||
