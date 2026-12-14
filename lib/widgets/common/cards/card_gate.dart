@@ -94,6 +94,9 @@ class MediaCardGate extends StatelessWidget {
       nativeTitle: data.japanese,
       id: data.id.toString(),
       poster: data.poster,
+      episodeCount: isManga ? data.totalChapters : data.totalEpisodes,
+      progress: (data.currentChapter?.number ?? data.currentEpisode?.number)
+          ?.toString(),
       extraData: data.rating,
       source: (isManga
               ? data.currentChapter?.number?.toString()

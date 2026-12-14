@@ -48,6 +48,9 @@ extension OfflineMediaMapper on OfflineMedia {
         nativeTitle: japanese,
         poster: poster,
         source: currentChapter?.sourceName ?? currentEpisode?.source,
+        episodeCount: isManga ? totalChapters : totalEpisodes,
+        progress:
+            (currentChapter?.number ?? currentEpisode?.number)?.toString(),
         servicesType: ServicesType.values[serviceIndex ?? 0],
         extraData:
             (currentChapter?.number ?? currentEpisode?.number ?? 0).toString(),
@@ -84,6 +87,8 @@ extension TrackedMediaMapper on TrackedMedia {
         nativeTitle: nativeTitle,
         poster: poster,
         servicesType: servicesType,
+        episodeCount: isManga ? chapterCount : totalEpisodes,
+        progress: effectiveProgress.toString(),
         extraData: formattedProgress,
         userScore: score,
         rating: rating,
@@ -102,6 +107,7 @@ extension MediaMapper on Media {
         nativeTitle: nativeTitle,
         servicesType: serviceType,
         poster: poster,
+        episodeCount: isManga ? totalChapters : totalEpisodes,
         extraData: rating.toString(),
         releasing: status == "RELEASING");
   }
