@@ -62,7 +62,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: c97e0cc5cd5587f874d4b7966101a7c5dee77e5e
+      resolved-ref: f6bc2cd210f004dec1ae728c1cfbf67763bf63fc
       url: "https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git"
     source: git
     version: "1.6.1"
@@ -2529,6 +2529,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  wasd:
+    dependency: transitive
+    description:
+      name: wasd
+      sha256: "6fa724497d811dc20097c4a8f5ba51ea01ba6fcb429f5be80dfbe6aa1c00e98d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.2"
   watcher:
     dependency: transitive
     description:
