@@ -360,36 +360,38 @@ class _AnymeXExpansionTileState extends State<AnymeXExpansionTile>
         ClipRect(
           child: AnimatedBuilder(
             animation: _controller.view,
-            builder: (context, child) {
+            builder: (context, _) {
+              if (_controller.isDismissed && !_isExpanded) {
+                return const SizedBox.shrink();
+              }
               return Align(
                 alignment: Alignment.topCenter,
                 heightFactor: _heightFactor.value,
-                child: child,
+                child: ExpansionSectionScope(
+                  sectionTitle: widget.title,
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.showDivider) ...[
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 16),
+                            child: Divider(
+                              height: 1,
+                              thickness: 0.6,
+                              color: colors.onSurface
+                                  .opaque(0.08, iReallyMeanIt: true),
+                            ),
+                          ),
+                        ],
+                        effectiveContent,
+                      ],
+                    ),
+                  ),
+                ),
               );
             },
-            child: ExpansionSectionScope(
-              sectionTitle: widget.title,
-              child: SizedBox(
-                width: double.infinity,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (widget.showDivider) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Divider(
-                          height: 1,
-                          thickness: 0.6,
-                          color: colors.onSurface
-                              .opaque(0.08, iReallyMeanIt: true),
-                        ),
-                      ),
-                    ],
-                    effectiveContent,
-                  ],
-                ),
-              ),
-            ),
           ),
         ),
       ],
