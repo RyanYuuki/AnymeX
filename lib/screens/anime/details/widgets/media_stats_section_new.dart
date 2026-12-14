@@ -318,15 +318,15 @@ Widget _cardTitle(ColorScheme colors, String text) {
 
 Widget _chipShell(ColorScheme colors, Widget child, {Color? fill}) {
   return Container(
-    height: 34,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
+    constraints: const BoxConstraints(minHeight: 34),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
     decoration: BoxDecoration(
       color: fill ?? colors.onSurface.opaque(0.08, iReallyMeanIt: true),
       borderRadius: BorderRadius.circular(17),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [child],
+      children: [Flexible(child: child)],
     ),
   );
 }
