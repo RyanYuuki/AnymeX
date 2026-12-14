@@ -86,6 +86,7 @@ class SourceController extends GetxController implements BaseService {
   final shouldShowExtensions = false.obs;
 
   final _pendingRebuilds = <ItemType>{};
+  final _bridgeWorkers = <Worker>[];
   Timer? _rebuildTimer;
   Future<void>? _repoRefreshTask;
   bool _homeReady = false;
@@ -211,46 +212,54 @@ class SourceController extends GetxController implements BaseService {
   @override
   void onInit() {
     super.onInit();
-
     _loadExtensionOrders();
-
-    ever(installedExtensions, (_) {
-      _applyOrderToInstalledList(
-          ItemType.anime, _extensionOrders[ItemType.anime] ?? []);
-      _scheduleRebuild(ItemType.anime);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Future.delayed(const Duration(milliseconds: 500), () {
+        if (!isClosed) {
+          _initialize();
+        }
+      });
     });
-    ever(installedMangaExtensions, (_) {
-      _applyOrderToInstalledList(
-          ItemType.manga, _extensionOrders[ItemType.manga] ?? []);
-      _scheduleRebuild(ItemType.manga);
-    });
-    ever(installedNovelExtensions, (_) {
-      _applyOrderToInstalledList(
-          ItemType.novel, _extensionOrders[ItemType.novel] ?? []);
-      _scheduleRebuild(ItemType.novel);
-    });
-
-    _initialize();
   }
 
   @override
   void onClose() {
     _rebuildTimer?.cancel();
+    for (final worker in _bridgeWorkers) {
+      worker.dispose();
+    }
+    _bridgeWorkers.clear();
     super.onClose();
   }
 
   Future<void> _initialize() async {
+    _bridgeWorkers.addAll([
+      ever(installedExtensions, (_) {
+        _applyOrderToInstalledList(
+            ItemType.anime, _extensionOrders[ItemType.anime] ?? []);
+        _scheduleRebuild(ItemType.anime);
+      }),
+      ever(installedMangaExtensions, (_) {
+        _applyOrderToInstalledList(
+            ItemType.manga, _extensionOrders[ItemType.manga] ?? []);
+        _scheduleRebuild(ItemType.manga);
+      }),
+      ever(installedNovelExtensions, (_) {
+        _applyOrderToInstalledList(
+            ItemType.novel, _extensionOrders[ItemType.novel] ?? []);
+        _scheduleRebuild(ItemType.novel);
+      }),
+    ]);
+
     await initExtensions();
     if (Get.find<ServiceHandler>().serviceType.value ==
         ServicesType.extensions) {
       fetchHomePage();
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      Future.delayed(const Duration(seconds: 3), () {
-        unawaited(checkForUpdates());
-        unawaited(_refreshRepos());
-        unawaited(checkBridgeUpdate());
-      });
+    Future.delayed(const Duration(seconds: 8), () {
+      if (isClosed) return;
+      unawaited(checkForUpdates());
+      unawaited(checkBridgeUpdate());
     });
   }
 
