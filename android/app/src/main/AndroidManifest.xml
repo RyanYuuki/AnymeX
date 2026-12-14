@@ -105,6 +105,14 @@
             <category android:name="android.intent.category.DEFAULT" />
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="aniyomi" android:host="add-repo" />
+        </intent-filter>
+
+        <intent-filter android:label="Add Repo">
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.DEFAULT" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="mihon" android:host="extension-store" />
+            <data android:scheme="mihon" android:host="add-repo" />
         </intent-filter>  
 
         <intent-filter android:label="Add Repo">

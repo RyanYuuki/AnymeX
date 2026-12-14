@@ -41,10 +41,8 @@ class Deeplink {
       }
     }
 
-    final illegalSchemes = extensionManager?.managers
-            .expand((e) => e.schemes.toList())
-            .toList() ??
-        [];
+    final illegalSchemes =
+        extensionManager?.supportedSchemes ?? ExtensionManager.allSupportedSchemes;
 
     if (_isThemeDeepLink(uri)) {
       _handleThemeDeepLink(uri);
@@ -103,14 +101,10 @@ class Deeplink {
     if (_isAnimatchDeepLink(uri)) return true;
     if (_parseMediaTarget(uri) != null) return true;
 
-    if (Get.isRegistered<ExtensionManager>()) {
-      try {
-        final extensionManager = Get.find<ExtensionManager>();
-        final schemes =
-            extensionManager.managers.expand((e) => e.schemes.toList()).toSet();
-        if (schemes.contains(scheme)) return true;
-      } catch (_) {}
-    }
+    final schemes = Get.isRegistered<ExtensionManager>()
+        ? Get.find<ExtensionManager>().supportedSchemes
+        : ExtensionManager.allSupportedSchemes;
+    if (schemes.contains(scheme)) return true;
 
     return scheme.isNotEmpty && scheme != 'http' && scheme != 'https';
   }

@@ -135,14 +135,7 @@ void initDeepLinkListener(List<String> args) async {
       try {
         final uri = Uri.parse(arg);
         final schemes = {
-          'dar',
-          'anymex',
-          'sugoireads',
-          'mangayomi',
-          'cloudstreamrepo',
-          'sora',
-          'tachiyomi',
-          'aniyomi',
+          ...ExtensionManager.allSupportedSchemes,
           'http',
           'https',
         };
@@ -209,16 +202,7 @@ void main(List<String> args) async {
 
     if (Platform.isWindows || Platform.isLinux) {
       await safeCall(() {
-        [
-          'dar',
-          'anymex',
-          'sugoireads',
-          'mangayomi',
-          'cloudstreamrepo',
-          'sora',
-          'tachiyomi',
-          'aniyomi'
-        ].forEach(registerProtocolHandler);
+        ExtensionManager.allSupportedSchemes.forEach(registerProtocolHandler);
       }, errorMessage: 'Failed to register protocol handlers');
     }
 

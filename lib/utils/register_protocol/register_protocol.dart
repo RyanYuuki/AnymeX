@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
 import 'package:win32/win32.dart';
@@ -183,16 +184,7 @@ class LinuxProtocolHandler extends ProtocolHandler {
       final desktopFile = File('${appDir.path}/anymex.desktop');
       final execPath = executable ?? Platform.resolvedExecutable;
 
-      final schemes = [
-        'dar',
-        'anymex',
-        'sugoireads',
-        'mangayomi',
-        'cloudstreamrepo',
-        'sora',
-        'tachiyomi',
-        'aniyomi'
-      ];
+      final schemes = ExtensionManager.allSupportedSchemes.toList()..sort();
 
       final mimeTypes = schemes.map((s) => 'x-scheme-handler/$s').join(';');
 
