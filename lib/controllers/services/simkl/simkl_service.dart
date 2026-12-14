@@ -674,6 +674,10 @@ class SimklService extends GetxController
     if (!isLoggedIn.value) {
       return;
     }
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final String listId = params.listId;
     final double? score = params.score;
     final String? status = params.status;

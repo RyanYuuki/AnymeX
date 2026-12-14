@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
@@ -293,6 +294,9 @@ class Settings extends GetxController {
     final next = value ?? !isIncognito.value;
     isIncognito.value = next;
     General.incognitoMode.set(next);
+    if (next && Get.isRegistered<DiscordRPCController>()) {
+      unawaited(Get.find<DiscordRPCController>().clearPresence());
+    }
   }
 
   Future<void> _initDisplayModes() async {

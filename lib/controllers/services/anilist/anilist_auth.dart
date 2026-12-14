@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/services/anilist/anilist_error_handler.dart';
 import 'package:anymex/database/comments/comments_db.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -2603,6 +2604,10 @@ class AnilistAuth extends GetxController {
     List<String>? customLists,
     bool crossSync = true,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null || !isLoggedIn.value) {
       return;
@@ -2894,6 +2899,10 @@ class AnilistAuth extends GetxController {
     int? progress,
     double score = 0.0,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) {
       Logger.i('Auth token is not available.');
@@ -2951,6 +2960,10 @@ class AnilistAuth extends GetxController {
     int? progress,
     double? score,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) {
       Logger.i('Auth token is not available.');
