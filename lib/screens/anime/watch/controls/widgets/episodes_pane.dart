@@ -107,6 +107,9 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
+        if (_controller.isDismissed && !widget.isVisible) {
+          return const SizedBox.shrink();
+        }
         return Visibility(
           visible: _controller.value > 0 || widget.isVisible,
           child: Stack(

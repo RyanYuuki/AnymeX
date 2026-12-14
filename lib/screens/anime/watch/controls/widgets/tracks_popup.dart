@@ -211,6 +211,7 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18.0),
             child: ListView.separated(
+              padding: EdgeInsets.zero,
               shrinkWrap: true,
               physics: const BouncingScrollPhysics(),
               itemCount: totalCount,
