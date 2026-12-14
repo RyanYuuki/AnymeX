@@ -473,8 +473,11 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
             );
 
             Widget buildBlurredImage({double? height}) {
+              final immediateBlur =
+                  UISettingsKeys.immediateBlur.get<bool>(false);
               Widget child;
-              if (blurSourceUrl.isEmpty || _isRouteAnimating) {
+              if (blurSourceUrl.isEmpty ||
+                  (!immediateBlur && _isRouteAnimating)) {
                 child = Container(
                   key: const ValueKey('blur_placeholder'),
                   height: height ?? double.infinity,

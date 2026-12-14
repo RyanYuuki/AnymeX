@@ -216,9 +216,11 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final immediateBlur = UISettingsKeys.immediateBlur.get<bool>(false);
     final sheetBlurEnabled = UISettingsKeys.sheetBlurEnabled.get<bool>(false);
     final sheetBlurAmount = UISettingsKeys.sheetBlurAmount.get<double>(20.0);
-    final enableBlur = !_isMoving && sheetBlurEnabled && sheetBlurAmount > 0;
+    final enableBlur =
+        (immediateBlur || !_isMoving) && sheetBlurEnabled && sheetBlurAmount > 0;
 
     final baseBg = widget.backgroundColor ?? colors.surface;
     final sheetBg = enableBlur ? baseBg.withValues(alpha: 0.72) : baseBg;

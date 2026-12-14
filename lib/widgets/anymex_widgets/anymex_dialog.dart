@@ -149,10 +149,11 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
   Widget build(BuildContext context) {
     final radius = 50.multiplyRadius();
     final buttonRadius = 30.multiplyRadius();
+    final immediateBlur = UISettingsKeys.immediateBlur.get<bool>(false);
     final dialogBlurEnabled = UISettingsKeys.dialogBlurEnabled.get<bool>(true);
     final dialogBlurAmount = UISettingsKeys.dialogBlurAmount.get<double>(20.0);
     final enableBlur = widget.translucent &&
-        !_isMoving &&
+        (immediateBlur || !_isMoving) &&
         dialogBlurEnabled &&
         dialogBlurAmount > 0;
 

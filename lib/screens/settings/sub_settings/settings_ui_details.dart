@@ -43,7 +43,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
   final appliedBackdropBrightness =
       UISettingsKeys.detailsBackdropBrightness.get<double>(1.0).obs;
 
-  bool _isTransitionReady = false;
+  bool _isTransitionReady = UISettingsKeys.immediateBlur.get<bool>(false);
   Timer? _blurDebounceTimer;
   Timer? _brightnessDebounceTimer;
 

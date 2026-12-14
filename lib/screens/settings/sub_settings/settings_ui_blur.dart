@@ -18,6 +18,7 @@ class _SettingsUiBlurState extends State<SettingsUiBlur> {
   late double _dialogBlurAmount;
   late bool _sheetBlurEnabled;
   late double _sheetBlurAmount;
+  late bool _immediateBlur;
 
   @override
   void initState() {
@@ -26,6 +27,7 @@ class _SettingsUiBlurState extends State<SettingsUiBlur> {
     _dialogBlurAmount = UISettingsKeys.dialogBlurAmount.get<double>(20.0);
     _sheetBlurEnabled = UISettingsKeys.sheetBlurEnabled.get<bool>(false);
     _sheetBlurAmount = UISettingsKeys.sheetBlurAmount.get<double>(20.0);
+    _immediateBlur = UISettingsKeys.immediateBlur.get<bool>(false);
   }
 
   void _showDemoDialog() {
@@ -70,6 +72,26 @@ class _SettingsUiBlurState extends State<SettingsUiBlur> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              AnymeXSectionBuilder(
+                title: 'Blur Timing',
+                children: [
+                  AnymeXTile.pills<bool>(
+                    icon: Icons.animation_rounded,
+                    title: 'Animation Blur Mode',
+                    value: _immediateBlur,
+                    options: const [false, true],
+                    optionLabelTransformer: (val) =>
+                        val ? 'Immediate' : 'After Animation',
+                    optionDescriptionTransformer: (val) => val
+                        ? 'Keep blur enabled regardless of open or resize animations'
+                        : 'Wait for animations to finish before applying blur',
+                    onChanged: (val) {
+                      setState(() => _immediateBlur = val);
+                      UISettingsKeys.immediateBlur.set<bool>(val);
+                    },
+                  ),
+                ],
+              ),
               AnymeXSectionBuilder(
                 title: 'Dialog Blur',
                 children: [

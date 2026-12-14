@@ -388,6 +388,7 @@ enum UISettingsKeys {
   dialogBlurAmount,
   sheetBlurEnabled,
   sheetBlurAmount,
+  immediateBlur,
   customCardStyleJson,
   episodeMetaOrder,
   episodeMetaDisabled,
