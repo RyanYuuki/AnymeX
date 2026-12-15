@@ -638,7 +638,9 @@ class DownloadController extends GetxController {
       posterUrl: task.media?.poster ?? task.media?.cover,
       isManga: true,
       mediaId: task.media?.id.toString(),
-      episodeOrChapter: task.chapter.number?.toString(),
+      episodeOrChapter: task.chapter.number == null
+          ? null
+          : task.chapter.formattedNumber,
     );
   }
 

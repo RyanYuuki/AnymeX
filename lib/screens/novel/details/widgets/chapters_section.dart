@@ -20,6 +20,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
+export 'package:anymex/utils/function.dart'
+    show
+        parseChapterNumberFromName,
+        parseChapterNumberFromUrl,
+        resolveDEpisodeChapterNumber,
+        fixChapterNumbers;
+
 class ChapterSliverSection extends StatefulWidget {
   final NovelDetailsController controller;
 
@@ -480,14 +487,18 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 }
 
+/// Novel (and some manga) sources often return chapters with no numeric
+/// episode number, only a name such as "Chapter 123: ..." or a URL slug
+/// such as ".../chapter-123". Resolve the number centrally (explicit
+/// number → name → URL slug) so chapters don't all show up as 0. The
+/// shared implementations live in `utils/function.dart` and are
+/// re-exported above for existing importers.
 extension ChapterMapper on DEpisode {
   Chapter toChapter() {
-    final chapterNumber = double.tryParse(episodeNumber) ?? 0;
-
     return Chapter(
       title: name,
       link: url,
-      number: chapterNumber,
+      number: resolveDEpisodeChapterNumber(this),
       releaseDate: dateUpload != null && dateUpload!.isNotEmpty
           ? calcTime(dateUpload!)
           : "",
