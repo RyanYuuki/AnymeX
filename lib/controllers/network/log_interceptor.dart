@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/source/cloudflare_challenge.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 import 'package:anymex/utils/function.dart';
@@ -40,11 +41,15 @@ class LogInterceptor extends Interceptor {
 
     debugPrint(parts.join(' '));
 
-    final cloudflare = [403, 503].contains(response.statusCode) &&
-        ["cloudflare-nginx", "cloudflare"]
-            .contains(response.headerMap['server']?.toLowerCase());
+    final cloudflare = isCloudflareChallengeResponse(
+        response.statusCode, response.headerMap['server']);
 
     if (cloudflare) {
+      // Let any in-flight extension fallback attempt notice that this
+      // attempt hit a Cloudflare challenge (and pause for the bypass
+      // prompt below) instead of silently moving to the next extension.
+      CloudflareChallengeStore.instance
+          .record(response.request.url.toString());
       snackBar(
         Get.context!.l10n.detectedCloudflareProtectionTapTo,
         title: 'Cloudflare',

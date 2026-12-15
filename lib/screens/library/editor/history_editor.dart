@@ -175,7 +175,7 @@ class _HistoryEditorState extends State<HistoryEditor> {
 
   String _formatChapterNumber(double? number) {
     if (number == null) return '?';
-    return number % 1 == 0 ? number.toInt().toString() : number.toString();
+    return number.toInt().toString();
   }
 
   String _formatDuration(int milliseconds) {

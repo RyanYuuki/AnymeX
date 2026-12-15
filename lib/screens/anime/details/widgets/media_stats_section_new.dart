@@ -3,6 +3,8 @@ import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/animethemes/anime_theme.dart';
 import 'package:anymex/models/mangaupdates/anime_adaptation.dart';
+import 'package:anymex/models/mangaupdates/manga_order.dart';
+import 'package:anymex/screens/anime/widgets/manga_order_page.dart';
 import 'package:anymex/models/mangaupdates/next_release.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/screens/anime/details/controller/media_details_controller.dart';
@@ -318,15 +320,15 @@ Widget _cardTitle(ColorScheme colors, String text) {
 
 Widget _chipShell(ColorScheme colors, Widget child, {Color? fill}) {
   return Container(
-    height: 34,
-    padding: const EdgeInsets.symmetric(horizontal: 14),
+    constraints: const BoxConstraints(minHeight: 34),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
     decoration: BoxDecoration(
       color: fill ?? colors.onSurface.opaque(0.08, iReallyMeanIt: true),
       borderRadius: BorderRadius.circular(17),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
-      children: [child],
+      children: [Flexible(child: child)],
     ),
   );
 }
@@ -1715,7 +1717,28 @@ Widget buildExtrasSection(
                 title: context.l10n.watchOrder,
                 subtitle: context.l10n.viewTheChronologicalWatchOrderOf,
                 onTap: () {
-                  navigate(() => WatchOrderPage(title: mediaData.title));
+                  navigate(() => WatchOrderPage(
+                      title: mediaData.title, media: mediaData));
+                },
+              ),
+              FutureBuilder<List<MangaOrderSeason>>(
+                future: MangaAnimeUtil.getMangaOrder(mediaData),
+                builder: (context, snapshot) {
+                  final seasons = snapshot.data;
+                  if (seasons == null || seasons.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return AnymeXTile(
+                    icon: Icons.auto_stories_rounded,
+                    title: context.l10n.mangaOrder,
+                    subtitle: context.l10n.viewMangaOrderOf,
+                    onTap: () {
+                      navigate(() => MangaOrderPage(
+                            media: mediaData,
+                            initialData: seasons,
+                          ));
+                    },
+                  );
                 },
               ),
               FutureBuilder<List<NewsItem>>(

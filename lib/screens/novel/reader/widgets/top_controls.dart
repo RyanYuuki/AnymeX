@@ -251,8 +251,7 @@ class _ChapterListSheetState extends State<ChapterListSheet> {
 
   String _formatNumber(double? number) {
     if (number == null) return '-';
-    if (number % 1 == 0) return number.toInt().toString();
-    return number.toString();
+    return number.toInt().toString();
   }
 
   @override

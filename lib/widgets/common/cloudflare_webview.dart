@@ -1,5 +1,4 @@
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
@@ -325,9 +324,30 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
 }
 
 extension CloudflareBypassNavigation on BuildContext {
-  Future<void> openCloudflareBypass(String url) async {
-    navigate(
-      () => CloudflareBypassWebView(url: url),
+  /// Opens the bypass prompt for [url]. Resolves to true only when the
+  /// user actually completed the challenge (the webview pops `true` on
+  /// an auto-detected fresh clearance or via "Sync Cookies"); closing
+  /// the prompt without solving resolves to false.
+  Future<bool> openCloudflareBypass(String url) async {
+    final result = await Navigator.of(this).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => CloudflareBypassWebView(url: url),
+      ),
     );
+    return result == true;
   }
+}
+
+/// Pauses the caller (typically an extension fallback attempt) and opens
+/// the Cloudflare bypass prompt for the blocked extension, preferring
+/// its [baseUrl] and falling back to the failing [fallbackUrl].
+/// Returns true when the user completed the challenge.
+Future<bool> promptCloudflareBypass({
+  required String? baseUrl,
+  String? fallbackUrl,
+}) async {
+  final url = (baseUrl?.isNotEmpty ?? false) ? baseUrl! : fallbackUrl;
+  final context = Get.context;
+  if (url == null || url.isEmpty || context == null) return false;
+  return context.openCloudflareBypass(url);
 }
