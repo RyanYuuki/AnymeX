@@ -144,7 +144,10 @@ class MediaCard extends StatelessWidget {
             color: context.colors.onPrimary,
           ),
           const SizedBox(width: 3),
-          AnymeXText(data.currentChapter?.number.toString() ?? '??',
+          AnymeXText(
+            data.currentChapter?.number == null
+                ? '??'
+                : data.currentChapter!.formattedNumber,
             variant: TextVariant.bold,
             color: context.colors.onPrimary,
           ),

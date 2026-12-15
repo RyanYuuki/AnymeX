@@ -410,6 +410,8 @@ class _SettingsServicesState extends State<SettingsServices> {
         General.autoSwitchToComplete.get<bool>(true);
     final promptToRateOnCompletion =
         General.promptToRateOnCompletion.get<bool>(true);
+    final autoFallbackAcrossExtensions =
+        General.autoFallbackAcrossExtensions.get<bool>(true);
     final storage = Get.find<OfflineStorageController>();
 
     return Column(
@@ -454,6 +456,16 @@ class _SettingsServicesState extends State<SettingsServices> {
               value: promptToRateOnCompletion,
               onChanged: (v) {
                 General.promptToRateOnCompletion.set(v);
+                setState(() {});
+              },
+            ),
+            AnymeXTile.toggle(
+              icon: Icons.swap_horiz_rounded,
+              title: context.l10n.autoFallbackAcrossExtensions,
+              subtitle: context.l10n.autoFallbackAcrossExtensionsDesc,
+              value: autoFallbackAcrossExtensions,
+              onChanged: (v) {
+                General.autoFallbackAcrossExtensions.set(v);
                 setState(() {});
               },
             ),

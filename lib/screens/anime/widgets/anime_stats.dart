@@ -8,6 +8,8 @@ import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
+import 'package:anymex/screens/anime/widgets/manga_order_page.dart';
+import 'package:anymex/models/mangaupdates/manga_order.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/screens/news/news_page.dart';
 import 'package:anymex/screens/anime/widgets/social_section.dart';
@@ -345,7 +347,7 @@ class AnimeStats extends StatelessWidget {
             ),
             GestureDetector(
               onTap: () {
-                navigate(() => WatchOrderPage(title: data.title));
+                navigate(() => WatchOrderPage(title: data.title, media: data));
               },
               child: Container(
                 padding:
@@ -400,6 +402,82 @@ class AnimeStats extends StatelessWidget {
                   ],
                 ),
               ),
+            ),
+            FutureBuilder<List<MangaOrderSeason>>(
+              future: MangaAnimeUtil.getMangaOrder(data),
+              builder: (context, snapshot) {
+                final seasons = snapshot.data;
+                if (seasons == null || seasons.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return Column(
+                  children: [
+                    const SizedBox(height: 10),
+                    GestureDetector(
+                      onTap: () {
+                        navigate(() => MangaOrderPage(
+                              media: data,
+                              initialData: seasons,
+                            ));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: colorScheme.surfaceContainerHighest
+                              .opaque(0.4, iReallyMeanIt: true),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: colorScheme.outline.opaque(0.2),
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: colorScheme.primary
+                                    .opaque(0.15, iReallyMeanIt: true),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.auto_stories_rounded,
+                                size: 22,
+                                color: colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AnymeXText(context.l10n.mangaOrder,
+                                    variant: TextVariant.bold,
+                                    size: 14,
+                                  ),
+                                  const SizedBox(height: 4),
+                                  AnymeXText(context.l10n.viewMangaOrderOf,
+                                    variant: TextVariant.regular,
+                                    size: 13,
+                                    color:
+                                        colorScheme.onSurface.opaque(0.6),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 20,
+                              color: colorScheme.primary.opaque(0.7),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ));

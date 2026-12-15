@@ -53,23 +53,34 @@ class SourceController extends GetxController implements BaseService {
   final RxSet<String> updatingSourceIds = <String>{}.obs;
 
   final Map<String, String> _activeTokens = {};
+  final Map<String, Source> _activeTokenSources = {};
+
+  Source? _sourceForTokenKey(String key) => switch (key) {
+        'search' || 'detail' => activeSource.value,
+        'manga_search' || 'manga_detail' => activeMangaSource.value,
+        'novel_search' || 'novel_detail' => activeNovelSource.value,
+        _ => null,
+      };
 
   void cancelInProgress(String key) {
     if (_activeTokens.containsKey(key)) {
       final token = _activeTokens[key]!;
-      final source = switch (key) {
-        'search' || 'detail' => activeSource.value,
-        'manga_search' || 'manga_detail' => activeMangaSource.value,
-        _ => null,
-      };
+      // Cancel on the source that actually issued the token. During
+      // auto-fallback the global active source may not be the one being
+      // tried, so the recorded owner wins over the active-source routing.
+      final source = _activeTokenSources.remove(key) ?? _sourceForTokenKey(key);
       source?.cancelRequest(token);
       _activeTokens.remove(key);
     }
   }
 
-  void updateToken(String key, String token) {
+  void updateToken(String key, String token, {Source? source}) {
     cancelInProgress(key);
     _activeTokens[key] = token;
+    final owner = source ?? _sourceForTokenKey(key);
+    if (owner != null) {
+      _activeTokenSources[key] = owner;
+    }
   }
 
   final _animeSections = <Widget>[].obs;
@@ -362,8 +373,13 @@ class SourceController extends GetxController implements BaseService {
     };
 
     if (rx.value?.id != source.id) {
-      cancelInProgress(tag == 'ANIME' ? 'search' : 'manga_search');
-      cancelInProgress(tag == 'ANIME' ? 'detail' : 'manga_detail');
+      final (searchKey, detailKey) = switch (tag) {
+        'ANIME' => ('search', 'detail'),
+        'NOVEL' => ('novel_search', 'novel_detail'),
+        _ => ('manga_search', 'manga_detail'),
+      };
+      cancelInProgress(searchKey);
+      cancelInProgress(detailKey);
     }
 
     rx.value = source;
@@ -379,6 +395,77 @@ class SourceController extends GetxController implements BaseService {
     if (savedId == null) return null;
 
     return findSourceById(savedId, type);
+  }
+
+  Source? getActiveSourceForType(ItemType type) => switch (type) {
+        ItemType.anime => activeSource.value,
+        ItemType.manga => activeMangaSource.value,
+        ItemType.novel => activeNovelSource.value,
+      };
+
+  /// Ordered, de-duplicated list of extensions to try for [type] when the
+  /// details page auto-falls-back: sticky saved source for this title first,
+  /// then [preferred], then the active source, then every installed
+  /// extension (already in the user's custom order). `ASource` parents with
+  /// language sub-sources are expanded into their sub-sources.
+  ///
+  /// When the user has turned auto-fallback off (Service Settings →
+  /// Service Overrides), only the single chosen extension ([preferred],
+  /// else the sticky/active source) is returned.
+  List<Source> getSourceFallbackCandidates(
+    ItemType type, {
+    Source? preferred,
+    String? mediaId,
+  }) =>
+      buildSourceFallbackOrder(
+        installed: _installedFor(type),
+        sticky: mediaId == null ? null : getSavedSource(mediaId, type),
+        preferred: preferred,
+        active: getActiveSourceForType(type),
+        fallbackEnabled: General.autoFallbackAcrossExtensions.get<bool>(true),
+      );
+
+  static List<Source> buildSourceFallbackOrder({
+    required List<Source> installed,
+    Source? sticky,
+    Source? preferred,
+    Source? active,
+    bool fallbackEnabled = true,
+  }) {
+    if (!fallbackEnabled) {
+      final single = preferred ?? sticky ?? active;
+      return single == null ? <Source>[] : [single];
+    }
+
+    final ordered = <Source>[];
+
+    bool isSameSource(Source a, Source b) =>
+        identical(a, b) ||
+        (a.id != null &&
+            a.id!.isNotEmpty &&
+            a.id == b.id &&
+            a.runtimeType == b.runtimeType &&
+            a.managerId == b.managerId);
+
+    void add(Source? source) {
+      if (source == null) return;
+      if (ordered.any((existing) => isSameSource(existing, source))) return;
+      ordered.add(source);
+    }
+
+    void addExpanded(Source source) {
+      if (source is ASource && (source.langs?.isNotEmpty ?? false)) {
+        source.langs!.forEach(add);
+      } else {
+        add(source);
+      }
+    }
+
+    add(sticky);
+    add(preferred);
+    add(active);
+    installed.forEach(addExpanded);
+    return ordered;
   }
 
   void savePreferredSource(String titleId, String sourceId) {
@@ -438,8 +525,13 @@ class SourceController extends GetxController implements BaseService {
 
     if (match != null) {
       if (rx.value?.id != match.id) {
-        cancelInProgress(tag == 'ANIME' ? 'search' : 'manga_search');
-        cancelInProgress(tag == 'ANIME' ? 'detail' : 'manga_detail');
+        final (searchKey, detailKey) = switch (tag) {
+          'ANIME' => ('search', 'detail'),
+          'NOVEL' => ('novel_search', 'novel_detail'),
+          _ => ('manga_search', 'manga_detail'),
+        };
+        cancelInProgress(searchKey);
+        cancelInProgress(detailKey);
       }
       rx.value = match;
       KvHelper.set(key.name, match.id.toString());

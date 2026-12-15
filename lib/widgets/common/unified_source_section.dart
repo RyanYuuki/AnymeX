@@ -63,6 +63,13 @@ class UnifiedSourceSection extends StatelessWidget {
       prefix = '';
       titleText = searchedTitle;
       isTitleMarquee = false;
+    } else if (searchedTitle.toLowerCase().startsWith('searching on ')) {
+      // Auto-fallback status ("Searching on <extension>: <title>"):
+      // keep the extension in the (marquee) title so the user can see
+      // which extension is currently being tried.
+      prefix = 'Searching:';
+      titleText = searchedTitle.substring('searching on '.length).trim();
+      isTitleMarquee = titleText.isNotEmpty;
     } else if (searchedTitle.toLowerCase().startsWith('searching:')) {
       prefix = 'Searching:';
       titleText = searchedTitle.substring('searching:'.length).trim();

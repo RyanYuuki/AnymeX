@@ -818,7 +818,9 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
         coverImage {
           large
         }
+        chapters
         type
+        format
 averageScore
       }
     }
@@ -836,7 +838,9 @@ averageScore
         coverImage {
           large
         }
+        chapters
         type
+        format
 averageScore
       }
     }
@@ -857,7 +861,9 @@ averageScore
         coverImage {
           large
         }
+        chapters
         type
+        format
 averageScore
       }
     }
@@ -875,7 +881,9 @@ averageScore
         coverImage {
           large
         }
+        chapters
         type
+        format
 averageScore
       }
     }
@@ -895,6 +903,7 @@ averageScore
         }
         chapters
         type
+        format
 averageScore
       }
     }
@@ -914,6 +923,7 @@ averageScore
         }
         chapters
         type
+        format
 averageScore
       }
     }
@@ -933,6 +943,7 @@ averageScore
         }
         chapters
         type
+        format
 averageScore
       }
     }
@@ -955,6 +966,7 @@ averageScore
           color
         }
         type
+        format
 averageScore
       }
     }
@@ -1368,6 +1380,7 @@ averageScore
     type
     averageScore
     ${isManga ? 'chapters' : 'episodes'}
+    format
   ''';
 
     final String queryStr = '''

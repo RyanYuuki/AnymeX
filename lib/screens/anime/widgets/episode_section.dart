@@ -348,8 +348,14 @@ class EpisodeSection extends StatelessWidget {
         return const NoSourceSelectedWidget();
       }
 
-      final activeSource =
-          sourceController.activeSource.value ?? installed.first;
+      // Prefer this page's local source: during the auto-fallback it
+      // tracks the extension currently being tried (the global active
+      // source only changes once a winner is persisted), so the
+      // selector animates as the fallback moves between extensions.
+      final detailsController = Get.find<MediaDetailsController>(tag: tag);
+      final activeSource = detailsController.activeSource.value ??
+          sourceController.activeSource.value ??
+          installed.first;
       final titleText = searchedTitle is RxString
           ? searchedTitle.value
           : (searchedTitle is Rx

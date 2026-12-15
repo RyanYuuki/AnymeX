@@ -14,6 +14,8 @@ class CarouselData {
   String? rating;
   String? source;
   String? args;
+  String? episodeCount;
+  String? progress;
   ServicesType servicesType;
   bool releasing;
 
@@ -34,6 +36,8 @@ class CarouselData {
     this.rating,
     this.source,
     this.args,
+    this.episodeCount,
+    this.progress,
     required this.servicesType,
     required this.releasing,
     this.anilistUserId,
@@ -91,6 +95,8 @@ class CarouselData {
       rating: rating,
       source: source,
       args: args,
+      episodeCount: episodeCount,
+      progress: progress,
       servicesType: servicesType,
       releasing: releasing,
       anilistUserId: anilistUserId,

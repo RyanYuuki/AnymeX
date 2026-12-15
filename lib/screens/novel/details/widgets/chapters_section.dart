@@ -20,6 +20,13 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
+export 'package:anymex/utils/function.dart'
+    show
+        parseChapterNumberFromName,
+        parseChapterNumberFromUrl,
+        resolveEpisodeChapterNumber,
+        fixChapterNumbers;
+
 class ChapterSliverSection extends StatefulWidget {
   final NovelDetailsController controller;
 
@@ -482,13 +489,13 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
 
 extension ChapterMapper on XEpisode {
   Chapter toChapter() {
-    final chapterNumber =
-        double.tryParse(episodeNumber) ?? double.tryParse(number ?? '') ?? 0;
-
     return Chapter(
       title: name,
       link: url,
-      number: chapterNumber,
+      // Explicit number first, then the chapter name ("Chapter 123: ...")
+      // and finally the URL slug, so sources that leave the number empty
+      // don't collapse every chapter to 0.
+      number: resolveEpisodeChapterNumber(this),
       releaseDate: dateUpload != null && dateUpload!.isNotEmpty
           ? calcTime(dateUpload!)
           : "",

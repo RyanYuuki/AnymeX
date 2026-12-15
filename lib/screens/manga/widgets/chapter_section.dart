@@ -121,7 +121,14 @@ class ChapterSection extends StatelessWidget {
         return const NoSourceSelectedWidget();
       }
 
-      final activeSource = (isNovel
+      final controller = Get.find<MediaDetailsController>(tag: tag);
+
+      // Prefer this page's local source: during the auto-fallback it
+      // tracks the extension currently being tried (the global active
+      // source only changes once a winner is persisted), so the
+      // selector animates as the fallback moves between extensions.
+      final activeSource = controller.activeSource.value ??
+          (isNovel
               ? sourceController.activeNovelSource.value
               : sourceController.activeMangaSource.value) ??
           installed.first;
@@ -129,7 +136,6 @@ class ChapterSection extends StatelessWidget {
       final titleText = searchedTitle is RxString
           ? searchedTitle.value
           : searchedTitle.toString();
-      final controller = Get.find<MediaDetailsController>(tag: tag);
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,

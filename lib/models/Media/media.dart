@@ -1309,6 +1309,14 @@ class Media {
             manga.title != 'Unknown Title')
         ? manga.title!
         : '';
+    final chapterList = manga.episodes
+        ?.map((e) => e.toChapter())
+        .toList()
+        .reversed
+        .toList();
+    // Some extensions return no usable chapter numbers (all 0 / a
+    // defaulted placeholder); repair the list in display order.
+    if (chapterList != null) fixChapterNumbers(chapterList);
     final media = Media(
       id: manga.url ?? '',
       title: titleStr,
@@ -1332,8 +1340,7 @@ class Media {
       recommendations: [],
       nextAiringEpisode: null,
       rankings: [],
-      altMediaContent:
-          manga.episodes?.map((e) => e.toChapter()).toList().reversed.toList(),
+      altMediaContent: chapterList,
       serviceType: ServicesType.extensions,
     );
     applyXMediaMetadata(media, manga);
@@ -1671,6 +1678,9 @@ class Media {
                 : parsedRomaji)
             : parsedEnglish;
 
+    final isNovelJson =
+        json['format']?.toString().toUpperCase() == 'NOVEL';
+
     return Media(
       id: (isMal ? json['idMal']?.toString() : json['id'].toString()) ?? '',
       romajiTitle: parsedRomaji,
@@ -1680,15 +1690,24 @@ class Media {
       description: json['description'] ?? '',
       isAdult: (json['isAdult'] as bool?) ?? false,
       totalEpisodes: (json['episodes'] as int?)?.toString() ?? '?',
+      format: formatFormatString(
+          json['format']?.toString(), json['countryOfOrigin']?.toString()),
+      totalChapters:
+          (json['format']?.toString().toLowerCase().replaceAll('-', '_') ==
+                  'one_shot')
+              ? '1'
+              : (json['chapters']?.toString() ?? '?'),
       poster: json['coverImage']?['large'] ?? '?',
       largePoster: json['coverImage']?['extraLarge'] ?? '?',
       color: json['coverImage']?['color'] ?? '',
       cover: json['bannerImage'],
       rating: ((json['averageScore'] ?? 0) / 10).toStringAsFixed(1),
       type: json['type'] ?? (isManga ? 'MANGA' : 'ANIME'),
-      mediaType: (json['type'] == 'MANGA' || isManga)
-          ? ItemType.manga
-          : ItemType.anime,
+      mediaType: isNovelJson
+          ? ItemType.novel
+          : (json['type'] == 'MANGA' || isManga)
+              ? ItemType.manga
+              : ItemType.anime,
       userStatus: json['mediaListEntry']?['status'],
       serviceType: ServicesType.anilist,
       characterRole: role,
@@ -1711,6 +1730,10 @@ class Media {
         title: data.title ?? data.englishTitle ?? '?',
         poster: data.poster ?? '?',
         rating: data.extraData ?? '0.0',
+        totalEpisodes:
+            type == ItemType.anime ? (data.episodeCount ?? '?') : '?',
+        totalChapters:
+            type != ItemType.anime ? (data.episodeCount ?? '?') : '?',
         mediaType: type,
         serviceType: data.servicesType);
   }

@@ -1400,8 +1400,8 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         final hasSpecificTitle = rawChTitle.isNotEmpty &&
             !rawChTitle.toLowerCase().startsWith('chapter');
         titleText = hasSpecificTitle
-            ? context.l10n.chShortWithTitle(ch.number.toString(), rawChTitle)
-            : 'Chapter ${ch.number}';
+            ? context.l10n.chShortWithTitle(ch.formattedNumber, rawChTitle)
+            : 'Chapter ${ch.formattedNumber}';
         imageUrl = controller.media.value.poster;
         progressVal = controller.getChapterProgress(ch);
         onTap = () async {

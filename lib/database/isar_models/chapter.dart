@@ -64,12 +64,8 @@ class Chapter {
 
   String get formattedNumber {
     if (number == null) return '-';
-    if (number! % 1 == 0) return number!.toInt().toString();
-    final rounded = double.parse(number!.toStringAsFixed(2));
-    if (rounded == rounded.toInt()) {
-      return rounded.toInt().toString();
-    }
-    return rounded.toString().replaceAll(RegExp(r'\.?0+$'), '');
+    // Chapter numbers are shown as integers (12.5 → "12", 12.0 → "12").
+    return number!.toInt().toString();
   }
 
   Chapter(

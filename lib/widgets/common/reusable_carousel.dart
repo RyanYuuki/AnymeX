@@ -124,8 +124,8 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
 
   Widget _buildCarouselList() {
     return Obx(() {
-      final List<CarouselData> processedData =
-          convertData(widget.data, variant: widget.variant);
+      final List<CarouselData> processedData = convertData(widget.data,
+          variant: widget.variant, isManga: widget.type != ItemType.anime);
       final enableAnimation = settingsController.enableAnimation;
       final cardStyleIndex = settingsController.cardStyle;
       final _ = settingsController.customCardStyle;

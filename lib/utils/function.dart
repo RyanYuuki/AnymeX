@@ -12,7 +12,6 @@ import 'package:anymex/models/Media/staff.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/models/models_convertor/carousel_mapper.dart';
-import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -179,6 +178,178 @@ class ChapterRecognition {
     final number = alpha.codeUnitAt(0) - ('a'.codeUnitAt(0) - 1);
     if (number >= 10) return 0.0;
     return number / 10.0;
+  }
+}
+
+/// Parses a chapter/episode number out of a chapter [name].
+///
+/// Extension sources are inconsistent: some return a proper numeric
+/// episode number, others only a name like "Chapter 123: …", "- 123 - …",
+/// "E123 …" or "… Part 123". Try, in order: keyword forms, "#123", bare
+/// "E123", a leading number (optionally after separators), a trailing
+/// number, and finally Tachiyomi-style recognition with volume/season
+/// numbers stripped. Returns null when the name carries no number at all
+/// (in particular, a lone volume/season number is not a chapter number).
+double? parseChapterNumberFromName(String? name) {
+  if (name == null || name.trim().isEmpty) return null;
+
+  const numPat = r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)';
+  final patterns = [
+    RegExp(r'(?:chapter|chap\.?|ch\.?|episode|ep\.?|part)\s*#?\s*' + numPat,
+        caseSensitive: false),
+    RegExp(r'#\s*' + numPat),
+    RegExp(r'(?:^|[\s\-_(\[])e\.?\s*#?\s*' + numPat, caseSensitive: false),
+    RegExp(r'^\s*[-:|–—•·#]*\s*' + numPat + r'\b'),
+    RegExp(r'(\d+(?:\.\d+)?)\s*[\]\)]?\s*$'),
+  ];
+
+  for (final pattern in patterns) {
+    final match = pattern.firstMatch(name);
+    if (match != null) {
+      final parsed = double.tryParse(match.group(1)!.replaceAll(',', ''));
+      // Chapter numbers are integers: "Chapter 12.5" is chapter 12.
+      if (parsed != null) return parsed.truncateToDouble();
+    }
+  }
+
+  final cleaned = name.replaceAll(
+      RegExp(r'\b(?:vol\.?|volume|season)\s*\d+', caseSensitive: false), ' ');
+  return _chapterRecognitionNumber(null, cleaned);
+}
+
+/// Parses a chapter number out of a chapter [url] slug, e.g.
+/// ".../chapter-123", ".../ch_123", ".../123". Generic trailing ids in a
+/// slug (".../some-title-98765") are deliberately not treated as chapter
+/// numbers. Returns null when the slug carries no chapter number.
+double? parseChapterNumberFromUrl(String? url) {
+  if (url == null || url.trim().isEmpty) return null;
+
+  var segment = url.trim();
+  try {
+    final uri = Uri.parse(segment);
+    final parts = uri.path.split('/').where((s) => s.isNotEmpty).toList();
+    if (parts.isNotEmpty) segment = parts.last;
+  } catch (_) {
+    segment = segment.split('/').last;
+  }
+  segment = segment.split('?').first.split('#').first;
+  try {
+    segment = Uri.decodeComponent(segment);
+  } catch (_) {}
+
+  const numPat = r'(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)';
+  final patterns = [
+    RegExp(r'(?:chapter|chap|ch|episode|ep)[-_\s.]*' + numPat,
+        caseSensitive: false),
+    RegExp(r'^' + numPat + r'$'),
+  ];
+
+  for (final pattern in patterns) {
+    final match = pattern.firstMatch(segment);
+    if (match != null) {
+      final parsed = double.tryParse(match.group(1)!.replaceAll(',', ''));
+      if (parsed != null) return parsed.truncateToDouble();
+    }
+  }
+  return null;
+}
+
+double? _chapterRecognitionNumber(String? mangaTitle, String? chapterName) {
+  if (chapterName == null || chapterName.trim().isEmpty) return null;
+  try {
+    final value =
+        ChapterRecognition.parseChapterNumber(mangaTitle ?? '', chapterName);
+    final parsed = (value as num?)?.toDouble();
+    if (parsed == null || parsed == 0) return null;
+    return parsed.truncateToDouble();
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Resolves the chapter number for one extension episode/chapter:
+/// explicit numeric episode number first, then the name, then the URL
+/// slug, then 0. This is the single resolution used by every
+/// XEpisode → Chapter conversion.
+double resolveEpisodeChapterNumber(XEpisode episode, {String? mangaTitle}) {
+  final episodeNumber = double.tryParse(episode.episodeNumber.trim());
+  if (episodeNumber != null && episodeNumber != 0) {
+    return episodeNumber.truncateToDouble();
+  }
+
+  final fromName = parseChapterNumberFromName(episode.name) ??
+      _chapterRecognitionNumber(mangaTitle, episode.name);
+  if (fromName != null) return fromName;
+
+  return parseChapterNumberFromUrl(episode.url) ?? episodeNumber ?? 0;
+}
+
+/// Repairs chapter numbers that came out uniform across a whole list —
+/// some extensions return no numbers at all (every chapter 0) or a
+/// defaulted placeholder (every chapter 1). [chapters] must be in display
+/// order. When every number is identical, numbers are re-parsed from each
+/// chapter's title/link; if there is still no variation, chapters are
+/// numbered sequentially (1, 2, 3, …) instead of all sharing one number.
+/// Individual 0 holes in an otherwise numbered list are interpolated from
+/// their neighbours.
+void fixChapterNumbers(List<Chapter> chapters) {
+  if (chapters.length <= 1) return;
+
+  bool isKnown(Chapter chapter) =>
+      chapter.number != null && chapter.number != 0;
+
+  if (chapters.every((c) => c.number == chapters.first.number)) {
+    for (final chapter in chapters) {
+      final reparsed = parseChapterNumberFromName(chapter.title) ??
+          _chapterRecognitionNumber(null, chapter.title) ??
+          parseChapterNumberFromUrl(chapter.link);
+      if (reparsed != null) chapter.number = reparsed;
+    }
+
+    if (chapters.every((c) => c.number == chapters.first.number)) {
+      for (var i = 0; i < chapters.length; i++) {
+        chapters[i].number = (i + 1).toDouble();
+      }
+      return;
+    }
+  }
+
+  for (var i = 0; i < chapters.length; i++) {
+    if (isKnown(chapters[i])) continue;
+
+    int? prevIndex;
+    double? prevValue;
+    for (var j = i - 1; j >= 0; j--) {
+      if (isKnown(chapters[j])) {
+        prevIndex = j;
+        prevValue = chapters[j].number;
+        break;
+      }
+    }
+
+    int? nextIndex;
+    double? nextValue;
+    for (var j = i + 1; j < chapters.length; j++) {
+      if (isKnown(chapters[j])) {
+        nextIndex = j;
+        nextValue = chapters[j].number;
+        break;
+      }
+    }
+
+    double? filled;
+    if (prevValue != null && nextValue != null) {
+      final span = (nextIndex! - prevIndex!).toDouble();
+      filled = prevValue + (nextValue - prevValue) * ((i - prevIndex) / span);
+    } else if (prevValue != null) {
+      filled = prevValue + (i - prevIndex!);
+    } else if (nextValue != null) {
+      filled = nextValue - (nextIndex! - i);
+    }
+
+    if (filled != null) {
+      chapters[i].number = filled < 0 ? 0 : filled.round().toDouble();
+    }
   }
 }
 
@@ -388,21 +559,22 @@ String dateFormatHour(String timestamp) {
 }
 
 List<Chapter> XEpisodeToChapter(List<XEpisode> chapters, String title) {
-  return chapters.map((e) {
+  final converted = chapters.map((e) {
     return Chapter(
       title: e.name,
       link: e.url,
       scanlator: e.scanlator,
-
-      /// so previously i was using this, now trying to extract from episode itself
-      // number:
-      //     ChapterRecognition.parseChapterNumber(title, e.name!).toDouble(),
-      number: e.episodeNumber.toDouble(),
+      // Was `e.episodeNumber.toDouble()` (double.parse): 0 — or a thrown
+      // FormatException — whenever a source left the number empty instead
+      // of putting it in the name/URL. Resolve centrally instead.
+      number: resolveEpisodeChapterNumber(e, mangaTitle: title),
       releaseDate: e.dateUpload != null && e.dateUpload!.isNotEmpty
           ? calcTime(e.dateUpload!)
           : DateFormat('dd-MM-yyyy').format(DateTime.now()),
     );
   }).toList();
+  fixChapterNumbers(converted);
+  return converted;
 }
 
 int calculateChunkSize(List<Episode> episodes) {

@@ -13,6 +13,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/jikan.dart';
+import 'package:anymex/controllers/source/cloudflare_challenge.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/source/source_mapper.dart';
 import 'package:anymex/database/comments/model/comment.dart';
@@ -30,6 +31,7 @@ import 'package:anymex/screens/anime/widgets/comments/controller/comment_preload
 import 'package:anymex/utils/anime_themes_api.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
+import 'package:anymex/widgets/common/cloudflare_webview.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as d;
@@ -173,7 +175,18 @@ class MediaDetailsController extends GetxController {
   Worker? _simklAnimeWorker;
   Worker? _simklMangaWorker;
   Worker? _serviceTypeWorker;
+  Worker? _contentTabWorker;
   bool _isInitialFetchDone = false;
+
+  /// Index of the Watch/Read (episode/chapter) tab in
+  /// `MediaDetailsPage` (0 = info, 1 = episodes/chapters, 2 = comments).
+  static const int contentTabIndex = 1;
+
+  /// Whether the episode/chapter fetch (including the auto-fallback
+  /// across extensions) has started yet. It only starts once the user
+  /// opens the episode/chapter tab, so browsing the info/comments tabs
+  /// never searches any extension.
+  bool _contentFetchStarted = false;
 
   bool get isAnime => initialMedia.mediaType == d.ItemType.anime;
   bool get isManga => initialMedia.mediaType == d.ItemType.manga;
@@ -185,6 +198,8 @@ class MediaDetailsController extends GetxController {
     sourceController.cancelInProgress('detail');
     sourceController.cancelInProgress('manga_search');
     sourceController.cancelInProgress('manga_detail');
+    sourceController.cancelInProgress('novel_search');
+    sourceController.cancelInProgress('novel_detail');
     return ++_sourceRequestVersion;
   }
 
@@ -193,13 +208,14 @@ class MediaDetailsController extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    if (initialMedia.mediaType == d.ItemType.anime) {
+    if (initialMedia.format.toUpperCase() == 'NOVEL' &&
+        initialMedia.mediaType != d.ItemType.novel) {
+      initialMedia.mediaType = d.ItemType.novel;
+    } else if (initialMedia.mediaType == d.ItemType.anime) {
       if (initialMedia.type == 'MANGA' ||
           ['MANGA', 'ONE_SHOT', 'MANHWA', 'MANHUA']
               .contains(initialMedia.format.toUpperCase())) {
         initialMedia.mediaType = d.ItemType.manga;
-      } else if (initialMedia.format.toUpperCase() == 'NOVEL') {
-        initialMedia.mediaType = d.ItemType.novel;
       }
     }
     offlineStorage = Get.find<OfflineStorageController>();
@@ -238,6 +254,7 @@ class MediaDetailsController extends GetxController {
     _restorePreferredSource();
     _initActiveSource();
     _bindSourceWorker();
+    _bindContentTabWorker();
     _bindAnifyWorker();
     _bindTrackingWorkers();
     _initOfflineAndTrackedData();
@@ -257,7 +274,11 @@ class MediaDetailsController extends GetxController {
       });
       Future.delayed(const Duration(milliseconds: 120), () {
         if (!isClosed) {
-          _fetchContentFromSource();
+          // Only actually starts the episode/chapter fetch when the
+          // page was opened directly on the episode/chapter tab; when
+          // it opens on info/comments, opening that tab starts it
+          // (see [_bindContentTabWorker]).
+          _maybeStartContentFetch();
           fetchAnimeThemes();
         }
       });
@@ -268,6 +289,7 @@ class MediaDetailsController extends GetxController {
   void onClose() {
     countdownTimer?.cancel();
     _activeSourceWorker?.dispose();
+    _contentTabWorker?.dispose();
     _isAnifyWorker?.dispose();
     _loginWorker?.dispose();
     _serviceTypeWorker?.dispose();
@@ -282,6 +304,8 @@ class MediaDetailsController extends GetxController {
     sourceController.cancelInProgress('detail');
     sourceController.cancelInProgress('manga_search');
     sourceController.cancelInProgress('manga_detail');
+    sourceController.cancelInProgress('novel_search');
+    sourceController.cancelInProgress('novel_detail');
     if (_offlineStorageListener != null) {
       offlineStorage.removeListener(_offlineStorageListener!);
     }
@@ -371,6 +395,25 @@ class MediaDetailsController extends GetxController {
         switchSource(newSource);
       }
     });
+  }
+
+  void _bindContentTabWorker() {
+    _contentTabWorker = ever(selectedPage, (page) {
+      if (page == contentTabIndex) _maybeStartContentFetch();
+    });
+  }
+
+  /// Starts the episode/chapter fetch (with the auto-fallback across
+  /// extensions) the first time the user opens the episode/chapter
+  /// tab. Until then no extension is searched at all. Manual entry
+  /// points ([retryFetch], [switchSource],
+  /// [fetchSourceDetailsFromMedia]) mark the fetch as started
+  /// themselves, so this deferred start can never cancel them.
+  void _maybeStartContentFetch() {
+    if (_contentFetchStarted || isClosed) return;
+    if (selectedPage.value != contentTabIndex) return;
+    _contentFetchStarted = true;
+    _fetchContentFromSource();
   }
 
   void _bindAnifyWorker() {
@@ -618,7 +661,101 @@ class MediaDetailsController extends GetxController {
     }
   }
 
+  Future<d.XMedia> _fetchDetailForSource(
+    d.Source source,
+    String mappedId,
+    int reqId,
+  ) async {
+    final detailToken =
+        "detail_${DateTime.now().millisecondsSinceEpoch}_$reqId";
+    sourceController.updateToken(
+        isNovel
+            ? 'novel_detail'
+            : isManga
+                ? 'manga_detail'
+                : 'detail',
+        detailToken,
+        source: source);
+
+    return await source.methods
+        .getDetail(
+          d.XMedia.withUrl(mappedId),
+          parameters: d.SourceParams(cancelToken: detailToken),
+        )
+        .timeout(const Duration(seconds: 30));
+  }
+
+  /// Applies a fetched detail payload to the episode/chapter lists.
+  /// Returns true when it actually contains episodes/chapters.
+  bool _applyFetchedDetail({
+    required Media mappedData,
+    required d.XMedia data,
+  }) {
+    final bool hasContent;
+    if (isAnime) {
+      final foundTitle = (data.title != null && data.title!.isNotEmpty)
+          ? data.title!
+          : mappedData.title;
+      _applyFetchedSeasons(data.seasons);
+      final converted = _applySeasonFallbackThumbnail(
+        _convertEpisodes(
+          (data.episodes ?? []).reversed.toList(),
+          foundTitle,
+        ),
+        selectedSeason.value,
+      );
+      final renewed = _renewEpisodeData(converted);
+      if (selectedSeason.value != null) {
+        _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
+      }
+      rawEpisodes.assignAll(converted);
+      episodeList.assignAll(renewed);
+      searchedTitle.value = "Found: $foundTitle";
+      hasContent = episodeList.isNotEmpty;
+    } else {
+      final fetched = Media.fromDManga(data, media.value.mediaType);
+      chapterList.assignAll(fetched.altMediaContent ?? []);
+      final foundTitle = (data.title != null && data.title!.isNotEmpty)
+          ? data.title!
+          : mappedData.title;
+      searchedTitle.value = "Found: $foundTitle";
+      if (chapterList.isNotEmpty) {
+        media.value.totalChapters = chapterList.length.toString();
+        media.value.altMediaContent = chapterList.toList();
+        refreshProgress();
+      }
+      hasContent = chapterList.isNotEmpty;
+    }
+
+    if (media.value.serviceType == ServicesType.extensions) {
+      if (data.description != null &&
+          data.description!.isNotEmpty &&
+          data.description != '??') {
+        media.value.description = data.description!;
+      }
+      if (data.cover != null && data.cover!.isNotEmpty) {
+        media.value.poster = data.cover!;
+        media.value.cover = data.cover;
+      }
+      if (data.genre != null && data.genre!.isNotEmpty) {
+        media.value.genres = data.genre!;
+      }
+      if (chapterList.isNotEmpty) {
+        media.value.totalChapters = chapterList.length.toString();
+        media.value.altMediaContent = chapterList.toList();
+      }
+      media.refresh();
+    }
+
+    CommentPreloader.to.preloadComments(media.value);
+    return hasContent;
+  }
+
   Future<void> _fetchContentFromSource({int? requestId}) async {
+    // Any fetch started through here (deferred initial load, retry, or
+    // manual source switch) counts as started, so the deferred
+    // initial start on the episode/chapter tab never re-runs it.
+    _contentFetchStarted = true;
     final reqId = requestId ?? _beginSourceRequest();
     episodeError.value = false;
     errorMessage.value = '';
@@ -634,8 +771,8 @@ class MediaDetailsController extends GetxController {
       return;
     }
 
-    final source = activeSource.value;
-    if (source == null) {
+    final preferredSource = activeSource.value;
+    if (preferredSource == null) {
       isLoading.value = false;
       episodeError.value = true;
       errorType.value = 'no_source';
@@ -646,147 +783,358 @@ class MediaDetailsController extends GetxController {
       return;
     }
 
+    // Snapshot the Anify flags: trying a CloudStream candidate must not
+    // permanently disable Anify when a later candidate (or the restored
+    // preferred source) is not CloudStream.
+    final snapshotIsAnify = isAnify.value;
+    final snapshotShowAnify = showAnify.value;
     _updateAnifyAvailabilityForSource();
 
     final isDirectSourceMedia =
         media.value.serviceType == ServicesType.extensions &&
             media.value.id.isNotEmpty &&
             media.value.id != '0' &&
-            (media.value.sourceId == source.id ||
-                media.value.sourceName == source.name ||
-                initialSource?.id == source.id ||
+            (media.value.sourceId == preferredSource.id ||
+                media.value.sourceName == preferredSource.name ||
+                initialSource?.id == preferredSource.id ||
                 (media.value.sourceId == null && initialSource != null));
 
-    String? capturedSearchError;
-    final Media? mappedData;
-    if (isDirectSourceMedia) {
-      searchedTitle.value =
-          media.value.title.isNotEmpty && media.value.title != '?'
-              ? Get.context!.l10n.loadingItemEllipsis(media.value.title)
-              : Get.context!.l10n.loadingDetailsEllipsis;
-      mappedData = media.value;
-    } else {
-      final key =
-          '${source.id}-${media.value.id}-${media.value.serviceType.index}';
-      final savedTitle = DynamicKeys.mappedMediaTitle.get<String?>(key, null);
+    // Auto-fallback: try the preferred/sticky extension first, then every
+    // other installed extension for this type, until one of them fetches
+    // the title with episodes/chapters. Stop at the first success.
+    final candidates = sourceController.getSourceFallbackCandidates(
+      media.value.mediaType,
+      preferred: preferredSource,
+      mediaId: media.value.id.toString(),
+    );
+    final titles = _formatTitles(media.value);
 
-      mappedData = await SourceMapper.mapMedia(
-        _formatTitles(media.value),
-        searchedTitle,
-        mediaId: media.value.id.toString(),
-        type: media.value.mediaType,
-        savedTitle: savedTitle,
-        synonyms: media.value.synonyms,
-        onSearchError: (err) {
-          capturedSearchError = err;
-        },
+    d.Source? winningSource;
+    SourceMappingResult? bestFallback;
+    String? lastSearchError;
+    String? lastDetailError;
+    var failure = 'no_match';
+    d.Source? lastTriedSource;
+    // Set when the chain stops at a Cloudflare-blocked extension (prompt
+    // dismissed, blocked again after a completed bypass, or the blocked
+    // extension is known to have the title and its retry came back
+    // empty): no further extensions and no low-confidence last resort
+    // are tried after this.
+    d.Source? cloudflareSource;
+    var stopFallbackForCloudflare = false;
+
+    void persistWinner(d.Source winner) {
+      isAnify.value = snapshotIsAnify;
+      showAnify.value = snapshotShowAnify;
+      activeSource.value = winner;
+      sourceController.setActiveSource(winner,
+          mediaId: media.value.id.toString());
+      _updateAnifyAvailabilityForSource();
+    }
+
+    /// Pauses the fallback chain and opens the Cloudflare bypass prompt
+    /// for [source]. Returns true only when the user completed the
+    /// challenge; the caller then starts the chain again at that source.
+    /// The interceptor's recorded hit is consumed either way so it
+    /// cannot re-trigger for the next candidate.
+    Future<bool> pauseForCloudflareBypass(
+        d.Source source, String? fallbackUrl) async {
+      searchedTitle.value =
+          Get.context!.l10n.cloudflareChallengeOnSource(source.name ?? '');
+      final completed = await promptCloudflareBypass(
+        baseUrl: source.baseUrl,
+        fallbackUrl: fallbackUrl,
       );
+      CloudflareChallengeStore.instance.clear();
+      return completed;
+    }
+
+    for (final candidate in candidates) {
+      if (_isStaleSourceRequest(reqId)) return;
+      lastTriedSource = candidate;
+      activeSource.value = candidate;
+      disableAnifyForCurrentSource.value = candidate is d.CloudStreamSource;
+
+      Media? mappedData;
+      // One Cloudflare prompt per candidate per run, shared by the
+      // search and detail phases below: after a completed bypass the
+      // same candidate is retried once, and a second block (or a
+      // dismissed prompt) stops the whole chain.
+      var cloudflarePrompted = false;
+      // Whether this candidate is already known to have the title
+      // (direct-from-extension URL or a confident search match).
+      var candidateHasTitle = false;
+
+      if (isDirectSourceMedia && identical(candidate, preferredSource)) {
+        searchedTitle.value =
+            media.value.title.isNotEmpty && media.value.title != '?'
+                ? Get.context!.l10n.loadingItemEllipsis(media.value.title)
+                : Get.context!.l10n.loadingDetailsEllipsis;
+        mappedData = media.value;
+        candidateHasTitle = true;
+      } else {
+        final key =
+            '${candidate.id}-${media.value.id}-${media.value.serviceType.index}';
+        final savedTitle =
+            DynamicKeys.mappedMediaTitle.get<String?>(key, null);
+
+        // Search phase, retried once from this candidate when the user
+        // completes a Cloudflare bypass for it.
+        var searchAttemptStart = DateTime.now();
+        while (true) {
+          final result = await SourceMapper.mapMediaWithSource(
+            candidate,
+            titles,
+            searchedTitle,
+            mediaId: media.value.id.toString(),
+            type: media.value.mediaType,
+            savedTitle: savedTitle,
+            synonyms: media.value.synonyms,
+          );
+
+          if (result.interrupted || _isStaleSourceRequest(reqId)) return;
+
+          final blocked = result.cloudflareBlocked ||
+              isCloudflareBlockedAttempt(result.error,
+                  attemptStart: searchAttemptStart);
+          if (blocked) {
+            cloudflareSource = candidate;
+            candidateHasTitle =
+                result.cloudflareHasTitle || result.media != null;
+            if (cloudflarePrompted) {
+              failure = 'cloudflare';
+              stopFallbackForCloudflare = true;
+              break;
+            }
+            cloudflarePrompted = true;
+            final completed = await pauseForCloudflareBypass(
+                candidate, result.media?.id);
+            if (_isStaleSourceRequest(reqId)) return;
+            if (!completed) {
+              failure = 'cloudflare';
+              stopFallbackForCloudflare = true;
+              break;
+            }
+            if (result.media != null) {
+              // Known to have the title: skip straight to retrying
+              // this extension's detail fetch below.
+              mappedData = result.media;
+              candidateHasTitle = true;
+              break;
+            }
+            // Start the chain again at this extension.
+            searchAttemptStart = DateTime.now();
+            continue;
+          }
+
+          if (result.error != null) {
+            Logger.e(
+                'Search failed on ${candidate.name}: ${result.error}');
+            lastSearchError = result.error;
+            failure = 'search';
+            break;
+          }
+
+          if (!result.isConfident || result.media!.id.isEmpty) {
+            if (result.fallbackMedia != null &&
+                (bestFallback == null || result.score > bestFallback.score)) {
+              bestFallback = result;
+            }
+            failure = 'no_match';
+            break;
+          }
+
+          mappedData = result.media;
+          candidateHasTitle = true;
+          break;
+        }
+      }
+
+      if (stopFallbackForCloudflare) break;
+      if (mappedData == null) continue;
+
+      // Detail phase. A Cloudflare block here means the candidate is
+      // already known to have the title (confident search match, a
+      // match carried through a search-phase bypass, or the media's
+      // own URL), so the fallback stops at this extension: after a
+      // completed bypass only its detail fetch is retried.
+      var detailAttemptStart = DateTime.now();
+      while (true) {
+        try {
+          final data =
+              await _fetchDetailForSource(candidate, mappedData.id, reqId);
+
+          if (_isStaleSourceRequest(reqId)) return;
+
+          if (!_applyFetchedDetail(mappedData: mappedData, data: data)) {
+            failure = 'empty';
+            if (cloudflarePrompted && candidateHasTitle) {
+              // Bypassed for this extension, it has the title, but the
+              // retry came back empty: stop the fallback here instead
+              // of trying other extensions.
+              stopFallbackForCloudflare = true;
+            }
+            break;
+          }
+
+          winningSource = candidate;
+          break;
+        } catch (e) {
+          if (_isStaleSourceRequest(reqId)) return;
+          if (isCloudflareBlockedAttempt(e,
+              attemptStart: detailAttemptStart)) {
+            cloudflareSource = candidate;
+            candidateHasTitle = true;
+            if (!cloudflarePrompted) {
+              cloudflarePrompted = true;
+              final completed =
+                  await pauseForCloudflareBypass(candidate, mappedData.id);
+              if (_isStaleSourceRequest(reqId)) return;
+              if (completed) {
+                detailAttemptStart = DateTime.now();
+                continue; // retry this extension's detail fetch
+              }
+            }
+            failure = 'cloudflare';
+            stopFallbackForCloudflare = true;
+            break;
+          }
+          Logger.e(
+              'Failed to fetch details from ${candidate.name}: $e');
+          lastDetailError = e.toString();
+          failure = 'detail';
+          break;
+        }
+      }
+
+      if (winningSource != null || stopFallbackForCloudflare) break;
+    }
+
+    // Last resort: no extension confidently matched, or every confident
+    // match came back empty. Give the best below-threshold search result
+    // (highest score across all tried extensions) one detail fetch — this
+    // preserves the old single-extension behaviour for titles whose only
+    // result scores under the confidence threshold.
+    if (winningSource == null &&
+        !stopFallbackForCloudflare &&
+        bestFallback?.fallbackMedia != null &&
+        !_isStaleSourceRequest(reqId)) {
+      final candidate = bestFallback!.source!;
+      final mappedData = bestFallback.fallbackMedia!;
+      lastTriedSource = candidate;
+      activeSource.value = candidate;
+      disableAnifyForCurrentSource.value = candidate is d.CloudStreamSource;
+
+      var detailAttemptStart = DateTime.now();
+      var cloudflarePrompted = false;
+      while (true) {
+        try {
+          final data =
+              await _fetchDetailForSource(candidate, mappedData.id, reqId);
+
+          if (_isStaleSourceRequest(reqId)) return;
+
+          if (_applyFetchedDetail(mappedData: mappedData, data: data)) {
+            winningSource = candidate;
+          } else {
+            failure = 'empty';
+          }
+          break;
+        } catch (e) {
+          if (_isStaleSourceRequest(reqId)) return;
+          if (isCloudflareBlockedAttempt(e,
+              attemptStart: detailAttemptStart)) {
+            cloudflareSource = candidate;
+            if (!cloudflarePrompted) {
+              cloudflarePrompted = true;
+              final completed = await pauseForCloudflareBypass(
+                  candidate, mappedData.id);
+              if (_isStaleSourceRequest(reqId)) return;
+              if (completed) {
+                detailAttemptStart = DateTime.now();
+                continue; // retry this extension's detail fetch
+              }
+            }
+            failure = 'cloudflare';
+            stopFallbackForCloudflare = true;
+            break;
+          }
+          Logger.e(
+              'Failed to fetch details from ${candidate.name}: $e');
+          lastDetailError = e.toString();
+          failure = 'detail';
+          break;
+        }
+      }
     }
 
     if (_isStaleSourceRequest(reqId)) return;
 
-    if (mappedData != null && mappedData.id.isNotEmpty) {
-      try {
-        final detailToken =
-            "detail_${DateTime.now().millisecondsSinceEpoch}_$reqId";
-        sourceController.updateToken(
-            isManga ? 'manga_detail' : 'detail', detailToken);
-
-        final data = await source.methods.getDetail(
-          d.XMedia.withUrl(mappedData.id),
-          parameters: d.SourceParams(cancelToken: detailToken),
-        );
-
-        if (_isStaleSourceRequest(reqId)) return;
-
-        if (isAnime) {
-          final foundTitle = (data.title != null && data.title!.isNotEmpty)
-              ? data.title!
-              : mappedData.title;
-          _applyFetchedSeasons(data.seasons);
-          final converted = _applySeasonFallbackThumbnail(
-            _convertEpisodes(
-              (data.episodes ?? []).reversed.toList(),
-              foundTitle,
-            ),
-            selectedSeason.value,
-          );
-          final renewed = _renewEpisodeData(converted);
-          if (selectedSeason.value != null) {
-            _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
-          }
-          rawEpisodes.assignAll(converted);
-          episodeList.assignAll(renewed);
-          searchedTitle.value = "Found: $foundTitle";
-          if (episodeList.isEmpty) {
-            episodeError.value = true;
-            errorType.value = 'empty';
-            errorMessage.value = Get.context!.l10n.noEpisodesFoundInSource(source.name ?? '');
-            searchedTitle.value = "No Episodes Found";
-          }
-          isLoading.value = false;
-          _isInitialFetchDone = true;
-
-          _fetchFillerInfo();
-          if (isAnify.value && !disableAnifyForCurrentSource.value) {
-            _applyAnifyCovers(reqId: reqId);
-          }
-        } else {
-          final fetched = Media.fromDManga(data, media.value.mediaType);
-          chapterList.assignAll(fetched.altMediaContent ?? []);
-          final foundTitle = (data.title != null && data.title!.isNotEmpty)
-              ? data.title!
-              : mappedData.title;
-          searchedTitle.value = "Found: $foundTitle";
-          if (chapterList.isNotEmpty) {
-            media.value.totalChapters = chapterList.length.toString();
-            media.value.altMediaContent = chapterList.toList();
-            refreshProgress();
-          } else {
-            episodeError.value = true;
-            errorType.value = 'empty';
-            errorMessage.value = Get.context!.l10n.noChaptersFoundInSource(source.name ?? '');
-            searchedTitle.value = "No Chapters Found";
-          }
-          isLoading.value = false;
-          _isInitialFetchDone = true;
-        }
-
-        if (media.value.serviceType == ServicesType.extensions) {
-          Media.applyXMediaMetadata(media.value, data);
-          if (chapterList.isNotEmpty) {
-            media.value.totalChapters = chapterList.length.toString();
-            media.value.altMediaContent = chapterList.toList();
-          }
-          media.refresh();
-        }
-
-        CommentPreloader.to.preloadComments(media.value);
-      } catch (e) {
-        if (_isStaleSourceRequest(reqId)) return;
-        Logger.e('Failed to fetch details from mapped media: $e');
-        episodeError.value = true;
-        errorType.value = 'detail';
-        errorMessage.value = e.toString();
-        searchedTitle.value = Get.context!.l10n.detailsError;
-        isLoading.value = false;
-        _isInitialFetchDone = true;
-      }
-    } else {
-      if (_isStaleSourceRequest(reqId)) return;
-      episodeError.value = true;
+    if (winningSource != null) {
+      persistWinner(winningSource);
+      episodeError.value = false;
+      errorType.value = '';
+      errorMessage.value = '';
       isLoading.value = false;
       _isInitialFetchDone = true;
-      if (capturedSearchError != null && capturedSearchError!.isNotEmpty) {
-        errorType.value = 'search';
-        errorMessage.value = capturedSearchError!;
-        searchedTitle.value = Get.context!.l10n.searchError;
-      } else {
-        errorType.value = 'no_match';
-        errorMessage.value =
-            Get.context!.l10n.noMatchFoundForInSource(media.value.title, source.name ?? '');
-        searchedTitle.value = Get.context!.l10n.noMatchFound;
+
+      if (isAnime) {
+        _fetchFillerInfo();
+        if (isAnify.value && !disableAnifyForCurrentSource.value) {
+          _applyAnifyCovers(reqId: reqId);
+        }
       }
+      return;
+    }
+
+    // Every extension failed: restore the user's preferred source locally
+    // (the global active source was never mutated during the attempts)
+    // and surface the last failure kind. A Cloudflare stop instead
+    // keeps the blocked extension selected, so its bypass button /
+    // Retry re-runs the chain from the extension that needs solving.
+    isAnify.value = snapshotIsAnify;
+    showAnify.value = snapshotShowAnify;
+    activeSource.value = failure == 'cloudflare'
+        ? (cloudflareSource ?? preferredSource)
+        : preferredSource;
+    _updateAnifyAvailabilityForSource();
+
+    episodeError.value = true;
+    isLoading.value = false;
+    _isInitialFetchDone = true;
+    final failedSourceName =
+        lastTriedSource?.name ?? preferredSource.name ?? '';
+    switch (failure) {
+      case 'search':
+        errorType.value = 'search';
+        errorMessage.value = lastSearchError ?? '';
+        searchedTitle.value = Get.context!.l10n.searchError;
+        break;
+      case 'detail':
+        errorType.value = 'detail';
+        errorMessage.value = lastDetailError ?? '';
+        searchedTitle.value = Get.context!.l10n.detailsError;
+        break;
+      case 'cloudflare':
+        errorType.value = 'cloudflare';
+        errorMessage.value = Get.context!.l10n
+            .cloudflareBlockedOnSourceRetry(failedSourceName);
+        searchedTitle.value =
+            Get.context!.l10n.cloudflareChallengeOnSource(failedSourceName);
+        break;
+      case 'empty':
+        errorType.value = 'empty';
+        errorMessage.value = isAnime
+            ? Get.context!.l10n.noEpisodesFoundInSource(failedSourceName)
+            : Get.context!.l10n.noChaptersFoundInSource(failedSourceName);
+        searchedTitle.value =
+            isAnime ? "No Episodes Found" : "No Chapters Found";
+        break;
+      default:
+        errorType.value = 'no_match';
+        errorMessage.value = Get.context!.l10n.noMatchFoundForInSource(
+            media.value.title, preferredSource.name ?? '');
+        searchedTitle.value = Get.context!.l10n.noMatchFound;
     }
   }
 
@@ -853,6 +1201,7 @@ class MediaDetailsController extends GetxController {
   }
 
   Future<void> fetchSourceDetailsFromMedia(Media mappedMedia) async {
+    _contentFetchStarted = true;
     final reqId = _beginSourceRequest();
     episodeError.value = false;
     errorMessage.value = '';
@@ -874,7 +1223,13 @@ class MediaDetailsController extends GetxController {
       final detailToken =
           "detail_${DateTime.now().millisecondsSinceEpoch}_$reqId";
       sourceController.updateToken(
-          isManga ? 'manga_detail' : 'detail', detailToken);
+          isNovel
+              ? 'novel_detail'
+              : isManga
+                  ? 'manga_detail'
+                  : 'detail',
+          detailToken,
+          source: source);
 
       final data = await source.methods.getDetail(
         d.XMedia.withUrl(mappedMedia.id),

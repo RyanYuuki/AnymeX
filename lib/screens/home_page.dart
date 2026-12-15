@@ -9,6 +9,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/cards/base_card.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex/widgets/common/scroll_aware_app_bar.dart';
 import 'package:anymex/widgets/dialogs/donation_dialog.dart';
@@ -413,7 +414,10 @@ class _HomePageState extends State<HomePage> {
                     return SliverList.builder(
                       itemCount: homeWidgets.length,
                       itemBuilder: (context, index) => RepaintBoundary(
-                        child: homeWidgets[index],
+                        child: PosterOnlyCards(
+                          posterOnly: true,
+                          child: homeWidgets[index],
+                        ),
                       ),
                     );
                   }(),

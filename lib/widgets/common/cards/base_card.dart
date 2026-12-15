@@ -4,6 +4,27 @@ import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 
+class PosterOnlyCards extends InheritedWidget {
+  final bool posterOnly;
+
+  const PosterOnlyCards({
+    super.key,
+    required this.posterOnly,
+    required super.child,
+  });
+
+  static bool of(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<PosterOnlyCards>()
+            ?.posterOnly ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(PosterOnlyCards oldWidget) =>
+      posterOnly != oldWidget.posterOnly;
+}
+
 abstract class CarouselCard extends StatelessWidget {
   final CarouselData itemData;
   final String tag;
