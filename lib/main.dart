@@ -413,7 +413,15 @@ class _MainAppState extends State<MainApp> {
         for (final path in assetImages) {
           precacheImage(AssetImage(path), context);
         }
-        final customBg = Get.find<Settings>().liquidBackgroundPath;
+        var customBg = Get.find<Settings>().liquidBackgroundPath;
+        // The stored path may be stale (the file was deleted), so only
+        // precache when the file actually exists.
+        if (customBg.isNotEmpty && !File(customBg).existsSync()) {
+          // The recorded background no longer exists on disk; stop
+          // referencing it and fall back to the default image.
+          Get.find<Settings>().liquidBackgroundPath = '';
+          customBg = '';
+        }
         if (customBg.isNotEmpty) {
           precacheImage(FileImage(File(customBg)), context);
         }

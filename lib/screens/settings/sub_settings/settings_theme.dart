@@ -366,7 +366,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
               title: context.l10n.resetToDefaultPicture,
               showChevron: false,
               subtitle: context.l10n.resetToDefaultWallpaper,
-              onTap: () => settings.liquidBackgroundPath = "",
+              onTap: () => Liquid.clearLiquidBackground(),
             ),
           ],
         ],

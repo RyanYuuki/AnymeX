@@ -176,7 +176,6 @@ class Liquid {
   }) async {
     try {
       progressController.updateProgress(Get.context!.l10n.clearingPreviousBackground, 0.1);
-      await _clearLiquidBackground();
 
       final Directory targetDir = await getLiquidBackgroundDirectory();
       final String savedPath = path.join(targetDir.path,
@@ -238,8 +237,15 @@ class Liquid {
       if (result != null) {
         progressController.updateProgress(Get.context!.l10n.applyingNewBackground, 0.98);
         final settings = Get.find<Settings>();
+        final String previousPath = settings.liquidBackgroundPath;
         settings.liquidBackgroundPath = result;
         Logger.i('Liquid background saved successfully: $result');
+
+        // The previous background file is no longer needed once the new
+        // file has been written and the setting updated.
+        if (previousPath.isNotEmpty && previousPath != result) {
+          await _clearLiquidBackground(path: previousPath);
+        }
 
         progressController.updateProgress(
             Get.context!.l10n.backgroundAppliedSuccessfully, 1.0);
@@ -484,11 +490,23 @@ class Liquid {
     return baseDir;
   }
 
-  static Future<void> _clearLiquidBackground() async {
+  static Future<void> clearLiquidBackground() async {
     final settings = Get.find<Settings>();
+    final String targetPath = settings.liquidBackgroundPath;
+    if (targetPath.isNotEmpty) {
+      final File file = File(targetPath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      settings.liquidBackgroundPath = '';
+    }
+  }
+
+  static Future<void> _clearLiquidBackground({String? path}) async {
+    final String targetPath = path ?? Get.find<Settings>().liquidBackgroundPath;
     try {
-      if (settings.liquidBackgroundPath.isNotEmpty) {
-        final File file = File(settings.liquidBackgroundPath);
+      if (targetPath.isNotEmpty) {
+        final File file = File(targetPath);
         if (await file.exists()) {
           await file.delete();
         }
