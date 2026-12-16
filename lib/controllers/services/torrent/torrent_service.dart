@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:math' as math;
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/widgets/non_widgets/torrent_server_overlay.dart';
 import 'package:anymex_extension_runtime_bridge/AddonManager.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/Models/TorrentInfo.dart';
@@ -59,11 +60,12 @@ class TorrentService {
       return _videoExtensions.contains(p.extension(file.path).toLowerCase());
     }).toList();
     if (videos.isNotEmpty) {
-      videos.sort((a, b) => a.path.compareTo(b.path));
+      videos.sort(
+          (a, b) => LocalLibraryPaths.compareLocalNames(a.path, b.path));
       return videos;
     }
     final all = List<TorrentFileStat>.from(torrent.fileStats)
-      ..sort((a, b) => a.path.compareTo(b.path));
+      ..sort((a, b) => LocalLibraryPaths.compareLocalNames(a.path, b.path));
     return all;
   }
 

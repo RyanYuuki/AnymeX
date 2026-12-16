@@ -88,7 +88,7 @@ class _TorrentFilesPopupState extends State<TorrentFilesPopup> {
         TorrentService.instance.activeTorrent;
     final allFiles = TorrentService.instance.activeTorrentFiles;
     final count = allFiles.length;
-    final parts = <String>['$count files'];
+    final parts = <String>[context.l10n.playlistFilesCount(count)];
 
     if (torrent != null) {
       if (torrent.totalPeers > 0 || torrent.connectedSeeders > 0) {
@@ -164,12 +164,17 @@ class _TorrentFilesPopupState extends State<TorrentFilesPopup> {
         final size = _formatSize(file.length);
         final isSelected =
             widget.controller.currentTorrentFile.value?.id == file.id;
+        final subtitleText = [
+          if (dir != '.') dir,
+          size,
+          if (isSelected) context.l10n.nowPlayingLabel,
+        ].join(' • ');
 
         return Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: AnymeXTile(
             title: name,
-            subtitle: dir != '.' ? '$dir • $size' : size,
+            subtitle: subtitleText,
             icon: isSelected
                 ? Icons.play_circle_filled_rounded
                 : Icons.movie_outlined,
