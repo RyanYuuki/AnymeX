@@ -174,6 +174,9 @@ enum NovelReaderKeys {
   autoHideControls,
   ttsEnabled,
   overscrollToChapter,
+  cleanText,
+  replacementRules,
+  customFonts,
 }
 
 /// Namespaces novel reader preferences so they cannot collide with manga
