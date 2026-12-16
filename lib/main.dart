@@ -60,6 +60,7 @@ import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
+import 'package:anymex/services/media_subscription_service.dart';
 import 'package:anymex/services/anilist_notification_service.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
 import 'package:anymex/services/auto_backup_service.dart';
@@ -327,6 +328,7 @@ void _initializeGetxController() async {
     Get.put(CloudSyncController(), permanent: true);
     Get.put(DownloadController(), permanent: true);
     Get.put(NotificationService(), permanent: true);
+    Get.put(MediaSubscriptionService(), permanent: true);
     Get.put(AnilistNotificationService(), permanent: true);
     Get.put(NotificationController(), permanent: true);
     Get.put(StatsTracker());

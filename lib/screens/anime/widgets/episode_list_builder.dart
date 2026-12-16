@@ -38,6 +38,7 @@ import 'package:anymex/widgets/animation/widget_animations.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/services/media_subscription_service.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
@@ -972,6 +973,49 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     );
   }
 
+  Widget _buildSubscriptionButton(BuildContext context) {
+    final media = widget.anilistData;
+    if (media == null) return const SizedBox.shrink();
+    if (!Get.isRegistered<MediaSubscriptionService>()) {
+      Get.put(MediaSubscriptionService(), permanent: true);
+    }
+    final svc = Get.find<MediaSubscriptionService>();
+    final sc = Get.find<SourceController>();
+    return Obx(() {
+      final source = sc.activeSource.value;
+      final sourceId = source?.id?.toString();
+      final sourceName = source?.name;
+      final subscribed = svc.isSubscribed(
+        serviceType: 'extensions',
+        sourceId: sourceId,
+        mediaId: media.id,
+        mediaType: 'anime',
+      );
+      return _buildHeaderActionButton(
+        context: context,
+        icon: subscribed
+            ? Icons.notifications_active_rounded
+            : Icons.notifications_none_rounded,
+        onTap: () {
+          if (sourceId == null || sourceId.isEmpty) {
+            snackBar('Select a source first');
+            return;
+          }
+          svc.toggleSubscription(
+            serviceType: 'extensions',
+            sourceId: sourceId,
+            sourceName: sourceName,
+            mediaId: media.id,
+            mediaUrl: media.id,
+            mediaType: 'anime',
+            title: media.title,
+            cover: media.poster,
+          );
+        },
+      );
+    });
+  }
+
   Widget _buildHeaderActionButton({
     required BuildContext context,
     required IconData icon,
@@ -1030,6 +1074,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   isDownloadedTab: isDownloadedTab,
                 ),
               ),
+              const SizedBox(width: 8),
+              _buildSubscriptionButton(context),
               const SizedBox(width: 8),
               _buildHeaderActionButton(
                 context: context,

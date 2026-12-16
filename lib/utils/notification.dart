@@ -15,6 +15,8 @@ import 'package:anymex/utils/deeplink.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification_image_helper.dart';
+import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
@@ -109,6 +111,8 @@ String _getChannelName(String channelId) {
       return Get.context?.l10n.socialAndActivity ?? 'Social & Activity';
     case 'downloads':
       return 'Downloads';
+    case 'media_updates':
+      return 'New episodes & chapters';
     default:
       return 'Comments';
   }
@@ -377,6 +381,52 @@ class NotificationService extends GetxController {
     return false;
   }
 
+  void _openMediaUpdateNotification(Map<String, dynamic> data, int attempts) {
+    if (!_ensureNavReadyOrRetry(data, attempts)) return;
+    final serviceTypeStr = data['serviceType']?.toString() ?? 'extensions';
+    final mediaTypeStr = data['mediaType']?.toString() ?? 'anime';
+    final mediaId = data['mediaId']?.toString() ?? data['media_id']?.toString() ?? '';
+    // final mediaUrl = data['mediaUrl']?.toString() ?? '';
+    final title = data['title']?.toString() ?? '';
+    final cover = data['cover']?.toString() ?? '';
+    final sourceId = data['sourceId']?.toString() ?? '';
+
+    final isManga = mediaTypeStr == 'manga' || mediaTypeStr == 'novel';
+    final itemType = mediaTypeStr == 'manga'
+        ? ItemType.manga
+        : mediaTypeStr == 'novel'
+            ? ItemType.novel
+            : ItemType.anime;
+
+    ServicesType serviceType = ServicesType.extensions;
+    if (serviceTypeStr == 'anilist') serviceType = ServicesType.anilist;
+    if (serviceTypeStr == 'mal') serviceType = ServicesType.mal;
+    if (serviceTypeStr == 'simkl') serviceType = ServicesType.simkl;
+
+    final media = Media(
+      id: mediaId,
+      title: title,
+      poster: cover,
+      serviceType: serviceType,
+      mediaType: isManga ? ItemType.manga : ItemType.anime,
+    );
+
+    Source? source;
+    if (serviceType == ServicesType.extensions && sourceId.isNotEmpty) {
+      try {
+        if (Get.isRegistered<SourceController>()) {
+          source = Get.find<SourceController>().findSourceById(sourceId, itemType);
+        }
+      } catch (_) {}
+    }
+
+    navigate(() => MediaDetailsPage(
+          media: media,
+          tag: 'media_update_$mediaId',
+          source: source,
+        ));
+  }
+
   void _navigateFromNotification(Map<String, dynamic> data,
       {int attempts = 0}) {
     final rawUrl = data['url']?.toString() ??
@@ -429,6 +479,11 @@ class NotificationService extends GetxController {
 
     if (data['type'] == 'download_complete') {
       navigate(() => const DownloadScreen());
+      return;
+    }
+
+    if (data['type'] == 'media_update') {
+      _openMediaUpdateNotification(data, attempts);
       return;
     }
 
@@ -569,6 +624,21 @@ class NotificationService extends GetxController {
       Logger.e('Failed to unregister token: $e');
       return false;
     }
+  }
+
+  Future<void> showMediaUpdateNotification({
+    required String title,
+    required String body,
+    required Map<String, dynamic> payload,
+  }) async {
+    await showRichNotification(
+      title: title,
+      body: body,
+      imageUrl: payload['cover']?.toString(),
+      channelId: 'media_updates',
+      payload: jsonEncode(payload),
+      isLargePicture: true,
+    );
   }
 
   Future<void> showRichNotification({

@@ -52,6 +52,8 @@ enum General {
   titleLanguageOverride,
   malIncludeNsfw,
   malListSortOrder,
+  mediaSubscriptions,
+  mediaUpdateSettings,
 }
 
 enum ThemeKeys {

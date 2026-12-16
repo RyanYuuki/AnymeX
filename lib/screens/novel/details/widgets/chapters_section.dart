@@ -19,6 +19,8 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
+import 'package:anymex/services/media_subscription_service.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 
 class ChapterSliverSection extends StatefulWidget {
   final NovelDetailsController controller;
@@ -297,6 +299,47 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
     });
   }
 
+  Widget _buildSubscriptionButton(BuildContext context, NovelDetailsController controller) {
+    final media = controller.initialMedia;
+    if (!Get.isRegistered<MediaSubscriptionService>()) {
+      Get.put(MediaSubscriptionService(), permanent: true);
+    }
+    final svc = Get.find<MediaSubscriptionService>();
+    final sc = Get.find<SourceController>();
+    return Obx(() {
+      final source = controller.activeSource.value ?? sc.activeNovelSource.value;
+      final sourceId = source?.id?.toString();
+      final sourceName = source?.name;
+      final subscribed = svc.isSubscribed(
+        serviceType: 'extensions',
+        sourceId: sourceId,
+        mediaId: media.id,
+        mediaType: 'novel',
+      );
+      return IconButton(
+        onPressed: () {
+          if (sourceId == null || sourceId.isEmpty) {
+            snackBar('Select a source first');
+            return;
+          }
+          svc.toggleSubscription(
+            serviceType: 'extensions',
+            sourceId: sourceId,
+            sourceName: sourceName,
+            mediaId: media.id,
+            mediaUrl: media.id,
+            mediaType: 'novel',
+            title: media.title,
+            cover: media.poster,
+          );
+        },
+        icon: Icon(
+          subscribed ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+        ),
+      );
+    });
+  }
+
   Widget _buildHeader(BuildContext context) {
     return Obx(() {
       final controller = widget.controller;
@@ -408,6 +451,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                         tooltip: context.l10n.syncDetails,
                         icon: const Icon(Icons.sync_rounded),
                       )),
+              _buildSubscriptionButton(context, controller),
               IconButton(
                 onPressed: sortToggle,
                 icon: const Icon(Icons.sort_rounded),

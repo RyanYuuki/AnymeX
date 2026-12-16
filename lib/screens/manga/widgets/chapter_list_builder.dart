@@ -27,6 +27,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/services/media_subscription_service.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -417,6 +418,49 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     );
   }
 
+  Widget _buildSubscriptionButton(BuildContext context) {
+    final media = widget.anilistData;
+    if (media == null) return const SizedBox.shrink();
+    if (!Get.isRegistered<MediaSubscriptionService>()) {
+      Get.put(MediaSubscriptionService(), permanent: true);
+    }
+    final svc = Get.find<MediaSubscriptionService>();
+    final sc = Get.find<SourceController>();
+    return Obx(() {
+      final source = sc.activeMangaSource.value ?? sc.activeSource.value;
+      final sourceId = source?.id?.toString();
+      final sourceName = source?.name;
+      final subscribed = svc.isSubscribed(
+        serviceType: 'extensions',
+        sourceId: sourceId,
+        mediaId: media.id,
+        mediaType: 'manga',
+      );
+      return _buildHeaderActionButton(
+        context: context,
+        icon: subscribed
+            ? Icons.notifications_active_rounded
+            : Icons.notifications_none_rounded,
+        onTap: () {
+          if (sourceId == null || sourceId.isEmpty) {
+            snackBar('Select a source first');
+            return;
+          }
+          svc.toggleSubscription(
+            serviceType: 'extensions',
+            sourceId: sourceId,
+            sourceName: sourceName,
+            mediaId: media.id,
+            mediaUrl: media.id,
+            mediaType: 'manga',
+            title: media.title,
+            cover: media.poster,
+          );
+        },
+      );
+    });
+  }
+
   Widget _buildHeaderActionButton({
     required BuildContext context,
     required IconData icon,
@@ -507,6 +551,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                           isDownloadedTab: isDownloadedTab,
                         ),
                       ),
+                      const SizedBox(width: 8),
+                      _buildSubscriptionButton(context),
                       const SizedBox(width: 8),
                       _buildHeaderActionButton(
                         context: context,

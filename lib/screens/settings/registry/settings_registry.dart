@@ -8,6 +8,7 @@ import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_donation.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_downloads.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extensions.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_media_updates.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_logs.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_network.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
@@ -1007,6 +1008,37 @@ abstract final class SettingsRegistry {
           section: 'Shortcuts',
           icon: Icons.restart_alt_rounded,
           searchTags: ['defaults', 'restore keys'],
+        ),
+      ],
+    ),
+    SettingsCategory(
+      id: 'media_updates',
+      groupTitle: 'Data, Network & System',
+      title: 'New Episode Alerts',
+      description: 'Get notified when followed titles get new episodes or chapters',
+      icon: Icons.notifications_active_rounded,
+      destination: () => const SettingsMediaUpdates(),
+      items: [
+        SettingItem(
+          title: 'Enable alerts',
+          category: 'New Episode Alerts',
+          section: 'Alerts',
+          icon: Icons.notifications_rounded,
+          searchTags: ['notifications', 'alerts', 'episodes', 'chapters', 'subscribe'],
+        ),
+        SettingItem(
+          title: 'Check now',
+          category: 'New Episode Alerts',
+          section: 'Alerts',
+          icon: Icons.refresh_rounded,
+          searchTags: ['check updates', 'refresh'],
+        ),
+        SettingItem(
+          title: 'Subscriptions',
+          category: 'New Episode Alerts',
+          section: 'Subscriptions',
+          icon: Icons.subscriptions_rounded,
+          searchTags: ['followed', 'extension', 'remove', 'unsubscribe'],
         ),
       ],
     ),
