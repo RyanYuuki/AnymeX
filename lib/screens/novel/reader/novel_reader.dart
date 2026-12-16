@@ -10,6 +10,7 @@ import 'package:anymex/screens/novel/reader/widgets/chapters_panel.dart';
 import 'package:anymex/screens/novel/reader/widgets/novel_content.dart';
 import 'package:anymex/screens/novel/reader/widgets/settings_view.dart';
 import 'package:anymex/screens/novel/reader/widgets/top_controls.dart';
+import 'package:anymex/screens/novel/reader/widgets/tts_floating_bar.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/utils/color_extractor.dart';
@@ -175,7 +176,7 @@ class _NovelReaderState extends State<NovelReader>
             NovelChaptersPanel(controller: controller),
             NovelSettingsPanel(controller: controller),
             _buildOverscrollIndicator(context),
-            _buildTtsFloater(context),
+            NovelTtsFloatingBar(controller: controller),
           ],
         ),
       );

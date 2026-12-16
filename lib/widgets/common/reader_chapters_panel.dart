@@ -14,6 +14,7 @@ class ReaderChaptersPanel extends StatefulWidget {
   final void Function(int originalIndex, Chapter chapter) onChapterTap;
   final bool asSheet;
   final VoidCallback? onSwitchMode;
+  final Widget? bookmarksTab;
 
   static double desktopPaneWidth(BuildContext context) {
     return (MediaQuery.sizeOf(context).width * 0.25).clamp(280.0, 360.0);
@@ -28,6 +29,7 @@ class ReaderChaptersPanel extends StatefulWidget {
     required this.onChapterTap,
     this.asSheet = false,
     this.onSwitchMode,
+    this.bookmarksTab,
   });
 
   @override
@@ -39,6 +41,7 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
   final ScrollController _scrollController = ScrollController();
   String _searchQuery = '';
   bool _reversed = false;
+  int _tabIndex = 0;
 
   @override
   void didUpdateWidget(covariant ReaderChaptersPanel oldWidget) {
@@ -268,6 +271,34 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
             ],
           ),
         ),
+        if (widget.bookmarksTab != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildTabPill(
+                    context,
+                    label: context.l10n.chapters,
+                    selected: _tabIndex == 0,
+                    onTap: () => setState(() => _tabIndex = 0),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _buildTabPill(
+                    context,
+                    label: 'Saved',
+                    selected: _tabIndex == 1,
+                    onTap: () => setState(() => _tabIndex = 1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (widget.bookmarksTab != null && _tabIndex == 1)
+          Expanded(child: widget.bookmarksTab!)
+        else ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
           child: TextField(
@@ -396,7 +427,42 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
             },
           ),
         ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildTabPill(
+    BuildContext context, {
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 36,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected
+                ? context.colors.primaryContainer
+                : context.colors.surfaceContainer,
+            borderRadius: BorderRadius.circular(selected ? 14 : 20),
+          ),
+          child: AnymeXText(
+            label,
+            size: 13,
+            variant: selected ? TextVariant.bold : TextVariant.semiBold,
+            color: selected
+                ? context.colors.onPrimaryContainer
+                : context.colors.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 

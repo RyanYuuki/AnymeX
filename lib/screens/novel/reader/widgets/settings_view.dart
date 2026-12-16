@@ -343,6 +343,20 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
                 controller.setTextAlign(val);
               },
             ),
+            const SizedBox(height: 12),
+            AnymeXSectionBuilder(
+              title: 'Text Cleanup',
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.cleaning_services_rounded,
+                  title: 'Clean Text Formatting',
+                  subtitle: 'Normalize quotes, dashes and extra spaces',
+                  value: controller.cleanTextEnabled.value,
+                  onChanged: controller.setCleanText,
+                ),
+                _buildReplacementRulesTile(context),
+              ],
+            ),
           ],
         ),
       );
@@ -498,6 +512,13 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
                   title: context.l10n.autoHideControls,
                   value: controller.autoHideEnabled.value,
                   onChanged: (_) => controller.toggleAutoHideControls(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.menu_book_rounded,
+                  title: 'Paginated Mode',
+                  subtitle: 'Flip pages horizontally instead of scrolling',
+                  value: controller.pageReaderMode.value,
+                  onChanged: (_) => controller.togglePageReaderMode(),
                 ),
               ],
             ),
@@ -666,7 +687,165 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
               ),
             ),
           );
-        }).toList(),
+        }).toList()
+          ..add(
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: controller.importCustomFont,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: context.colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: context.colors.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        AnymeXText(
+                          'Import Custom Font',
+                          size: 13,
+                          variant: TextVariant.semiBold,
+                          color: context.colors.onSecondaryContainer,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ),
+    );
+  }
+
+  Widget _buildReplacementRulesTile(BuildContext context) {
+    final rules = controller.replacementRules;
+    return AnymeXExpansionTile(
+      title: 'Replacement Rules',
+      subtitle: '${rules.length} active',
+      icon: Icons.find_replace_rounded,
+      initialExpanded: false,
+      useCard: false,
+      useContentContainer: false,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < rules.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: context.colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AnymeXText(
+                        '${rules[i]['find']} → ${rules[i]['replace']}',
+                        size: 13,
+                        color: context.colors.onSurface,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => controller.removeReplacementRule(i),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: context.colors.error,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _showAddRuleDialog(context),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: context.colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: context.colors.onSecondaryContainer,
+                    ),
+                    const SizedBox(width: 6),
+                    AnymeXText(
+                      'Add Rule',
+                      size: 13,
+                      variant: TextVariant.semiBold,
+                      color: context.colors.onSecondaryContainer,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddRuleDialog(BuildContext context) {
+    final findCtrl = TextEditingController();
+    final replaceCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: AnymeXText('Add Replacement Rule',
+            size: 16, variant: TextVariant.bold),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: findCtrl,
+              decoration: const InputDecoration(labelText: 'Find'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: replaceCtrl,
+              decoration: const InputDecoration(labelText: 'Replace with'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: AnymeXText(context.l10n.cancel),
+          ),
+          TextButton(
+            onPressed: () {
+              controller.addReplacementRule(findCtrl.text, replaceCtrl.text);
+              Navigator.of(ctx).pop();
+            },
+            child: AnymeXText(context.l10n.save),
+          ),
+        ],
       ),
     );
   }
