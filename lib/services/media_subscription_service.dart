@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/services/background/media_update_background_sync.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -130,6 +131,7 @@ class MediaUpdateSettings {
   final bool manga;
   final bool novel;
   final int? lastCheckedAt;
+  final bool useAlarm;
 
   const MediaUpdateSettings({
     this.enabled = true,
@@ -139,6 +141,7 @@ class MediaUpdateSettings {
     this.manga = true,
     this.novel = true,
     this.lastCheckedAt,
+    this.useAlarm = false,
   });
 
   MediaUpdateSettings copyWith({
@@ -149,6 +152,7 @@ class MediaUpdateSettings {
     bool? manga,
     bool? novel,
     int? lastCheckedAt,
+    bool? useAlarm,
   }) {
     return MediaUpdateSettings(
       enabled: enabled ?? this.enabled,
@@ -158,6 +162,7 @@ class MediaUpdateSettings {
       manga: manga ?? this.manga,
       novel: novel ?? this.novel,
       lastCheckedAt: lastCheckedAt ?? this.lastCheckedAt,
+      useAlarm: useAlarm ?? this.useAlarm,
     );
   }
 
@@ -169,6 +174,7 @@ class MediaUpdateSettings {
         'manga': manga,
         'novel': novel,
         'lastCheckedAt': lastCheckedAt,
+        'useAlarm': useAlarm,
       };
 
   factory MediaUpdateSettings.fromJson(Map<String, dynamic> json) {
@@ -180,6 +186,7 @@ class MediaUpdateSettings {
       manga: json['manga'] != false,
       novel: json['novel'] != false,
       lastCheckedAt: (json['lastCheckedAt'] as num?)?.toInt(),
+      useAlarm: json['useAlarm'] == true,
     );
   }
 }
@@ -194,7 +201,9 @@ class MediaSubscriptionService extends GetxController {
   void onInit() {
     super.onInit();
     _load();
+    _mergeSnapshotFromBackground();
     _maybeRunScheduledCheck();
+    _syncBackground();
   }
 
   void _maybeRunScheduledCheck() {
@@ -223,12 +232,87 @@ class MediaSubscriptionService extends GetxController {
     }
   }
 
+  Future<void> _mergeSnapshotFromBackground() async {
+    try {
+      final snapSubs = await MediaUpdateBackgroundSync.readSubscriptionsSnapshot();
+      final snapSettings = await MediaUpdateBackgroundSync.readSettingsSnapshot();
+      bool changed = false;
+
+      if (snapSubs != null && snapSubs.isNotEmpty) {
+        final byKey = {for (final s in subscriptions) s.key: s};
+        for (final raw in snapSubs) {
+          final key = raw['key']?.toString();
+          if (key == null || !byKey.containsKey(key)) continue;
+          final local = byKey[key]!;
+          final snapChecked = (raw['lastCheckedAt'] as num?)?.toInt();
+          final localChecked = local.lastCheckedAt;
+          if (snapChecked != null && (localChecked == null || snapChecked > localChecked)) {
+            byKey[key] = local.copyWith(
+              lastKnownKeys: (raw['lastKnownKeys'] as List?)?.map((e) => e.toString()).toList() ?? local.lastKnownKeys,
+              lastKnownCount: (raw['lastKnownCount'] as num?)?.toInt() ?? local.lastKnownCount,
+              lastCheckedAt: snapChecked,
+              lastNotifiedAt: (raw['lastNotifiedAt'] as num?)?.toInt() ?? local.lastNotifiedAt,
+              lastError: raw['lastError']?.toString(),
+              clearError: raw['lastError'] == null,
+            );
+            changed = true;
+          }
+        }
+        if (changed) {
+          subscriptions.value = subscriptions.map((s) => byKey[s.key] ?? s).toList();
+          _saveSubs();
+        }
+      }
+
+      if (snapSettings != null) {
+        final snapChecked = (snapSettings['lastCheckedAt'] as num?)?.toInt();
+        final localChecked = settings.value.lastCheckedAt;
+        if (snapChecked != null && (localChecked == null || snapChecked > localChecked)) {
+          settings.value = settings.value.copyWith(lastCheckedAt: snapChecked);
+          _saveSettings();
+        }
+      }
+
+      // Keep snapshot in sync with canonical foreground data.
+      await _syncSnapshot();
+    } catch (e) {
+      Logger.i('Media update snapshot merge failed: $e');
+    }
+  }
+
+  Future<void> _syncSnapshot() async {
+    await MediaUpdateBackgroundSync.syncSnapshot(
+      subscriptions: subscriptions.map((e) => e.toJson()).toList(),
+      settings: {
+        ...settings.value.toJson(),
+        'useAlarm': MediaUpdateBackgroundSync.useAlarm,
+      },
+    );
+  }
+
+  Future<void> _syncBackground() async {
+    await _syncSnapshot();
+    final s = settings.value;
+    final hasEnabled = s.enabled && subscriptions.any((e) => e.enabled);
+    if (!hasEnabled || s.intervalHours <= 0) {
+      await MediaUpdateBackgroundSync.cancel();
+      return;
+    }
+    await MediaUpdateBackgroundSync.schedule(intervalHours: s.intervalHours);
+  }
+
   void _saveSubs() {
     General.mediaSubscriptions.set(subscriptions.map((e) => e.toJson()).toList());
+    _syncSnapshot();
+    _syncBackground();
   }
 
   void _saveSettings() {
     General.mediaUpdateSettings.set(settings.value.toJson());
+    // persist alarm/interval keys for background isolate
+    KvHelper.set(kMediaAlarmIntervalKey, settings.value.intervalHours);
+    _syncSnapshot();
+    _syncBackground();
   }
 
   void updateSettings(MediaUpdateSettings next) {

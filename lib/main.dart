@@ -64,6 +64,7 @@ import 'package:anymex/services/media_subscription_service.dart';
 import 'package:anymex/services/anilist_notification_service.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
 import 'package:anymex/services/auto_backup_service.dart';
+import 'package:anymex/services/background/media_update_background_sync.dart';
 import 'package:anymex/utils/deeplink.dart';
 import 'package:anymex/utils/external_font_loader.dart';
 import 'package:anymex/utils/register_protocol/register_protocol.dart';
@@ -216,6 +217,8 @@ void main(List<String> args) async {
 
     await safeCall(() => AnilistBackgroundSync.init(),
         errorMessage: 'Failed to initialize background sync');
+    await safeCall(() => MediaUpdateBackgroundSync.init(),
+        errorMessage: 'Failed to initialize media update background sync');
 
     _initializeGetxController();
     AutoBackupService.instance.init();

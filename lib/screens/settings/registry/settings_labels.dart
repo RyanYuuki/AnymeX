@@ -148,6 +148,13 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Data, Network & System' => l10n.dataNetworkSystem,
     'Downloads' => l10n.downloads,
     'Download directory, concurrency & HLS segments' => l10n.downloadDirectoryConcurrencyHlsSegments,
+    'New Episode Alerts' => 'New Episode Alerts',
+    'Get notified when followed titles get new episodes or chapters' =>
+        'Get notified when followed titles get new episodes or chapters',
+    'Enable alerts' => 'Enable alerts',
+    'Check now' => 'Check now',
+    'Subscriptions' => 'Subscriptions',
+    'Alerts' => 'Alerts',
     'Download Path' => l10n.downloadPath,
     'Storage & Path' => l10n.storagePath,
     'Reset Download Path' => l10n.resetDownloadPath,
