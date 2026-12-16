@@ -476,7 +476,13 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
                     child: const SizedBox.expand(),
                   ),
                 ),
-              sheetContent,
+              // Material between the decorated sheet container and its content
+              // so ListTiles inside sheets paint ink splashes on this (nearest)
+              // Material instead of being hidden behind the sheet background.
+              Material(
+                color: Colors.transparent,
+                child: sheetContent,
+              ),
             ],
           ),
         ),
