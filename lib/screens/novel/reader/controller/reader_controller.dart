@@ -46,6 +46,7 @@ class NovelReaderController extends GetxController {
 
   RxBool showControls = true.obs;
   RxBool showSettings = false.obs;
+  RxBool showChapters = false.obs;
 
   RxDouble fontSize = 16.0.obs;
   RxDouble lineHeight = 1.6.obs;
@@ -63,7 +64,7 @@ class NovelReaderController extends GetxController {
   RxBool canGoNext = true.obs;
   RxBool canGoPrevious = true.obs;
 
-  RxBool autoHideEnabled = true.obs;
+  RxBool autoHideEnabled = false.obs;
   Timer? _hideTimer;
 
   RxDouble progress = 0.0.obs;
@@ -198,6 +199,8 @@ class NovelReaderController extends GetxController {
     ttsEnabled.value = NovelReaderKeys.ttsEnabled.get<bool>(false);
     overscrollToChapter.value =
         NovelReaderKeys.overscrollToChapter.get<bool>(true);
+    autoHideEnabled.value =
+        NovelReaderKeys.autoHideControls.get<bool>(false);
 
     if (keepScreenOn.value) {
       WakelockPlus.enable();
@@ -231,6 +234,7 @@ class NovelReaderController extends GetxController {
     NovelReaderKeys.pageReader.set(pageReaderMode.value);
     NovelReaderKeys.showReadingProgress.set(showReadingProgress.value);
     NovelReaderKeys.showBatteryTime.set(showBatteryAndTime.value);
+    NovelReaderKeys.autoHideControls.set(autoHideEnabled.value);
     NovelReaderKeys.ttsSpeed.set(ttsSpeed.value);
     NovelReaderKeys.ttsPitch.set(ttsPitch.value);
     NovelReaderKeys.ttsVoice.set(ttsVoice.value);
@@ -1043,9 +1047,29 @@ class NovelReaderController extends GetxController {
     }
   }
 
-  void toggleSettings() => (showSettings.value = !showSettings.value)
-      ? showControls.value = true
-      : null;
+  void toggleSettings() {
+    showSettings.value = !showSettings.value;
+    if (showSettings.value) {
+      showControls.value = true;
+    }
+  }
+
+  void toggleChapters() {
+    showChapters.value = !showChapters.value;
+    if (showChapters.value) {
+      showControls.value = true;
+    }
+  }
+
+  void toggleAutoHideControls() {
+    autoHideEnabled.value = !autoHideEnabled.value;
+    if (autoHideEnabled.value) {
+      _resetHideTimer();
+    } else {
+      _hideTimer?.cancel();
+    }
+    _saveSettings();
+  }
 
   int _findChapterIndex(Chapter? chapter) {
     if (chapter == null || chapters.isEmpty) return -1;

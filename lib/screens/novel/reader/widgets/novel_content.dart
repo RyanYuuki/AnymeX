@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
@@ -145,48 +146,96 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
   }
 
   Widget _buildContent(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
     return Listener(
       onPointerDown: widget.controller.onPointerDown,
       onPointerUp: widget.controller.onPointerUp,
       child: NotificationListener<ScrollNotification>(
         onNotification: widget.controller.onScrollNotification,
-        child: CustomScrollView(
-          controller: widget.controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(
-              parent: ClampingScrollPhysics()),
-          slivers: [
-            Obx(() {
-              return SliverPadding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: widget.controller.paddingHorizontal.value,
-                    vertical: widget.controller.paddingVertical.value),
-                sliver: HtmlWidget(
-                  widget.controller.novelContent.value,
-                  rebuildTriggers: [
-                    widget.controller.fontSize.value,
-                    widget.controller.lineHeight.value,
-                    widget.controller.letterSpacing.value,
-                    widget.controller.wordSpacing.value,
-                    widget.controller.paragraphSpacing.value,
-                    widget.controller.fontFamily.value,
-                    widget.controller.textAlign.value,
-                    widget.controller.themeMode.value,
-                    widget.controller.backgroundOpacity.value,
-                    widget.controller.ttsHighlightedElement.value,
-                    widget.controller.ttsCurrentWordStart.value,
-                    widget.controller.ttsCurrentWordEnd.value,
-                  ],
-                  renderMode: RenderMode.sliverList,
-                  textStyle: _getBaseTextStyle(context),
-                  customWidgetBuilder: (element) =>
-                      _getCustomWidget(element, context),
-                  customStylesBuilder: (element) =>
-                      _getCustomStyles(element, context),
+        child: Obx(() {
+          final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+          final leftPaneInset = isDesktop && widget.controller.showChapters.value
+              ? paneWidth + 12.0
+              : 0.0;
+          final rightPaneInset =
+              isDesktop && widget.controller.showSettings.value
+                  ? paneWidth + 12.0
+                  : 0.0;
+          final topOffset = isDesktop ? (hasDesktopTitleBar ? 52.0 : 12.0) : 0.0;
+          final basePadH = widget.controller.paddingHorizontal.value;
+          final desktopPadH = isDesktop ? 32.0 + basePadH : basePadH;
+          final padV = widget.controller.paddingVertical.value;
+          final styleKey = ValueKey(
+            '${widget.controller.fontSize.value}_'
+            '${widget.controller.lineHeight.value}_'
+            '${widget.controller.letterSpacing.value}_'
+            '${widget.controller.wordSpacing.value}_'
+            '${widget.controller.paragraphSpacing.value}_'
+            '${widget.controller.fontFamily.value}_'
+            '${widget.controller.textAlign.value}_'
+            '${widget.controller.themeMode.value}_'
+            '${widget.controller.backgroundOpacity.value}',
+          );
+
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.only(
+              left: leftPaneInset,
+              right: rightPaneInset,
+              top: topOffset,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop ? 760 : double.infinity,
                 ),
-              );
-            }),
-          ],
-        ),
+                child: CustomScrollView(
+                  controller: widget.controller.scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(
+                      parent: ClampingScrollPhysics()),
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        desktopPadH,
+                        isDesktop ? 56 + padV : padV,
+                        desktopPadH,
+                        isDesktop ? 96 + padV : padV,
+                      ),
+                      sliver: HtmlWidget(
+                        widget.controller.novelContent.value,
+                        key: styleKey,
+                        rebuildTriggers: [
+                          widget.controller.fontSize.value,
+                          widget.controller.lineHeight.value,
+                          widget.controller.letterSpacing.value,
+                          widget.controller.wordSpacing.value,
+                          widget.controller.paragraphSpacing.value,
+                          widget.controller.fontFamily.value,
+                          widget.controller.textAlign.value,
+                          widget.controller.themeMode.value,
+                          widget.controller.backgroundOpacity.value,
+                          widget.controller.ttsHighlightedElement.value,
+                          widget.controller.ttsCurrentWordStart.value,
+                          widget.controller.ttsCurrentWordEnd.value,
+                        ],
+                        renderMode: RenderMode.sliverList,
+                        textStyle: _getBaseTextStyle(context),
+                        customWidgetBuilder: (element) =>
+                            _getCustomWidget(element, context),
+                        customStylesBuilder: (element) =>
+                            _getCustomStyles(element, context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
