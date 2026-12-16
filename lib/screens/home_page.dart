@@ -216,13 +216,16 @@ class _HomePageState extends State<HomePage> {
     required Settings settings,
   }) {
     final baseWidgets = serviceHandler.homeWidgets(context);
+    final isOffline = serviceHandler.serviceType.value == ServicesType.offline;
     final localSections = <Widget>[
-      _buildNewEpisodesSection(),
+      if (!isOffline) _buildNewEpisodesSection(),
       _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
-    if (serviceHandler.serviceType.value == ServicesType.simkl) {
+    if (isOffline) {
+      insertionIndex = baseWidgets.length;
+    } else if (serviceHandler.serviceType.value == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
     } else if (!serviceHandler.isLoggedIn.value ||
         serviceHandler.serviceType.value == ServicesType.extensions) {
