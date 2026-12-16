@@ -162,13 +162,118 @@ class LocalLibraryPaths {
     _keyForType(type).set(deduped);
   }
 
-  static Future<List<String>> getAllScanFolders(ItemType type) async {
+  static bool isAllFoldersMode() =>
+      LocalLibraryKeys.folderScanMode.get<String>('selected') == 'all';
+
+  static void setAllFoldersMode(bool allFolders) {
+    LocalLibraryKeys.folderScanMode.set(allFolders ? 'all' : 'selected');
+  }
+
+  static Future<List<String>> resolveDeviceMediaRoots(ItemType type) async {
+    final candidates = <String>[];
+    if (Platform.isAndroid) {
+      const base = '/storage/emulated/0';
+      final names = switch (type) {
+        ItemType.anime => const [
+            'Movies',
+            'Download',
+            'Downloads',
+            'Videos',
+            'DCIM',
+            'AnymeX',
+          ],
+        ItemType.manga => const [
+            'Download',
+            'Downloads',
+            'Documents',
+            'Books',
+            'Pictures',
+            'AnymeX',
+          ],
+        ItemType.novel => const [
+            'Download',
+            'Downloads',
+            'Documents',
+            'Books',
+            'AnymeX',
+          ],
+      };
+      for (final name in names) {
+        candidates.add(p.join(base, name));
+      }
+      try {
+        final extDirs = await getExternalStorageDirectories();
+        if (extDirs != null) {
+          for (final d in extDirs) {
+            candidates.add(d.path);
+          }
+        }
+      } catch (_) {}
+    } else {
+      try {
+        final dl = await getDownloadsDirectory();
+        if (dl != null) candidates.add(dl.path);
+      } catch (_) {}
+      try {
+        final docs = await getAppDocumentsDirectory();
+        candidates.add(docs.path);
+      } catch (_) {}
+      final home =
+          Platform.environment['USERPROFILE'] ?? Platform.environment['HOME'];
+      if (home != null && home.isNotEmpty) {
+        candidates.add(p.join(home, 'Videos'));
+        candidates.add(p.join(home, 'Movies'));
+        candidates.add(p.join(home, 'Downloads'));
+      }
+    }
+
+    final resolved = <String>[];
+    final seenCanonical = <String>{};
+    for (final path in candidates) {
+      try {
+        final dir = Directory(path);
+        if (!await dir.exists()) continue;
+        final normalized = p.normalize(path);
+        String canonical = normalized;
+        try {
+          canonical = dir.resolveSymbolicLinksSync();
+        } catch (_) {}
+        if (seenCanonical.add(canonical)) {
+          resolved.add(normalized);
+        }
+      } catch (_) {}
+    }
+    return resolved;
+  }
+
+  static Future<List<String>> getAllScanFolders(
+    ItemType type, {
+    bool allFolders = false,
+  }) async {
     final defaultFolder = p.normalize(await resolveTypeSubfolder(type));
     final folders = <String>[defaultFolder];
-    for (final custom in getCustomFolders(type)) {
-      final normalized = p.normalize(custom);
-      if (!folders.contains(normalized)) {
+    final seenCanonical = <String>{defaultFolder};
+
+    void addCandidate(String rawPath) {
+      final normalized = p.normalize(rawPath);
+      String canonical = normalized;
+      try {
+        final dir = Directory(normalized);
+        if (dir.existsSync()) {
+          canonical = dir.resolveSymbolicLinksSync();
+        }
+      } catch (_) {}
+      if (seenCanonical.add(canonical) && !folders.contains(normalized)) {
         folders.add(normalized);
+      }
+    }
+
+    for (final custom in getCustomFolders(type)) {
+      addCandidate(custom);
+    }
+    if (allFolders) {
+      for (final root in await resolveDeviceMediaRoots(type)) {
+        addCandidate(root);
       }
     }
     return folders;
