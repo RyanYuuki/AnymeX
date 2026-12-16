@@ -16,7 +16,7 @@ class PlayerSettings {
   bool defaultPortraitMode;
   String defaultOrientation;
   int playerStyle;
-  int subtitleOutlineWidth;
+  double subtitleOutlineWidth;
   bool autoSkipOP;
   bool autoSkipED;
   bool autoSkipOnce;
@@ -60,7 +60,7 @@ class PlayerSettings {
     this.transculentControls = false,
     this.defaultPortraitMode = false,
     this.defaultOrientation = 'landscape',
-    this.subtitleOutlineWidth = 1,
+    this.subtitleOutlineWidth = 1.0,
     this.autoSkipED = false,
     this.autoSkipOP = false,
     this.autoSkipOnce = false,
@@ -129,7 +129,8 @@ class PlayerSettings {
       playerStyle:
           PlayerSettingsKeys.playerStyle.get<int>(defaults.playerStyle),
       subtitleOutlineWidth: PlayerSettingsKeys.subtitleOutlineWidth
-          .get<int>(defaults.subtitleOutlineWidth),
+          .get<num>(defaults.subtitleOutlineWidth)
+          .toDouble(),
       autoSkipOP: PlayerSettingsKeys.autoSkipOP.get<bool>(defaults.autoSkipOP),
       autoSkipED: PlayerSettingsKeys.autoSkipED.get<bool>(defaults.autoSkipED),
       autoSkipOnce:

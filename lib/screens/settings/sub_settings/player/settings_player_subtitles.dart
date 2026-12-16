@@ -475,12 +475,13 @@ class _SettingsPlayerSubtitlesState extends State<SettingsPlayerSubtitles> {
                 onTap: _showOutlineTypeDialog,
               ),
               AnymeXTile.slider(
-                value: settings.subtitleOutlineWidth.toDouble(),
-                min: 1.0,
+                value: settings.subtitleOutlineWidth.clamp(0.0, 8.0),
+                min: 0.0,
                 max: 8.0,
-                divisions: 14,
+                divisions: 16,
                 onChanged: (double value) {
-                  settings.subtitleOutlineWidth = value.toInt();
+                  settings.subtitleOutlineWidth =
+                      double.parse(value.toStringAsFixed(1));
                 },
                 title: context.l10n.subtitleOutlineWidth,
                 subtitle: context.l10n.adjustSubtitleOutlineThickness,
