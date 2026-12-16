@@ -37,6 +37,7 @@ enum General {
   joinDialogShowCount,
   wrongTitleIsCardView,
   hiddenCustomLists,
+  skipRepoRemovalConfirm,
   showHomeContinueWatching,
   hideWatchedContinueWatching,
   homeCustomLists,
@@ -334,6 +335,7 @@ enum PlayerSettingsKeys {
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
   pauseOnPaneOpen,
+  autoPlayNextEpisode,
 }
 
 enum UISettingsKeys {
