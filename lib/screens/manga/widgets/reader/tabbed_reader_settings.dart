@@ -13,6 +13,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
@@ -22,12 +23,21 @@ class TabbedReaderSettings {
 
   TabbedReaderSettings({required this.controller});
 
-  void showSettings(BuildContext context) {
+  void openSettings(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    if (isDesktop || !controller.preferSettingsSheet.value) {
+      controller.toggleSettings();
+      return;
+    }
+    showSettings(context);
+  }
+
+  Future<void> showSettings(BuildContext context) {
     final settings = Get.find<Settings>();
     final wasVolumeEnabled = controller.volumeKeysEnabled.value;
     if (wasVolumeEnabled) controller.pauseVolumeKeys();
 
-    AnymeXSheet.custom(
+    return AnymeXSheet.custom(
       _TabbedSettingsSheet(
         controller: controller,
         settings: settings,
@@ -40,13 +50,101 @@ class TabbedReaderSettings {
   }
 }
 
+class MangaSettingsPanel extends StatelessWidget {
+  final ReaderController controller;
+
+  const MangaSettingsPanel({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = Get.find<Settings>();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final paneWidth = isDesktop
+        ? ReaderChaptersPanel.desktopPaneWidth(context)
+        : (screenWidth * 0.85).clamp(280.0, 380.0);
+    final paneRadius = isDesktop
+        ? BorderRadius.circular(28)
+        : const BorderRadius.horizontal(left: Radius.circular(36));
+    final topInset = isDesktop ? (hasDesktopTitleBar ? 52.0 : 12.0) : 0.0;
+
+    return Obx(() {
+      final isVisible = controller.showSettings.value;
+      return Stack(
+        children: [
+          if (!isDesktop)
+            IgnorePointer(
+              ignoring: !isVisible,
+              child: GestureDetector(
+                onTap: () => controller.showSettings.value = false,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 220),
+                  opacity: isVisible ? 1.0 : 0.0,
+                  child: Container(
+                    color: Colors.black.opaque(0.55, iReallyMeanIt: true),
+                  ),
+                ),
+              ),
+            ),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            top: topInset,
+            bottom: isDesktop ? 12 : 0,
+            right: isVisible ? (isDesktop ? 12 : 0) : -(paneWidth + 24),
+            width: paneWidth,
+            child: IgnorePointer(
+              ignoring: !isVisible,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.colors.surfaceContainerLow,
+                    borderRadius: paneRadius,
+                    border: Border.all(
+                      color: context.colors.outlineVariant.opaque(0.4),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: context.colors.shadow.opaque(0.18),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: paneRadius,
+                    child: SafeArea(
+                      top: !isDesktop,
+                      bottom: !isDesktop,
+                      child: _TabbedSettingsSheet(
+                        controller: controller,
+                        settings: settings,
+                        asPane: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
 class _TabbedSettingsSheet extends StatefulWidget {
   final ReaderController controller;
   final Settings settings;
+  final bool asPane;
 
   const _TabbedSettingsSheet({
     required this.controller,
     required this.settings,
+    this.asPane = false,
   });
 
   @override
@@ -99,21 +197,62 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width <= 600;
     final maxH = MediaQuery.sizeOf(context).height * 0.8;
 
     return Container(
-      constraints: BoxConstraints(maxHeight: maxH),
+      constraints: widget.asPane ? null : BoxConstraints(maxHeight: maxH),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: widget.asPane ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          AnymeXText(
-            context.l10n.readerSettings,
-            size: 18,
-            variant: TextVariant.bold,
-          ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 8.0),
+            padding: widget.asPane
+                ? const EdgeInsets.fromLTRB(16, 16, 12, 10)
+                : const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AnymeXText(
+                    context.l10n.readerSettings,
+                    size: widget.asPane ? 16 : 18,
+                    variant: TextVariant.bold,
+                    color: context.colors.onSurface,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isMobile) ...[
+                  _buildHeaderBtn(
+                    context,
+                    icon: widget.asPane
+                        ? Icons.vertical_align_bottom_rounded
+                        : Icons.view_sidebar_rounded,
+                    onTap: () {
+                      if (widget.asPane) {
+                        widget.controller.preferSettingsSheet.value = true;
+                        widget.controller.showSettings.value = false;
+                        TabbedReaderSettings(controller: widget.controller)
+                            .showSettings(context);
+                      } else {
+                        widget.controller.preferSettingsSheet.value = false;
+                        Navigator.of(context).pop();
+                        widget.controller.showSettings.value = true;
+                      }
+                    },
+                  ),
+                  if (widget.asPane) const SizedBox(width: 6),
+                ],
+                if (widget.asPane)
+                  _buildHeaderBtn(
+                    context,
+                    icon: Icons.close_rounded,
+                    onTap: () => widget.controller.showSettings.value = false,
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: AnymeXTabBar(
               selectTabs: [
                 context.l10n.readingMode,
@@ -137,6 +276,7 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
             ),
           ),
           Flexible(
+            fit: widget.asPane ? FlexFit.tight : FlexFit.loose,
             child: AnimatedSize(
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeInOut,
@@ -164,6 +304,33 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderBtn(
+    BuildContext context, {
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: context.colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: context.colors.onSurface,
+          ),
+        ),
       ),
     );
   }
