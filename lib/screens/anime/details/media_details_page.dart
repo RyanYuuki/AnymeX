@@ -108,7 +108,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     }
     final preloaded = CommentPreloader.to.getPreloadedController(tag);
     if (preloaded != null) {
-      preloaded.updateProgress(controller.mediaProgress.value);
+      if (preloaded.initialProgress != controller.mediaProgress.value) {
+        preloaded.updateProgress(controller.mediaProgress.value);
+      }
       return preloaded;
     }
     return Get.put(
