@@ -1173,6 +1173,25 @@ class MediaDetailsController extends GetxController {
       mediaProgress.value = progress;
       mediaScore.value = score;
       isListedMedia.value = true;
+      final list = isAnime
+          ? serviceHandler.onlineService.animeList
+          : serviceHandler.onlineService.mangaList;
+      final targetIdStr = media.value.id.toString();
+      final updated = list.firstWhereOrNull((e) =>
+          e.id?.toString() == targetIdStr ||
+          (e.idMal != null && e.idMal.toString() == targetIdStr));
+      if (updated != null) {
+        updated.startedAt = startedAt ?? updated.startedAt;
+        updated.completedAt = completedAt ?? updated.completedAt;
+        trackedMedia.value = updated;
+      } else if (trackedMedia.value != null) {
+        trackedMedia.value!.startedAt = startedAt;
+        trackedMedia.value!.completedAt = completedAt;
+        trackedMedia.value!.watchingStatus = status;
+        trackedMedia.value!.episodeCount = progress.toString();
+        trackedMedia.value!.score = score.toString();
+        trackedMedia.refresh();
+      }
       snackBar(Get.context!.l10n.listEntryUpdatedSuccessfully);
     } catch (e) {
       errorSnackBar(Get.context!.l10n.failedToUpdateListEntry);
