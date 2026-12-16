@@ -1041,6 +1041,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   String get skipButtonLabel {
+    if (!playerSettings.enableAniSkip) {
+      return '+${playerSettings.skipDuration}';
+    }
     if (isAutoSkipCountdownActive) return Get.context!.l10n.cancelSkip;
     final interval = currentSkipInterval.value;
     if (interval == null || skipTimes == null) {
@@ -1053,6 +1056,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void performSkipAction() {
+    if (!playerSettings.enableAniSkip) {
+      _cancelAutoSkipTimer();
+      megaSeek(playerSettings.skipDuration);
+      return;
+    }
     if (isAutoSkipCountdownActive) {
       cancelAutoSkipCountdown();
       return;
