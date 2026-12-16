@@ -352,7 +352,6 @@ void showWelcomeDialogg(BuildContext context) {
 
 void showDiscordJoinDialog(BuildContext context) {
   final settings = Get.find<Settings>();
-  bool isUnlocked = KvHelper.get<bool>('anymex_discord_notice_unlocked', defaultVal: false);
 
   showDialog(
     context: context,
@@ -367,15 +366,13 @@ void showDiscordJoinDialog(BuildContext context) {
               forceAction: true,
               showCancelButton: false,
               confirmText: context.l10n.okay,
-              isConfirmEnabled: isUnlocked,
+              isConfirmEnabled: true,
               onConfirm: () {},
               contentWidget: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AnymeXText(
-                    isUnlocked
-                        ? context.l10n.welcomeDiscordMovedUnlocked
-                        : context.l10n.welcomeDiscordMovedLocked,
+                    context.l10n.welcomeDiscordMovedUnlocked,
                     size: 14,
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                     textAlign: TextAlign.center,
@@ -388,9 +385,6 @@ void showDiscordJoinDialog(BuildContext context) {
                       final url = settings.discordUrl.value;
                       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                       KvHelper.set('anymex_discord_notice_unlocked', true);
-                      setDialogState(() {
-                        isUnlocked = true;
-                      });
                     },
                     child: Container(
                       width: double.infinity,
@@ -420,9 +414,6 @@ void showDiscordJoinDialog(BuildContext context) {
                       final url = settings.telegramUrl.value;
                       await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
                       KvHelper.set('anymex_discord_notice_unlocked', true);
-                      setDialogState(() {
-                        isUnlocked = true;
-                      });
                     },
                     child: Container(
                       width: double.infinity,

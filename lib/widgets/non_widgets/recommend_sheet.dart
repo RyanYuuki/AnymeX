@@ -425,7 +425,8 @@ class _RecommendSheetState extends State<RecommendSheet> {
                     onPressed: () async {
                       final newReason = controller.text.trim();
                       if (newReason.length < 30) {
-                        warningSnackBar(context.l10n.pleaseWriteAtLeast30Characters);
+                        warningSnackBar(
+                            context.l10n.pleaseWriteAtLeast30Characters);
                         return;
                       }
                       Navigator.of(ctx).pop();
@@ -501,7 +502,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
       if (pending) {
         successSnackBar(Get.context!.l10n.deletionRequestSentToAdminsFor);
       } else {
-        successSnackBar(Get.context!.l10n.entryDeleted);
+        successSnackBar(Get.context!.l10n.entryDeleted(_idAndType.$2));
       }
       if (mounted) Navigator.of(context).pop();
     } else {
@@ -631,7 +632,8 @@ class _RecommendSheetState extends State<RecommendSheet> {
                     onPressed: () async {
                       final newReason = controller.text.trim();
                       if (newReason.length < 30) {
-                        warningSnackBar(context.l10n.pleaseWriteAtLeast30Characters);
+                        warningSnackBar(
+                            context.l10n.pleaseWriteAtLeast30Characters);
                         return;
                       }
                       Navigator.of(ctx).pop();
@@ -1121,7 +1123,9 @@ class _RecommendSheetState extends State<RecommendSheet> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2, color: colors.onPrimary))
                   : const Icon(Icons.send_rounded, size: 16),
-              label: AnymeXText(_submitting ? context.l10n.submitting : context.l10n.addRecommendation),
+              label: AnymeXText(_submitting
+                  ? context.l10n.submitting
+                  : context.l10n.addRecommendation),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 shape: RoundedRectangleBorder(
@@ -1200,7 +1204,9 @@ class _RecommendSheetState extends State<RecommendSheet> {
                     child: CircularProgressIndicator(
                         strokeWidth: 2, color: colors.onPrimary))
                 : const Icon(Icons.send_rounded, size: 18),
-            label: AnymeXText(_submitting ? context.l10n.submitting : context.l10n.submitRecommendation),
+            label: AnymeXText(_submitting
+                ? context.l10n.submitting
+                : context.l10n.submitRecommendation),
             style: FilledButton.styleFrom(
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(
