@@ -65,6 +65,7 @@ class TrackBindingController extends GetxController {
         ServicesType.mal => Tracker.mal,
         ServicesType.simkl => Tracker.simkl,
         ServicesType.extensions => null,
+        ServicesType.offline => null,
       };
 
   static bool hasBindingForMedia(Media media) =>
@@ -92,6 +93,7 @@ class TrackBindingController extends GetxController {
         if (idMal.isNotEmpty && idMal != '0') map[Tracker.mal] = idMal;
         break;
       case ServicesType.extensions:
+      case ServicesType.offline:
         break;
     }
     return map;

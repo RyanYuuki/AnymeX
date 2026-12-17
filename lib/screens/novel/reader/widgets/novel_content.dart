@@ -2,14 +2,16 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
+import 'package:anymex/screens/novel/reader/utils/novel_block_parser.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:get/get.dart';
-import 'package:html/dom.dart' as dom;
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class NovelContentWidget extends StatefulWidget {
@@ -54,6 +56,32 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
                 await Future.delayed(const Duration(milliseconds: 100));
                 final data = await Clipboard.getData(Clipboard.kTextPlain);
                 _openDictionary(data?.text ?? '');
+              },
+            ),
+            ContextMenuButtonItem(
+              label: 'Highlight',
+              onPressed: () async {
+                final highlightColor = context.colors.primary.toARGB32();
+                selectableRegionState
+                    .copySelection(SelectionChangedCause.toolbar);
+                await Future.delayed(const Duration(milliseconds: 100));
+                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                final text = (data?.text ?? '').trim();
+                if (text.isNotEmpty) {
+                  widget.controller.addHighlight(text, highlightColor);
+                  AnymeXToast.show(message: 'Highlighted');
+                }
+              },
+            ),
+            ContextMenuButtonItem(
+              label: 'Bookmark',
+              onPressed: () async {
+                selectableRegionState
+                    .copySelection(SelectionChangedCause.toolbar);
+                await Future.delayed(const Duration(milliseconds: 100));
+                final data = await Clipboard.getData(Clipboard.kTextPlain);
+                widget.controller.addBookmark(preview: data?.text?.trim());
+                AnymeXToast.show(message: 'Bookmark saved');
               },
             ),
           ],
@@ -145,63 +173,377 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
   }
 
   Widget _buildContent(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
     return Listener(
       onPointerDown: widget.controller.onPointerDown,
       onPointerUp: widget.controller.onPointerUp,
       child: NotificationListener<ScrollNotification>(
         onNotification: widget.controller.onScrollNotification,
-        child: CustomScrollView(
-          controller: widget.controller.scrollController,
-          physics: const AlwaysScrollableScrollPhysics(
-              parent: ClampingScrollPhysics()),
-          slivers: [
-            Obx(() {
-              return SliverPadding(
-                padding: EdgeInsets.symmetric(
-                    horizontal: widget.controller.paddingHorizontal.value,
-                    vertical: widget.controller.paddingVertical.value),
-                sliver: HtmlWidget(
-                  widget.controller.novelContent.value,
-                  rebuildTriggers: [
-                    widget.controller.fontSize.value,
-                    widget.controller.lineHeight.value,
-                    widget.controller.letterSpacing.value,
-                    widget.controller.wordSpacing.value,
-                    widget.controller.paragraphSpacing.value,
-                    widget.controller.fontFamily.value,
-                    widget.controller.textAlign.value,
-                    widget.controller.themeMode.value,
-                    widget.controller.backgroundOpacity.value,
-                    widget.controller.ttsHighlightedElement.value,
-                    widget.controller.ttsCurrentWordStart.value,
-                    widget.controller.ttsCurrentWordEnd.value,
-                  ],
-                  renderMode: RenderMode.sliverList,
-                  textStyle: _getBaseTextStyle(context),
-                  customWidgetBuilder: (element) =>
-                      _getCustomWidget(element, context),
-                  customStylesBuilder: (element) =>
-                      _getCustomStyles(element, context),
-                ),
+        child: Obx(() {
+          final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+          final leftPaneInset = isDesktop && widget.controller.showChapters.value
+              ? paneWidth + 12.0
+              : 0.0;
+          final rightPaneInset =
+              isDesktop && widget.controller.showSettings.value
+                  ? paneWidth + 12.0
+                  : 0.0;
+          final topOffset = isDesktop ? (hasDesktopTitleBar ? 52.0 : 12.0) : 0.0;
+          final basePadH = widget.controller.paddingHorizontal.value;
+          final desktopPadH = isDesktop ? 32.0 + basePadH : basePadH;
+          final padV = widget.controller.paddingVertical.value;
+          final blocks = widget.controller.parsedBlocks;
+          final requestedBlock = widget.controller.requestedScrollBlock.value;
+          if (requestedBlock >= 0 &&
+              blocks.isNotEmpty &&
+              widget.controller.scrollController.hasClients) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              widget.controller.requestedScrollBlock.value = -1;
+              final ratio = requestedBlock / blocks.length.clamp(1, 999999);
+              final target = (ratio *
+                      widget.controller.scrollController.position.maxScrollExtent)
+                  .clamp(
+                0.0,
+                widget.controller.scrollController.position.maxScrollExtent,
               );
-            }),
-          ],
-        ),
+              widget.controller.scrollController.animateTo(
+                target,
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+              );
+            });
+          }
+
+          return AnimatedPadding(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            padding: EdgeInsets.only(
+              left: leftPaneInset,
+              right: rightPaneInset,
+              top: topOffset,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: isDesktop ? 760 : double.infinity,
+                ),
+                child: widget.controller.pageReaderMode.value
+                    ? _buildPaginatedView(
+                        context,
+                        blocks,
+                        desktopPadH,
+                        isDesktop ? 56 + padV : padV,
+                        isDesktop ? 96 + padV : padV,
+                      )
+                    : CustomScrollView(
+                        controller: widget.controller.scrollController,
+                        physics: const AlwaysScrollableScrollPhysics(
+                            parent: ClampingScrollPhysics()),
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              desktopPadH,
+                              isDesktop ? 56 + padV : padV,
+                              desktopPadH,
+                              isDesktop ? 96 + padV : padV,
+                            ),
+                            sliver: SliverList.builder(
+                              itemCount: blocks.length,
+                              itemBuilder: (context, index) =>
+                                  _buildBlockWidget(context, blocks[index]),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          );
+        }),
       ),
     );
   }
 
-  Widget? _getCustomWidget(dom.Element element, BuildContext context) {
-    if (element.localName?.toLowerCase() == 'img') {
+  Widget _buildPaginatedView(
+    BuildContext context,
+    List<NovelBlock> blocks,
+    double padH,
+    double padTop,
+    double padBottom,
+  ) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final pages = _paginateBlocks(
+          context,
+          blocks,
+          (constraints.maxWidth - padH * 2).clamp(180.0, 760.0),
+          (constraints.maxHeight - padTop - padBottom).clamp(200.0, 2000.0),
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (widget.controller.totalPages.value != pages.length) {
+            widget.controller.totalPages.value = pages.length;
+          }
+        });
+        return PageView.builder(
+          controller: widget.controller.pageController,
+          itemCount: pages.length,
+          onPageChanged: (page) =>
+              widget.controller.onPageChanged(page, pages.length),
+          itemBuilder: (context, pageIdx) {
+            final pageBlocks = pages[pageIdx];
+            return Padding(
+              padding: EdgeInsets.fromLTRB(padH, padTop, padH, padBottom),
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: pageBlocks
+                      .map((b) => _buildBlockWidget(context, b))
+                      .toList(),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  List<List<NovelBlock>> _paginateBlocks(
+    BuildContext context,
+    List<NovelBlock> blocks,
+    double maxWidth,
+    double maxHeight,
+  ) {
+    if (blocks.isEmpty) return [[]];
+    final baseStyle = _getBaseTextStyle(context);
+    final pSpacing = widget.controller.paragraphSpacing.value;
+    final pages = <List<NovelBlock>>[];
+    var current = <NovelBlock>[];
+    double usedHeight = 0;
+
+    for (final block in blocks) {
+      double h;
+      if (block is NovelTextBlock) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: block.plainText,
+            style: block.headingLevel > 0
+                ? baseStyle.copyWith(
+                    fontSize: baseStyle.fontSize! + (7 - block.headingLevel) * 2,
+                    fontWeight: FontWeight.bold,
+                  )
+                : baseStyle,
+          ),
+          textDirection: TextDirection.ltr,
+          textAlign: widget.controller.textAlignment,
+        )..layout(maxWidth: maxWidth);
+        h = painter.height + pSpacing;
+        painter.dispose();
+      } else if (block is NovelImageBlock) {
+        h = 240;
+      } else {
+        h = 24;
+      }
+
+      if (current.isNotEmpty && usedHeight + h > maxHeight) {
+        pages.add(current);
+        current = [block];
+        usedHeight = h;
+      } else {
+        current.add(block);
+        usedHeight += h;
+      }
+    }
+    if (current.isNotEmpty) {
+      pages.add(current);
+    }
+    return pages.isEmpty ? [[]] : pages;
+  }
+
+  Widget _buildBlockWidget(BuildContext context, NovelBlock block) {
+    final pSpacing = widget.controller.paragraphSpacing.value;
+
+    if (block is NovelDividerBlock) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 16.0),
-        child: AnymeXImage(
-            imageUrl: element.attributes['src']!,
-            fit: BoxFit.contain,
-            radius: 8),
+        padding: EdgeInsets.symmetric(vertical: pSpacing * 0.75),
+        child: Divider(color: context.colors.outlineVariant.opaque(0.4)),
       );
     }
-    return null;
+
+    if (block is NovelImageBlock) {
+      return Padding(
+        padding: EdgeInsets.symmetric(vertical: pSpacing),
+        child: AnymeXImage(
+          imageUrl: block.src,
+          fit: BoxFit.contain,
+          radius: 8,
+        ),
+      );
+    }
+
+    final textBlock = block as NovelTextBlock;
+    final baseStyle = _getBaseTextStyle(context);
+    final isHeading = textBlock.headingLevel > 0;
+    final effectiveStyle = isHeading
+        ? baseStyle.copyWith(
+            fontSize: (baseStyle.fontSize ?? 16) + (7 - textBlock.headingLevel) * 2,
+            fontWeight: FontWeight.bold,
+          )
+        : (textBlock.isBlockquote
+            ? baseStyle.copyWith(fontStyle: FontStyle.italic)
+            : baseStyle);
+
+    final activeLink = widget.controller.currentChapter.value.link ?? '';
+    final chapterHighlights = widget.controller.highlights
+        .where((h) => (h['chapterLink'] ?? '') == activeLink)
+        .toList();
+
+    final ttsSegIdx = widget.controller.ttsHighlightedElement.value;
+    final isTtsBlock = ttsSegIdx >= 0 &&
+        ttsSegIdx < widget.controller.ttsSegments.length &&
+        widget.controller.ttsSegments[ttsSegIdx]
+                .replaceAll(RegExp(r'\s+'), ' ')
+                .trim() ==
+            textBlock.plainText;
+
+    final inlineChildren = <InlineSpan>[];
+    for (final span in textBlock.spans) {
+      if (span is NovelRubySpan) {
+        inlineChildren.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.baseline,
+            baseline: TextBaseline.alphabetic,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  span.rubyText,
+                  style: effectiveStyle.copyWith(
+                    fontSize: ((effectiveStyle.fontSize ?? 16) * 0.55)
+                        .clamp(9.0, 14.0),
+                    height: 1.0,
+                    color: (effectiveStyle.color ?? context.colors.onSurface)
+                        .opaque(0.75),
+                  ),
+                ),
+                Text(span.baseText, style: effectiveStyle),
+              ],
+            ),
+          ),
+        );
+      } else if (span is NovelTextSpan) {
+        var style = effectiveStyle;
+        if (span.bold) style = style.copyWith(fontWeight: FontWeight.bold);
+        if (span.italic) style = style.copyWith(fontStyle: FontStyle.italic);
+        if (span.underline) {
+          style = style.copyWith(decoration: TextDecoration.underline);
+        }
+        if (span.strikethrough) {
+          style = style.copyWith(decoration: TextDecoration.lineThrough);
+        }
+        if (span.code) {
+          style = style.copyWith(
+            fontFamily: 'monospace',
+            backgroundColor: context.colors.surfaceContainerHigh,
+          );
+        }
+        if (span.footnoteTarget != null) {
+          style = style.copyWith(
+            color: context.colors.primary,
+            decoration: TextDecoration.underline,
+          );
+        }
+
+        Color? bgColor;
+        for (final h in chapterHighlights) {
+          final target = (h['text'] ?? '').toString();
+          if (target.isNotEmpty && span.text.contains(target)) {
+            bgColor = Color((h['color'] as int?) ?? context.colors.primary.toARGB32())
+                .opaque(0.28);
+            break;
+          }
+        }
+        if (bgColor != null) {
+          style = style.copyWith(backgroundColor: bgColor);
+        }
+
+        inlineChildren.add(
+          TextSpan(
+            text: span.text,
+            style: style,
+            recognizer: span.footnoteTarget != null
+                ? (TapGestureRecognizer()
+                  ..onTap = () => _showFootnotePreview(context, span.footnoteTarget!))
+                : null,
+          ),
+        );
+      }
+    }
+
+    Widget content = Text.rich(
+      TextSpan(children: inlineChildren),
+      textAlign: widget.controller.textAlignment,
+    );
+
+    if (isTtsBlock) {
+      content = Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: context.colors.primary.opaque(0.1),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: content,
+      );
+    }
+
+    if (textBlock.isBlockquote) {
+      content = Container(
+        margin: const EdgeInsets.symmetric(horizontal: 12),
+        padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+        decoration: BoxDecoration(
+          border: Border(
+            left: BorderSide(color: context.colors.primary, width: 3),
+          ),
+        ),
+        child: content,
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(
+        top: isHeading ? pSpacing * 0.6 : 0,
+        bottom: pSpacing,
+      ),
+      child: content,
+    );
+  }
+
+  void _showFootnotePreview(BuildContext context, String target) {
+    final blocks = widget.controller.parsedBlocks;
+    final match = blocks
+        .whereType<NovelTextBlock>()
+        .where((b) => b.plainText.toLowerCase().contains(target.toLowerCase()))
+        .firstOrNull;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: AnymeXText(target, size: 16, variant: TextVariant.bold),
+        content: AnymeXText(
+          match?.plainText ?? target,
+          size: 14,
+          color: context.colors.onSurfaceVariant,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: AnymeXText(context.l10n.close),
+          ),
+        ],
+      ),
+    );
   }
 
   TextStyle _getBaseTextStyle(BuildContext context) {
@@ -217,52 +559,6 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
       letterSpacing: widget.controller.letterSpacing.value,
       wordSpacing: widget.controller.wordSpacing.value,
     );
-  }
-
-  Map<String, String>? _getCustomStyles(
-      dom.Element element, BuildContext context) {
-    final Map<String, String> styles = {};
-    switch (element.localName?.toLowerCase()) {
-      case 'p':
-        styles['margin-bottom'] =
-            '${widget.controller.paragraphSpacing.value}px';
-        styles['text-align'] = _getTextAlignmentString();
-        break;
-      case 'h1':
-      case 'h2':
-      case 'h3':
-      case 'h4':
-      case 'h5':
-      case 'h6':
-        styles['margin-top'] =
-            '${widget.controller.paragraphSpacing.value * 1.5}px';
-        styles['margin-bottom'] =
-            '${widget.controller.paragraphSpacing.value}px';
-        styles['font-weight'] = 'bold';
-        styles['text-align'] = _getTextAlignmentString();
-        break;
-      case 'blockquote':
-        styles['margin'] = '${widget.controller.paragraphSpacing.value}px 24px';
-        styles['padding'] = '8px 16px';
-        styles['border-left'] =
-            '4px solid #${context.colors.primary.value.toRadixString(16).padLeft(8, '0')}';
-        styles['font-style'] = 'italic';
-        break;
-    }
-    return styles.isNotEmpty ? styles : null;
-  }
-
-  String _getTextAlignmentString() {
-    switch (widget.controller.textAlignment) {
-      case TextAlign.center:
-        return 'center';
-      case TextAlign.justify:
-        return 'justify';
-      case TextAlign.right:
-        return 'right';
-      default:
-        return 'left';
-    }
   }
 }
 
