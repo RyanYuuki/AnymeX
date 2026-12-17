@@ -246,8 +246,12 @@ class _ProgressSliderState extends State<ProgressSlider> {
                       child: IgnorePointer(
                         child: CustomPaint(
                           painter: SkipTimelinePainter(
-                            skipTimes: skipTimes,
-                            skipSegments: controller.skipSegments.toList(),
+                            skipTimes: controller.playerSettings.enableAniSkip
+                                ? skipTimes
+                                : null,
+                            skipSegments: controller.playerSettings.enableAniSkip
+                                ? controller.skipSegments.toList()
+                                : const [],
                             chapters: controller.chapters.toList(),
                             totalDuration: totalDuration,
                             currentPosition: Duration(

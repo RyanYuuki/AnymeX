@@ -56,6 +56,12 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     defaultSlot: 'left',
   ),
   PlayerControlItemMeta(
+    id: 'screenshot',
+    name: Get.context!.l10n.screenshot,
+    icon: Icons.photo_camera_rounded,
+    defaultSlot: 'left',
+  ),
+  PlayerControlItemMeta(
     id: 'torrent',
     name: 'Torrent Files',
     icon: Icons.folder_zip_rounded,
@@ -166,6 +172,12 @@ Map<String, Widget> buildPlayerControlButtonMap(
             !controller.isEpisodePaneOpened.value;
       },
       tooltip: context.l10n.playlist,
+      compact: true,
+    ),
+    'screenshot': ControlButton(
+      icon: Icons.photo_camera_rounded,
+      onPressed: () => controller.captureCurrentFrame(context),
+      tooltip: context.l10n.screenshot,
       compact: true,
     ),
     'torrent': ControlButton(
@@ -364,6 +376,9 @@ bool shouldDisplayPlayerControl(String id, PlayerController controller) {
     return false;
   }
   if (id == 'chapters' && controller.chapters.isEmpty && controller.skipSegments.isEmpty) {
+    return false;
+  }
+  if (id == 'screenshot' && controller.isNativePlayer) {
     return false;
   }
   return true;

@@ -47,6 +47,7 @@ import 'package:anymex/utils/color_profiler.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/sub_parser.dart';
 import 'package:anymex/utils/logger.dart';
+import 'package:anymex/utils/app_directories.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:anymex/utils/shaders.dart';
 import 'package:anymex/utils/string_extensions.dart';
@@ -1052,6 +1053,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   String get skipButtonLabel {
+    if (!playerSettings.enableAniSkip) {
+      return '+${playerSettings.skipDuration}';
+    }
     if (isAutoSkipCountdownActive) return Get.context!.l10n.cancelSkip;
     final interval = currentSkipInterval.value;
     if (interval == null || skipTimes == null) {
@@ -1064,6 +1068,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void performSkipAction() {
+    if (!playerSettings.enableAniSkip) {
+      _cancelAutoSkipTimer();
+      megaSeek(playerSettings.skipDuration);
+      return;
+    }
     if (isAutoSkipCountdownActive) {
       cancelAutoSkipCountdown();
       return;
@@ -3329,6 +3338,202 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     AnymeXToast.show(
         message: fit.name.capitalizeFirst ?? '',
         duration: const Duration(milliseconds: 700));
+  }
+
+  Future<void> captureCurrentFrame(BuildContext context) async {
+    if (isNativePlayer) {
+      AnymeXToast.show(
+        message: context.l10n.screenshotNotSupportedNative,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
+    final wasPlaying = isPlaying.value;
+    if (wasPlaying) _basePlayer.pause();
+    try {
+      bool includeSubtitles = true;
+      Uint8List? previewBytes = await _basePlayer.screenshot(
+      includeSubtitles: includeSubtitles,
+      format: 'image/png',
+    );
+
+    if (previewBytes == null) {
+      if (!context.mounted) return;
+      AnymeXToast.show(
+        message: context.l10n.screenshotFailed,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
+    final bytesToSave = await showDialog<Uint8List?>(
+      context: context,
+      builder: (ctx) {
+        bool loading = false;
+        final maxPreviewHeight = (MediaQuery.sizeOf(ctx).height * 0.45)
+            .clamp(120.0, 320.0)
+            .toDouble();
+        return Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                child: StatefulBuilder(
+                  builder: (ctx, setState) {
+                    Future<void> refreshPreview(bool value) async {
+                      setState(() {
+                        includeSubtitles = value;
+                        loading = true;
+                      });
+                      final bytes = await _basePlayer.screenshot(
+                        includeSubtitles: value,
+                        format: 'image/png',
+                      );
+                      if (!ctx.mounted) return;
+                      setState(() {
+                        if (bytes != null) {
+                          previewBytes = bytes;
+                        }
+                        loading = false;
+                      });
+                    }
+
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          ctx.l10n.saveFrame,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(maxHeight: maxPreviewHeight),
+                            child: AspectRatio(
+                              aspectRatio: 16 / 9,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (previewBytes != null)
+                                    Image.memory(
+                                      previewBytes!,
+                                      fit: BoxFit.contain,
+                                      gaplessPlayback: true,
+                                    )
+                                  else
+                                    const ColoredBox(color: Colors.black),
+                                  if (loading)
+                                    const ColoredBox(
+                                      color: Color(0x66000000),
+                                      child: Center(
+                                        child: SizedBox(
+                                          width: 24,
+                                          height: 24,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        SwitchListTile.adaptive(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(ctx.l10n.includeSubtitles),
+                          subtitle: Text(ctx.l10n.includeSubtitlesDesc),
+                          value: includeSubtitles,
+                          onChanged: loading ? null : refreshPreview,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(null),
+                              child: Text(ctx.l10n.cancel),
+                            ),
+                            FilledButton(
+                              onPressed: loading
+                                  ? null
+                                  : () => Navigator.of(ctx).pop(previewBytes),
+                              child: Text(ctx.l10n.save),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    if (bytesToSave == null) return;
+
+    try {
+      final dir = await _resolveSnapshotSaveDirectory();
+      if (!await dir.exists()) {
+        await dir.create(recursive: true);
+      }
+      final cleanTitle = anilistData.title
+          .replaceAll(RegExp(r'[^\w\s\-]'), '')
+          .replaceAll(RegExp(r'\s+'), '_')
+          .trim();
+      final cleanEp = (currentEpisode.value.number)
+          .toString()
+          .replaceAll(RegExp(r'[^\w\s\-]'), '')
+          .replaceAll(RegExp(r'\s+'), '_')
+          .trim();
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final safeTitle = cleanTitle.isEmpty ? 'AnymeX' : cleanTitle;
+      final file = File('${dir.path}/${safeTitle}_ep${cleanEp}_$ts.png');
+      await file.writeAsBytes(bytesToSave);
+
+      if (!context.mounted) return;
+      AnymeXToast.show(
+        message: context.l10n.screenshotSavedTo(file.path),
+        duration: const Duration(seconds: 3),
+      );
+    } catch (e) {
+      debugPrint('Frame capture save failed: $e');
+      if (!context.mounted) return;
+      AnymeXToast.show(
+        message: context.l10n.screenshotSaveFailed(e.toString()),
+        duration: const Duration(seconds: 3),
+      );
+    }
+    } finally {
+      if (wasPlaying) _basePlayer.play();
+    }
+  }
+
+  Future<Directory> _resolveSnapshotSaveDirectory() async {
+    if (Platform.isAndroid) {
+      final publicDownloads = Directory('/storage/emulated/0/Download');
+      if (await publicDownloads.exists()) {
+        return Directory(p.join(publicDownloads.path, 'AnymeX', 'snapshots'));
+      }
+      final dlDir = await getDownloadsDirectory();
+      if (dlDir != null) {
+        return Directory(p.join(dlDir.path, 'AnymeX', 'snapshots'));
+      }
+    }
+    final docsDir = await getAppDocumentsDirectory();
+    return Directory(p.join(docsDir.path, 'AnymeX', 'snapshots'));
   }
 
   Future<void> _trackLocally({bool syncToCloud = true}) async {

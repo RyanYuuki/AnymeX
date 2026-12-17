@@ -1222,9 +1222,9 @@ class Settings extends GetxController {
     ReaderKeys.chapterStyle.set(value);
   }
 
-  int get subtitleOutlineWidth =>
+  double get subtitleOutlineWidth =>
       _getPlayerSetting((s) => s.subtitleOutlineWidth);
-  set subtitleOutlineWidth(int value) {
+  set subtitleOutlineWidth(double value) {
     playerSettings.update((s) => s?.subtitleOutlineWidth = value);
     PlayerSettingsKeys.subtitleOutlineWidth.set(value);
   }
