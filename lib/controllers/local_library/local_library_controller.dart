@@ -466,7 +466,13 @@ class LocalLibraryController extends GetxController {
           scanStatusFolder.value = folder;
         },
       );
-      entriesForType(type).assignAll(scanned.entries);
+      final scannedIds = scanned.entries.map((e) => e.mediaId).toSet();
+      final preservedPicked = entriesForType(type)
+          .where((e) =>
+              (e.mediaId?.contains('#') ?? false) &&
+              !scannedIds.contains(e.mediaId))
+          .toList();
+      entriesForType(type).assignAll([...preservedPicked, ...scanned.entries]);
       foldersForType(type).assignAll(scanned.folders);
       _saveCachedSnapshot();
       await _syncScannedEntriesWithIsar(scanned.entries);
