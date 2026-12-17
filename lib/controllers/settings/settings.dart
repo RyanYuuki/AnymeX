@@ -290,6 +290,13 @@ class Settings extends GetxController {
     UISettingsKeys.enableSeekPreview.set(enabled);
   }
 
+  final RxBool ambientMode = PlayerKeys.ambientMode.get<bool>(false).obs;
+
+  void setAmbientMode(bool enabled) {
+    ambientMode.value = enabled;
+    PlayerKeys.ambientMode.set(enabled);
+  }
+
   void toggleIncognito([bool? value]) {
     final next = value ?? !isIncognito.value;
     isIncognito.value = next;
@@ -891,39 +898,43 @@ class Settings extends GetxController {
         Get.isRegistered<ServiceHandler>() ? Get.find<ServiceHandler>() : null;
     final isExtensionsService =
         authService?.serviceType.value == ServicesType.extensions;
+    final isOfflineService =
+        authService?.serviceType.value == ServicesType.offline;
 
-    final defaultTabs = useLegacyNavbar
-        ? (isExtensionsService
-            ? [
-                'Home',
-                'Anime',
-                'Manga',
-                'Library',
-                'Stats',
-                if (isDesktop) 'Extensions'
-              ]
-            : (isDesktop
-                ? ['Home', 'Anime', 'Manga', 'Library', 'Stats', 'Extensions']
-                : ['Home', 'Anime', 'Manga', 'Library', 'Stats']))
-        : (isExtensionsService
-            ? [
-                'Home',
-                'Discover',
-                'Library',
-                'History',
-                'Stats',
-                if (isDesktop) 'Extensions'
-              ]
-            : (isDesktop
+    final defaultTabs = isOfflineService
+        ? const ['Home', 'Anime', 'Manga', 'Novel', 'Library']
+        : (useLegacyNavbar
+            ? (isExtensionsService
+                ? [
+                    'Home',
+                    'Anime',
+                    'Manga',
+                    'Library',
+                    'Stats',
+                    if (isDesktop) 'Extensions'
+                  ]
+                : (isDesktop
+                    ? ['Home', 'Anime', 'Manga', 'Library', 'Stats', 'Extensions']
+                    : ['Home', 'Anime', 'Manga', 'Library', 'Stats']))
+            : (isExtensionsService
                 ? [
                     'Home',
                     'Discover',
                     'Library',
                     'History',
                     'Stats',
-                    'Extensions'
+                    if (isDesktop) 'Extensions'
                   ]
-                : ['Home', 'Discover', 'Library', 'History', 'Stats']));
+                : (isDesktop
+                    ? [
+                        'Home',
+                        'Discover',
+                        'Library',
+                        'History',
+                        'Stats',
+                        'Extensions'
+                      ]
+                    : ['Home', 'Discover', 'Library', 'History', 'Stats'])));
 
     if (raw.isEmpty) {
       return defaultTabs;
@@ -943,6 +954,71 @@ class Settings extends GetxController {
     uiSettings.refresh();
     update();
   }
+
+  static const List<CarouselItem> defaultDetailsTabs = [
+    (id: 'overview', enabled: true),
+    (id: 'content', enabled: true),
+    (id: 'comments', enabled: true),
+  ];
+
+  String get defaultHomeTab =>
+      UISettingsKeys.defaultHomeTab.get<String>('Home');
+  set defaultHomeTab(String value) {
+    UISettingsKeys.defaultHomeTab.set(value);
+    uiSettings.refresh();
+    update();
+  }
+
+  String get defaultDetailsTab =>
+      UISettingsKeys.defaultDetailsTab.get<String>('overview');
+  set defaultDetailsTab(String value) {
+    UISettingsKeys.defaultDetailsTab.set(value);
+    uiSettings.refresh();
+    update();
+  }
+
+  List<CarouselItem> get detailsTabsConfig {
+    final raw = UISettingsKeys.detailsTabsConfig.get<String>('');
+    if (raw.isEmpty) return List<CarouselItem>.from(defaultDetailsTabs);
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      final parsed = <CarouselItem>[];
+      final seen = <String>{};
+      for (final item in decoded) {
+        if (item is Map) {
+          final id = item['id']?.toString() ?? '';
+          if (defaultDetailsTabs.any((d) => d.id == id) && seen.add(id)) {
+            parsed.add((id: id, enabled: item['enabled'] != false));
+          }
+        }
+      }
+      for (final def in defaultDetailsTabs) {
+        if (seen.add(def.id)) parsed.add(def);
+      }
+      if (!parsed.any((e) => e.enabled) && parsed.isNotEmpty) {
+        parsed[0] = (id: parsed[0].id, enabled: true);
+      }
+      return parsed;
+    } catch (_) {
+      return List<CarouselItem>.from(defaultDetailsTabs);
+    }
+  }
+
+  set detailsTabsConfig(List<CarouselItem> items) {
+    final normalized = List<CarouselItem>.from(items);
+    if (!normalized.any((e) => e.enabled) && normalized.isNotEmpty) {
+      normalized[0] = (id: normalized[0].id, enabled: true);
+    }
+    final encoded = jsonEncode(
+      normalized.map((e) => {'id': e.id, 'enabled': e.enabled}).toList(),
+    );
+    UISettingsKeys.detailsTabsConfig.set(encoded);
+    uiSettings.refresh();
+    update();
+  }
+
+  List<String> get enabledDetailsTabs =>
+      detailsTabsConfig.where((e) => e.enabled).map((e) => e.id).toList();
 
   double get bottomNavBarMargin => _getUISetting((s) => s.bottomNavBarMargin);
   set bottomNavBarMargin(double value) {

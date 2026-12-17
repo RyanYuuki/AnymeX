@@ -1200,6 +1200,8 @@ class AnilistAuth extends GetxController {
           score(format: POINT_100)
           progress
           updatedAt
+          startedAt { year month day }
+          completedAt { year month day }
           media {
             id
             type
@@ -2254,6 +2256,8 @@ class AnilistAuth extends GetxController {
           status
           score(format: POINT_100)
           updatedAt
+          startedAt { year month day }
+          completedAt { year month day }
         }
       }
     }
@@ -2728,6 +2732,8 @@ class AnilistAuth extends GetxController {
         if (progress != null) newMedia.episodeCount = progress.toString();
         if (status != null) newMedia.watchingStatus = status;
         if (score != null) newMedia.score = score.toString();
+        if (startedAt != null) newMedia.startedAt = startedAt;
+        if (completedAt != null) newMedia.completedAt = completedAt;
         currentMedia.value = newMedia;
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
@@ -2841,6 +2847,8 @@ class AnilistAuth extends GetxController {
             status
             score(format: POINT_100)
             updatedAt
+            startedAt { year month day }
+            completedAt { year month day }
           }
         }
       }
@@ -3072,6 +3080,56 @@ class AnilistAuth extends GetxController {
   TrackedMedia returnAvailAnime(String id) {
     return animeList.value
         .firstWhere((el) => el.id == id, orElse: () => TrackedMedia());
+  }
+
+  Future<({DateTime? startedAt, DateTime? completedAt})?>
+      fetchMediaListEntryDates(int mediaId) async {
+    if (mediaId <= 0) return null;
+    final token = AuthKeys.authToken.get<String?>();
+    if (token == null || token.isEmpty) return null;
+    const query = r'''
+      query ($mediaId: Int) {
+        Media(id: $mediaId) {
+          mediaListEntry {
+            startedAt { year month day }
+            completedAt { year month day }
+          }
+        }
+      }
+    ''';
+    try {
+      final response = await _client.post(
+        Uri.parse('https://graphql.anilist.co'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: json.encode({
+          'query': query,
+          'variables': {'mediaId': mediaId},
+        }),
+      );
+      if (response.statusCode != 200) return null;
+      final decoded = json.decode(response.body);
+      final entry = decoded['data']?['Media']?['mediaListEntry'];
+      if (entry is! Map<String, dynamic>) return null;
+      DateTime? parseFuzzy(dynamic raw) {
+        if (raw is! Map) return null;
+        final year = raw['year'] as int?;
+        if (year == null || year <= 0) return null;
+        final month = (raw['month'] as int?) ?? 1;
+        final day = (raw['day'] as int?) ?? 1;
+        return DateTime(year, month.clamp(1, 12), day.clamp(1, 31));
+      }
+
+      return (
+        startedAt: parseFuzzy(entry['startedAt']),
+        completedAt: parseFuzzy(entry['completedAt']),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   void setCurrentMedia(String id, {bool isManga = false}) async {

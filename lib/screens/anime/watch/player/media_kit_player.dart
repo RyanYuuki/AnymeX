@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/anime/watch/chapters/models/playback_chapter.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -488,7 +491,7 @@ class MediaKitPlayer extends base.BasePlayer {
   }) {
     if (_isDisposed) return const SizedBox.shrink();
 
-    return Video(
+    final primaryVideo = Video(
       filterQuality: FilterQuality.low,
       controls: null,
       controller: _videoController,
@@ -497,6 +500,36 @@ class MediaKitPlayer extends base.BasePlayer {
       subtitleViewConfiguration:
           SubtitleViewConfiguration(visible: config.useLibass),
     );
+
+    return Obx(() {
+      final ambient = Get.isRegistered<Settings>() &&
+          Get.find<Settings>().ambientMode.value;
+      if (!ambient) return primaryVideo;
+
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          IgnorePointer(
+            child: Opacity(
+              opacity: 0.45,
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
+                child: Video(
+                  filterQuality: FilterQuality.low,
+                  controls: null,
+                  controller: _videoController,
+                  fit: BoxFit.cover,
+                  resumeUponEnteringForegroundMode: false,
+                  subtitleViewConfiguration:
+                      const SubtitleViewConfiguration(visible: false),
+                ),
+              ),
+            ),
+          ),
+          primaryVideo,
+        ],
+      );
+    });
   }
 
   @override
