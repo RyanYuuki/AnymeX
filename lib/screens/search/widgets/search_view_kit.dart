@@ -207,6 +207,8 @@ class SearchFloatingBar extends StatelessWidget {
         return 'Simkl';
       case ServicesType.extensions:
         return 'Extensions';
+      case ServicesType.offline:
+        return 'Media';
     }
   }
 
@@ -220,9 +222,16 @@ class SearchFloatingBar extends StatelessWidget {
       ServicesType.mal => 'assets/images/mal-icon.png',
       ServicesType.simkl => 'assets/images/simkl-icon.png',
       ServicesType.extensions => null,
+      ServicesType.offline => null,
     };
     if (asset == null) {
-      return Icon(Icons.extension_rounded, size: size, color: color);
+      return Icon(
+        type == ServicesType.offline
+            ? Icons.folder_copy_outlined
+            : Icons.extension_rounded,
+        size: size,
+        color: color,
+      );
     }
     return Image.asset(asset, width: size, height: size, color: color);
   }

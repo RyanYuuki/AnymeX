@@ -875,31 +875,49 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   void _onLeftTap() {
-    if (widget.controller.playerSettings.seekDuration == 0) {
+    if (widget.controller.playerSettings.seekDuration == 0 ||
+        widget.controller.isLocked.value) {
       _handleSingleTap();
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastLeftTapTime < 250) {
+    if (_leftTapCount > 0 || now - _lastLeftTapTime < 250) {
+      _cancelAllTapTimers();
+      _lastLeftTapTime = now;
+      if (widget.controller.showControls.value) {
+        widget.controller.toggleControls(val: false);
+      }
       _handleLeftSeek();
     } else {
-      _handleSingleTap();
+      _cancelAllTapTimers();
+      _lastLeftTapTime = now;
+      _leftTapTimer = Timer(const Duration(milliseconds: 250), () {
+        if (mounted) _handleSingleTap();
+      });
     }
-    _lastLeftTapTime = now;
   }
 
   void _onRightTap() {
-    if (widget.controller.playerSettings.seekDuration == 0) {
+    if (widget.controller.playerSettings.seekDuration == 0 ||
+        widget.controller.isLocked.value) {
       _handleSingleTap();
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastRightTapTime < 250) {
+    if (_rightTapCount > 0 || now - _lastRightTapTime < 250) {
+      _cancelAllTapTimers();
+      _lastRightTapTime = now;
+      if (widget.controller.showControls.value) {
+        widget.controller.toggleControls(val: false);
+      }
       _handleRightSeek();
     } else {
-      _handleSingleTap();
+      _cancelAllTapTimers();
+      _lastRightTapTime = now;
+      _rightTapTimer = Timer(const Duration(milliseconds: 250), () {
+        if (mounted) _handleSingleTap();
+      });
     }
-    _lastRightTapTime = now;
   }
 
   void _handleSingleTap() {

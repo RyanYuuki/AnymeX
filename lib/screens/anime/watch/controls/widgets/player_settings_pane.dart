@@ -139,6 +139,13 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
             PlayerKeys.useExternalPlayer.set<bool>(val);
           },
         ),
+        Obx(() => AnymeXTile.toggle(
+              icon: Icons.blur_on_rounded,
+              title: context.l10n.ambientMode,
+              subtitle: context.l10n.ambientModeSubtitle,
+              value: settings.ambientMode.value,
+              onChanged: settings.setAmbientMode,
+            )),
       ],
     );
   }

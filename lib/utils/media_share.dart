@@ -117,6 +117,7 @@ class MediaShare {
       case ServicesType.simkl:
         return 'Simkl';
       case ServicesType.extensions:
+      case ServicesType.offline:
         return Get.context!.l10n.trackingLabel;
     }
   }
@@ -152,6 +153,7 @@ class MediaShare {
                 : 'anime';
         return 'https://simkl.com/$path/$id';
       case ServicesType.extensions:
+      case ServicesType.offline:
         return null;
     }
   }
@@ -187,6 +189,7 @@ class MediaShare {
                 : 'anime';
         return 'anymex://simkl/$path/$id';
       case ServicesType.extensions:
+      case ServicesType.offline:
         return null;
     }
   }

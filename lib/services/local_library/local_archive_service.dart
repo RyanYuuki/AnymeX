@@ -16,11 +16,15 @@ class ParsedEpubChapter {
   final String title;
   final String entryPath;
   final double number;
+  final String? section;
+  final bool isMainChapter;
 
   const ParsedEpubChapter({
     required this.title,
     required this.entryPath,
     required this.number,
+    this.section,
+    this.isMainChapter = true,
   });
 }
 
@@ -51,9 +55,15 @@ class LocalArchiveService {
   static const Set<String> mangaArchiveExtensions = {
     '.cbz',
     '.cbr',
+    '.cb7',
+    '.cbt',
+    '.cbc',
+    '.cba',
+    '.pdf',
+    '.epub',
+    '.ora',
     '.rar',
     '.zip',
-    '.cbt',
     '.tar',
   };
 
@@ -466,6 +476,7 @@ class LocalArchiveService {
           // Parse <item .../> manifest
           final itemIdToHref = <String, String>{};
           final itemIdToProps = <String, String>{};
+          final itemIdToMediaType = <String, String>{};
           final itemRegex = RegExp(r'<item\b([^>]*)/?>', caseSensitive: false);
           String? attr(String attrs, String name) {
             final m = RegExp(
@@ -480,9 +491,130 @@ class LocalArchiveService {
             final id = attr(attrs, 'id');
             final href = attr(attrs, 'href');
             final props = attr(attrs, 'properties') ?? '';
+            final mediaType = attr(attrs, 'media-type') ?? '';
             if (id != null && href != null) {
               itemIdToHref[id] = href;
               itemIdToProps[id] = props;
+              itemIdToMediaType[id] = mediaType;
+            }
+          }
+
+          final hrefToNavTitle = <String, String>{};
+          final hrefToLandmark = <String, String>{};
+
+          final guideRefRegex =
+              RegExp(r'<reference\b([^>]*)/?>', caseSensitive: false);
+          for (final m in guideRefRegex.allMatches(opfXml)) {
+            final attrs = m.group(1) ?? '';
+            final refType = attr(attrs, 'type')?.toLowerCase();
+            final refTitle = attr(attrs, 'title')?.trim();
+            final refHref = attr(attrs, 'href');
+            if (refHref != null) {
+              final resolved = resolveOpfHref(refHref);
+              if (refType != null && refType.isNotEmpty) {
+                hrefToLandmark[resolved] = refType;
+              }
+              if (refTitle != null && refTitle.isNotEmpty) {
+                hrefToNavTitle.putIfAbsent(resolved, () => refTitle);
+              }
+            }
+          }
+
+          String? navId;
+          for (final kv in itemIdToProps.entries) {
+            if (kv.value.toLowerCase().split(RegExp(r'\s+')).contains('nav')) {
+              navId = kv.key;
+              break;
+            }
+          }
+          if (navId != null && itemIdToHref[navId] != null) {
+            final navResolved = resolveOpfHref(itemIdToHref[navId]!);
+            final navEntry = findEntry(navResolved);
+            if (navEntry != null) {
+              final navDir = p.posix.dirname(navResolved);
+              String resolveNavHref(String href) {
+                final decoded = Uri.decodeFull(href.split('#').first);
+                return navDir == '.'
+                    ? p.posix.normalize(decoded)
+                    : p.posix.normalize(p.posix.join(navDir, decoded));
+              }
+
+              final navHtml = utf8.decode(
+                navEntry.content as List<int>,
+                allowMalformed: true,
+              );
+              final navDoc = html_parser.parse(navHtml);
+              for (final navEl in navDoc.querySelectorAll('nav')) {
+                final epubType = (navEl.attributes['epub:type'] ??
+                        navEl.attributes['type'] ??
+                        navEl.attributes['role'] ??
+                        '')
+                    .toLowerCase();
+                final isLandmarks = epubType.contains('landmarks');
+                for (final a in navEl.querySelectorAll('a[href]')) {
+                  final href = a.attributes['href'];
+                  if (href == null || href.trim().isEmpty) continue;
+                  final resolved = resolveNavHref(href);
+                  final text = a.text.replaceAll(RegExp(r'\s+'), ' ').trim();
+                  if (isLandmarks) {
+                    final lType = (a.attributes['epub:type'] ??
+                            a.attributes['type'] ??
+                            '')
+                        .toLowerCase();
+                    if (lType.isNotEmpty) {
+                      hrefToLandmark[resolved] = lType;
+                    }
+                  } else if (text.isNotEmpty) {
+                    hrefToNavTitle.putIfAbsent(resolved, () => text);
+                  }
+                }
+              }
+            }
+          }
+
+          final spineTocId = RegExp(
+            r'<spine\b[^>]*toc=["\x27]([^"\x27]+)["\x27]',
+            caseSensitive: false,
+          ).firstMatch(opfXml)?.group(1);
+          String? ncxId = spineTocId;
+          ncxId ??= itemIdToMediaType.entries
+              .where((e) => e.value.toLowerCase().contains('ncx'))
+              .map((e) => e.key)
+              .firstOrNull;
+          if (ncxId != null && itemIdToHref[ncxId] != null) {
+            final ncxResolved = resolveOpfHref(itemIdToHref[ncxId]!);
+            final ncxEntry = findEntry(ncxResolved);
+            if (ncxEntry != null) {
+              final ncxDir = p.posix.dirname(ncxResolved);
+              String resolveNcxHref(String href) {
+                final decoded = Uri.decodeFull(href.split('#').first);
+                return ncxDir == '.'
+                    ? p.posix.normalize(decoded)
+                    : p.posix.normalize(p.posix.join(ncxDir, decoded));
+              }
+
+              final ncxXml = utf8.decode(
+                ncxEntry.content as List<int>,
+                allowMalformed: true,
+              );
+              final navPointRegex = RegExp(
+                r'<navLabel[^>]*>\s*<text[^>]*>([\s\S]*?)</text>\s*</navLabel>\s*<content\b[^>]*src=["\x27]([^"\x27]+)["\x27]',
+                caseSensitive: false,
+              );
+              for (final m in navPointRegex.allMatches(ncxXml)) {
+                final label = m
+                    .group(1)
+                    ?.replaceAll(RegExp(r'<[^>]*>'), '')
+                    .replaceAll(RegExp(r'\s+'), ' ')
+                    .trim();
+                final src = m.group(2);
+                if (label != null &&
+                    label.isNotEmpty &&
+                    src != null &&
+                    src.isNotEmpty) {
+                  hrefToNavTitle.putIfAbsent(resolveNcxHref(src), () => label);
+                }
+              }
             }
           }
 
@@ -531,44 +663,125 @@ class LocalArchiveService {
           }
 
           // Map spine idrefs to ordered chapters
+          ({String? section, bool isMain}) classifySection(
+            String resolvedPath,
+            String chapTitle,
+          ) {
+            final landmark = (hrefToLandmark[resolvedPath] ?? '').toLowerCase();
+            final lowerTitle = chapTitle.toLowerCase().trim();
+            final lowerFile =
+                p.basenameWithoutExtension(resolvedPath).toLowerCase();
+
+            const frontMatterTokens = {
+              'cover',
+              'title',
+              'titlepage',
+              'title page',
+              'toc',
+              'nav',
+              'contents',
+              'table of contents',
+              'copyright',
+              'dedication',
+              'acknowledgements',
+              'acknowledgments',
+              'colophon',
+              'foreword',
+              'preface',
+              'frontmatter',
+              'front matter',
+            };
+            const supplementaryTokens = {
+              'prologue',
+              'epilogue',
+              'afterword',
+              'appendix',
+              'glossary',
+              'bibliography',
+              'index',
+              'interlude',
+              'about the author',
+              'also by',
+              'newsletter',
+              'backmatter',
+              'back matter',
+            };
+
+            bool matchesAny(Set<String> tokens) {
+              for (final t in tokens) {
+                if (landmark.contains(t) ||
+                    lowerTitle == t ||
+                    lowerTitle.startsWith('$t:') ||
+                    lowerTitle.startsWith('$t ') ||
+                    lowerFile == t ||
+                    lowerFile.startsWith('${t}_') ||
+                    lowerFile.startsWith('$t-')) {
+                  return true;
+                }
+              }
+              return false;
+            }
+
+            if (matchesAny(frontMatterTokens)) {
+              return (section: 'Front Matter', isMain: false);
+            }
+            if (matchesAny(supplementaryTokens)) {
+              return (section: 'Supplementary', isMain: false);
+            }
+            return (section: null, isMain: true);
+          }
+
           final itemrefRegex =
               RegExp(r'<itemref\b([^>]*)/?>', caseSensitive: false);
           final chapters = <ParsedEpubChapter>[];
-          var index = 1;
+          var mainIndex = 1;
+          var extraIndex = 1;
           for (final match in itemrefRegex.allMatches(opfXml)) {
             final attrs = match.group(1) ?? '';
             final idref = attr(attrs, 'idref');
             final linear = attr(attrs, 'linear');
-            if (linear?.toLowerCase() == 'no') continue;
             if (idref == null) continue;
             final href = itemIdToHref[idref];
             if (href == null) continue;
-
             final resolvedPath = resolveOpfHref(href);
+            if (linear?.toLowerCase() == 'no' &&
+                !hrefToNavTitle.containsKey(resolvedPath)) {
+              continue;
+            }
+
             final entry = findEntry(resolvedPath);
             if (entry == null) continue;
 
-            String? chapTitle;
-            try {
-              final htmlStr = utf8.decode(entry.content as List<int>,
-                  allowMalformed: true);
-              final doc = html_parser.parse(htmlStr);
-              final heading = doc.querySelector('h1, h2, h3, title')?.text.trim();
-              if (heading != null &&
-                  heading.isNotEmpty &&
-                  heading.length <= 120) {
-                chapTitle = heading;
-              }
-            } catch (_) {}
+            String? chapTitle = hrefToNavTitle[resolvedPath];
+            if (chapTitle == null || chapTitle.isEmpty) {
+              try {
+                final htmlStr = utf8.decode(entry.content as List<int>,
+                    allowMalformed: true);
+                final doc = html_parser.parse(htmlStr);
+                final heading =
+                    doc.querySelector('h1, h2, h3, title')?.text.trim();
+                if (heading != null &&
+                    heading.isNotEmpty &&
+                    heading.length <= 120) {
+                  chapTitle = heading;
+                }
+              } catch (_) {}
+            }
 
             chapTitle ??=
                 p.basenameWithoutExtension(resolvedPath).replaceAll('_', ' ');
+            final classified = classifySection(resolvedPath, chapTitle);
+            final number = classified.isMain
+                ? (mainIndex++).toDouble()
+                : double.parse('0.${(extraIndex++).toString().padLeft(2, '0')}');
+
             chapters.add(ParsedEpubChapter(
               title: chapTitle,
               entryPath: resolvedPath,
-              number: index.toDouble(),
+              number: number,
+              section: classified.section,
+              isMainChapter: classified.isMain,
             ));
-            index++;
           }
 
           return ParsedEpubBook(

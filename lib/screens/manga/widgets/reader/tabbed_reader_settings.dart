@@ -12,7 +12,10 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
@@ -22,12 +25,21 @@ class TabbedReaderSettings {
 
   TabbedReaderSettings({required this.controller});
 
-  void showSettings(BuildContext context) {
+  void openSettings(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    if (isDesktop || !controller.preferSettingsSheet.value) {
+      controller.toggleSettings();
+      return;
+    }
+    showSettings(context);
+  }
+
+  Future<void> showSettings(BuildContext context) {
     final settings = Get.find<Settings>();
     final wasVolumeEnabled = controller.volumeKeysEnabled.value;
     if (wasVolumeEnabled) controller.pauseVolumeKeys();
 
-    AnymeXSheet.custom(
+    return AnymeXSheet.custom(
       _TabbedSettingsSheet(
         controller: controller,
         settings: settings,
@@ -40,13 +52,109 @@ class TabbedReaderSettings {
   }
 }
 
+class MangaSettingsPanel extends StatelessWidget {
+  final ReaderController controller;
+
+  const MangaSettingsPanel({super.key, required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = Get.find<Settings>();
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final paneWidth = isDesktop
+        ? ReaderChaptersPanel.desktopPaneWidth(context)
+        : (screenWidth * 0.85).clamp(280.0, 380.0);
+    final paneRadius = isDesktop
+        ? BorderRadius.circular(28)
+        : const BorderRadius.horizontal(left: Radius.circular(36));
+    final topInset = isDesktop ? (hasDesktopTitleBar ? 52.0 : 12.0) : 0.0;
+
+    return Obx(() {
+      final isVisible = controller.showSettings.value;
+      return Stack(
+        children: [
+          if (!isDesktop)
+            IgnorePointer(
+              ignoring: !isVisible,
+              child: GestureDetector(
+                onTap: () => controller.showSettings.value = false,
+                child: AnimatedOpacity(
+                  duration: const Duration(milliseconds: 220),
+                  opacity: isVisible ? 1.0 : 0.0,
+                  child: Container(
+                    color: Colors.black.opaque(0.55, iReallyMeanIt: true),
+                  ),
+                ),
+              ),
+            ),
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            top: topInset,
+            bottom: isDesktop ? 12 : 0,
+            right: isVisible ? (isDesktop ? 12 : 0) : -(paneWidth + 24),
+            width: paneWidth,
+            child: IgnorePointer(
+              ignoring: !isVisible,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: context.colors.surface,
+                    borderRadius: paneRadius,
+                    border: Border.all(
+                      color: context.colors.outline.opaque(0.1, iReallyMeanIt: true),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: context.colors.shadow.opaque(0.18),
+                        blurRadius: 20,
+                        offset: const Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: paneRadius,
+                    child: SafeArea(
+                      top: !isDesktop,
+                      bottom: !isDesktop,
+                      left: false,
+                      maintainBottomViewPadding: true,
+                      minimum: !isDesktop
+                          ? EdgeInsets.only(
+                              top: MediaQuery.viewPaddingOf(context).top,
+                              bottom: MediaQuery.viewPaddingOf(context).bottom,
+                            )
+                          : EdgeInsets.zero,
+                      child: _TabbedSettingsSheet(
+                        controller: controller,
+                        settings: settings,
+                        asPane: true,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    });
+  }
+}
+
 class _TabbedSettingsSheet extends StatefulWidget {
   final ReaderController controller;
   final Settings settings;
+  final bool asPane;
 
   const _TabbedSettingsSheet({
     required this.controller,
     required this.settings,
+    this.asPane = false,
   });
 
   @override
@@ -99,21 +207,67 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
 
   @override
   Widget build(BuildContext context) {
+    final isMobile = MediaQuery.sizeOf(context).width <= 600;
     final maxH = MediaQuery.sizeOf(context).height * 0.8;
 
     return Container(
-      constraints: BoxConstraints(maxHeight: maxH),
+      constraints: widget.asPane ? null : BoxConstraints(maxHeight: maxH),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisSize: widget.asPane ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          AnymeXText(
-            context.l10n.readerSettings,
-            size: 18,
-            variant: TextVariant.bold,
-          ),
-          const SizedBox(height: 10),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2.0, vertical: 8.0),
+            padding: widget.asPane
+                ? const EdgeInsets.fromLTRB(16, 16, 12, 10)
+                : const EdgeInsets.fromLTRB(12, 0, 12, 6),
+            child: Row(
+              children: [
+                Expanded(
+                  child: AnymeXText(
+                    context.l10n.readerSettings,
+                    size: widget.asPane ? 16 : 18,
+                    variant: TextVariant.bold,
+                    color: context.colors.onSurface,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                if (isMobile) ...[
+                  _buildHeaderBtn(
+                    context,
+                    icon: widget.asPane
+                        ? Icons.vertical_align_bottom_rounded
+                        : Icons.view_sidebar_rounded,
+                    onTap: () {
+                      if (widget.asPane) {
+                        widget.controller.preferSettingsSheet.value = true;
+                        widget.controller.showSettings.value = false;
+                        TabbedReaderSettings(controller: widget.controller)
+                            .showSettings(context);
+                      } else {
+                        widget.controller.preferSettingsSheet.value = false;
+                        Navigator.of(context).pop();
+                        widget.controller.showSettings.value = true;
+                      }
+                    },
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                _buildHeaderBtn(
+                  context,
+                  icon: Icons.close_rounded,
+                  onTap: () {
+                    if (widget.asPane) {
+                      widget.controller.showSettings.value = false;
+                    } else {
+                      Navigator.of(context).pop();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             child: AnymeXTabBar(
               selectTabs: [
                 context.l10n.readingMode,
@@ -137,33 +291,73 @@ class _TabbedSettingsSheetState extends State<_TabbedSettingsSheet>
             ),
           ),
           Flexible(
-            child: AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeInOut,
-              alignment: Alignment.topCenter,
-              child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 200),
-                transitionBuilder: (Widget child, Animation<double> animation) {
-                  return FadeTransition(
-                    opacity: animation,
-                    child: child,
-                  );
-                },
-                child: KeyedSubtree(
-                  key: ValueKey<int>(_selectedIndex),
-                  child: switch (_selectedIndex) {
-                    0 => _ReadingModePage(controller: widget.controller),
-                    1 => _GeneralPage(
-                        controller: widget.controller,
-                        settings: widget.settings),
-                    2 => ColorFilterSettingsPage(controller: widget.controller),
-                    _ => UpscaleSettingsPage(controller: widget.controller),
+            fit: widget.asPane ? FlexFit.tight : FlexFit.loose,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: widget.asPane ? 12 : 0),
+              child: AnimatedSize(
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                alignment: Alignment.topCenter,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
+                  ),
+                  transitionBuilder:
+                      (Widget child, Animation<double> animation) {
+                    return FadeTransition(
+                      opacity: animation,
+                      child: child,
+                    );
                   },
+                  child: KeyedSubtree(
+                    key: ValueKey<int>(_selectedIndex),
+                    child: switch (_selectedIndex) {
+                      0 => _ReadingModePage(controller: widget.controller),
+                      1 => _GeneralPage(
+                          controller: widget.controller,
+                          settings: widget.settings),
+                      2 => ColorFilterSettingsPage(
+                          controller: widget.controller),
+                      _ => UpscaleSettingsPage(controller: widget.controller),
+                    },
+                  ),
                 ),
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderBtn(
+    BuildContext context, {
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: context.colors.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: context.colors.onSurface,
+          ),
+        ),
       ),
     );
   }
@@ -421,13 +615,16 @@ class _GeneralPage extends StatelessWidget {
             AnymeXSectionBuilder(
               margin: const EdgeInsets.only(bottom: 12),
               children: [
-                AnymeXTile(
-                  title: context.l10n.controlTheme,
-                  subtitle: ReaderControlThemeRegistry.resolve(
-                          settings.readerControlThemeRx.value)
-                      .name,
+                AnymeXTile.pills<String>(
                   icon: Icons.style_rounded,
-                  onTap: () => _showThemeDialog(context, settings),
+                  title: context.l10n.controlTheme,
+                  value: settings.readerControlThemeRx.value,
+                  options: ReaderControlThemeRegistry.themes
+                      .map((t) => t.id)
+                      .toList(),
+                  optionLabelTransformer: (id) =>
+                      ReaderControlThemeRegistry.resolve(id).name,
+                  onChanged: (id) => settings.readerControlTheme = id,
                 ),
                 AnymeXTile(
                   title: context.l10n.background,
@@ -648,113 +845,70 @@ class _GeneralPage extends StatelessWidget {
     });
   }
 
-  void _showThemeDialog(BuildContext context, Settings settings) {
+  void _showThemePicker(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: AnymeXText(context.l10n.controlTheme),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: ReaderControlThemeRegistry.themes
-              .map((t) => RadioListTile<String>(
-                    title: AnymeXText(t.name),
-                    value: t.id,
-                    groupValue: settings.readerControlThemeRx.value,
-                    onChanged: (id) {
-                      if (id != null) settings.readerControlTheme = id;
-                      Navigator.pop(context);
-                    },
-                  ))
-              .toList(),
+      builder: (_) => AnymeXDialog(
+        title: context.l10n.readerBackground,
+        showCancelButton: false,
+        confirmText: context.l10n.close,
+        onConfirm: () {},
+        contentWidget: Obx(
+          () => AnymeXTileBuilder<int>(
+            items: const [0, 1, 2, 3],
+            selectedItem: controller.readerTheme.value,
+            getTitle: (val) => switch (val) {
+              0 => context.l10n.white,
+              1 => context.l10n.black,
+              2 => context.l10n.gray,
+              _ => context.l10n.automatic,
+            },
+            getIcon: (val) => switch (val) {
+              0 => Icons.light_mode_rounded,
+              1 => Icons.dark_mode_rounded,
+              2 => Icons.contrast_rounded,
+              _ => Icons.brightness_auto_rounded,
+            },
+            onItemPressed: (val) {
+              controller.readerTheme.value = val;
+              controller.savePreferences();
+            },
+          ),
         ),
       ),
     );
   }
 
-  void _showThemePicker(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: AnymeXText(context.l10n.readerBackground),
-        content: Obx(() => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.white),
-                    value: 0,
-                    groupValue: controller.readerTheme.value,
-                    onChanged: _setTheme),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.black),
-                    value: 1,
-                    groupValue: controller.readerTheme.value,
-                    onChanged: _setTheme),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.gray),
-                    value: 2,
-                    groupValue: controller.readerTheme.value,
-                    onChanged: _setTheme),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.automatic),
-                    value: 3,
-                    groupValue: controller.readerTheme.value,
-                    onChanged: _setTheme),
-              ],
-            )),
-      ),
-    );
-  }
-
-  void _setTheme(int? v) {
-    if (v != null) {
-      controller.readerTheme.value = v;
-      controller.savePreferences();
-    }
-    Get.back();
-  }
-
   void _showFilterQualityDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (_) => AlertDialog(
-        title: AnymeXText(context.l10n.imageFilterQuality),
-        content: Obx(() => Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.noneNearestNeighbor),
-                    value: 0,
-                    groupValue: controller.imageFilterQuality.value,
-                    onChanged: _setFilterQuality),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.lowBilinear),
-                    value: 1,
-                    groupValue: controller.imageFilterQuality.value,
-                    onChanged: _setFilterQuality),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.mediumDefault),
-                    value: 2,
-                    groupValue: controller.imageFilterQuality.value,
-                    onChanged: _setFilterQuality),
-                RadioListTile<int>(
-                    title: AnymeXText(context.l10n.highBicubic),
-                    value: 3,
-                    groupValue: controller.imageFilterQuality.value,
-                    onChanged: _setFilterQuality),
-                RadioListTile<int>(
-                    title: AnymeXText(
-                        context.l10n.lanczosPreScaleBestQualitySlower),
-                    value: 4,
-                    groupValue: controller.imageFilterQuality.value,
-                    onChanged: _setFilterQuality),
-              ],
-            )),
+      builder: (_) => AnymeXDialog(
+        title: context.l10n.imageFilterQuality,
+        showCancelButton: false,
+        confirmText: context.l10n.close,
+        onConfirm: () {},
+        contentWidget: Obx(
+          () => AnymeXTileBuilder<int>(
+            items: const [0, 1, 2, 3, 4],
+            selectedItem: controller.imageFilterQuality.value,
+            getTitle: (val) => switch (val) {
+              0 => context.l10n.noneNearestNeighbor,
+              1 => context.l10n.lowBilinear,
+              2 => context.l10n.mediumDefault,
+              3 => context.l10n.highBicubic,
+              _ => context.l10n.lanczosPreScaleBestQualitySlower,
+            },
+            getIcon: (val) => switch (val) {
+              0 => Icons.speed_rounded,
+              1 => Icons.filter_1_rounded,
+              2 => Icons.filter_2_rounded,
+              3 => Icons.filter_3_rounded,
+              _ => Icons.auto_awesome_rounded,
+            },
+            onItemPressed: controller.setImageFilterQuality,
+          ),
+        ),
       ),
     );
-  }
-
-  void _setFilterQuality(int? v) {
-    if (v != null) controller.setImageFilterQuality(v);
-    Get.back();
   }
 }

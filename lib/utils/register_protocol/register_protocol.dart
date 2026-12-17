@@ -83,6 +83,12 @@ void unregisterProtocolHandler(String scheme) {
 
 const _hive = HKEY_CURRENT_USER;
 
+void registerMediaFileAssociations({String? executable}) {
+  if (defaultTargetPlatform == TargetPlatform.windows) {
+    WindowsProtocolHandler().registerMediaAssociations(executable: executable);
+  }
+}
+
 class WindowsProtocolHandler extends ProtocolHandler {
   @override
   void register(String scheme, {String? executable, List<String>? arguments}) {
@@ -102,6 +108,43 @@ class WindowsProtocolHandler extends ProtocolHandler {
     _regCreateStringKey(_hive, prefix, 'URL Protocol', '');
 
     _regCreateStringKey(_hive, '$prefix\\shell\\open\\command', '', cmd);
+  }
+
+  void registerMediaAssociations({String? executable}) {
+    if (defaultTargetPlatform != TargetPlatform.windows) return;
+    final exePath = executable ?? Platform.resolvedExecutable;
+    final cmd = '"$exePath" "%1"';
+    const progId = 'AnymeX.Media';
+    const progPrefix = 'SOFTWARE\\Classes\\$progId';
+    _regCreateStringKey(_hive, progPrefix, '', 'AnymeX Media');
+    _regCreateStringKey(_hive, '$progPrefix\\shell\\open\\command', '', cmd);
+
+    const exts = [
+      '.mp4',
+      '.mkv',
+      '.webm',
+      '.avi',
+      '.mov',
+      '.m4v',
+      '.ts',
+      '.flv',
+      '.wmv',
+      '.mp3',
+      '.flac',
+      '.m4a',
+      '.aac',
+      '.ogg',
+      '.opus',
+      '.wav',
+    ];
+    for (final ext in exts) {
+      _regCreateStringKey(
+        _hive,
+        'SOFTWARE\\Classes\\$ext\\OpenWithProgids',
+        progId,
+        '',
+      );
+    }
   }
 
   @override
@@ -186,7 +229,21 @@ class LinuxProtocolHandler extends ProtocolHandler {
 
       final schemes = ExtensionManager.allSupportedSchemes.toList()..sort();
 
-      final mimeTypes = schemes.map((s) => 'x-scheme-handler/$s').join(';');
+      final schemeMimes = schemes.map((s) => 'x-scheme-handler/$s');
+      const mediaMimes = [
+        'video/mp4',
+        'video/x-matroska',
+        'video/webm',
+        'video/x-msvideo',
+        'video/quicktime',
+        'audio/mpeg',
+        'audio/flac',
+        'audio/mp4',
+        'audio/ogg',
+        'audio/wav',
+        'audio/opus',
+      ];
+      final mimeTypes = [...schemeMimes, ...mediaMimes].join(';');
 
       final desktopContent = '''
 [Desktop Entry]

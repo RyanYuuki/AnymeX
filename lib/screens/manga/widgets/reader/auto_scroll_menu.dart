@@ -1,8 +1,10 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -19,88 +21,143 @@ class ReaderAutoScrollMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final controller = Get.find<ReaderController>();
-    final mqPadding = MediaQuery.paddingOf(context);
-    final rightInset = mqPadding.right + 10;
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final bottomInset = MediaQuery.paddingOf(context).bottom + 20;
     final isMaterial = theme == AutoScrollTheme.material;
 
     return Obx(() {
-      if (controller.readingLayout.value != MangaPageViewMode.continuous) {
-        return const SizedBox.shrink();
-      }
+      final isVisible = controller.showAutoScrollControls.value ||
+          controller.autoScrollEnabled.value;
+      final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+      final leftInset =
+          isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 0.0;
+      final rightInset =
+          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 0.0;
 
-      return Positioned(
-        top: 0,
-        bottom: 0,
+      return AnimatedPositioned(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        bottom: isVisible ? bottomInset : -110,
+        left: leftInset,
         right: rightInset,
         child: IgnorePointer(
-          ignoring: !controller.showControls.value,
+          ignoring: !isVisible,
           child: Center(
-            child: AnimatedSlide(
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeInOut,
-              offset: controller.showControls.value
-                  ? Offset.zero
-                  : const Offset(1.2, 0),
-              child: AnimatedOpacity(
-                duration: const Duration(milliseconds: 220),
-                opacity: controller.showControls.value ? 1 : 0,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(28),
-                  child: BackdropFilter(
-                    filter: ImageFilter.blur(
-                        sigmaX: isMaterial ? 0 : 14,
-                        sigmaY: isMaterial ? 0 : 14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 6),
-                      decoration: BoxDecoration(
+            child: AnimatedOpacity(
+              duration: const Duration(milliseconds: 200),
+              opacity: isVisible ? 1.0 : 0.0,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(40),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(
+                    sigmaX: isMaterial ? 0 : 18,
+                    sigmaY: isMaterial ? 0 : 18,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isMaterial
+                          ? context.colors.surfaceContainer
+                          : context.colors.surfaceContainer.opaque(0.55),
+                      borderRadius: BorderRadius.circular(40),
+                      border: Border.all(
                         color: isMaterial
-                            ? context.colors.surfaceContainer
-                            : Colors.white.opaque(0.4, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(
-                            color: context.colors.onSurface.opaque(0.18)),
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                Colors.black.opaque(0.2, iReallyMeanIt: true),
-                            blurRadius: 14,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                            ? context.colors.outlineVariant.opaque(0.5)
+                            : context.colors.onSurface.opaque(0.16),
                       ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _menuButton(
-                            context: context,
-                            icon: Icons.add_rounded,
-                            tooltip: context.l10n.increaseAutoScrollSpeed,
-                            onPressed: () =>
-                                _changeSpeed(controller, -_speedStep),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _pillButton(
+                          context: context,
+                          width: 52,
+                          height: 52,
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(26),
+                            bottomLeft: Radius.circular(26),
+                            topRight: Radius.circular(8),
+                            bottomRight: Radius.circular(8),
                           ),
-                          const SizedBox(height: 4),
-                          _menuButton(
-                            context: context,
-                            icon: controller.autoScrollEnabled.value
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            tooltip: controller.autoScrollEnabled.value
-                                ? context.l10n.pauseAutoScroll
-                                : context.l10n.startAutoScroll,
-                            isActive: controller.autoScrollEnabled.value,
-                            onPressed: controller.toggleAutoScroll,
+                          backgroundColor: isMaterial
+                              ? context.colors.surfaceContainerHigh
+                              : context.colors.surface.opaque(0.5),
+                          foregroundColor: context.colors.onSurface,
+                          icon: isMaterial
+                              ? Icons.remove_rounded
+                              : CupertinoIcons.minus,
+                          iconSize: isMaterial ? 22 : 18,
+                          tooltip: context.l10n.decreaseAutoScrollSpeed,
+                          onPressed: () =>
+                              _changeSpeed(controller, _speedStep),
+                        ),
+                        const SizedBox(width: 3),
+                        _pillButton(
+                          context: context,
+                          width: 56,
+                          height: 52,
+                          borderRadius: BorderRadius.circular(isMaterial ? 8 : 16),
+                          backgroundColor: controller.autoScrollEnabled.value
+                              ? context.colors.primaryContainer
+                              : (isMaterial
+                                  ? context.colors.surfaceContainerHigh
+                                  : context.colors.surface.opaque(0.5)),
+                          foregroundColor: controller.autoScrollEnabled.value
+                              ? context.colors.onPrimaryContainer
+                              : context.colors.onSurface,
+                          icon: controller.autoScrollEnabled.value
+                              ? (isMaterial
+                                  ? Icons.pause_rounded
+                                  : CupertinoIcons.pause_fill)
+                              : (isMaterial
+                                  ? Icons.play_arrow_rounded
+                                  : CupertinoIcons.play_fill),
+                          iconSize: isMaterial ? 22 : 18,
+                          tooltip: controller.autoScrollEnabled.value
+                              ? context.l10n.pauseAutoScroll
+                              : context.l10n.startAutoScroll,
+                          onPressed: controller.toggleAutoScroll,
+                        ),
+                        const SizedBox(width: 3),
+                        _pillButton(
+                          context: context,
+                          width: 52,
+                          height: 52,
+                          borderRadius: const BorderRadius.only(
+                            topLeft: Radius.circular(8),
+                            bottomLeft: Radius.circular(8),
+                            topRight: Radius.circular(26),
+                            bottomRight: Radius.circular(26),
                           ),
-                          const SizedBox(height: 4),
-                          _menuButton(
-                            context: context,
-                            icon: Icons.remove_rounded,
-                            tooltip: context.l10n.decreaseAutoScrollSpeed,
-                            onPressed: () =>
-                                _changeSpeed(controller, _speedStep),
-                          ),
-                        ],
-                      ),
+                          backgroundColor: isMaterial
+                              ? context.colors.surfaceContainerHigh
+                              : context.colors.surface.opaque(0.5),
+                          foregroundColor: context.colors.onSurface,
+                          icon: isMaterial
+                              ? Icons.add_rounded
+                              : CupertinoIcons.plus,
+                          iconSize: isMaterial ? 22 : 18,
+                          tooltip: context.l10n.increaseAutoScrollSpeed,
+                          onPressed: () =>
+                              _changeSpeed(controller, -_speedStep),
+                        ),
+                        const SizedBox(width: 8),
+                        _pillButton(
+                          context: context,
+                          width: 72,
+                          height: 52,
+                          borderRadius:
+                              BorderRadius.circular(isMaterial ? 18 : 26),
+                          backgroundColor: context.colors.primary,
+                          foregroundColor: context.colors.onPrimary,
+                          icon: isMaterial
+                              ? Icons.stop_rounded
+                              : CupertinoIcons.stop_fill,
+                          iconSize: isMaterial ? 22 : 18,
+                          tooltip: context.l10n.cancel,
+                          onPressed: controller.stopAutoScrollMode,
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -119,28 +176,36 @@ class ReaderAutoScrollMenu extends StatelessWidget {
     controller.setAutoScrollSpeed(next);
   }
 
-  Widget _menuButton({
+  Widget _pillButton({
     required BuildContext context,
+    required double width,
+    required double height,
+    required BorderRadius borderRadius,
+    required Color backgroundColor,
+    required Color foregroundColor,
     required IconData icon,
+    required double iconSize,
     required String tooltip,
     required VoidCallback onPressed,
-    bool isActive = false,
   }) {
-    return IconButton(
-      onPressed: onPressed,
-      tooltip: tooltip,
-      style: IconButton.styleFrom(
-        minimumSize: const Size(44, 44),
-        maximumSize: const Size(44, 44),
-        padding: EdgeInsets.zero,
-        backgroundColor: isActive
-            ? context.colors.primary.opaque(0.2)
-            : context.colors.surface.opaque(0.55),
-        foregroundColor:
-            isActive ? context.colors.primary : context.colors.onSurface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          borderRadius: borderRadius,
+          child: Container(
+            width: width,
+            height: height,
+            decoration: BoxDecoration(
+              color: backgroundColor,
+              borderRadius: borderRadius,
+            ),
+            child: Icon(icon, size: iconSize, color: foregroundColor),
+          ),
+        ),
       ),
-      icon: Icon(icon, size: 20),
     );
   }
 }

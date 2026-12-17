@@ -1,15 +1,19 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/screens/novel/reader/widgets/bottom_controls.dart';
+import 'package:anymex/screens/novel/reader/widgets/chapters_panel.dart';
 import 'package:anymex/screens/novel/reader/widgets/novel_content.dart';
 import 'package:anymex/screens/novel/reader/widgets/settings_view.dart';
 import 'package:anymex/screens/novel/reader/widgets/top_controls.dart';
+import 'package:anymex/screens/novel/reader/widgets/tts_floating_bar.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -56,6 +60,40 @@ class _NovelReaderState extends State<NovelReader>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focusNode.requestFocus();
     });
+
+    final settings = Get.find<Settings>();
+    final targetUrl = _colorTargetUrl(settings);
+    if (settings.usePosterColor &&
+        targetUrl.isNotEmpty &&
+        ImageColorExtractor.getCachedColor(targetUrl) == null) {
+      ImageColorExtractor.extractColor(targetUrl).then((c) {
+        if (c != null && mounted) {
+          setState(() {});
+        }
+      });
+    }
+  }
+
+  String _colorTargetUrl(Settings settings) {
+    final media = widget.media;
+    final effectiveCover =
+        (media.cover?.isNotEmpty == true ? media.cover! : media.poster);
+    return settings.usePosterForBlur ? media.poster : effectiveCover;
+  }
+
+  Color? _resolvePosterColor() {
+    final settings = Get.find<Settings>();
+    if (!settings.usePosterColor) return null;
+    final targetUrl = _colorTargetUrl(settings);
+    if (targetUrl.isNotEmpty) {
+      final extracted = ImageColorExtractor.getCachedColor(targetUrl);
+      if (extracted != null) return extracted;
+    }
+    if (widget.media.color.isNotEmpty) {
+      final parsed = AnymeXScaffold.parseColor(widget.media.color);
+      if (parsed != null) return parsed;
+    }
+    return null;
   }
 
   @override
@@ -135,9 +173,10 @@ class _NovelReaderState extends State<NovelReader>
             NovelContentWidget(controller: controller),
             NovelTopControls(controller: controller),
             NovelBottomControls(controller: controller),
+            NovelChaptersPanel(controller: controller),
             NovelSettingsPanel(controller: controller),
             _buildOverscrollIndicator(context),
-            _buildTtsFloater(context),
+            NovelTtsFloatingBar(controller: controller),
           ],
         ),
       );
@@ -152,9 +191,25 @@ class _NovelReaderState extends State<NovelReader>
         );
       }
       if (controller.useSystemReaderTheme) {
-        return AnymeXScaffold(
-  body: content
-);
+        final seedColor = _resolvePosterColor();
+        final posterScheme = seedColor != null
+            ? ColorScheme.fromSeed(
+                brightness: Theme.of(context).brightness,
+                seedColor: seedColor,
+              )
+            : null;
+        final seedHex = seedColor != null
+            ? '#${seedColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}'
+            : '';
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: posterScheme ?? Theme.of(context).colorScheme,
+          ),
+          child: AnymeXScaffold(
+            color: seedHex,
+            body: content,
+          ),
+        );
       }
       return content;
     });

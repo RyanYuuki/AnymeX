@@ -123,6 +123,8 @@ class CacheController extends GetxController {
               serviceHandler.extensionService.lastUpdatedSource.value == "ANIME"
                   ? ItemType.anime
                   : ItemType.manga);
+        case ServicesType.offline:
+          return Media.fromJson(parsedMap);
       }
     } catch (e) {
       Logger.i('Cache parsing error: $e');
@@ -140,6 +142,8 @@ class CacheController extends GetxController {
       case ServicesType.simkl:
         return cachedSimklData;
       case ServicesType.extensions:
+        return cachedExtensionData;
+      case ServicesType.offline:
         return cachedExtensionData;
     }
   }

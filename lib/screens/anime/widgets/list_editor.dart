@@ -54,6 +54,8 @@ class _ListEditorModalState extends State<ListEditorModal> {
   late int _localSeason;
   DateTime? _startedAt;
   DateTime? _completedAt;
+  bool _userEditedStartedAt = false;
+  bool _userEditedCompletedAt = false;
   bool _isPrivate = false;
 
   // Status/date to restore if progress drops back below the total after the
@@ -255,7 +257,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
           : serviceHandler.onlineService.animeList;
       final found = list.firstWhereOrNull((e) =>
           e.id == widget.media.id ||
-          e.idMal == widget.media.idMal ||
+          (widget.media.idMal.isNotEmpty && e.idMal == widget.media.idMal) ||
           e.mediaListId == widget.media.id ||
           (tracked?.id != null && e.id == tracked!.id));
       if (found != null) {
@@ -272,11 +274,23 @@ class _ListEditorModalState extends State<ListEditorModal> {
     _initialTags = List<String>.from(_localTags);
     _initAnilistCustomLists();
 
+    final hadExistingStartDate = tracked?.startedAt != null;
+    final hadExistingEndDate = tracked?.completedAt != null;
+
     if (_localStatus == 'CURRENT' && _startedAt == null) {
       _startedAt = DateTime.now();
     } else if (_localStatus == 'COMPLETED') {
       _completedAt ??= DateTime.now();
       _startedAt ??= DateTime.now();
+    }
+
+    if (_isAnilistLogged &&
+        widget.animeStatus.value.isNotEmpty &&
+        (!hadExistingStartDate || !hadExistingEndDate)) {
+      _hydrateAnilistDates(
+        hydrateStart: !hadExistingStartDate,
+        hydrateEnd: !hadExistingEndDate,
+      );
     }
 
     final activeService = Get.find<ServiceHandler>().serviceType;
@@ -296,6 +310,34 @@ class _ListEditorModalState extends State<ListEditorModal> {
     _tagsController.dispose();
     _customListController.dispose();
     super.dispose();
+  }
+
+  Future<void> _hydrateAnilistDates({
+    required bool hydrateStart,
+    required bool hydrateEnd,
+  }) async {
+    final mediaId = int.tryParse(widget.media.id);
+    if (mediaId == null || mediaId <= 0) return;
+    final dates = await Get.find<AnilistAuth>().fetchMediaListEntryDates(mediaId);
+    if (!mounted || dates == null) return;
+    final nextStart =
+        hydrateStart && !_userEditedStartedAt && dates.startedAt != null
+            ? dates.startedAt
+            : null;
+    final nextEnd =
+        hydrateEnd && !_userEditedCompletedAt && dates.completedAt != null
+            ? dates.completedAt
+            : null;
+    if (nextStart == null && nextEnd == null) return;
+    setState(() {
+      if (nextStart != null) _startedAt = nextStart;
+      if (nextEnd != null) _completedAt = nextEnd;
+    });
+    final tracked = widget.currentAnime.value;
+    if (tracked != null) {
+      if (nextStart != null) tracked.startedAt = nextStart;
+      if (nextEnd != null) tracked.completedAt = nextEnd;
+    }
   }
 
   void _initAnilistCustomLists() {
@@ -608,7 +650,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
               trailing: _startedAt != null
                   ? IconButton(
                       icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () => setState(() => _startedAt = null),
+                      onPressed: () => setState(() {
+                        _startedAt = null;
+                        _userEditedStartedAt = true;
+                      }),
                     )
                   : null,
               showChevron: _startedAt == null,
@@ -623,7 +668,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
               trailing: _completedAt != null
                   ? IconButton(
                       icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () => setState(() => _completedAt = null),
+                      onPressed: () => setState(() {
+                        _completedAt = null;
+                        _userEditedCompletedAt = true;
+                      }),
                     )
                   : null,
               showChevron: _completedAt == null,
@@ -1333,6 +1381,14 @@ class _ListEditorModalState extends State<ListEditorModal> {
           child: child!),
     );
     if (picked == null) return;
-    setState(() => isStart ? _startedAt = picked : _completedAt = picked);
+    setState(() {
+      if (isStart) {
+        _startedAt = picked;
+        _userEditedStartedAt = true;
+      } else {
+        _completedAt = picked;
+        _userEditedCompletedAt = true;
+      }
+    });
   }
 }
