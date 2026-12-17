@@ -169,6 +169,13 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   List<List<Chapter>> _cachedChunks = const [];
   int _cachedScanIndex = -1;
 
+  bool get _isLocalMedia {
+    final media = widget.anilistData;
+    return media != null &&
+        (LocalLibraryPaths.isLocalMediaId(media.id) ||
+            media.serviceType == ServicesType.offline);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -479,7 +486,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       final mediaTitle = widget.anilistData?.title ?? '';
       final downloadedChapters =
           _downloadController.getDownloadedChapters(extName, mediaTitle);
-      final isDownloadedTab = selectedViewTab.value == 1;
+      final isDownloadedTab = !_isLocalMedia && selectedViewTab.value == 1;
 
       final filtered = _cachedFilteredChapters;
       final chunks = _cachedChunks;
@@ -497,40 +504,45 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _buildSegmentedTabs(
-                          context: context,
-                          onlineCount: widget.chapterList.length,
-                          downloadedCount: downloadedChapters.length,
-                          isDownloadedTab: isDownloadedTab,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      _buildHeaderActionButton(
-                        context: context,
-                        icon: Icons.file_download_outlined,
-                        onTap: () => _showBatchDownloadSheet(
-                          context,
-                          extName: extName,
-                          mediaTitle: mediaTitle,
-                          filteredChapters: filtered,
-                          currentChunkChapters: currentChapters,
-                        ),
-                      ),
-                      if (widget.onSettingsTap != null) ...[
-                        const SizedBox(width: 8),
-                        _buildHeaderActionButton(
-                          context: context,
-                          icon: Icons.tune_rounded,
-                          onTap: widget.onSettingsTap!,
-                        ),
+                  if (!_isLocalMedia || widget.onSettingsTap != null)
+                    Row(
+                      children: [
+                        if (!_isLocalMedia) ...[
+                          Expanded(
+                            child: _buildSegmentedTabs(
+                              context: context,
+                              onlineCount: widget.chapterList.length,
+                              downloadedCount: downloadedChapters.length,
+                              isDownloadedTab: isDownloadedTab,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _buildHeaderActionButton(
+                            context: context,
+                            icon: Icons.file_download_outlined,
+                            onTap: () => _showBatchDownloadSheet(
+                              context,
+                              extName: extName,
+                              mediaTitle: mediaTitle,
+                              filteredChapters: filtered,
+                              currentChunkChapters: currentChapters,
+                            ),
+                          ),
+                        ] else
+                          const Spacer(),
+                        if (widget.onSettingsTap != null) ...[
+                          const SizedBox(width: 8),
+                          _buildHeaderActionButton(
+                            context: context,
+                            icon: Icons.tune_rounded,
+                            onTap: widget.onSettingsTap!,
+                          ),
+                        ],
                       ],
-                    ],
-                  ),
+                    ),
                   if (!isDownloadedTab) ...[
-                    const SizedBox(height: 12),
+                    if (!_isLocalMedia || widget.onSettingsTap != null)
+                      const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
@@ -791,13 +803,15 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   index,
                   chapter,
                   settings,
-                  downloadButton: _buildChapterDownloadButton(
-                    context,
-                    chapter,
-                    extName,
-                    mediaTitle,
-                    isGrid: true,
-                  ),
+                  downloadButton: _isLocalMedia
+                      ? null
+                      : _buildChapterDownloadButton(
+                          context,
+                          chapter,
+                          extName,
+                          mediaTitle,
+                          isGrid: true,
+                        ),
                 );
               },
             )
@@ -811,12 +825,14 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   index,
                   chapter,
                   settings,
-                  downloadButton: _buildChapterDownloadButton(
-                    context,
-                    chapter,
-                    extName,
-                    mediaTitle,
-                  ),
+                  downloadButton: _isLocalMedia
+                      ? null
+                      : _buildChapterDownloadButton(
+                          context,
+                          chapter,
+                          extName,
+                          mediaTitle,
+                        ),
                 );
               },
             ),

@@ -1,5 +1,7 @@
 import 'dart:ui';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -275,15 +277,21 @@ class MediaHeader extends StatelessWidget {
                   children: [
                     GestureDetector(
                       onTap: () {
+                        final isLocal = data != null &&
+                            (LocalLibraryPaths.isLocalMediaId(data!.id) ||
+                                data!.serviceType == ServicesType.offline);
                         Get.to(
                           () => VisualsPopup(
                             animeTitle:
                                 data?.displayTitle ?? data?.title ?? 'Unknown',
-                            malId:
-                                data?.idMal.toString() ?? data?.id.toString(),
+                            malId: isLocal
+                                ? null
+                                : (data?.idMal.toString() ??
+                                    data?.id.toString()),
                             originalCover: posterUrl,
                             isAnime:
                                 data?.mediaType.name.toUpperCase() == 'ANIME',
+                            isOffline: isLocal,
                           ),
                           transition: Transition.fadeIn,
                           duration: const Duration(milliseconds: 300),
