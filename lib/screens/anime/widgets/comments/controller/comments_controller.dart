@@ -39,6 +39,8 @@ class CommentSectionController extends GetxController
   late Rx<TextEditingController> tagController = Rx(TextEditingController(
       text: getAutoProgressTag(media, initialProgress)));
   final Rx<String> tag = ''.obs;
+  final RxInt selectedEpisode = 1.obs;
+  final RxnString quickTag = RxnString();
   final Rx<String> commentContent = ''.obs;
   final FocusNode commentFocusNode = FocusNode();
   bool _isDisposed = false;
@@ -165,11 +167,38 @@ class CommentSectionController extends GetxController
     replyingToCommentId.value = '';
   }
 
+  int get knownEpisodeTotal {
+    final raw = media.mediaType == ItemType.anime
+        ? media.totalEpisodes
+        : media.totalChapters;
+    final parsed = int.tryParse(raw ?? '');
+    return (parsed != null && parsed > 0) ? parsed : 0;
+  }
+
+  void _syncTag() {
+    final episode = getAutoProgressTag(
+      media,
+      selectedEpisode.value < 1 ? 1 : selectedEpisode.value,
+    );
+    final quick = quickTag.value;
+    final composed = (quick == null || quick.isEmpty) ? episode : '$episode · $quick';
+    tagController.value.text = composed;
+    tag.value = composed;
+  }
+
+  void setEpisode(int number) {
+    selectedEpisode.value = number < 1 ? 1 : number;
+    _syncTag();
+  }
+
+  void setQuickTag(String? value) {
+    quickTag.value = (quickTag.value == value) ? null : value;
+    _syncTag();
+  }
+
   void updateProgress(int progress) {
     initialProgress = progress;
-    final newTag = getAutoProgressTag(media, progress);
-    tagController.value.text = newTag;
-    tag.value = newTag;
+    setEpisode(progress);
   }
 
   final RxBool isModerator = false.obs;
@@ -185,10 +214,12 @@ class CommentSectionController extends GetxController
   @override
   void onInit() {
     super.onInit();
+    selectedEpisode.value = initialProgress > 0 ? initialProgress : 1;
     tag.value = tagController.value.text;
     tagController.value.addListener(() {
       tag.value = tagController.value.text;
     });
+    _syncTag();
     commentController.addListener(() {
       commentContent.value = commentController.text;
     });
