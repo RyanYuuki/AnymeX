@@ -150,10 +150,10 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
           color: Colors.transparent,
           child: Container(
             decoration: BoxDecoration(
-              color: context.colors.surfaceContainerLow,
+              color: context.colors.surface,
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: context.colors.outlineVariant.opaque(0.4),
+                color: context.colors.outline.opaque(0.1, iReallyMeanIt: true),
               ),
               boxShadow: [
                 BoxShadow(
@@ -205,7 +205,7 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
               color: Colors.transparent,
               child: Container(
                 decoration: BoxDecoration(
-                  color: context.colors.surfaceContainerLow,
+                  color: context.colors.surface,
                   borderRadius: const BorderRadius.horizontal(
                     right: Radius.circular(36),
                   ),
@@ -216,6 +216,11 @@ class _ReaderChaptersPanelState extends State<ReaderChaptersPanel> {
                   ),
                   child: SafeArea(
                     right: false,
+                    maintainBottomViewPadding: true,
+                    minimum: EdgeInsets.only(
+                      top: MediaQuery.viewPaddingOf(context).top,
+                      bottom: MediaQuery.viewPaddingOf(context).bottom,
+                    ),
                     child: _buildPanelBody(context),
                   ),
                 ),
