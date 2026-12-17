@@ -61,17 +61,15 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
             ContextMenuButtonItem(
               label: 'Highlight',
               onPressed: () async {
+                final highlightColor = context.colors.primary.toARGB32();
                 selectableRegionState
                     .copySelection(SelectionChangedCause.toolbar);
                 await Future.delayed(const Duration(milliseconds: 100));
                 final data = await Clipboard.getData(Clipboard.kTextPlain);
                 final text = (data?.text ?? '').trim();
                 if (text.isNotEmpty) {
-                  widget.controller.addHighlight(
-                    text,
-                    context.colors.primary.toARGB32(),
-                  );
-                  AnymeXToast.show('Highlighted');
+                  widget.controller.addHighlight(text, highlightColor);
+                  AnymeXToast.show(message: 'Highlighted');
                 }
               },
             ),
@@ -83,7 +81,7 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
                 await Future.delayed(const Duration(milliseconds: 100));
                 final data = await Clipboard.getData(Clipboard.kTextPlain);
                 widget.controller.addBookmark(preview: data?.text?.trim());
-                AnymeXToast.show('Bookmark saved');
+                AnymeXToast.show(message: 'Bookmark saved');
               },
             ),
           ],
@@ -525,9 +523,10 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
 
   void _showFootnotePreview(BuildContext context, String target) {
     final blocks = widget.controller.parsedBlocks;
-    final match = blocks.whereType<NovelTextBlock>().firstWhereOrNull(
-          (b) => b.plainText.toLowerCase().contains(target.toLowerCase()),
-        );
+    final match = blocks
+        .whereType<NovelTextBlock>()
+        .where((b) => b.plainText.toLowerCase().contains(target.toLowerCase()))
+        .firstOrNull;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
