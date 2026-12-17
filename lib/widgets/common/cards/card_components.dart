@@ -15,14 +15,14 @@ IconData getIconForVariant(String extraData, DataVariant variant, ItemType type)
   switch (variant) {
     case DataVariant.anilist:
     case DataVariant.offline:
-      return type == ItemType.manga ? Iconsax.book : Iconsax.play5;
+      return type != ItemType.anime ? Iconsax.book : Iconsax.play5;
     case DataVariant.library:
       return Iconsax.star5;
     case DataVariant.relation:
       if (extraData == "MANGA" || extraData == "ANIME") {
         return extraData == "MANGA" ? Iconsax.book : Iconsax.play5;
       }
-      return type == ItemType.manga ? Iconsax.book5 : Iconsax.play5;
+      return type != ItemType.anime ? Iconsax.book5 : Iconsax.play5;
     case DataVariant.extension:
       return Iconsax.status;
     default:

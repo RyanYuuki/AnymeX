@@ -1,14 +1,17 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io' show Platform;
 import 'dart:ui';
+import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/utils/string_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:path/path.dart' as p;
 
 class EpisodeSidePane extends StatefulWidget {
   final Widget child;
@@ -238,10 +241,49 @@ class EpisodesPane extends StatelessWidget {
                 }),
               ),
             ],
-            child: controller.episodeList.isEmpty
-                ? const SizedBox.shrink()
-                : Obx(() {
-                    final currentStyle = EpisodeStyleRegistry.activeStyle;
+            child: Obx(() {
+              final torrentFiles = TorrentService.instance.activeTorrentFiles;
+              final isTorrentPlaylist =
+                  controller.currentTorrentFile.value != null &&
+                      controller.episodeList.length <= 1 &&
+                      torrentFiles.length > 1;
+              if (isTorrentPlaylist) {
+                final colors = context.theme.colorScheme;
+                return ListView.builder(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  itemCount: torrentFiles.length,
+                  itemBuilder: (context, index) {
+                    final file = torrentFiles[index];
+                    final isSelected =
+                        controller.currentTorrentFile.value?.id == file.id;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: AnymeXTile(
+                        title: p.basename(file.path),
+                        subtitle: isSelected ? context.l10n.nowPlayingLabel : null,
+                        icon: isSelected
+                            ? Icons.play_circle_filled_rounded
+                            : Icons.movie_outlined,
+                        iconColor: isSelected
+                            ? colors.primary
+                            : colors.onSurfaceVariant,
+                        trailing: isSelected
+                            ? Icon(Icons.check_circle_rounded,
+                                color: colors.primary)
+                            : null,
+                        showChevron: false,
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: () => controller.switchTorrentFile(file),
+                      ),
+                    );
+                  },
+                );
+              }
+              if (controller.episodeList.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              final currentStyle = EpisodeStyleRegistry.activeStyle;
                     final episodes = controller.episodeList;
                     final initialIndex = (() {
                       if (controller.isOffline.value) {

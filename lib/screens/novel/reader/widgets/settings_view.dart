@@ -1,14 +1,22 @@
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dropdown.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
-class NovelSettingsPanel extends StatelessWidget {
+class NovelSettingsPanel extends StatefulWidget {
   final NovelReaderController controller;
 
   const NovelSettingsPanel({
@@ -17,87 +25,149 @@ class NovelSettingsPanel extends StatelessWidget {
   });
 
   @override
+  State<NovelSettingsPanel> createState() => _NovelSettingsPanelState();
+}
+
+class _NovelSettingsPanelState extends State<NovelSettingsPanel>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController;
+  int _selectedIndex = 0;
+
+  NovelReaderController get controller => widget.controller;
+
+  void _onTabChanged() {
+    if (!mounted) return;
+    final int newIndex;
+    if (_tabController.indexIsChanging) {
+      newIndex = _tabController.index;
+    } else if (_tabController.animation != null) {
+      newIndex = _tabController.animation!.value.round();
+    } else {
+      newIndex = _tabController.index;
+    }
+    final clamped = newIndex.clamp(0, 3);
+    if (clamped != _selectedIndex) {
+      setState(() => _selectedIndex = clamped);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 4, vsync: this);
+    _tabController.addListener(_onTabChanged);
+    _tabController.animation?.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    _tabController.removeListener(_onTabChanged);
+    _tabController.animation?.removeListener(_onTabChanged);
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final animatedWidth = MediaQuery.sizeOf(context).width * 0.85;
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final isDesktop = screenWidth > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final paneWidth = isDesktop
+        ? ReaderChaptersPanel.desktopPaneWidth(context)
+        : (screenWidth * 0.85).clamp(280.0, 380.0);
+    final paneRadius = isDesktop
+        ? BorderRadius.circular(28)
+        : const BorderRadius.horizontal(left: Radius.circular(36));
+    final topInset = isDesktop ? (hasDesktopTitleBar ? 52.0 : 12.0) : 0.0;
+
     return Obx(() {
+      final isVisible = controller.showSettings.value;
       return Stack(
         children: [
-          Positioned.fill(
-            child: IgnorePointer(
-              ignoring: !controller.showSettings.value,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: () {
-                  HapticFeedback.lightImpact();
-                  controller.showSettings.value = false;
-                },
+          if (!isDesktop)
+            Positioned.fill(
+              child: IgnorePointer(
+                ignoring: !isVisible,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    controller.showSettings.value = false;
+                  },
+                ),
               ),
             ),
-          ),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
-            top: 0,
-            bottom: 0,
-            right: controller.showSettings.value ? 0 : -animatedWidth,
-            width: animatedWidth,
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.colors.surface.opaque(0.95),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.opaque(0.2),
-                    blurRadius: 10,
-                    offset: const Offset(-2, 0),
+            curve: Curves.easeOutCubic,
+            top: topInset,
+            bottom: isDesktop ? 12 : 0,
+            right: isVisible ? (isDesktop ? 12 : 0) : -(paneWidth + 24),
+            width: paneWidth,
+            child: ClipRRect(
+              borderRadius: paneRadius,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: context.colors.surfaceContainerLow,
+                  borderRadius: paneRadius,
+                  border: Border.all(
+                    color: context.colors.outlineVariant.opaque(0.4),
                   ),
-                ],
-              ),
-              child: SafeArea(
-                child: Column(
+                  boxShadow: [
+                    BoxShadow(
+                      color: context.colors.shadow.opaque(0.18),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: SafeArea(
+                  top: !isDesktop,
+                  bottom: !isDesktop,
+                  child: Column(
                   children: [
                     _buildSettingsHeader(context),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: AnymeXTabBar(
+                        selectTabs: [
+                          context.l10n.display,
+                          context.l10n.theme,
+                          context.l10n.navigation,
+                          context.l10n.tts,
+                        ],
+                        icons: const [
+                          Icons.format_size_rounded,
+                          Icons.palette_rounded,
+                          Icons.gesture_rounded,
+                          Icons.record_voice_over_rounded,
+                        ],
+                        selectedIndex: _selectedIndex,
+                        onTabSelected: (index) {
+                          setState(() => _selectedIndex = index);
+                          _tabController.animateTo(index);
+                        },
+                      ),
+                    ),
                     Expanded(
-                      child: DefaultTabController(
-                        length: 4,
-                        child: Column(
-                          children: [
-                            TabBar(
-                              padding: const EdgeInsets.all(0),
-                              isScrollable: true,
-                              tabAlignment: TabAlignment.center,
-                              tabs: [
-                                Tab(
-                                    icon: const Icon(Icons.format_size),
-                                    text: context.l10n.display),
-                                Tab(icon: const Icon(Icons.palette), text: context.l10n.theme),
-                                Tab(
-                                    icon: const Icon(Icons.gesture),
-                                    text: context.l10n.navigation),
-                                Tab(
-                                    icon: const Icon(Icons.record_voice_over),
-                                    text: context.l10n.tts),
-                              ],
-                              labelColor: context.colors.primary,
-                              unselectedLabelColor:
-                                  context.colors.onSurface.opaque(0.6),
-                              indicatorColor: context.colors.primary,
-                            ),
-                            Expanded(
-                              child: TabBarView(
-                                children: [
-                                  _buildDisplayTab(context),
-                                  _buildThemeTab(context),
-                                  _buildNavigationTab(context),
-                                  _buildTtsTab(context),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      child: TabBarView(
+                        controller: _tabController,
+                        children: [
+                          _buildDisplayTab(context),
+                          _buildThemeTab(context),
+                          _buildNavigationTab(context),
+                          _buildTtsTab(context),
+                        ],
                       ),
                     ),
                   ],
                 ),
               ),
+            ),
             ),
           ),
         ],
@@ -106,34 +176,41 @@ class NovelSettingsPanel extends StatelessWidget {
   }
 
   Widget _buildSettingsHeader(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: context.colors.outline.opaque(0.2),
-          ),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
       child: Row(
         children: [
-          AnymeXText(
-            context.l10n.readingSettings,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+          Expanded(
+            child: AnymeXText(
+              context.l10n.readingSettings,
+              size: 16,
+              variant: TextVariant.bold,
               color: context.colors.onSurface,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
             ),
           ),
-          const Spacer(),
-          IconButton(
-            onPressed: () {
-              HapticFeedback.lightImpact();
-              controller.toggleSettings();
-            },
-            icon: Icon(
-              Icons.close_rounded,
-              color: context.colors.onSurface,
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () {
+                HapticFeedback.lightImpact();
+                controller.toggleSettings();
+              },
+              borderRadius: BorderRadius.circular(18),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: context.colors.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 18,
+                  color: context.colors.onSurface,
+                ),
+              ),
             ),
           ),
         ],
@@ -141,707 +218,658 @@ class NovelSettingsPanel extends StatelessWidget {
     );
   }
 
-  // Display Tab
+  Widget _buildSectionTitle(BuildContext context, String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 10),
+      child: AnymeXText(
+        title,
+        size: 16,
+        variant: TextVariant.semiBold,
+        color: context.colors.primary,
+      ),
+    );
+  }
+
   Widget _buildDisplayTab(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSection(
-            context: context,
-            title: context.l10n.fontSettings,
-            children: [
-              _buildFontFamilySelector(context),
-              const SizedBox(height: 16),
-              _buildSliderSetting(
-                context,
-                title: context.l10n.fontSize,
-                value: controller.fontSize,
-                min: 12,
-                max: 24,
-                divisions: 12,
-                label: (value) => '${value.toInt()}pt',
-                onChanged: controller.setFontSize,
-              ),
-              const SizedBox(height: 16),
-              _buildSliderSetting(
-                context,
-                title: context.l10n.lineHeight,
-                value: controller.lineHeight,
-                min: 1.0,
-                max: 3.0,
-                divisions: 20,
-                label: (value) => value.toStringAsFixed(1),
-                onChanged: controller.setLineHeight,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildSection(
-            context: context,
-            title: context.l10n.spacing,
-            children: [
-              _buildSliderSetting(
-                context,
-                title: context.l10n.letterSpacing,
-                value: controller.letterSpacing,
-                min: -1.0,
-                max: 2.0,
-                divisions: 30,
-                label: (value) => value.toStringAsFixed(1),
-                onChanged: controller.setLetterSpacing,
-              ),
-              const SizedBox(height: 16),
-              _buildSliderSetting(
-                context,
-                title: context.l10n.wordSpacing,
-                value: controller.wordSpacing,
-                min: 0.0,
-                max: 5.0,
-                divisions: 25,
-                label: (value) => value.toStringAsFixed(1),
-                onChanged: controller.setWordSpacing,
-              ),
-              const SizedBox(height: 16),
-              _buildSliderSetting(
-                context,
-                title: context.l10n.paragraphSpacing,
-                value: controller.paragraphSpacing,
-                min: 8.0,
-                max: 32.0,
-                divisions: 12,
-                label: (value) => '${value.toInt()}px',
-                onChanged: controller.setParagraphSpacing,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildSection(
-            context: context,
-            title: context.l10n.padding,
-            children: [
-              _buildSliderSetting(
-                context,
-                title: context.l10n.horizontalPadding,
-                value: controller.paddingHorizontal,
-                min: 8.0,
-                max: 32.0,
-                divisions: 12,
-                label: (value) => '${value.toInt()}px',
-                onChanged: controller.setHorizontalPadding,
-              ),
-              const SizedBox(height: 16),
-              _buildSliderSetting(
-                context,
-                title: context.l10n.verticalPadding,
-                value: controller.paddingVertical,
-                min: 4.0,
-                max: 24.0,
-                divisions: 10,
-                label: (value) => '${value.toInt()}px',
-                onChanged: controller.setVerticalPadding,
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildTextAlignment(context),
-        ],
-      ),
-    );
-  }
-
-  // Theme Tab
-  Widget _buildThemeTab(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSection(
-            context: context,
-            title: context.l10n.themeMode,
-            children: [
-              _buildThemeOption(context, context.l10n.themeLight, 0, Icons.light_mode),
-              const SizedBox(height: 8),
-              _buildThemeOption(context, 'Dark', 1, Icons.dark_mode),
-              const SizedBox(height: 8),
-              _buildThemeOption(context, context.l10n.novelThemeSepia, 2, Icons.brightness_4),
-              const SizedBox(height: 8),
-              _buildThemeOption(context, context.l10n.themeSystem, 3, Icons.settings),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildSection(
-            context: context,
-            title: context.l10n.backgroundOpacity,
-            children: [
-              _buildSliderSetting(
-                context,
-                title: context.l10n.opacity,
-                value: controller.backgroundOpacity,
-                min: 0.3,
-                max: 1.0,
-                divisions: 7,
-                label: (value) => '${(value * 100).toInt()}%',
-                onChanged: controller.setBackgroundOpacity,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // Navigation Tab
-  Widget _buildNavigationTab(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSection(
-            context: context,
-            title: context.l10n.readingMode,
-            children: [
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.pageReaderMode,
-                subtitle: context.l10n.readOnePageAtATime,
-                value: controller.pageReaderMode,
-                onChanged: (value) => controller.togglePageReaderMode(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildSection(
-            context: context,
-            title: context.l10n.autoScroll,
-            children: [
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.autoScroll,
-                value: controller.autoScrollEnabled,
-                onChanged: (value) => controller.toggleAutoScroll(),
-              ),
-              if (controller.autoScrollEnabled.value) ...[
-                const SizedBox(height: 16),
-                _buildSliderSetting(
-                  context,
-                  title: context.l10n.scrollSpeed,
-                  value: controller.autoScrollSpeed,
+    return Obx(() {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnymeXSectionBuilder(
+              title: context.l10n.fontSettings,
+              children: [
+                _buildFontFamilySelector(context),
+                AnymeXTile.slider(
+                  icon: Icons.format_size_rounded,
+                  title: context.l10n.fontSize,
+                  value: controller.fontSize.value,
+                  min: 12,
+                  max: 24,
+                  divisions: 12,
+                  valueTransformer: (value) => '${value.toInt()}pt',
+                  onChanged: controller.setFontSize,
+                ),
+                AnymeXTile.slider(
+                  icon: Icons.format_line_spacing_rounded,
+                  title: context.l10n.lineHeight,
+                  value: controller.lineHeight.value,
                   min: 1.0,
-                  max: 10.0,
-                  divisions: 18,
-                  label: (value) => '${value.toStringAsFixed(1)}s/screen',
-                  onChanged: controller.setAutoScrollSpeed,
-                ),
-              ],
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildSection(
-            context: context,
-            title: context.l10n.controls,
-            children: [
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.volumeButtonScrolling,
-                subtitle: context.l10n.useVolumeButtonsToScroll,
-                value: controller.volumeButtonScrolling,
-                onChanged: (value) => controller.toggleVolumeScrolling(),
-              ),
-              const SizedBox(height: 12),
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.tapToScroll,
-                subtitle: context.l10n.tapTopBottomToScroll,
-                value: controller.tapToScroll,
-                onChanged: (value) => controller.toggleTapToScroll(),
-              ),
-              if (controller.tapToScroll.value) ...[
-                const SizedBox(height: 16),
-                _buildSliderSetting(
-                  context,
-                  title: context.l10n.tapScrollAmount,
-                  value: controller.tapScrollAmount,
-                  min: 10.0,
-                  max: 200.0,
+                  max: 3.0,
                   divisions: 20,
-                  label: (value) => '${value.toInt()}px',
-                  onChanged: controller.setTapScrollAmount,
+                  valueTransformer: (value) => value.toStringAsFixed(1),
+                  onChanged: controller.setLineHeight,
                 ),
               ],
-              const SizedBox(height: 12),
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.swipeBetweenChapters,
-                value: controller.swipeGestures,
-                onChanged: (value) => controller.toggleSwipeGestures(),
-              ),
-              const SizedBox(height: 12),
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.keepScreenOn,
-                value: controller.keepScreenOn,
-                onChanged: (value) => controller.toggleKeepScreenOn(),
-              ),
-              const SizedBox(height: 12),
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.showReadingProgress,
-                value: controller.showReadingProgress,
-                onChanged: (value) => controller.toggleShowReadingProgress(),
-              ),
-              const SizedBox(height: 12),
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.showBatteryTime,
-                value: controller.showBatteryAndTime,
-                onChanged: (value) => controller.toggleShowBatteryAndTime(),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          _buildResetButton(context),
-        ],
-      ),
-    );
-  }
-
-  // TTS Tab
-  Widget _buildTtsTab(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _buildSection(
-            context: context,
-            title: context.l10n.textToSpeech,
-            children: [
-              _buildSwitchSetting(
-                context,
-                title: context.l10n.enableTts,
-                subtitle: context.l10n.readTextAloud,
-                value: controller.ttsEnabled,
-                onChanged: (value) => controller.setTtsEnabled(value),
-              ),
-              if (controller.ttsEnabled.value) ...[
-                const SizedBox(height: 16),
-                _buildTtsVoiceSelector(context),
-                const SizedBox(height: 16),
-                _buildSliderSetting(
-                  context,
-                  title: context.l10n.speechSpeed,
-                  value: controller.ttsSpeed,
-                  min: 0.1,
-                  max: 1.0,
-                  divisions: 9,
-                  label: (value) => '${value.toStringAsFixed(1)}x',
-                  onChanged: (value) => controller.setTtsSpeed(value),
-                ),
-                const SizedBox(height: 16),
-                _buildSliderSetting(
-                  context,
-                  title: context.l10n.pitch,
-                  value: controller.ttsPitch,
-                  min: 0.5,
+            ),
+            AnymeXSectionBuilder(
+              title: context.l10n.spacing,
+              children: [
+                AnymeXTile.slider(
+                  icon: Icons.space_bar_rounded,
+                  title: context.l10n.letterSpacing,
+                  value: controller.letterSpacing.value,
+                  min: -1.0,
                   max: 2.0,
-                  divisions: 15,
-                  label: (value) => '${value.toStringAsFixed(1)}x',
-                  onChanged: (value) => controller.setTtsPitch(value),
+                  divisions: 30,
+                  valueTransformer: (value) => value.toStringAsFixed(1),
+                  onChanged: controller.setLetterSpacing,
                 ),
-                const SizedBox(height: 16),
-                _buildSwitchSetting(
-                  context,
-                  title: context.l10n.autoAdvance,
-                  subtitle: context.l10n.automaticallyMoveToNextText,
-                  value: controller.ttsAutoAdvance,
-                  onChanged: (value) => controller.toggleTtsAutoAdvance(),
+                AnymeXTile.slider(
+                  icon: Icons.text_fields_rounded,
+                  title: context.l10n.wordSpacing,
+                  value: controller.wordSpacing.value,
+                  min: 0.0,
+                  max: 5.0,
+                  divisions: 25,
+                  valueTransformer: (value) => value.toStringAsFixed(1),
+                  onChanged: controller.setWordSpacing,
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.skip_previous),
-                      onPressed: controller.ttsPrevious,
-                      color: context.colors.onSurface,
-                    ),
-                    IconButton(
-                      icon: Obx(() => Icon(
-                            controller.ttsPlaying.value
-                                ? Icons.pause
-                                : Icons.play_arrow,
-                          )),
-                      onPressed: controller.toggleTtsPlayback,
-                      color: context.colors.primary,
-                      iconSize: 48,
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.skip_next),
-                      onPressed: controller.ttsNext,
-                      color: context.colors.onSurface,
-                    ),
-                  ],
+                AnymeXTile.slider(
+                  icon: Icons.vertical_distribute_rounded,
+                  title: context.l10n.paragraphSpacing,
+                  value: controller.paragraphSpacing.value,
+                  min: 8.0,
+                  max: 32.0,
+                  divisions: 12,
+                  valueTransformer: (value) => '${value.toInt()}px',
+                  onChanged: controller.setParagraphSpacing,
                 ),
               ],
-            ],
-          ),
-        ],
-      ),
-    );
+            ),
+            AnymeXSectionBuilder(
+              title: context.l10n.padding,
+              children: [
+                AnymeXTile.slider(
+                  icon: Icons.swap_horiz_rounded,
+                  title: context.l10n.horizontalPadding,
+                  value: controller.paddingHorizontal.value,
+                  min: 8.0,
+                  max: 32.0,
+                  divisions: 12,
+                  valueTransformer: (value) => '${value.toInt()}px',
+                  onChanged: controller.setHorizontalPadding,
+                ),
+                AnymeXTile.slider(
+                  icon: Icons.swap_vert_rounded,
+                  title: context.l10n.verticalPadding,
+                  value: controller.paddingVertical.value,
+                  min: 4.0,
+                  max: 24.0,
+                  divisions: 10,
+                  valueTransformer: (value) => '${value.toInt()}px',
+                  onChanged: controller.setVerticalPadding,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            _buildSectionTitle(context, context.l10n.textAlignment),
+            AnymeXTileBuilder<int>(
+              items: const [0, 1, 2],
+              selectedItem: controller.textAlign.value,
+              getTitle: (val) => switch (val) {
+                0 => context.l10n.alignLeft,
+                1 => context.l10n.alignCenter,
+                _ => context.l10n.alignJustify,
+              },
+              getIcon: (val) => switch (val) {
+                0 => Icons.format_align_left_rounded,
+                1 => Icons.format_align_center_rounded,
+                _ => Icons.format_align_justify_rounded,
+              },
+              onItemPressed: (val) {
+                HapticFeedback.lightImpact();
+                controller.setTextAlign(val);
+              },
+            ),
+            const SizedBox(height: 12),
+            AnymeXSectionBuilder(
+              title: 'Text Cleanup',
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.cleaning_services_rounded,
+                  title: 'Clean Text Formatting',
+                  subtitle: 'Normalize quotes, dashes and extra spaces',
+                  value: controller.cleanTextEnabled.value,
+                  onChanged: controller.setCleanText,
+                ),
+                _buildReplacementRulesTile(context),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 
-  Widget _buildSection({
-    required BuildContext context,
-    required String title,
-    required List<Widget> children,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnymeXText(
-          title,
-          style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w600,
-              color: context.colors.onSurface),
+  Widget _buildThemeTab(BuildContext context) {
+    return Obx(() {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(context, context.l10n.themeMode),
+            AnymeXTileBuilder<int>(
+              items: const [0, 1, 2, 3],
+              selectedItem: controller.themeMode.value,
+              getTitle: (val) => switch (val) {
+                0 => context.l10n.themeLight,
+                1 => 'Dark',
+                2 => context.l10n.novelThemeSepia,
+                _ => context.l10n.themeSystem,
+              },
+              getIcon: (val) => switch (val) {
+                0 => Icons.light_mode_rounded,
+                1 => Icons.dark_mode_rounded,
+                2 => Icons.brightness_4_rounded,
+                _ => Icons.settings_rounded,
+              },
+              onItemPressed: (val) {
+                HapticFeedback.lightImpact();
+                controller.setThemeMode(val);
+              },
+            ),
+            const SizedBox(height: 16),
+            AnymeXSectionBuilder(
+              title: context.l10n.backgroundOpacity,
+              children: [
+                AnymeXTile.slider(
+                  icon: Icons.opacity_rounded,
+                  title: context.l10n.opacity,
+                  value: controller.backgroundOpacity.value,
+                  min: 0.3,
+                  max: 1.0,
+                  divisions: 7,
+                  valueTransformer: (value) => '${(value * 100).toInt()}%',
+                  onChanged: controller.setBackgroundOpacity,
+                ),
+              ],
+            ),
+          ],
         ),
-        const SizedBox(height: 16),
-        ...children,
-      ],
-    );
+      );
+    });
+  }
+
+  Widget _buildNavigationTab(BuildContext context) {
+    return Obx(() {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnymeXSectionBuilder(
+              title: context.l10n.readingMode,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.menu_book_rounded,
+                  title: context.l10n.pageReaderMode,
+                  subtitle: context.l10n.readOnePageAtATime,
+                  value: controller.pageReaderMode.value,
+                  onChanged: (_) => controller.togglePageReaderMode(),
+                ),
+              ],
+            ),
+            AnymeXSectionBuilder(
+              title: context.l10n.autoScroll,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: context.l10n.autoScroll,
+                  value: controller.autoScrollEnabled.value,
+                  onChanged: (_) => controller.toggleAutoScroll(),
+                ),
+                if (controller.autoScrollEnabled.value)
+                  AnymeXTile.slider(
+                    icon: Icons.speed_rounded,
+                    title: context.l10n.scrollSpeed,
+                    value: controller.autoScrollSpeed.value,
+                    min: 1.0,
+                    max: 10.0,
+                    divisions: 18,
+                    valueTransformer: (value) =>
+                        '${value.toStringAsFixed(1)}s/screen',
+                    onChanged: controller.setAutoScrollSpeed,
+                  ),
+              ],
+            ),
+            AnymeXSectionBuilder(
+              title: context.l10n.controls,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.volume_up_rounded,
+                  title: context.l10n.volumeButtonScrolling,
+                  subtitle: context.l10n.useVolumeButtonsToScroll,
+                  value: controller.volumeButtonScrolling.value,
+                  onChanged: (_) => controller.toggleVolumeScrolling(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.touch_app_rounded,
+                  title: context.l10n.tapToScroll,
+                  subtitle: context.l10n.tapTopBottomToScroll,
+                  value: controller.tapToScroll.value,
+                  onChanged: (_) => controller.toggleTapToScroll(),
+                ),
+                if (controller.tapToScroll.value)
+                  AnymeXTile.slider(
+                    icon: Icons.height_rounded,
+                    title: context.l10n.tapScrollAmount,
+                    value: controller.tapScrollAmount.value,
+                    min: 10.0,
+                    max: 200.0,
+                    divisions: 19,
+                    valueTransformer: (value) => '${value.toInt()}px',
+                    onChanged: controller.setTapScrollAmount,
+                  ),
+                AnymeXTile.toggle(
+                  icon: Icons.swipe_rounded,
+                  title: context.l10n.swipeBetweenChapters,
+                  value: controller.swipeGestures.value,
+                  onChanged: (_) => controller.toggleSwipeGestures(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.brightness_high_rounded,
+                  title: context.l10n.keepScreenOn,
+                  value: controller.keepScreenOn.value,
+                  onChanged: (_) => controller.toggleKeepScreenOn(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.linear_scale_rounded,
+                  title: context.l10n.showReadingProgress,
+                  value: controller.showReadingProgress.value,
+                  onChanged: (_) => controller.toggleShowReadingProgress(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.battery_std_rounded,
+                  title: context.l10n.showBatteryTime,
+                  value: controller.showBatteryAndTime.value,
+                  onChanged: (_) => controller.toggleShowBatteryAndTime(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.visibility_off_rounded,
+                  title: context.l10n.autoHideControls,
+                  value: controller.autoHideEnabled.value,
+                  onChanged: (_) => controller.toggleAutoHideControls(),
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.menu_book_rounded,
+                  title: 'Paginated Mode',
+                  subtitle: 'Flip pages horizontally instead of scrolling',
+                  value: controller.pageReaderMode.value,
+                  onChanged: (_) => controller.togglePageReaderMode(),
+                ),
+              ],
+            ),
+            AnymeXSectionBuilder(
+              children: [
+                AnymeXTile(
+                  icon: Icons.refresh_rounded,
+                  title: context.l10n.resetToDefault2,
+                  iconColor: context.colors.error,
+                  showChevron: false,
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    controller.resetSettings();
+                  },
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildTtsTab(BuildContext context) {
+    return Obx(() {
+      return SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnymeXSectionBuilder(
+              title: context.l10n.textToSpeech,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.record_voice_over_rounded,
+                  title: context.l10n.enableTts,
+                  subtitle: context.l10n.readTextAloud,
+                  value: controller.ttsEnabled.value,
+                  onChanged: (value) => controller.setTtsEnabled(value),
+                ),
+                if (controller.ttsEnabled.value) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+                    child: _buildTtsVoiceSelector(context),
+                  ),
+                  AnymeXTile.slider(
+                    icon: Icons.speed_rounded,
+                    title: context.l10n.speechSpeed,
+                    value: controller.ttsSpeed.value,
+                    min: 0.1,
+                    max: 1.0,
+                    divisions: 9,
+                    valueTransformer: (value) => '${value.toStringAsFixed(1)}x',
+                    onChanged: (value) => controller.setTtsSpeed(value),
+                  ),
+                  AnymeXTile.slider(
+                    icon: Icons.graphic_eq_rounded,
+                    title: context.l10n.pitch,
+                    value: controller.ttsPitch.value,
+                    min: 0.5,
+                    max: 2.0,
+                    divisions: 15,
+                    valueTransformer: (value) => '${value.toStringAsFixed(1)}x',
+                    onChanged: (value) => controller.setTtsPitch(value),
+                  ),
+                  AnymeXTile.toggle(
+                    icon: Icons.skip_next_rounded,
+                    title: context.l10n.autoAdvance,
+                    subtitle: context.l10n.automaticallyMoveToNextText,
+                    value: controller.ttsAutoAdvance.value,
+                    onChanged: (_) => controller.toggleTtsAutoAdvance(),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.skip_previous_rounded),
+                          onPressed: controller.ttsPrevious,
+                          color: context.colors.onSurface,
+                        ),
+                        IconButton(
+                          icon: Icon(
+                            controller.ttsPlaying.value
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          onPressed: controller.toggleTtsPlayback,
+                          color: context.colors.primary,
+                          iconSize: 48,
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.skip_next_rounded),
+                          onPressed: controller.ttsNext,
+                          color: context.colors.onSurface,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
+        ),
+      );
+    });
   }
 
   Widget _buildFontFamilySelector(BuildContext context) {
-    return Obx(() {
-      return AnymeXDropdown(
-        icon: HugeIcons.strokeRoundedTextFont,
-        label: context.l10n.fontFamily,
-        selectedItem: DropdownItem(
-          value: controller.fontFamily.value,
-          text: controller.fontFamily.value,
-        ),
-        onChanged: (value) {
-          controller.setFontFamily(value.value);
-        },
-        items: controller.availableFonts
-            .map((font) => DropdownItem(
-                  value: font,
-                  text: font,
-                ))
-            .toList(),
-      );
-    });
-  }
+    final currentFont = controller.fontFamily.value;
 
-  Widget _buildTtsVoiceSelector(BuildContext context) {
-    return Obx(() {
-      return AnymeXDropdown(
-        icon: Icons.record_voice_over,
-        label: context.l10n.voice,
-        selectedItem: DropdownItem(
-          value: controller.ttsVoice.value,
-          text: controller.ttsVoice.value.isEmpty
-              ? 'Default'
-              : controller.ttsVoice.value,
-        ),
-        onChanged: (value) {
-          controller.setTtsVoice(value.value);
-        },
-        items: [
-          DropdownItem(value: '', text: context.l10n.defaultLabel),
-          ...controller.ttsVoices.map((voice) => DropdownItem(
-                value: voice,
-                text: voice,
-              )),
-        ],
-      );
-    });
-  }
-
-  Widget _buildThemeOption(
-      BuildContext context, String label, int value, IconData icon) {
-    return Obx(() {
-      final isSelected = controller.themeMode.value == value;
-      return GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          controller.setThemeMode(value);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? context.colors.primary.opaque(0.1)
-                : Colors.transparent,
-            border: Border.all(
-              color: isSelected
-                  ? context.colors.primary
-                  : context.colors.outline.opaque(0.3),
-            ),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                icon,
-                color: isSelected
-                    ? context.colors.primary
-                    : context.colors.onSurface,
-              ),
-              const SizedBox(width: 12),
-              AnymeXText(
-                label,
-                style: TextStyle(
-                  fontSize: 16,
-                  color: isSelected
-                      ? context.colors.primary
-                      : context.colors.onSurface,
+    return AnymeXExpansionTile(
+      title: context.l10n.fontFamily,
+      subtitle: currentFont,
+      icon: HugeIcons.strokeRoundedTextFont,
+      initialExpanded: false,
+      useCard: false,
+      useContentContainer: false,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: controller.availableFonts.map((font) {
+          final isSelected = font == currentFont;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => controller.setFontFamily(font),
+                borderRadius: BorderRadius.circular(isSelected ? 14 : 20),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 180),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? context.colors.primaryContainer
+                        : context.colors.surfaceContainer,
+                    borderRadius: BorderRadius.circular(isSelected ? 14 : 20),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          font,
+                          style: TextStyle(
+                            fontFamily: font == 'System' ? null : font,
+                            fontSize: 14,
+                            fontWeight:
+                                isSelected ? FontWeight.w600 : FontWeight.w500,
+                            color: isSelected
+                                ? context.colors.onPrimaryContainer
+                                : context.colors.onSurface,
+                          ),
+                        ),
+                      ),
+                      if (isSelected)
+                        Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: context.colors.onPrimaryContainer,
+                        ),
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
-        ),
-      );
-    });
-  }
-
-  Widget _buildSwitchSetting(
-    BuildContext context, {
-    required String title,
-    String? subtitle,
-    required RxBool value,
-    required Function(bool) onChanged,
-  }) {
-    return Obx(() {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: value.value
-              ? context.colors.primary.opaque(0.1)
-              : Colors.transparent,
-          border: Border.all(
-            color: value.value
-                ? context.colors.primary
-                : context.colors.outline.opaque(0.3),
-          ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnymeXText(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: value.value
-                          ? context.colors.primary
-                          : context.colors.onSurface,
+            ),
+          );
+        }).toList()
+          ..add(
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: controller.importCustomFont,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: context.colors.secondaryContainer,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_rounded,
+                          size: 16,
+                          color: context.colors.onSecondaryContainer,
+                        ),
+                        const SizedBox(width: 6),
+                        AnymeXText(
+                          'Import Custom Font',
+                          size: 13,
+                          variant: TextVariant.semiBold,
+                          color: context.colors.onSecondaryContainer,
+                        ),
+                      ],
                     ),
                   ),
-                  if (subtitle != null) ...[
-                    const SizedBox(height: 4),
-                    AnymeXText(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.colors.onSurface.opaque(0.6),
+                ),
+              ),
+            ),
+          ),
+      ),
+    );
+  }
+
+  Widget _buildReplacementRulesTile(BuildContext context) {
+    final rules = controller.replacementRules;
+    return AnymeXExpansionTile(
+      title: 'Replacement Rules',
+      subtitle: '${rules.length} active',
+      icon: Icons.find_replace_rounded,
+      initialExpanded: false,
+      useCard: false,
+      useContentContainer: false,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < rules.length; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: context.colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: AnymeXText(
+                        '${rules[i]['find']} → ${rules[i]['replace']}',
+                        size: 13,
+                        color: context.colors.onSurface,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => controller.removeReplacementRule(i),
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: context.colors.error,
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
-            Switch(
-              value: value.value,
-              onChanged: onChanged,
-              activeColor: context.colors.primary,
-            ),
-          ],
-        ),
-      );
-    });
-  }
-
-  Widget _buildSliderSetting(
-    BuildContext context, {
-    required String title,
-    required RxDouble value,
-    required double min,
-    required double max,
-    int? divisions,
-    required String Function(double) label,
-    Function(double)? onChanged,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            AnymeXText(
-              title,
-              style: TextStyle(
-                fontSize: 16,
-                color: context.colors.onSurface,
-              ),
-            ),
-            Obx(() => Container(
-                  padding:
-                      const EdgeInsets.symmetric(vertical: 6, horizontal: 10),
-                  decoration: BoxDecoration(
-                    color: context.colors.primary,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: AnymeXText(
-                    label(value.value),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: context.colors.onPrimary,
-                      fontWeight: FontWeight.w500,
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _showAddRuleDialog(context),
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: context.colors.secondaryContainer,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.add_rounded,
+                      size: 16,
+                      color: context.colors.onSecondaryContainer,
                     ),
-                  ),
-                )),
+                    const SizedBox(width: 6),
+                    AnymeXText(
+                      'Add Rule',
+                      size: 13,
+                      variant: TextVariant.semiBold,
+                      color: context.colors.onSecondaryContainer,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddRuleDialog(BuildContext context) {
+    final findCtrl = TextEditingController();
+    final replaceCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: AnymeXText('Add Replacement Rule',
+            size: 16, variant: TextVariant.bold),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: findCtrl,
+              decoration: const InputDecoration(labelText: 'Find'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: replaceCtrl,
+              decoration: const InputDecoration(labelText: 'Replace with'),
+            ),
           ],
         ),
-        Obx(() => Slider(
-              year2023: false,
-              value: value.value,
-              min: min,
-              max: max,
-              divisions: divisions,
-              label: value.value.toStringAsFixed(1),
-              onChanged: onChanged ?? (newValue) => value.value = newValue,
-              activeColor: context.colors.primary,
-              inactiveColor: context.colors.primary.opaque(0.3),
-            )),
-      ],
-    );
-  }
-
-  Widget _buildTextAlignment(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        AnymeXText(
-          context.l10n.textAlignment,
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w600,
-            color: context.colors.onSurface,
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: AnymeXText(context.l10n.cancel),
           ),
-        ),
-        const SizedBox(height: 16),
-        Obx(() => Row(
-              children: [
-                _buildAlignmentButton(
-                  context,
-                  Icons.format_align_left,
-                  context.l10n.alignLeft,
-                  0,
-                ),
-                const SizedBox(width: 12),
-                _buildAlignmentButton(
-                  context,
-                  Icons.format_align_center,
-                  context.l10n.alignCenter,
-                  1,
-                ),
-                const SizedBox(width: 12),
-                _buildAlignmentButton(
-                  context,
-                  Icons.format_align_justify,
-                  context.l10n.alignJustify,
-                  2,
-                ),
-              ],
-            )),
-      ],
-    );
-  }
-
-  Widget _buildAlignmentButton(
-    BuildContext context,
-    IconData icon,
-    String label,
-    int value,
-  ) {
-    final isSelected = controller.textAlign.value == value;
-    return Expanded(
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          controller.setTextAlign(value);
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? context.colors.primary.opaque(0.1)
-                : Colors.transparent,
-            border: Border.all(
-              color: isSelected
-                  ? context.colors.primary
-                  : context.colors.outline.opaque(0.3),
-            ),
-            borderRadius: BorderRadius.circular(8),
+          TextButton(
+            onPressed: () {
+              controller.addReplacementRule(findCtrl.text, replaceCtrl.text);
+              Navigator.of(ctx).pop();
+            },
+            child: AnymeXText(context.l10n.save),
           ),
-          child: Column(
-            children: [
-              Icon(
-                icon,
-                color: isSelected
-                    ? context.colors.primary
-                    : context.colors.onSurface,
-              ),
-              const SizedBox(height: 4),
-              AnymeXText(
-                label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: isSelected
-                      ? context.colors.primary
-                      : context.colors.onSurface,
-                ),
-              ),
-            ],
-          ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildResetButton(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      child: ElevatedButton(
-        onPressed: () {
-          HapticFeedback.lightImpact();
-          controller.resetSettings();
-        },
-        style: ElevatedButton.styleFrom(
-          backgroundColor: context.colors.primary,
-          foregroundColor: context.colors.onPrimary,
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-        ),
-        child: AnymeXText(
-          context.l10n.resetToDefault2,
-          style: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
+  Widget _buildTtsVoiceSelector(BuildContext context) {
+    return AnymeXDropdown(
+      icon: Icons.record_voice_over_rounded,
+      label: context.l10n.voice,
+      selectedItem: DropdownItem(
+        value: controller.ttsVoice.value,
+        text: controller.ttsVoice.value.isEmpty
+            ? 'Default'
+            : controller.ttsVoice.value,
       ),
+      onChanged: (value) {
+        controller.setTtsVoice(value.value);
+      },
+      items: [
+        DropdownItem(value: '', text: context.l10n.defaultLabel),
+        ...controller.ttsVoices.map((voice) => DropdownItem(
+              value: voice,
+              text: voice,
+            )),
+      ],
     );
   }
 }

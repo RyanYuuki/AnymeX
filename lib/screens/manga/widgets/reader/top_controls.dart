@@ -1,73 +1,121 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
+import 'dart:ui';
 
-import 'package:anymex/database/isar_models/chapter.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/screens/manga/widgets/reader/tabbed_reader_settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:get/get.dart';
 
 class ReaderTopControls extends StatelessWidget {
   final ReaderController controller;
+  final bool isIos;
 
   const ReaderTopControls({
     super.key,
     required this.controller,
+    this.isIos = false,
   });
+
+  String _formatNumber(double? number) {
+    if (number == null) return '-';
+    if (number % 1 == 0) return number.toInt().toString();
+    var str = number.toStringAsFixed(4);
+    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
+      str = str.substring(0, str.length - 1);
+    }
+    return str;
+  }
+
+  void _onChaptersTap(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    if (isDesktop || !controller.preferChaptersSheet.value) {
+      controller.toggleChapters();
+      return;
+    }
+    AnymeXSheet.custom(
+      ReaderChaptersPanel(
+        isVisible: true,
+        asSheet: true,
+        onClose: () => Navigator.of(context).pop(),
+        chapters: controller.chapterList,
+        currentChapter: controller.currentChapter.value,
+        onChapterTap: (index, _) {
+          Navigator.of(context).pop();
+          controller.navigateToChapter(index);
+        },
+        onSwitchMode: () {
+          controller.preferChaptersSheet.value = false;
+          Navigator.of(context).pop();
+          controller.showChapters.value = true;
+        },
+      ),
+      context,
+      showDragHandle: true,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final desktopTitleBarOffset =
+        (Platform.isWindows || Platform.isLinux || Platform.isMacOS)
+            ? 52.0
+            : MediaQuery.paddingOf(context).top + 12;
+    final topInset =
+        isDesktop ? desktopTitleBarOffset : MediaQuery.paddingOf(context).top + 12;
+    final topBarHeight = isDesktop ? 48.0 : 64.0;
+
     return Obx(() {
-      final statusBarHeight = MediaQuery.paddingOf(context).top;
-      const topControlsHeight = 50.0;
-      const gapBetweenControls = 8.0;
-
-      final topControlsVisiblePosition = statusBarHeight + 8;
-      final topControlsHiddenPosition =
-          -(statusBarHeight + topControlsHeight + gapBetweenControls + 20);
-
-      final pageInfoVisiblePosition =
-          topControlsVisiblePosition + topControlsHeight + gapBetweenControls;
-      final pageInfoHiddenPosition = statusBarHeight + 8;
+      final show = controller.showControls.value;
+      final showPagePill = show ||
+          (controller.showPageIndicator.value &&
+              !controller.showAutoScrollControls.value);
+      final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+      final leftInset =
+          isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
+      final rightInset =
+          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
+      final pagePillTop = show ? topInset + topBarHeight + 8.0 : topInset;
 
       return Stack(
         children: [
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            top: controller.showControls.value
-                ? topControlsVisiblePosition
-                : topControlsHiddenPosition,
-            left: 10,
-            right: 10,
-            child: SizedBox(
-              height: topControlsHeight,
-              child: Row(
-                children: [
-                  _buildBackButton(context),
-                  const SizedBox(width: 6),
-                  _buildChapterInfo(context),
-                  const SizedBox(width: 6),
-                  _buildSettingsButton(context),
-                ],
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutCubic,
+            top: show ? topInset : -(topInset + 84),
+            left: leftInset,
+            right: rightInset,
+            child: IgnorePointer(
+              ignoring: !show,
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 200),
+                opacity: show ? 1.0 : 0.0,
+                child: isDesktop
+                    ? _buildDesktopBar(context)
+                    : _buildMobileBar(context),
               ),
             ),
           ),
           AnimatedPositioned(
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            top: controller.showControls.value
-                ? pageInfoVisiblePosition
-                : pageInfoHiddenPosition,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: _buildPageInfo(context),
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            top: showPagePill ? pagePillTop : -48,
+            left: leftInset,
+            right: rightInset,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 180),
+                opacity: showPagePill ? 1.0 : 0.0,
+                child: Center(
+                  child: _buildPagePill(context),
+                ),
+              ),
             ),
           ),
         ],
@@ -75,578 +123,318 @@ class ReaderTopControls extends StatelessWidget {
     });
   }
 
-  Widget _buildBackButton(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: context.colors.onSurface.opaque(0.2)),
-      ),
-      child: IconButton(
-        onPressed: () => Get.back(),
-        icon: Icon(Icons.arrow_back_ios_new,
-            color: context.colors.onSurface, size: 18),
-      ),
-    );
-  }
+  Widget _buildDesktopBar(BuildContext context) {
+    final isChaptersOpen = controller.showChapters.value;
+    final isSettingsOpen = controller.showSettings.value;
+    final chapterNum = _formatNumber(controller.currentChapter.value?.number);
+    final chapterTitle =
+        controller.currentChapter.value?.title ?? controller.media.title;
+    final label =
+        '${context.l10n.chapterOfTotal(chapterNum, '${controller.chapterList.length}')} · $chapterTitle';
 
-  String _formatNumber(double? number) {
-    if (number == null) return '-';
-    if (number % 1 == 0) return number.toInt().toString();
-    String str = number.toStringAsFixed(4);
-    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
-      str = str.substring(0, str.length - 1);
-    }
-    return str;
-  }
+    final pillRadius = isIos ? 24.0 : (isChaptersOpen ? 16.0 : 24.0);
+    final settingsRadius = isIos ? 24.0 : (isSettingsOpen ? 16.0 : 24.0);
 
-  Widget _buildChapterInfo(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _showChaptersList(context),
-        child: Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: Colors.white.withOpacity(0.15)),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 30,
-                height: 30,
-                child: AnymeXProgressIndicator(
-                  value: controller.pageList.isEmpty
-                      ? 0
-                      : (controller.currentPageIndex.value /
-                          controller.pageList.length),
-                  strokeWidth: 2,
-                  backgroundColor: Colors.white.withOpacity(0.2),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+    return Row(
+      children: [
+        _buildIconButton(
+          context,
+          width: 48,
+          height: 48,
+          radius: 24,
+          isActive: false,
+          icon: isIos
+              ? CupertinoIcons.back
+              : Icons.arrow_back_ios_new_rounded,
+          onTap: () => Get.back(),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: _buildGlassSurface(
+              context,
+              radius: pillRadius,
+              isActive: isChaptersOpen,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _onChaptersTap(context),
+                  borderRadius: BorderRadius.circular(pillRadius),
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
+                        Flexible(
                           child: AnymeXText(
-                            controller.currentChapter.value?.title ??
-                                context.l10n.unknownChapter,
-                            size: 12,
-                            variant: TextVariant.semiBold,
+                            label,
+                            size: 14,
+                            variant: TextVariant.bold,
+                            color: isChaptersOpen
+                                ? context.colors.onPrimaryContainer
+                                : context.colors.onSurface,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            isMarquee: true,
                           ),
                         ),
-                        const Icon(Icons.arrow_drop_down, size: 16),
+                        const SizedBox(width: 10),
+                        AnimatedRotation(
+                          turns: isChaptersOpen ? 0.5 : 0.0,
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: Icon(
+                            isIos
+                                ? CupertinoIcons.chevron_down
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: isIos ? 16 : 20,
+                            color: isChaptersOpen
+                                ? context.colors.onPrimaryContainer
+                                : context.colors.onSurface,
+                          ),
+                        ),
                       ],
                     ),
-                    AnymeXText(
-                      context.l10n.chapterOfTotal(
-                        _formatNumber(controller.currentChapter.value?.number),
-                        '${controller.chapterList.length}',
-                      ),
-                      style: TextStyle(
-                        color: context.colors.onSurface.withOpacity(0.7),
-                        fontSize: 10,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
         ),
-      ),
+        const SizedBox(width: 8),
+        _buildIconButton(
+          context,
+          width: 48,
+          height: 48,
+          radius: settingsRadius,
+          isActive: isSettingsOpen,
+          icon: isIos
+              ? CupertinoIcons.slider_horizontal_3
+              : Icons.tune_rounded,
+          onTap: () =>
+              TabbedReaderSettings(controller: controller).openSettings(context),
+        ),
+      ],
     );
   }
 
-  void _showChaptersList(BuildContext context) {
-    AnymeXSheet.custom(
-      const ChapterListSheet(),
+  Widget _buildMobileBar(BuildContext context) {
+    final isChaptersOpen = controller.showChapters.value;
+    final isSettingsOpen = controller.showSettings.value;
+    final chapterNum = _formatNumber(controller.currentChapter.value?.number);
+    final chapterTitle =
+        controller.currentChapter.value?.title ?? controller.media.title;
+
+    final backRadius = isIos ? 32.0 : 26.0;
+    final pillRadius = isIos ? 32.0 : (isChaptersOpen ? 18.0 : 32.0);
+    final settingsRadius = isIos ? 32.0 : (isSettingsOpen ? 18.0 : 26.0);
+
+    return Row(
+      children: [
+        _buildIconButton(
+          context,
+          width: 52,
+          height: 64,
+          radius: backRadius,
+          isActive: false,
+          icon: isIos
+              ? CupertinoIcons.back
+              : Icons.arrow_back_ios_new_rounded,
+          onTap: () => Get.back(),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _buildGlassSurface(
+            context,
+            radius: pillRadius,
+            isActive: isChaptersOpen,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => _onChaptersTap(context),
+                borderRadius: BorderRadius.circular(pillRadius),
+                child: Container(
+                  height: 64,
+                  padding: const EdgeInsets.fromLTRB(22, 0, 16, 0),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AnymeXText(
+                              context.l10n.chapterOfTotal(
+                                chapterNum,
+                                '${controller.chapterList.length}',
+                              ),
+                              size: 16,
+                              variant: TextVariant.bold,
+                              color: isChaptersOpen
+                                  ? context.colors.onPrimaryContainer
+                                  : context.colors.onSurface,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            AnymeXText(
+                              chapterTitle,
+                              size: 12,
+                              color: isChaptersOpen
+                                  ? context.colors.onPrimaryContainer.opaque(0.8)
+                                  : context.colors.onSurfaceVariant,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedRotation(
+                        turns: isChaptersOpen ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          isIos
+                              ? CupertinoIcons.chevron_down
+                              : Icons.keyboard_arrow_down_rounded,
+                          size: isIos ? 16 : 20,
+                          color: isChaptersOpen
+                              ? context.colors.onPrimaryContainer
+                              : context.colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildIconButton(
+          context,
+          width: 52,
+          height: 64,
+          radius: settingsRadius,
+          isActive: isSettingsOpen,
+          icon: isIos
+              ? CupertinoIcons.slider_horizontal_3
+              : Icons.tune_rounded,
+          onTap: () =>
+              TabbedReaderSettings(controller: controller).openSettings(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPagePill(BuildContext context) {
+    final text = controller.loadingState.value == LoadingState.loading
+        ? context.l10n.labelLoading
+        : controller.loadingState.value == LoadingState.error
+            ? context.l10n.errorLoadingPages
+            : (controller.currentSpreadIndex.value >= 0 &&
+                    controller.currentSpreadIndex.value <
+                        controller.spreads.length &&
+                    controller
+                        .spreads[controller.currentSpreadIndex.value]
+                        .isTransition)
+                ? context.l10n.chapterTransition
+                : context.l10n.pageOfTotal(
+                    '${controller.currentPageIndex.value}',
+                    '${controller.pageList.length}',
+                  );
+
+    return _buildGlassSurface(
       context,
-      showDragHandle: true,
-    );
-  }
-
-  Widget _buildSettingsButton(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(50),
-        border: Border.all(color: context.colors.onSurface.opaque(0.2)),
-      ),
-      child: IconButton(
-        onPressed: () =>
-            TabbedReaderSettings(controller: controller).showSettings(context),
-        icon: Icon(Icons.settings_rounded,
-            color: context.colors.onSurface, size: 18),
-      ),
-    );
-  }
-
-  Widget _buildPageInfo(BuildContext context) {
-    return AnimatedOpacity(
-      opacity: controller.showPageIndicator.value
-          ? 1
-          : controller.showControls.value
-              ? 1
-              : 0,
-      duration: const Duration(milliseconds: 300),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        decoration: BoxDecoration(
-          color: context.colors.surfaceContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: context.colors.onSurface.opaque(0.15)),
-        ),
+      radius: isIos ? 20 : 16,
+      isActive: false,
+      useDarkerSurface: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: AnymeXText(
-          controller.loadingState.value == LoadingState.loading
-              ? 'Loading...'
-              : controller.loadingState.value == LoadingState.error
-                  ? context.l10n.errorLoadingPages
-                  : (controller.currentSpreadIndex.value >= 0 &&
-                          controller.currentSpreadIndex.value <
-                              controller.spreads.length &&
-                          controller
-                              .spreads[controller.currentSpreadIndex.value]
-                              .isTransition)
-                      ? context.l10n.chapterTransition
-                      : context.l10n.pageOfTotal(
-                          '${controller.currentPageIndex.value}',
-                          '${controller.pageList.length}',
-                        ),
-          style: TextStyle(
-            color: context.colors.onSurface.opaque(0.9),
-            fontSize: 11,
-            fontWeight: FontWeight.w500,
-          ),
+          text,
+          size: 12,
+          variant: TextVariant.semiBold,
+          color: context.colors.onSurface,
         ),
       ),
     );
   }
-}
 
-class ChapterListSheet extends StatefulWidget {
-  const ChapterListSheet({super.key});
+  Widget _buildIconButton(
+    BuildContext context, {
+    required double width,
+    required double height,
+    required double radius,
+    required bool isActive,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    final iconColor = isActive
+        ? context.colors.onPrimaryContainer
+        : context.colors.onSurface;
 
-  @override
-  State<ChapterListSheet> createState() => _ChapterListSheetState();
-}
-
-class _ChapterListSheetState extends State<ChapterListSheet> {
-  final ReaderController controller = Get.find<ReaderController>();
-  final TextEditingController _searchController = TextEditingController();
-  bool _isReversed = false;
-  bool _isGrid = false;
-  String _searchQuery = '';
-  late List<Chapter> _cachedChapters;
-
-  @override
-  void initState() {
-    super.initState();
-    _updateCachedChapters();
-  }
-
-  void _updateCachedChapters() {
-    var chapters = List.from(controller.chapterList);
-    if (_isReversed) {
-      chapters = chapters.reversed.toList();
-    }
-    if (_searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      chapters = chapters.where((c) {
-        final title = (c.title ?? '').toLowerCase();
-        final num = (c.number?.toString() ?? '').toLowerCase();
-        return title.contains(query) || num.contains(query);
-      }).toList();
-    }
-    _cachedChapters = List<Chapter>.from(chapters);
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  String _formatNumber(double? number) {
-    if (number == null) return '-';
-    if (number % 1 == 0) return number.toInt().toString();
-    String str = number.toStringAsFixed(4);
-    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
-      str = str.substring(0, str.length - 1);
-    }
-    return str;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final maxH = MediaQuery.sizeOf(context).height * 0.8;
-
-    return Container(
-      constraints: BoxConstraints(maxHeight: maxH),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-            child: Row(
-              children: [
-                Icon(Icons.menu_book_rounded, size: 20, color: colors.primary),
-                const SizedBox(width: 10),
-                AnymeXText(context.l10n.detailsChapters,
-                  size: 16,
-                  variant: TextVariant.bold,
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: colors.primaryContainer.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: AnymeXText(
-                    '${_cachedChapters.length}',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'Linotte',
-                      fontWeight: FontWeight.w600,
-                      color: colors.primary,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _isReversed = !_isReversed;
-                      _updateCachedChapters();
-                    });
-                  },
-                  icon: Icon(
-                    _isReversed
-                        ? Icons.arrow_upward_rounded
-                        : Icons.arrow_downward_rounded,
-                    color: colors.primary,
-                    size: 20,
-                  ),
-                  tooltip: _isReversed ? 'Ascending' : 'Descending',
-                ),
-                IconButton(
-                  onPressed: () {
-                    setState(() {
-                      _isGrid = !_isGrid;
-                    });
-                  },
-                  icon: Icon(
-                    _isGrid ? Icons.grid_view_rounded : Icons.view_list_rounded,
-                    color: colors.primary,
-                    size: 20,
-                  ),
-                  tooltip: _isGrid ? context.l10n.listViewLabel : 'Grid View',
-                ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: SizedBox(
-              height: 40,
-              child: TextField(
-                controller: _searchController,
-                onChanged: (val) {
-                  setState(() {
-                    _searchQuery = val;
-                    _updateCachedChapters();
-                  });
-                },
-                style: TextStyle(
-                  fontSize: 13,
-                  color: colors.onSurface,
-                ),
-                decoration: InputDecoration(
-                  hintText: context.l10n.searchChapters,
-                  hintStyle: TextStyle(
-                    fontSize: 13,
-                    color: colors.onSurface.withOpacity(0.45),
-                  ),
-                  prefixIcon: Icon(
-                    IconlyLight.search,
-                    size: 18,
-                    color: colors.primary,
-                  ),
-                  suffixIcon: _searchQuery.isNotEmpty
-                      ? IconButton(
-                          icon: Icon(
-                            Icons.cancel_rounded,
-                            size: 16,
-                            color: colors.onSurface.withOpacity(0.5),
-                          ),
-                          onPressed: () {
-                            _searchController.clear();
-                            setState(() {
-                              _searchQuery = '';
-                              _updateCachedChapters();
-                            });
-                          },
-                        )
-                      : null,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                  filled: true,
-                  fillColor: colors.surfaceContainerHighest.withOpacity(0.35),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: colors.onSurface.withOpacity(0.08),
-                    ),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: BorderSide(
-                      color: colors.primary.withOpacity(0.4),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Flexible(
-            child: _cachedChapters.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.search_off_rounded,
-                              size: 40,
-                              color: colors.onSurface.withOpacity(0.4)),
-                          const SizedBox(height: 8),
-                          AnymeXText(context.l10n.noChaptersFound2,
-                            color: colors.onSurface.withOpacity(0.6),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : _isGrid
-                    ? GridView.builder(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 6),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          childAspectRatio: 2.2,
-                          crossAxisSpacing: 8,
-                          mainAxisSpacing: 8,
-                        ),
-                        itemCount: _cachedChapters.length,
-                        itemBuilder: (context, index) {
-                          final chapter = _cachedChapters[index];
-                          final current = controller.currentChapter.value;
-                          final isCurrent = current != null &&
-                              ((chapter.link != null && chapter.link!.isNotEmpty && current.link == chapter.link) ||
-                               ((chapter.link == null || chapter.link!.isEmpty || current.link == null || current.link!.isEmpty) &&
-                                current.number == chapter.number));
-                          return _buildGridTile(chapter, isCurrent);
-                        },
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 4),
-                        itemCount: _cachedChapters.length,
-                        itemBuilder: (context, index) {
-                          final chapter = _cachedChapters[index];
-                          final current = controller.currentChapter.value;
-                          final isCurrent = current != null &&
-                              ((chapter.link != null && chapter.link!.isNotEmpty && current.link == chapter.link) ||
-                               ((chapter.link == null || chapter.link!.isEmpty || current.link == null || current.link!.isEmpty) &&
-                                current.number == chapter.number));
-                          return _buildListTile(chapter, isCurrent);
-                        },
-                      ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildListTile(Chapter chapter, bool isCurrent) {
-    final colors = Theme.of(context).colorScheme;
-    final formattedNum = _formatNumber(chapter.number);
-    String displayTitle = chapter.title?.trim() ?? '';
-    if (displayTitle.isEmpty ||
-        displayTitle.toLowerCase() == 'chapter ${chapter.number}' ||
-        displayTitle.toLowerCase() == 'chapter ${chapter.formattedNumber}') {
-      displayTitle = 'Chapter $formattedNum';
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    return _buildGlassSurface(
+      context,
+      radius: radius,
+      isActive: isActive,
       child: Material(
         color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: () => _onChapterTap(chapter),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: isCurrent
-                  ? colors.primary.withOpacity(0.12)
-                  : colors.surfaceContainerHighest.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isCurrent
-                    ? colors.primary.withOpacity(0.4)
-                    : colors.onSurface.withOpacity(0.08),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isCurrent
-                        ? colors.primary
-                        : colors.primaryContainer.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: AnymeXText(
-                    'Ch. $formattedNum',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontFamily: 'Linotte',
-                      fontWeight: FontWeight.bold,
-                      color: isCurrent ? colors.onPrimary : colors.primary,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AnymeXText.semiBold(displayTitle,
-                    size: 13,
-                    color: isCurrent ? colors.primary : colors.onSurface,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-                if (isCurrent) ...[
-                  const SizedBox(width: 8),
-                  Icon(
-                    Icons.check_circle_rounded,
-                    size: 18,
-                    color: colors.primary,
-                  ),
-                ],
-              ],
-            ),
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radius),
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Icon(icon, color: iconColor, size: isIos ? 18 : 20),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildGridTile(Chapter chapter, bool isCurrent) {
-    final colors = Theme.of(context).colorScheme;
-    final formattedNum = _formatNumber(chapter.number);
+  Widget _buildGlassSurface(
+    BuildContext context, {
+    required double radius,
+    required bool isActive,
+    required Widget child,
+    bool useDarkerSurface = false,
+  }) {
+    final baseColor = isActive
+        ? context.colors.primaryContainer
+        : (useDarkerSurface
+            ? context.colors.surfaceContainer
+            : context.colors.surfaceContainerHigh);
 
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(12),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => _onChapterTap(chapter),
+    final decoration = BoxDecoration(
+      color: isIos ? baseColor.opaque(0.55) : baseColor,
+      borderRadius: BorderRadius.circular(radius),
+      border: isIos
+          ? Border.all(color: context.colors.onSurface.opaque(0.16))
+          : null,
+    );
+
+    if (!isIos) {
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        decoration: decoration,
+        child: child,
+      );
+    }
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          decoration: BoxDecoration(
-            color: isCurrent
-                ? colors.primary.withOpacity(0.15)
-                : colors.surfaceContainerHighest.withOpacity(0.3),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isCurrent
-                  ? colors.primary.withOpacity(0.4)
-                  : colors.onSurface.withOpacity(0.08),
-            ),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AnymeXText(
-                'Ch. $formattedNum',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontFamily: 'Linotte',
-                  fontWeight: FontWeight.bold,
-                  color: isCurrent ? colors.primary : colors.onSurface,
-                ),
-              ),
-              if (chapter.title != null &&
-                  chapter.title!.trim().isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: AnymeXText(
-                    chapter.title!.trim(),
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontFamily: 'Linotte',
-                      color: isCurrent
-                          ? colors.primary.withOpacity(0.8)
-                          : colors.onSurface.withOpacity(0.5),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ],
-            ],
-          ),
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          decoration: decoration,
+          child: child,
         ),
       ),
     );
-  }
-
-  void _onChapterTap(Chapter chapter) {
-    FocusScope.of(context).unfocus();
-    int index = -1;
-    if (chapter.link != null && chapter.link!.isNotEmpty) {
-      index = controller.chapterList.indexWhere((c) => c.link == chapter.link);
-    }
-    if (index == -1) {
-      index = controller.chapterList.indexWhere((c) => c.number == chapter.number);
-    }
-    Navigator.of(context, rootNavigator: true).pop();
-
-    final current = controller.currentChapter.value;
-    final isCurrent = current != null &&
-        ((chapter.link != null && chapter.link!.isNotEmpty && current.link == chapter.link) ||
-         ((chapter.link == null || chapter.link!.isEmpty || current.link == null || current.link!.isEmpty) &&
-          current.number == chapter.number));
-
-    if (index != -1 && !isCurrent) {
-      controller.navigateToChapter(index);
-    }
   }
 }

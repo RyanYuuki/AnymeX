@@ -14,6 +14,10 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/widgets/watchium/watchium_server_sheet.dart';
+import 'package:anymex/screens/anime/watch/watch_view.dart';
+import 'package:anymex/database/isar_models/episode.dart';
+import 'package:anymex/database/isar_models/video.dart' as model;
+import 'package:path/path.dart' as p;
 import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -43,6 +47,11 @@ class Deeplink {
 
     final illegalSchemes =
         extensionManager?.supportedSchemes ?? ExtensionManager.allSupportedSchemes;
+
+    if (_isMediaFileUri(uri)) {
+      _openLocalMediaUri(uri);
+      return;
+    }
 
     if (_isThemeDeepLink(uri)) {
       _handleThemeDeepLink(uri);
@@ -93,7 +102,80 @@ class Deeplink {
     );
   }
 
+  static const Set<String> _mediaExtensions = {
+    '.mp4',
+    '.mkv',
+    '.webm',
+    '.avi',
+    '.mov',
+    '.m4v',
+    '.ts',
+    '.flv',
+    '.wmv',
+    '.mp3',
+    '.flac',
+    '.m4a',
+    '.aac',
+    '.ogg',
+    '.opus',
+    '.wav',
+  };
+
+  static bool isMediaFilePath(String raw) {
+    final lower = raw.trim().toLowerCase();
+    return _mediaExtensions.any(lower.endsWith);
+  }
+
+  static bool _isMediaFileUri(Uri uri) {
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme == 'content') return true;
+    if (scheme == 'file') return isMediaFilePath(uri.path);
+    return false;
+  }
+
+  static Future<void> _openLocalMediaUri(Uri uri) async {
+    final target = uri.scheme.toLowerCase() == 'file'
+        ? uri.toFilePath()
+        : uri.toString();
+    final title = uri.scheme.toLowerCase() == 'file'
+        ? p.basenameWithoutExtension(target)
+        : (uri.pathSegments.isNotEmpty
+            ? uri.pathSegments.last
+            : 'Local Media');
+
+    var attempts = 0;
+    while (Get.context == null && attempts < 30) {
+      await Future.delayed(const Duration(milliseconds: 200));
+      attempts++;
+    }
+    if (Get.context == null) return;
+
+    final episode = Episode(number: '1', title: title, link: target);
+    final video = model.Video(
+      url: target,
+      quality: 'Local',
+      originalUrl: target,
+    );
+    final media = Media(
+      id: 'local_intent_${target.hashCode}',
+      title: title,
+      serviceType: ServicesType.extensions,
+    );
+
+    navigate(
+      () => WatchScreen(
+        episodeSrc: video,
+        episodeList: [episode],
+        anilistData: media,
+        currentEpisode: episode,
+        episodeTracks: [video],
+        shouldTrack: false,
+      ),
+    );
+  }
+
   static bool isDeepLink(Uri uri) {
+    if (_isMediaFileUri(uri)) return true;
     final scheme = uri.scheme.toLowerCase();
     if (scheme == 'anymex' || scheme == 'kotatsu') return true;
     if (_isThemeDeepLink(uri)) return true;

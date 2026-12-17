@@ -5,7 +5,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/downloads/download_screen.dart';
 import 'package:anymex/screens/extensions/ExtensionScreen.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
-import 'package:anymex/screens/local_source/local_source_view.dart';
+import 'package:anymex/screens/library/local/local_library_page.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/notifications/notification_screen.dart';
 import 'package:anymex/screens/notifications/notification_controller.dart';
@@ -72,6 +72,12 @@ class SettingsSheet extends StatelessWidget {
         'icon': null,
         'desc': 'Third-party community plugins'
       },
+      {
+        'type': ServicesType.offline,
+        'name': context.l10n.media,
+        'icon': null,
+        'desc': context.l10n.offlineMode,
+      },
     ];
 
     AnymeXSheet(
@@ -125,8 +131,10 @@ class SettingsSheet extends StatelessWidget {
                       height: 22,
                       color: Colors.white,
                     )
-                  : const Icon(
-                      Icons.extension_rounded,
+                  : Icon(
+                      service['type'] == ServicesType.offline
+                          ? Icons.folder_copy_outlined
+                          : Icons.extension_rounded,
                       size: 22,
                       color: Colors.white,
                     ),
@@ -155,6 +163,8 @@ class SettingsSheet extends StatelessWidget {
                           navigate(() => const SettingsServices(initialTab: 3));
                         case ServicesType.extensions:
                           navigate(() => const SettingsExtensions());
+                        case ServicesType.offline:
+                          navigate(() => const LocalLibraryPage());
                       }
                     },
                   ),
@@ -470,7 +480,7 @@ class SettingsSheet extends StatelessWidget {
           subtitle: context.l10n.watchVideoFilesFromDeviceStorage,
           onTap: () {
             Get.back();
-            navigate(() => const WatchOffline());
+            navigate(() => const LocalLibraryPage());
           },
         ),
         AnymeXTile(

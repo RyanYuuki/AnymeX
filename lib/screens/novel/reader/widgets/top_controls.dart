@@ -1,10 +1,12 @@
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 class NovelTopControls extends StatelessWidget {
@@ -17,36 +19,62 @@ class NovelTopControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final hasDesktopTitleBar =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+
     return Obx(() {
       final statusBarHeight = MediaQuery.paddingOf(context).top;
-      const topControlsHeight = 50.0;
-      const gapBetweenControls = 8.0;
-
-      final topControlsVisiblePosition = statusBarHeight + 8;
-      final topControlsHiddenPosition =
-          -(statusBarHeight + topControlsHeight + gapBetweenControls + 20);
+      final topControlsHeight = isDesktop ? 48.0 : 64.0;
+      final topVisible = isDesktop
+          ? (hasDesktopTitleBar ? 52.0 : 12.0)
+          : statusBarHeight + 8.0;
+      final topHidden = -(topVisible + topControlsHeight + 28.0);
+      final isVisible = controller.showControls.value;
+      final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+      final leftInset =
+          isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
+      final rightInset =
+          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
 
       return Stack(
         children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topVisible + (isDesktop ? 76 : 122),
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 250),
+                opacity: isVisible ? 1.0 : 0.0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        context.colors.surface,
+                        context.colors.surface.opaque(0),
+                      ],
+                      stops: const [0.55, 1.0],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
           AnimatedPositioned(
             duration: const Duration(milliseconds: 300),
-            curve: Curves.easeInOut,
-            top: controller.showControls.value
-                ? topControlsVisiblePosition
-                : topControlsHiddenPosition,
-            left: 10,
-            right: 10,
+            curve: Curves.easeOutCubic,
+            top: isVisible ? topVisible : topHidden,
+            left: leftInset,
+            right: rightInset,
             child: SizedBox(
               height: topControlsHeight,
-              child: Row(
-                children: [
-                  _buildBackButton(context),
-                  const SizedBox(width: 6),
-                  _buildChapterInfo(context),
-                  const SizedBox(width: 6),
-                  _buildSettingsButton(context),
-                ],
-              ),
+              child: isDesktop
+                  ? _buildDesktopBar(context)
+                  : _buildMobileBar(context),
             ),
           ),
         ],
@@ -54,369 +82,213 @@ class NovelTopControls extends StatelessWidget {
     });
   }
 
-  Widget _buildBackButton(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.colors.onSurface.opaque(0.2)),
-      ),
-      child: IconButton(
-        onPressed: () => Get.back(),
-        icon: Icon(Icons.arrow_back_ios_new,
-            color: context.colors.onSurface, size: 18),
-      ),
-    );
-  }
-
-  Widget _buildChapterInfo(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: () => _showChaptersList(context),
-        child: Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          decoration: BoxDecoration(
-            color: context.colors.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: context.colors.onSurface.opaque(0.15)),
-          ),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 30,
-                height: 30,
-                child: AnymeXProgressIndicator(
-                  value: controller.novelContent.isEmpty
-                      ? 0
-                      : controller.progress.value,
-                  strokeWidth: 2,
-                  backgroundColor: context.colors.onSurface.opaque(0.2),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnymeXText(
-                            controller.currentChapter.value.title ??
-                                context.l10n.unknownChapter,
-                            size: 12,
-                            variant: TextVariant.semiBold,
-                            color: context.colors.onSurface,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            isMarquee: true,
-                          ),
-                          AnymeXText(
-                            context.l10n.chapterOfTotal(
-                              '${controller.currentChapter.value.number?.round() ?? '-'}',
-                              '${controller.chapters.last.number?.round() ?? '-'}',
-                            ),
-                            style: TextStyle(
-                              color: context.colors.onSurface.opaque(0.7),
-                              fontSize: 10,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.arrow_drop_down,
-                        size: 20, color: Colors.grey),
-                  ],
-                ),
-              ),
-            ],
-          ),
+  Widget _buildMobileBar(BuildContext context) {
+    return Row(
+      children: [
+        _buildIconButton(
+          context,
+          width: 52,
+          height: 64,
+          radius: 26,
+          backgroundColor: context.colors.surfaceContainerHigh,
+          iconColor: context.colors.onSurface,
+          icon: Icons.arrow_back_ios_new_rounded,
+          onTap: () => Get.back(),
         ),
-      ),
-    );
-  }
-
-  void _showChaptersList(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (context) {
-        return DraggableScrollableSheet(
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.9,
-          snap: true,
-          snapSizes: const [0.5],
-          expand: false,
-          builder: (context, scrollController) {
-            return ChapterListSheet(
-              controller: controller,
-              sheetScrollController: scrollController,
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildSettingsButton(BuildContext context) {
-    return Container(
-      width: 50,
-      height: 50,
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainer,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: context.colors.onSurface.opaque(0.2)),
-      ),
-      child: IconButton(
-        onPressed: () => controller.toggleSettings(),
-        icon: Icon(Icons.settings_rounded,
-            color: context.colors.onSurface, size: 18),
-      ),
-    );
-  }
-}
-
-class ChapterListSheet extends StatefulWidget {
-  final NovelReaderController controller;
-  final ScrollController sheetScrollController;
-
-  const ChapterListSheet({
-    super.key,
-    required this.controller,
-    required this.sheetScrollController,
-  });
-
-  @override
-  State<ChapterListSheet> createState() => _ChapterListSheetState();
-}
-
-class _ChapterListSheetState extends State<ChapterListSheet> {
-  final TextEditingController _searchController = TextEditingController();
-  bool _isReversed = false;
-  String _searchQuery = '';
-  late List<Chapter> _cachedChapters;
-
-  @override
-  void initState() {
-    super.initState();
-    _updateCachedChapters();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _scrollToCurrentChapter());
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  void _updateCachedChapters() {
-    var chapters = List.from(widget.controller.chapters);
-    if (_isReversed) {
-      chapters = chapters.reversed.toList();
-    }
-    if (_searchQuery.isNotEmpty) {
-      final query = _searchQuery.toLowerCase();
-      chapters = chapters.where((c) {
-        final title = (c.title ?? '').toLowerCase();
-        final num = (c.number?.toString() ?? '').toLowerCase();
-        return title.contains(query) || num.contains(query);
-      }).toList();
-    }
-    _cachedChapters = List<Chapter>.from(chapters);
-  }
-
-  void _scrollToCurrentChapter() {
-    final currentNumber = widget.controller.currentChapter.value.number;
-    if (currentNumber == null) return;
-    final index =
-        _cachedChapters.indexWhere((c) => c.number == currentNumber);
-    if (index <= 0) return;
-    if (!widget.sheetScrollController.hasClients) return;
-    final maxExtent =
-        widget.sheetScrollController.position.maxScrollExtent;
-    final target = (index * 48.0).clamp(0.0, maxExtent);
-    widget.sheetScrollController.animateTo(
-      target,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
-    );
-  }
-
-  String _formatNumber(double? number) {
-    if (number == null) return '-';
-    if (number % 1 == 0) return number.toInt().toString();
-    return number.toString();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () => FocusScope.of(context).unfocus(),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        const SizedBox(width: 8),
+        _buildMobileChapterPill(context),
+        const SizedBox(width: 8),
+        _buildIconButton(
+          context,
+          width: 52,
+          height: 64,
+          radius: 18,
+          backgroundColor: context.colors.primaryContainer,
+          iconColor: context.colors.onPrimaryContainer,
+          icon: Icons.tune_rounded,
+          onTap: () => controller.toggleSettings(),
         ),
-        child: CustomScrollView(
-          controller: widget.sheetScrollController,
-          slivers: [
-            SliverToBoxAdapter(
-              child: Column(
-                children: [
-                  Container(
-                    height: 5,
-                    width: 40,
-                    margin: const EdgeInsets.symmetric(vertical: 10),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
+      ],
+    );
+  }
+
+  Widget _buildDesktopBar(BuildContext context) {
+    final currentNum = '${controller.currentChapter.value.number?.round() ?? '-'}';
+    final totalNum = controller.chapters.isNotEmpty
+        ? '${controller.chapters.last.number?.round() ?? '-'}'
+        : '-';
+    final chapterLabel =
+        '${context.l10n.chapterOfTotal(currentNum, totalNum)} · ${controller.currentChapter.value.title ?? controller.media.title}';
+    final isChaptersOpen = controller.showChapters.value;
+
+    return Row(
+      children: [
+        _buildIconButton(
+          context,
+          width: 48,
+          height: 48,
+          radius: 24,
+          backgroundColor: context.colors.surfaceContainerHigh,
+          iconColor: context.colors.onSurface,
+          icon: Icons.arrow_back_ios_new_rounded,
+          onTap: () => Get.back(),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => controller.toggleChapters(),
+                borderRadius: BorderRadius.circular(24),
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  height: 48,
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  decoration: BoxDecoration(
+                    color: isChaptersOpen
+                        ? context.colors.primaryContainer
+                        : context.colors.surfaceContainerHigh,
+                    borderRadius:
+                        BorderRadius.circular(isChaptersOpen ? 16 : 24),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: AnymeXText(
+                          chapterLabel,
+                          size: 14,
+                          variant: TextVariant.bold,
+                          color: isChaptersOpen
+                              ? context.colors.onPrimaryContainer
+                              : context.colors.onSurface,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      AnimatedRotation(
+                        turns: isChaptersOpen ? 0.5 : 0.0,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        child: Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 20,
+                          color: isChaptersOpen
+                              ? context.colors.onPrimaryContainer
+                              : context.colors.onSurface,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildIconButton(
+          context,
+          width: 48,
+          height: 48,
+          radius: controller.showSettings.value ? 16 : 24,
+          backgroundColor: controller.showSettings.value
+              ? context.colors.primaryContainer
+              : context.colors.surfaceContainerHigh,
+          iconColor: controller.showSettings.value
+              ? context.colors.onPrimaryContainer
+              : context.colors.onSurface,
+          icon: Icons.tune_rounded,
+          onTap: () => controller.toggleSettings(),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildIconButton(
+    BuildContext context, {
+    required double width,
+    required double height,
+    required double radius,
+    required Color backgroundColor,
+    required Color iconColor,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: backgroundColor,
+      borderRadius: BorderRadius.circular(radius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMobileChapterPill(BuildContext context) {
+    return Expanded(
+      child: Material(
+        color: context.colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(32),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(32),
+          onTap: () {
+            HapticFeedback.lightImpact();
+            controller.toggleChapters();
+          },
+          child: SizedBox(
+            height: 64,
+            child: Padding(
+              padding: const EdgeInsets.only(left: 22, right: 16),
+              child: Row(
+                children: [
+                  Expanded(
                     child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            AnymeXText(
-                              context.l10n.chaptersListCount(_cachedChapters.length),
-                              style: Theme.of(context)
-                                  .textTheme
-                                  .titleLarge
-                                  ?.copyWith(
-                                    fontFamily: 'Linotte',
-                                  ),
-                            ),
-                            IconButton(
-                              onPressed: () {
-                                setState(() {
-                                  _isReversed = !_isReversed;
-                                  _updateCachedChapters();
-                                });
-                              },
-                              icon: Icon(
-                                _isReversed
-                                    ? Icons.arrow_upward_rounded
-                                    : Icons.arrow_downward_rounded,
-                                color: Theme.of(context).colorScheme.primary,
-                              ),
-                              tooltip: _isReversed ? 'Ascending' : 'Descending',
-                            ),
-                          ],
+                        AnymeXText(
+                          controller.currentChapter.value.title ??
+                              context.l10n.unknownChapter,
+                          size: 16,
+                          variant: TextVariant.bold,
+                          color: context.colors.onSurface,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          isMarquee: true,
                         ),
-                        TextField(
-                          controller: _searchController,
-                          onChanged: (val) {
-                            setState(() {
-                              _searchQuery = val;
-                              _updateCachedChapters();
-                            });
-                          },
-                          decoration: InputDecoration(
-                            hintText: context.l10n.searchChapters,
-                            prefixIcon: const Icon(Icons.search, size: 20),
-                            filled: true,
-                            fillColor: Theme.of(context)
-                                .colorScheme
-                                .surfaceContainerHighest
-                                .withOpacity(0.5),
-                            contentPadding: const EdgeInsets.symmetric(
-                                vertical: 0, horizontal: 15),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            suffixIcon: _searchQuery.isNotEmpty
-                                ? IconButton(
-                                    icon: const Icon(Icons.clear, size: 18),
-                                    onPressed: () {
-                                      _searchController.clear();
-                                      setState(() {
-                                        _searchQuery = '';
-                                        _updateCachedChapters();
-                                      });
-                                    },
-                                  )
-                                : null,
-                          ),
-                          style: const TextStyle(fontSize: 14),
+                        AnymeXText(
+                          controller.media.title,
+                          size: 12,
+                          color: context.colors.onSurfaceVariant,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  const Divider(height: 1),
+                  const SizedBox(width: 8),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 20,
+                    color: context.colors.onSurfaceVariant,
+                  ),
                 ],
               ),
             ),
-            SliverList(
-              delegate: SliverChildBuilderDelegate(
-                (context, index) {
-                  final chapter = _cachedChapters[index];
-                  final isCurrent =
-                      widget.controller.currentChapter.value.number ==
-                          chapter.number;
-                  return _buildListItem(chapter, isCurrent);
-                },
-                childCount: _cachedChapters.length,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildListItem(Chapter chapter, bool isCurrent) {
-    final formattedNum = _formatNumber(chapter.number);
-    String displayTitle = chapter.title ?? '';
-    final prefix = 'Chapter $formattedNum';
-
-    if (displayTitle.isEmpty ||
-        displayTitle == 'Chapter ${chapter.number}') {
-      displayTitle = prefix;
-    } else if (!displayTitle.toLowerCase().contains('chapter')) {
-      displayTitle = '$prefix: $displayTitle';
-    }
-
-    return Container(
-      color: isCurrent
-          ? Theme.of(context).colorScheme.primary.withOpacity(0.1)
-          : null,
-      child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 20, vertical: 0),
-        dense: true,
-        title: AnymeXText(
-          displayTitle,
-          style: TextStyle(
-            fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal,
-            color: isCurrent ? Theme.of(context).colorScheme.primary : null,
           ),
         ),
-        trailing: isCurrent
-            ? Icon(Icons.check_circle_rounded,
-                size: 20, color: Theme.of(context).colorScheme.primary)
-            : null,
-        onTap: () {
-          FocusScope.of(context).unfocus();
-          Get.back();
-          if (!isCurrent) {
-            final index = widget.controller.chapters
-                .indexWhere((c) => c.number == chapter.number);
-            if (index != -1) {
-              widget.controller.navigateToChapter(index);
-            }
-          }
-        },
       ),
     );
   }

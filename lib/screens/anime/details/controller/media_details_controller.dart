@@ -1173,6 +1173,25 @@ class MediaDetailsController extends GetxController {
       mediaProgress.value = progress;
       mediaScore.value = score;
       isListedMedia.value = true;
+      final list = isAnime
+          ? serviceHandler.onlineService.animeList
+          : serviceHandler.onlineService.mangaList;
+      final targetIdStr = media.value.id.toString();
+      final updated = list.firstWhereOrNull((e) =>
+          e.id?.toString() == targetIdStr ||
+          (e.idMal != null && e.idMal.toString() == targetIdStr));
+      if (updated != null) {
+        updated.startedAt = startedAt ?? updated.startedAt;
+        updated.completedAt = completedAt ?? updated.completedAt;
+        trackedMedia.value = updated;
+      } else if (trackedMedia.value != null) {
+        trackedMedia.value!.startedAt = startedAt;
+        trackedMedia.value!.completedAt = completedAt;
+        trackedMedia.value!.watchingStatus = status;
+        trackedMedia.value!.episodeCount = progress.toString();
+        trackedMedia.value!.score = score.toString();
+        trackedMedia.refresh();
+      }
       snackBar(Get.context!.l10n.listEntryUpdatedSuccessfully);
     } catch (e) {
       errorSnackBar(Get.context!.l10n.failedToUpdateListEntry);
@@ -1331,25 +1350,30 @@ class MediaDetailsController extends GetxController {
   double getChapterProgress(Chapter chapter) {
     final offline = offlineMedia.value;
     if (offline == null) return 0.0;
-    final readChaptersList = offline.readChapters ?? <Chapter>[];
-    final isAlreadyRead = readChaptersList.any((c) =>
-        (c.link != null && c.link!.isNotEmpty && c.link == chapter.link) ||
-        (c.number != null && c.number == chapter.number));
-    if (isAlreadyRead) return 1.0;
 
-    final savedChap =
-        readChaptersList.firstWhereOrNull((c) => c.number == chapter.number) ??
-            chapter;
-    final totalPages = savedChap.totalPages ?? 0;
-    final currentPage = savedChap.pageNumber ?? 0;
-    if (totalPages > 0) {
+    bool matches(Chapter c) =>
+        (c.link != null && c.link!.isNotEmpty && c.link == chapter.link) ||
+        (c.number != null && c.number == chapter.number);
+
+    final current = offline.currentChapter;
+    final currentMatch = (current != null && matches(current)) ? current : null;
+    final readChaptersList = offline.readChapters ?? <Chapter>[];
+    final savedMatch = readChaptersList.firstWhereOrNull(matches);
+    final candidate = currentMatch ?? savedMatch ?? chapter;
+
+    final totalPages = candidate.totalPages ?? 0;
+    final currentPage = candidate.pageNumber ?? 0;
+    if (totalPages > 0 && currentPage > 0) {
       return (currentPage / totalPages).clamp(0.0, 1.0);
     }
-    final maxOffset = savedChap.maxOffset ?? 0.0;
-    final currentOffset = savedChap.currentOffset ?? 0.0;
-    if (maxOffset > 0) {
+
+    final maxOffset = candidate.maxOffset ?? 0.0;
+    final currentOffset = candidate.currentOffset ?? 0.0;
+    if (maxOffset > 0 && currentOffset > 0) {
       return (currentOffset / maxOffset).clamp(0.0, 1.0);
     }
+
+    if (savedMatch != null) return 1.0;
     return 0.0;
   }
 

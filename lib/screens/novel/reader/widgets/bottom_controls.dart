@@ -1,8 +1,9 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_slider_m3.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -20,453 +21,524 @@ class NovelBottomControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
 
-    return Obx(() => AnimatedPositioned(
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-          left: 0,
-          right: 0,
-          bottom: controller.showControls.value ? 0 : -300,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.bottomCenter,
-                end: Alignment.topCenter,
-                colors: [
-                  context.colors.surface.opaque(0.98),
-                  context.colors.surface.opaque(0.95),
-                  context.colors.surface.opaque(0.85),
-                  Colors.transparent,
-                ],
-                stops: const [0.0, 0.3, 0.7, 1.0],
+    return Obx(() {
+      final isVisible = controller.showControls.value;
+      final showFocusBar = !isVisible &&
+          (controller.showReadingProgress.value ||
+              controller.showBatteryAndTime.value);
+      final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
+      final leftInset =
+          isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
+      final rightInset =
+          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
+
+      return Stack(
+        children: [
+          if (showFocusBar)
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 300),
+              curve: Curves.easeOutCubic,
+              left: isDesktop && controller.showChapters.value
+                  ? paneWidth + 12.0
+                  : 0.0,
+              right: isDesktop && controller.showSettings.value
+                  ? paneWidth + 12.0
+                  : 0.0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: _buildFocusFooter(context),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.opaque(0.18),
-                  blurRadius: 28,
-                  spreadRadius: 2,
-                  offset: const Offset(0, -10),
-                ),
-              ],
             ),
-            child: SafeArea(
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? 32 : 20,
-                  vertical: isDesktop ? 20 : 16,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (controller.showBatteryAndTime.value)
-                      _buildStatusBar(context, isDesktop),
-                    _buildProgressSection(context, isDesktop),
-                    SizedBox(height: isDesktop ? 20 : 16),
-                    _buildControlsRow(context, isDesktop),
-                  ],
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: isDesktop ? 130 : 270,
+            child: IgnorePointer(
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 250),
+                opacity: isVisible ? 1.0 : 0.0,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        context.colors.surface.opaque(0),
+                        context.colors.surface,
+                      ],
+                      stops: const [0.0, 0.55],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ));
+          AnimatedPositioned(
+            duration: const Duration(milliseconds: 300),
+            curve: Curves.easeOutCubic,
+            left: leftInset,
+            right: rightInset,
+            bottom: isVisible ? 16 : -280,
+            child: SafeArea(
+              top: false,
+              child: isDesktop
+                  ? Center(child: _buildDesktopPill(context))
+                  : _buildMobileCard(context),
+            ),
+          ),
+        ],
+      );
+    });
   }
 
-  Widget _buildStatusBar(BuildContext context, bool isDesktop) {
+  Widget _buildFocusFooter(BuildContext context) {
+    final pct = (controller.progress.value.clamp(0.0, 1.0) * 100).toInt();
+    final chNum = '${controller.currentChapter.value.number?.round() ?? '-'}';
+    final progressValue = controller.pageReaderMode.value
+        ? (controller.totalPages.value > 0
+            ? (controller.currentPage.value / controller.totalPages.value)
+                .clamp(0.0, 1.0)
+            : 0.0)
+        : controller.progress.value.clamp(0.0, 1.0);
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 16 : 12,
-        vertical: isDesktop ? 8 : 6,
+      padding: EdgeInsets.fromLTRB(
+        24,
+        32,
+        24,
+        18 + MediaQuery.paddingOf(context).bottom,
       ),
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHighest.opaque(0.3),
-        borderRadius: BorderRadius.circular(isDesktop ? 20 : 16),
-        border: Border.all(
-          color: context.colors.outline.opaque(0.2),
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            context.colors.surface.opaque(0),
+            context.colors.surface,
+          ],
+          stops: const [0.0, 0.55],
         ),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _buildTimeWidget(context),
-          _buildBatteryWidget(context),
+          if (controller.showReadingProgress.value) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 3,
+                child: LinearProgressIndicator(
+                  value: progressValue,
+                  backgroundColor: context.colors.surfaceContainerHighest,
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    context.colors.primary,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+          ],
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (controller.showBatteryAndTime.value)
+                StreamBuilder<void>(
+                  stream: Stream.periodic(const Duration(seconds: 30)),
+                  builder: (context, _) => AnymeXText(
+                    DateFormat('HH:mm').format(DateTime.now()),
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: context.colors.onSurfaceVariant,
+                  ),
+                )
+              else
+                const SizedBox.shrink(),
+              if (controller.showReadingProgress.value)
+                AnymeXText(
+                  'Ch. $chNum · $pct%',
+                  size: 12,
+                  variant: TextVariant.semiBold,
+                  color: context.colors.onSurfaceVariant,
+                ),
+              if (controller.showBatteryAndTime.value)
+                AnymeXText(
+                  '100%',
+                  size: 12,
+                  variant: TextVariant.semiBold,
+                  color: context.colors.onSurfaceVariant,
+                )
+              else
+                const SizedBox.shrink(),
+            ],
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTimeWidget(BuildContext context) {
-    return StreamBuilder(
-      stream: Stream.periodic(const Duration(seconds: 1)),
-      builder: (context, snapshot) {
-        return Row(
-          children: [
-            Icon(
-              Icons.access_time,
-              size: 16,
-              color: context.colors.onSurface.opaque(0.7),
+  Widget _buildMobileCard(BuildContext context) {
+    final currentNum = '${controller.currentChapter.value.number?.round() ?? '-'}';
+    final totalNum = controller.chapters.isNotEmpty
+        ? '${controller.chapters.last.number?.round() ?? '-'}'
+        : '-';
+    final pct = (controller.progress.value.clamp(0.0, 1.0) * 100).toInt();
+    final progressLabel = controller.pageReaderMode.value
+        ? '${controller.currentPage.value}/${controller.totalPages.value}'
+        : '$pct% ${context.l10n.read.toLowerCase()}';
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 16, 12, 12),
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(36),
+        border: Border.all(
+          color: context.colors.outlineVariant.opaque(0.5),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                if (controller.showBatteryAndTime.value)
+                  StreamBuilder<void>(
+                    stream: Stream.periodic(const Duration(seconds: 30)),
+                    builder: (context, _) => AnymeXText(
+                      '${DateFormat('HH:mm').format(DateTime.now())} · 100%',
+                      size: 12,
+                      variant: TextVariant.semiBold,
+                      color: context.colors.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  const SizedBox.shrink(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: context.colors.primaryContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: AnymeXText(
+                    context.l10n.chapterOfTotal(currentNum, totalNum),
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: context.colors.onPrimaryContainer,
+                  ),
+                ),
+                if (controller.showReadingProgress.value)
+                  AnymeXText(
+                    progressLabel,
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: context.colors.primary,
+                  )
+                else
+                  const SizedBox.shrink(),
+              ],
             ),
-            const SizedBox(width: 4),
-            AnymeXText(
-              DateFormat('HH:mm').format(DateTime.now()),
-              style: TextStyle(
-                color: context.colors.onSurface.opaque(0.9),
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
-              ),
+          ),
+          if (controller.showReadingProgress.value) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: _buildProgressSlider(context),
             ),
           ],
-        );
-      },
-    );
-  }
-
-  Widget _buildBatteryWidget(BuildContext context) {
-    // Note: You'll need to implement battery level using a plugin
-    return Row(
-      children: [
-        Icon(
-          Icons.battery_std,
-          size: 16,
-          color: context.colors.onSurface.opaque(0.7),
-        ),
-        const SizedBox(width: 4),
-        AnymeXText(
-          '100%',
-          style: TextStyle(
-            color: context.colors.onSurface.opaque(0.9),
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildProgressSection(BuildContext context, bool isDesktop) {
-    if (controller.pageReaderMode.value) {
-      return _buildPageProgress(context, isDesktop);
-    }
-    return _buildScrollProgress(context, isDesktop);
-  }
-
-  Widget _buildScrollProgress(BuildContext context, bool isDesktop) {
-    return Obx(() => Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 16 : 12,
-            vertical: isDesktop ? 12 : 8,
-          ),
-          decoration: BoxDecoration(
-            color: context.colors.surfaceContainerHighest.opaque(0.3),
-            borderRadius: BorderRadius.circular(isDesktop ? 16 : 12),
-            border: Border.all(
-              color: context.colors.outline.opaque(0.2),
-              width: 1,
-            ),
-          ),
-          child: Column(
+          const SizedBox(height: 10),
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isDesktop ? 12 : 8,
-                      vertical: isDesktop ? 6 : 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.opaque(0.1),
-                      borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
-                    ),
-                    child: AnymeXText(
-                      'Ch. ${controller.currentChapter.value.number?.toStringAsFixed(0) ?? '?'}',
-                      style: TextStyle(
-                        color: context.colors.primary,
-                        fontSize: isDesktop ? 13 : 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AnymeXText(
-                      controller.currentChapter.value.title ??
-                          context.l10n.unknownChapter,
-                      size: isDesktop ? 14 : 12,
-                      variant: TextVariant.regular,
-                      color: context.colors.onSurface.opaque(0.8),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      isMarquee: true,
-                    ),
-                  ),
-                  if (controller.showReadingProgress.value)
-                    AnymeXText(
-                      '${(controller.progress.value * 100).toInt()}%',
-                      style: TextStyle(
-                        color:
-                            Theme.of(context).colorScheme.onSurface.opaque(0.6),
-                        fontSize: isDesktop ? 13 : 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                ],
+              _buildChapterNavButton(
+                context,
+                width: 64,
+                height: 56,
+                radius: 28,
+                icon: Icons.skip_previous_rounded,
+                tooltip: context.l10n.previousChapter,
+                enabled: controller.canGoPrevious.value,
+                isPrimary: false,
+                onTap: controller.goToPreviousChapter,
               ),
-              if (controller.showReadingProgress.value) ...[
-                SizedBox(height: isDesktop ? 12 : 8),
-                AnymeXSliderM3(
-                  value: controller.progress.value.clamp(0.0, 1.0),
-                  onChanged: (value) {
-                    if (controller.scrollController.hasClients) {
-                      double maxScroll =
-                          controller.scrollController.position.maxScrollExtent;
-                      controller.scrollController.jumpTo(value * maxScroll);
-                    }
-                  },
-                  onChangeStart: (_) => HapticFeedback.lightImpact(),
-                  onChangeEnd: (_) => HapticFeedback.lightImpact(),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildFontGroup(
+                  context,
+                  height: 56,
+                  outerRadius: 28,
+                  innerRadius: 8,
+                  badgeWidth: 60,
+                  badgeRadius: 18,
+                  badgePrimary: true,
+                  expandedSides: true,
                 ),
-              ],
-            ],
-          ),
-        ));
-  }
-
-  Widget _buildPageProgress(BuildContext context, bool isDesktop) {
-    return Obx(() => Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 16 : 12,
-            vertical: isDesktop ? 12 : 8,
-          ),
-          decoration: BoxDecoration(
-            color: context.colors.surfaceContainerHighest.opaque(0.3),
-            borderRadius: BorderRadius.circular(isDesktop ? 16 : 12),
-            border: Border.all(
-              color: context.colors.outline.opaque(0.2),
-              width: 1,
-            ),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isDesktop ? 12 : 8,
-                      vertical: isDesktop ? 6 : 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.opaque(0.1),
-                      borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
-                    ),
-                    child: AnymeXText(
-                      'Ch. ${controller.currentChapter.value.number?.toStringAsFixed(0) ?? '?'}',
-                      style: TextStyle(
-                        color: context.colors.primary,
-                        fontSize: isDesktop ? 13 : 11,
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AnymeXText(
-                      controller.currentChapter.value.title ??
-                          context.l10n.unknownChapter,
-                      size: isDesktop ? 14 : 12,
-                      variant: TextVariant.regular,
-                      color: context.colors.onSurface.opaque(0.8),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      isMarquee: true,
-                    ),
-                  ),
-                  if (controller.showReadingProgress.value)
-                    AnymeXText(
-                      '${controller.currentPage.value}/${controller.totalPages.value}',
-                      style: TextStyle(
-                        color:
-                            Theme.of(context).colorScheme.onSurface.opaque(0.6),
-                        fontSize: isDesktop ? 13 : 11,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                ],
+              ),
+              const SizedBox(width: 8),
+              _buildChapterNavButton(
+                context,
+                width: 64,
+                height: 56,
+                radius: 28,
+                icon: Icons.skip_next_rounded,
+                tooltip: context.l10n.nextChapter,
+                enabled: controller.canGoNext.value,
+                isPrimary: true,
+                onTap: controller.goToNextChapter,
               ),
             ],
           ),
-        ));
-  }
-
-  Widget _buildControlsRow(BuildContext context, bool isDesktop) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 20 : 16,
-        vertical: isDesktop ? 12 : 8,
-      ),
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHighest.opaque(0.3),
-        borderRadius: BorderRadius.circular(isDesktop ? 20 : 16),
-        border: Border.all(
-          color: context.colors.outline.opaque(0.2),
-          width: 1,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: [
-          _buildPreviousButton(context, isDesktop),
-          _buildFontControls(context, isDesktop),
-          _buildNextButton(context, isDesktop),
         ],
       ),
     );
   }
 
-  Widget _buildPreviousButton(BuildContext context, bool isDesktop) {
-    return Obx(() => _buildControlButton(
-          context: context,
-          isDesktop: isDesktop,
-          onPressed: controller.canGoPrevious.value
-              ? () {
-                  HapticFeedback.lightImpact();
-                  controller.goToPreviousChapter();
-                }
-              : null,
-          icon: Icons.skip_previous_rounded,
-          tooltip: context.l10n.previousChapter,
-          isEnabled: controller.canGoPrevious.value,
-        ));
-  }
+  Widget _buildDesktopPill(BuildContext context) {
+    final pct = (controller.progress.value.clamp(0.0, 1.0) * 100).toInt();
+    final progressLabel = controller.pageReaderMode.value
+        ? '${controller.currentPage.value}/${controller.totalPages.value}'
+        : '$pct%';
 
-  Widget _buildFontControls(BuildContext context, bool isDesktop) {
-    return Obx(() => Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: isDesktop ? 16 : 12,
-            vertical: isDesktop ? 8 : 6,
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 680),
+      child: Container(
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: context.colors.surfaceContainer,
+          borderRadius: BorderRadius.circular(40),
+          border: Border.all(
+            color: context.colors.outlineVariant.opaque(0.5),
           ),
-          decoration: BoxDecoration(
-            color: context.colors.primaryContainer.opaque(0.3),
-            borderRadius: BorderRadius.circular(isDesktop ? 12 : 10),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildFontButton(
-                context: context,
-                isDesktop: isDesktop,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  controller.decreaseFontSize();
-                },
-                icon: Icons.text_decrease_rounded,
-                tooltip: context.l10n.decreaseFontSize,
+        ),
+        child: Row(
+          children: [
+            _buildChapterNavButton(
+              context,
+              width: 56,
+              height: 48,
+              radius: 24,
+              icon: Icons.skip_previous_rounded,
+              tooltip: context.l10n.previousChapter,
+              enabled: controller.canGoPrevious.value,
+              isPrimary: false,
+              onTap: controller.goToPreviousChapter,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: _buildProgressSlider(context),
               ),
-              SizedBox(width: isDesktop ? 16 : 12),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? 12 : 8,
-                  vertical: isDesktop ? 4 : 2,
-                ),
-                decoration: BoxDecoration(
-                  color: context.colors.primary,
-                  borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
-                ),
+            ),
+            if (controller.showReadingProgress.value) ...[
+              SizedBox(
+                width: 44,
                 child: AnymeXText(
-                  '${controller.fontSize.value.toInt()}',
-                  style: TextStyle(
-                    color: context.colors.onPrimary,
-                    fontSize: isDesktop ? 16 : 14,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  progressLabel,
+                  size: 13,
+                  variant: TextVariant.bold,
+                  color: context.colors.primary,
+                  textAlign: TextAlign.center,
                 ),
               ),
-              SizedBox(width: isDesktop ? 16 : 12),
-              _buildFontButton(
-                context: context,
-                isDesktop: isDesktop,
-                onPressed: () {
-                  HapticFeedback.lightImpact();
-                  controller.increaseFontSize();
-                },
-                icon: Icons.text_increase_rounded,
-                tooltip: context.l10n.increaseFontSize,
-              ),
+              const SizedBox(width: 8),
             ],
-          ),
-        ));
+            _buildFontGroup(
+              context,
+              height: 48,
+              outerRadius: 24,
+              innerRadius: 8,
+              badgeWidth: 44,
+              badgeRadius: 8,
+              badgePrimary: false,
+              expandedSides: false,
+            ),
+            const SizedBox(width: 8),
+            _buildChapterNavButton(
+              context,
+              width: 64,
+              height: 48,
+              radius: 24,
+              icon: Icons.skip_next_rounded,
+              tooltip: context.l10n.nextChapter,
+              enabled: controller.canGoNext.value,
+              isPrimary: true,
+              onTap: controller.goToNextChapter,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  Widget _buildNextButton(BuildContext context, bool isDesktop) {
-    return Obx(() => _buildControlButton(
-          context: context,
-          isDesktop: isDesktop,
-          onPressed: controller.canGoNext.value
-              ? () {
-                  HapticFeedback.lightImpact();
-                  controller.goToNextChapter();
-                }
-              : null,
-          icon: Icons.skip_next_rounded,
-          tooltip: context.l10n.nextChapter,
-          isEnabled: controller.canGoNext.value,
-        ));
+  Widget _buildProgressSlider(BuildContext context) {
+    final normalized = controller.pageReaderMode.value
+        ? (controller.totalPages.value > 1
+            ? ((controller.currentPage.value - 1) /
+                    (controller.totalPages.value - 1))
+                .clamp(0.0, 1.0)
+            : 1.0)
+        : controller.progress.value.clamp(0.0, 1.0);
+
+    return AnymeXSliderM3(
+      value: normalized,
+      showValueIndicator: false,
+      onChanged: (value) {
+        if (controller.scrollController.hasClients) {
+          final maxScroll = controller.scrollController.position.maxScrollExtent;
+          controller.scrollController.jumpTo(value * maxScroll);
+        }
+      },
+      onChangeStart: (_) => HapticFeedback.lightImpact(),
+      onChangeEnd: (_) => HapticFeedback.lightImpact(),
+    );
   }
 
-  Widget _buildControlButton({
-    required BuildContext context,
-    required bool isDesktop,
-    required VoidCallback? onPressed,
+  Widget _buildChapterNavButton(
+    BuildContext context, {
+    required double width,
+    required double height,
+    required double radius,
     required IconData icon,
     required String tooltip,
-    required bool isEnabled,
+    required bool enabled,
+    required bool isPrimary,
+    required VoidCallback onTap,
   }) {
+    final bgColor = isPrimary && enabled
+        ? context.colors.primary
+        : context.colors.surfaceContainerHigh;
+    final fgColor = !enabled
+        ? context.colors.onSurface.opaque(0.38)
+        : (isPrimary ? context.colors.onPrimary : context.colors.onSurface);
+
     return Tooltip(
       message: tooltip,
       child: Material(
-        color: Colors.transparent,
+        color: bgColor,
+        borderRadius: BorderRadius.circular(radius),
         child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(isDesktop ? 12 : 10),
-          child: Container(
-            padding: EdgeInsets.all(isDesktop ? 12 : 10),
-            child: Icon(
-              icon,
-              size: isDesktop ? 28 : 24,
-              color: isEnabled
-                  ? context.colors.onSurface
-                  : context.colors.onSurface.opaque(0.3),
-            ),
+          borderRadius: BorderRadius.circular(radius),
+          onTap: enabled
+              ? () {
+                  HapticFeedback.lightImpact();
+                  onTap();
+                }
+              : null,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Icon(icon, color: fgColor, size: 22),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildFontButton({
-    required BuildContext context,
-    required bool isDesktop,
-    required VoidCallback onPressed,
-    required IconData icon,
-    required String tooltip,
+  Widget _buildFontGroup(
+    BuildContext context, {
+    required double height,
+    required double outerRadius,
+    required double innerRadius,
+    required double badgeWidth,
+    required double badgeRadius,
+    required bool badgePrimary,
+    required bool expandedSides,
   }) {
-    return Tooltip(
-      message: tooltip,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(isDesktop ? 8 : 6),
-          child: Container(
-            padding: EdgeInsets.all(isDesktop ? 8 : 6),
-            child: Icon(
-              icon,
-              size: isDesktop ? 20 : 18,
-              color: context.colors.onSurface.opaque(0.8),
+    Widget buildStepButton({
+      required String label,
+      required String tooltip,
+      required BorderRadius radius,
+      required VoidCallback onTap,
+    }) {
+      final btn = Tooltip(
+        message: tooltip,
+        child: Material(
+          color: context.colors.surfaceContainerHigh,
+          borderRadius: radius,
+          child: InkWell(
+            borderRadius: radius,
+            onTap: () {
+              HapticFeedback.lightImpact();
+              onTap();
+            },
+            child: SizedBox(
+              width: expandedSides ? null : 48,
+              height: height,
+              child: Center(
+                child: AnymeXText(
+                  label,
+                  size: 16,
+                  variant: TextVariant.bold,
+                  color: context.colors.onSurface,
+                ),
+              ),
             ),
           ),
         ),
-      ),
+      );
+      return expandedSides ? Expanded(child: btn) : btn;
+    }
+
+    return Row(
+      mainAxisSize: expandedSides ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        buildStepButton(
+          label: 'A−',
+          tooltip: context.l10n.decreaseFontSize,
+          radius: BorderRadius.only(
+            topLeft: Radius.circular(outerRadius),
+            bottomLeft: Radius.circular(outerRadius),
+            topRight: Radius.circular(innerRadius),
+            bottomRight: Radius.circular(innerRadius),
+          ),
+          onTap: controller.decreaseFontSize,
+        ),
+        const SizedBox(width: 3),
+        Material(
+          color: badgePrimary
+              ? context.colors.primary
+              : context.colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(badgeRadius),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(badgeRadius),
+            onTap: () {
+              HapticFeedback.lightImpact();
+              controller.toggleSettings();
+            },
+            child: SizedBox(
+              width: badgeWidth,
+              height: height,
+              child: Center(
+                child: AnymeXText(
+                  '${controller.fontSize.value.toInt()}',
+                  size: badgePrimary ? 18 : 15,
+                  variant: TextVariant.bold,
+                  color: badgePrimary
+                      ? context.colors.onPrimary
+                      : context.colors.primary,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 3),
+        buildStepButton(
+          label: 'A+',
+          tooltip: context.l10n.increaseFontSize,
+          radius: BorderRadius.only(
+            topLeft: Radius.circular(innerRadius),
+            bottomLeft: Radius.circular(innerRadius),
+            topRight: Radius.circular(outerRadius),
+            bottomRight: Radius.circular(outerRadius),
+          ),
+          onTap: controller.increaseFontSize,
+        ),
+      ],
     );
   }
 }

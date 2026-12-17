@@ -57,6 +57,7 @@ VoidCallback registerGlobalShortcutHandlers() {
             ));
         return;
       case ServicesType.extensions:
+      case ServicesType.offline:
         return;
     }
   }

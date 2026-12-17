@@ -284,7 +284,11 @@ Header _buildHeaderFromType({
           Builder(
             builder: (ctx) {
               final isDesktop = MediaQuery.sizeOf(ctx).width > 600;
+              final isOffline =
+                  Get.find<ServiceHandler>().serviceType.value ==
+                      ServicesType.offline;
               if (isDesktop) {
+                if (isOffline) return const SizedBox.shrink();
                 return HeaderActionButton(
                   icon: IconlyLight.search,
                   onTap: () => navigate(

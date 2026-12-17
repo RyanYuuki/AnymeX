@@ -127,6 +127,22 @@ class _SettingsUiState extends State<SettingsUi> {
                                 context.l10n.dragAndDropToReorderNavigation,
                             onTap: () => _showReorderTabsDialog(context),
                           ),
+                          Builder(builder: (context) {
+                            final tabs = settings.navigationTabOrder;
+                            final activeDefault = tabs.contains(settings.defaultHomeTab)
+                                ? settings.defaultHomeTab
+                                : tabs.first;
+                            return AnymeXTile.pills<String>(
+                              icon: Icons.home_outlined,
+                              title: context.l10n.defaultHomeTab,
+                              value: activeDefault,
+                              options: tabs,
+                              optionLabelTransformer: (tab) => tab,
+                              onChanged: (tab) {
+                                settings.defaultHomeTab = tab;
+                              },
+                            );
+                          }),
                           AnymeXTile.toggle(
                             icon: Icons.colorize,
                             title: context.l10n.translucentNav,
@@ -286,10 +302,11 @@ class _SettingsUiState extends State<SettingsUi> {
   }
 
   void _showReorderTabsDialog(BuildContext context) {
-    final isSimkl =
-        Get.find<ServiceHandler>().serviceType.value == ServicesType.simkl;
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final isSimkl = serviceType == ServicesType.simkl;
+    final isOffline = serviceType == ServicesType.offline;
     final isLegacy = settings.useLegacyNavbar;
-    final allPossibleTabs = isLegacy
+    final allPossibleTabs = isOffline
         ? [
             'Home',
             'Anime',
@@ -297,16 +314,26 @@ class _SettingsUiState extends State<SettingsUi> {
             'Novel',
             'Library',
             'Stats',
-            'Extensions'
+            'Extensions',
           ]
-        : [
-            'Home',
-            'Discover',
-            'Library',
-            'History',
-            'Stats',
-            'Extensions'
-          ];
+        : (isLegacy
+            ? [
+                'Home',
+                'Anime',
+                'Manga',
+                'Novel',
+                'Library',
+                'Stats',
+                'Extensions'
+              ]
+            : [
+                'Home',
+                'Discover',
+                'Library',
+                'History',
+                'Stats',
+                'Extensions'
+              ]);
     final visibleTabs = settings.navigationTabOrder
         .where((t) => allPossibleTabs.contains(t))
         .toList();
