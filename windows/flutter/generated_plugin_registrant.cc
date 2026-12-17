@@ -15,6 +15,7 @@
 #include <flutter_qjs/flutter_qjs_plugin.h>
 #include <flutter_tts/flutter_tts_plugin.h>
 #include <isar_community_flutter_libs/isar_flutter_libs_plugin.h>
+#include <local_auth_windows/local_auth_plugin.h>
 #include <anymex_extension_runtime_bridge/anymex_extension_runtime_bridge_plugin.h>
 #include <media_kit_libs_windows_video/media_kit_libs_windows_video_plugin_c_api.h>
 #include <permission_handler_windows/permission_handler_windows_plugin.h>
@@ -47,6 +48,8 @@ void RegisterPlugins(flutter::PluginRegistry* registry) {
       registry->GetRegistrarForPlugin("FlutterTtsPlugin"));
   IsarFlutterLibsPluginRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("IsarFlutterLibsPlugin"));
+  LocalAuthPluginRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("LocalAuthPlugin"));
   AnymexExtensionRuntimeBridgePluginRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("AnymexExtensionRuntimeBridgePlugin"));
   MediaKitLibsWindowsVideoPluginCApiRegisterWithRegistrar(

@@ -74,6 +74,8 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_splash_screen.dart';
+import 'package:anymex/controllers/security/app_lock_controller.dart';
+import 'package:anymex/widgets/security/app_lock_gate.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/settings_sheet.dart';
@@ -343,6 +345,7 @@ void _initializeGetxController() async {
     Get.put(ShortcutService(), permanent: true);
     Get.lazyPut(() => CacheController());
     Get.lazyPut(() => MediaModeController());
+    Get.put(AppLockController(), permanent: true);
     Get.lazyPut(() => DownloadSearchController());
   }, errorMessage: 'Failed to register GetX controllers');
 
@@ -496,6 +499,7 @@ class _MainAppState extends State<MainApp> {
               );
             }
 
+            final lockedChild = AppLockGate(child: child);
             final content = isDesktop
                 ? Stack(
                     children: [
@@ -512,7 +516,7 @@ class _MainAppState extends State<MainApp> {
                             child: bodyChild!,
                           );
                         },
-                        child: RepaintBoundary(child: child),
+                        child: RepaintBoundary(child: lockedChild),
                       ),
                       Positioned(
                         top: 0,
@@ -525,7 +529,7 @@ class _MainAppState extends State<MainApp> {
                   )
                 : Stack(
                     children: [
-                      child,
+                      lockedChild,
                       const FpsMeter(),
                     ],
                   );
