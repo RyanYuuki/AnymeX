@@ -153,7 +153,7 @@ Future<void> pickAndOpenDocumentFile(
             'rar',
             'tar',
           ]
-        : const ['epub', 'txt', 'html', 'htm'];
+        : const ['epub', 'pdf', 'md', 'fb2', 'txt', 'html', 'htm'];
     final res = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: extensions,
@@ -703,7 +703,7 @@ Widget buildLocalStructureEmptyState(
     ItemType.manga =>
       '$sub/\n  └── Manga Name/\n      ├── cover.jpg (optional)\n      ├── Chapter 01/ (image files)\n      └── Chapter 02.cbz (.cbz, .cbr, .cb7, .cbt, .cbc, .cba, .pdf, .epub, .ora)',
     ItemType.novel =>
-      '$sub/\n  └── Novel Name/\n      ├── cover.jpg (optional)\n      ├── Volume 01.epub\n      └── Chapter 01.txt / .html',
+      '$sub/\n  └── Novel Name/\n      ├── cover.jpg (optional)\n      ├── Volume 01.epub (.epub, .pdf, .fb2)\n      └── Chapter 01.md / .txt / .html',
   };
 
   return Center(

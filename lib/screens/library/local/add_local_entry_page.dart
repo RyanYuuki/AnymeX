@@ -174,7 +174,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
               'rar',
               'tar',
             ]
-          : const ['epub', 'txt', 'html', 'htm'];
+          : const ['epub', 'pdf', 'md', 'fb2', 'txt', 'html', 'htm'];
       final res = await FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: extensions,

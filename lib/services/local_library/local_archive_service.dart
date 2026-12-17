@@ -9,8 +9,11 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex_unrar/anymex_unrar.dart';
 import 'package:crypto/crypto.dart';
 import 'package:html/parser.dart' as html_parser;
+import 'package:markdown/markdown.dart' as md;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:syncfusion_flutter_pdf/pdf.dart';
+import 'package:xml/xml.dart';
 
 class ParsedEpubChapter {
   final String title;
@@ -84,6 +87,9 @@ class LocalArchiveService {
 
   static const Set<String> novelExtensions = {
     '.epub',
+    '.pdf',
+    '.md',
+    '.fb2',
     '.txt',
     '.html',
     '.htm',
@@ -828,6 +834,107 @@ class LocalArchiveService {
       return doc.body?.innerHtml ?? raw;
     }
 
+    if (ext == '.md') {
+      final raw = await file.readAsString();
+      return md.markdownToHtml(raw, extensionSet: md.ExtensionSet.gitHubWeb);
+    }
+
+    if (ext == '.fb2') {
+      final sectionKey = chapter.link ?? '';
+      return Isolate.run(() {
+        try {
+          final raw = File(localPath).readAsStringSync();
+          final doc = XmlDocument.parse(raw);
+          final body = doc.findAllElements('body').firstOrNull;
+          if (body == null) return null;
+          final sections = body.findElements('section').toList();
+          XmlElement? target;
+          if (sectionKey.startsWith('fb2_section::')) {
+            final idx =
+                int.tryParse(sectionKey.substring('fb2_section::'.length)) ?? 0;
+            if (idx >= 0 && idx < sections.length) {
+              target = sections[idx];
+            }
+          }
+          target ??= body;
+          final buffer = StringBuffer('<div>');
+          void appendNode(XmlElement el) {
+            final tag = el.name.local.toLowerCase();
+            if (tag == 'title' || tag == 'subtitle') {
+              final text = el.innerText.replaceAll(RegExp(r'\s+'), ' ').trim();
+              if (text.isNotEmpty) {
+                buffer.write(
+                    '<h3>${const HtmlEscape().convert(text)}</h3>');
+              }
+            } else if (tag == 'p' || tag == 'v') {
+              final text = el.innerText.replaceAll(RegExp(r'\s+'), ' ').trim();
+              if (text.isNotEmpty) {
+                buffer.write('<p>${const HtmlEscape().convert(text)}</p>');
+              }
+            } else if (tag == 'empty-line') {
+              buffer.write('<br/>');
+            } else {
+              for (final child in el.childElements) {
+                appendNode(child);
+              }
+            }
+          }
+
+          appendNode(target);
+          buffer.write('</div>');
+          return buffer.toString();
+        } catch (e) {
+          Logger.w('LocalArchiveService: fb2 read failed ($localPath): $e');
+          return null;
+        }
+      });
+    }
+
+    if (ext == '.pdf') {
+      final rangeKey = chapter.link ?? '';
+      return Isolate.run(() {
+        PdfDocument? document;
+        try {
+          final bytes = File(localPath).readAsBytesSync();
+          document = PdfDocument(inputBytes: bytes);
+          final pageCount = document.pages.count;
+          if (pageCount <= 0) return null;
+          var start = 0;
+          var end = pageCount - 1;
+          if (rangeKey.startsWith('pdf_pages::')) {
+            final parts = rangeKey
+                .substring('pdf_pages::'.length)
+                .split('-');
+            if (parts.length == 2) {
+              start = (int.tryParse(parts[0]) ?? 0).clamp(0, pageCount - 1);
+              end = (int.tryParse(parts[1]) ?? start).clamp(start, pageCount - 1);
+            }
+          }
+          final extractor = PdfTextExtractor(document);
+          final buffer = StringBuffer('<div>');
+          const esc = HtmlEscape();
+          for (var pageIdx = start; pageIdx <= end; pageIdx++) {
+            final text = extractor.extractText(
+              startPageIndex: pageIdx,
+              endPageIndex: pageIdx,
+            );
+            for (final line in const LineSplitter().convert(text)) {
+              final trimmed = line.trim();
+              if (trimmed.isEmpty) continue;
+              buffer.write('<p>${esc.convert(trimmed)}</p>');
+            }
+          }
+          buffer.write('</div>');
+          return buffer.toString();
+        } catch (e) {
+          Logger.w('LocalArchiveService: pdf read failed ($localPath): $e');
+          return null;
+        } finally {
+          document?.dispose();
+        }
+      });
+    }
+
     if (ext == '.epub') {
       final entryPath = chapter.link;
       if (entryPath == null || entryPath.isEmpty) return null;
@@ -860,5 +967,179 @@ class LocalArchiveService {
     }
 
     return null;
+  }
+
+  static Future<ParsedEpubBook> parseFb2MetadataAndChapters(
+    String fb2Path, {
+    String? targetCoverPath,
+  }) async {
+    try {
+      return await Isolate.run(() {
+        final file = File(fb2Path);
+        if (!file.existsSync()) return const ParsedEpubBook();
+        final raw = file.readAsStringSync();
+        final doc = XmlDocument.parse(raw);
+        final titleInfo = doc.findAllElements('title-info').firstOrNull;
+        final title = titleInfo
+            ?.findElements('book-title')
+            .firstOrNull
+            ?.innerText
+            .trim();
+        final description = titleInfo
+            ?.findElements('annotation')
+            .firstOrNull
+            ?.innerText
+            .replaceAll(RegExp(r'\s+'), ' ')
+            .trim();
+
+        String? resolvedCoverOut;
+        if (targetCoverPath != null) {
+          final targetFile = File(targetCoverPath);
+          if (targetFile.existsSync() && targetFile.lengthSync() > 0) {
+            resolvedCoverOut = targetCoverPath;
+          } else {
+            final coverImg = titleInfo
+                ?.findElements('coverpage')
+                .firstOrNull
+                ?.findElements('image')
+                .firstOrNull;
+            final hrefAttr = coverImg?.attributes
+                .where((a) => a.name.local == 'href')
+                .firstOrNull
+                ?.value;
+            final binaryId = hrefAttr?.replaceFirst('#', '').trim();
+            if (binaryId != null && binaryId.isNotEmpty) {
+              final binaryEl = doc.findAllElements('binary').where((b) {
+                return b.getAttribute('id') == binaryId;
+              }).firstOrNull;
+              if (binaryEl != null) {
+                final decoded = base64Decode(
+                    binaryEl.innerText.replaceAll(RegExp(r'\s+'), ''));
+                targetFile.parent.createSync(recursive: true);
+                targetFile.writeAsBytesSync(decoded);
+                resolvedCoverOut = targetCoverPath;
+              }
+            }
+          }
+        }
+
+        final body = doc.findAllElements('body').firstOrNull;
+        final chapters = <ParsedEpubChapter>[];
+        if (body != null) {
+          final sections = body.findElements('section').toList();
+          if (sections.isEmpty) {
+            chapters.add(ParsedEpubChapter(
+              title: (title != null && title.isNotEmpty)
+                  ? title
+                  : p.basenameWithoutExtension(fb2Path),
+              entryPath: 'fb2_section::body',
+              number: 1.0,
+            ));
+          } else {
+            for (var i = 0; i < sections.length; i++) {
+              final secTitle = sections[i]
+                  .findElements('title')
+                  .firstOrNull
+                  ?.innerText
+                  .replaceAll(RegExp(r'\s+'), ' ')
+                  .trim();
+              chapters.add(ParsedEpubChapter(
+                title: (secTitle != null && secTitle.isNotEmpty)
+                    ? secTitle
+                    : 'Chapter ${i + 1}',
+                entryPath: 'fb2_section::$i',
+                number: (i + 1).toDouble(),
+              ));
+            }
+          }
+        }
+
+        return ParsedEpubBook(
+          title: (title != null && title.isNotEmpty) ? title : null,
+          description:
+              (description != null && description.isNotEmpty) ? description : null,
+          coverPath: resolvedCoverOut,
+          chapters: chapters,
+        );
+      });
+    } catch (e) {
+      Logger.w('LocalArchiveService: fb2 parse failed ($fb2Path): $e');
+      return const ParsedEpubBook();
+    }
+  }
+
+  static Future<ParsedEpubBook> parsePdfMetadataAndChapters(String pdfPath) async {
+    try {
+      return await Isolate.run(() {
+        final file = File(pdfPath);
+        if (!file.existsSync()) return const ParsedEpubBook();
+        PdfDocument? document;
+        try {
+          document = PdfDocument(inputBytes: file.readAsBytesSync());
+          final pageCount = document.pages.count;
+          if (pageCount <= 0) return const ParsedEpubBook();
+          final rawTitle = document.documentInformation.title.trim();
+          final chapters = <ParsedEpubChapter>[];
+
+          final bookmarks = document.bookmarks;
+          if (bookmarks.count > 0) {
+            final entries = <({String title, int startPage})>[];
+            for (var i = 0; i < bookmarks.count; i++) {
+              final bm = bookmarks[i];
+              final destPage = bm.destination?.page;
+              final pageIdx =
+                  destPage != null ? document.pages.indexOf(destPage) : -1;
+              if (pageIdx >= 0) {
+                entries.add((
+                  title: bm.title.trim().isNotEmpty
+                      ? bm.title.trim()
+                      : 'Section ${i + 1}',
+                  startPage: pageIdx,
+                ));
+              }
+            }
+            entries.sort((a, b) => a.startPage.compareTo(b.startPage));
+            for (var i = 0; i < entries.length; i++) {
+              final start = entries[i].startPage;
+              final end = (i + 1 < entries.length
+                      ? entries[i + 1].startPage - 1
+                      : pageCount - 1)
+                  .clamp(start, pageCount - 1);
+              chapters.add(ParsedEpubChapter(
+                title: entries[i].title,
+                entryPath: 'pdf_pages::$start-$end',
+                number: (i + 1).toDouble(),
+              ));
+            }
+          }
+
+          if (chapters.isEmpty) {
+            const chunkSize = 15;
+            var part = 1;
+            for (var start = 0; start < pageCount; start += chunkSize) {
+              final end = (start + chunkSize - 1).clamp(start, pageCount - 1);
+              chapters.add(ParsedEpubChapter(
+                title: pageCount <= chunkSize
+                    ? p.basenameWithoutExtension(pdfPath)
+                    : 'Pages ${start + 1}-${end + 1}',
+                entryPath: 'pdf_pages::$start-$end',
+                number: part.toDouble(),
+              ));
+              part++;
+            }
+          }
+
+          return ParsedEpubBook(
+            title: rawTitle.isNotEmpty ? rawTitle : null,
+            chapters: chapters,
+          );
+        } finally {
+          document?.dispose();
+        }
+      });
+    } catch (e) {
+      Logger.w('LocalArchiveService: pdf parse failed ($pdfPath): $e');
+      return const ParsedEpubBook();
+    }
   }
 }

@@ -569,18 +569,49 @@ class LocalLibraryScanner {
             parsed.title!.isNotEmpty) {
           resolvedDesc ??= parsed.title;
         }
-        final fileKey = p.basename(novelFile.path);
-        final override = chapterMetaMap[fileKey];
         for (final epubChap in parsed.chapters) {
           chapters.add(Chapter(
             number: epubChap.number,
-            title: (novelFiles.length == 1 && override?.name != null)
-                ? '${override!.name} • ${epubChap.title}'
-                : epubChap.title,
+            title: epubChap.title,
             link: epubChap.entryPath,
             localPath: novelFile.path,
             sourceName: 'local',
             scanlator: epubChap.section ?? 'Chapters',
+          ));
+          chapIndex++;
+        }
+      } else if (ext == '.fb2') {
+        final targetCover = coverPath == null
+            ? await _coverCachePathFor('novel::$title::${novelFile.path}')
+            : null;
+        final parsed = await LocalArchiveService.parseFb2MetadataAndChapters(
+          novelFile.path,
+          targetCoverPath: targetCover,
+        );
+        coverPath ??= parsed.coverPath;
+        if (parsed.description != null && parsed.description!.isNotEmpty) {
+          resolvedDesc ??= parsed.description;
+        }
+        for (final fb2Chap in parsed.chapters) {
+          chapters.add(Chapter(
+            number: fb2Chap.number,
+            title: fb2Chap.title,
+            link: fb2Chap.entryPath,
+            localPath: novelFile.path,
+            sourceName: 'local',
+          ));
+          chapIndex++;
+        }
+      } else if (ext == '.pdf') {
+        final parsed =
+            await LocalArchiveService.parsePdfMetadataAndChapters(novelFile.path);
+        for (final pdfChap in parsed.chapters) {
+          chapters.add(Chapter(
+            number: pdfChap.number,
+            title: pdfChap.title,
+            link: pdfChap.entryPath,
+            localPath: novelFile.path,
+            sourceName: 'local',
           ));
           chapIndex++;
         }
@@ -726,6 +757,66 @@ class LocalLibraryScanner {
                     localPath: file.path,
                     sourceName: 'local',
                     scanlator: c.section ?? 'Chapters',
+                  ))
+              .toList(),
+          serviceIndex: ServicesType.extensions.index,
+          mediaTypeIndex: type.index,
+        );
+      }
+      if (ext == '.fb2') {
+        final targetCover = await _coverCachePathFor(
+            'novel_file::${p.basename(file.path)}::${file.path}');
+        final parsed = await LocalArchiveService.parseFb2MetadataAndChapters(
+          file.path,
+          targetCoverPath: targetCover,
+        );
+        if (parsed.chapters.isEmpty) return null;
+        return OfflineMedia(
+          mediaId: LocalLibraryPaths.buildMediaId(type, p.basename(file.path)),
+          name: parsed.title ?? title,
+          english: parsed.title ?? title,
+          jname: parsed.title ?? title,
+          description: parsed.description,
+          poster: parsed.coverPath ?? '',
+          cover: parsed.coverPath,
+          type: 'LOCAL',
+          season: 'local',
+          format: 'LOCAL',
+          totalChapters: parsed.chapters.length.toString(),
+          chapters: parsed.chapters
+              .map((c) => Chapter(
+                    number: c.number,
+                    title: c.title,
+                    link: c.entryPath,
+                    localPath: file.path,
+                    sourceName: 'local',
+                  ))
+              .toList(),
+          serviceIndex: ServicesType.extensions.index,
+          mediaTypeIndex: type.index,
+        );
+      }
+      if (ext == '.pdf') {
+        final parsed =
+            await LocalArchiveService.parsePdfMetadataAndChapters(file.path);
+        if (parsed.chapters.isEmpty) return null;
+        return OfflineMedia(
+          mediaId: LocalLibraryPaths.buildMediaId(type, p.basename(file.path)),
+          name: parsed.title ?? title,
+          english: parsed.title ?? title,
+          jname: parsed.title ?? title,
+          poster: '',
+          type: 'LOCAL',
+          season: 'local',
+          format: 'LOCAL',
+          totalChapters: parsed.chapters.length.toString(),
+          chapters: parsed.chapters
+              .map((c) => Chapter(
+                    number: c.number,
+                    title: c.title,
+                    link: c.entryPath,
+                    localPath: file.path,
+                    sourceName: 'local',
                   ))
               .toList(),
           serviceIndex: ServicesType.extensions.index,
