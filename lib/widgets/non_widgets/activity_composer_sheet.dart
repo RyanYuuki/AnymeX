@@ -431,6 +431,24 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
     final l10n = context.l10n;
     return AnymeXPopupMenuButton<String>(
       theme: Theme.of(context),
+      items: [
+        AnymeXMenuItem<String>(
+          title: l10n.uploadImage,
+          leadingIcon: Icons.upload_rounded,
+          onTap: _attachImage,
+        ),
+        AnymeXMenuItem<String>(
+          title: l10n.image,
+          leadingIcon: Icons.link_rounded,
+          onTap: _insertImageFromUrl,
+        ),
+        if (widget.flavor == ComposerFlavor.comment)
+          AnymeXMenuItem<String>(
+            title: l10n.gif,
+            leadingIcon: Icons.gif_box_rounded,
+            onTap: _openGifPicker,
+          ),
+      ],
       child: Tooltip(
         message: l10n.insertMedia,
         child: SizedBox(
@@ -451,24 +469,6 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                 ),
         ),
       ),
-      items: [
-        AnymeXMenuItem<String>(
-          title: l10n.uploadImage,
-          leadingIcon: Icons.upload_rounded,
-          onTap: _attachImage,
-        ),
-        AnymeXMenuItem<String>(
-          title: l10n.image,
-          leadingIcon: Icons.link_rounded,
-          onTap: _insertImageFromUrl,
-        ),
-        if (widget.flavor == ComposerFlavor.comment)
-          AnymeXMenuItem<String>(
-            title: l10n.gif,
-            leadingIcon: Icons.gif_box_rounded,
-            onTap: _openGifPicker,
-          ),
-      ],
     );
   }
 
