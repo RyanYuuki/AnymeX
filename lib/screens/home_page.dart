@@ -307,14 +307,16 @@ class _HomePageState extends State<HomePage> {
     final TextAlign textAlignment =
         isMobile ? TextAlign.center : TextAlign.left;
     final bool showLegacyHero =
-        serviceHandler.serviceType.value != ServicesType.anilist ||
-            !serviceHandler.isLoggedIn.value;
+        serviceHandler.serviceType.value != ServicesType.offline &&
+            (serviceHandler.serviceType.value != ServicesType.anilist ||
+                !serviceHandler.isLoggedIn.value);
 
     final List<dynamic> novelData = [];
 
     return RefreshIndicator(
       onRefresh: () {
-        if (!serviceHandler.isLoggedIn.value) {
+        if (serviceHandler.serviceType.value != ServicesType.offline &&
+            !serviceHandler.isLoggedIn.value) {
           snackBar(context.l10n.wWhatAreYouDoingStep, duration: 1200);
         }
         return serviceHandler.refresh();

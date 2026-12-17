@@ -902,7 +902,7 @@ class Settings extends GetxController {
         authService?.serviceType.value == ServicesType.offline;
 
     final defaultTabs = isOfflineService
-        ? const ['Home', 'Anime', 'Manga', 'Novel']
+        ? const ['Home', 'Anime', 'Manga', 'Novel', 'Library']
         : (useLegacyNavbar
             ? (isExtensionsService
                 ? [

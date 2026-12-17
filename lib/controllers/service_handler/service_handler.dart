@@ -145,7 +145,15 @@ class ServiceHandler extends GetxController {
         simklService.autoLogin(),
       ]);
   @override
-  Future<void> refresh() => onlineService.refresh();
+  Future<void> refresh() {
+    if (serviceType.value == ServicesType.offline) {
+      return offlineService.refresh();
+    }
+    if (serviceType.value == ServicesType.extensions) {
+      return extensionService.fetchHomePage();
+    }
+    return onlineService.refresh();
+  }
 
   Future<void> updateListEntry(
     UpdateListEntryParams params,

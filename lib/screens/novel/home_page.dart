@@ -84,13 +84,15 @@ class _NovelHomePageState extends State<NovelHomePage> {
               title: context.l10n.novels,
               subtitleWidget: const HeaderGreetingSubtitle(),
               actions: [
-                HeaderActionButton(
-                  icon: IconlyLight.search,
-                  onTap: () => navigate(() => const SearchPage(
-                        searchTerm: '',
-                        type: ItemType.novel,
-                      )),
-                ),
+                if (Get.find<ServiceHandler>().serviceType.value !=
+                    ServicesType.offline)
+                  HeaderActionButton(
+                    icon: IconlyLight.search,
+                    onTap: () => navigate(() => const SearchPage(
+                          searchTerm: '',
+                          type: ItemType.novel,
+                        )),
+                  ),
               ],
             ),
             visibleStatusBarStyle: SystemUiOverlayStyle(

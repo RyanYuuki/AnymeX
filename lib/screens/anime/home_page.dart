@@ -227,11 +227,12 @@ class _AnimeHomePageState extends State<AnimeHomePage> {
                 title: title,
                 subtitleWidget: const HeaderGreetingSubtitle(),
                 actions: [
-                  HeaderActionButton(
-                    icon: IconlyLight.search,
-                    onTap: () =>
-                        _openSearch(context, currentType, serviceHandler),
-                  ),
+                  if (serviceHandler.serviceType.value != ServicesType.offline)
+                    HeaderActionButton(
+                      icon: IconlyLight.search,
+                      onTap: () =>
+                          _openSearch(context, currentType, serviceHandler),
+                    ),
                 ],
               ),
               visibleStatusBarStyle: SystemUiOverlayStyle(

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -17,6 +20,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     show ItemType;
@@ -33,6 +37,9 @@ class OfflineMediaService extends GetxController implements BaseService {
   Future<void> fetchHomePage() async {
     await LocalLibraryController.to.ensureInitializedScan();
   }
+
+  @override
+  Future<void> refresh() => LocalLibraryController.to.scanAll();
 
   @override
   Future<Media> fetchDetails(FetchDetailsParams params) async {
@@ -82,37 +89,33 @@ class OfflineMediaService extends GetxController implements BaseService {
     final controller = LocalLibraryController.to;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: AnymeXPills(
-        style: PillStyle.standalone,
-        items: [
-          PillItem(
-            label: context.l10n.addEntry,
+      child: AnymeXSectionBuilder(
+        title: context.l10n.quickActions,
+        margin: EdgeInsets.zero,
+        children: [
+          AnymeXTile(
             icon: Icons.add_circle_outline_rounded,
-            isSelected: false,
+            title: context.l10n.addEntry,
             onTap: () => showAddLocalEntrySheet(context, ItemType.anime),
           ),
-          PillItem(
-            label: context.l10n.playUrlHeaders,
+          AnymeXTile(
             icon: Icons.link_rounded,
-            isSelected: false,
+            title: context.l10n.playUrlHeaders,
             onTap: () => showPlayUrlHeadersSheet(context, controller),
           ),
-          PillItem(
-            label: context.l10n.playMagnetTorrent,
+          AnymeXTile(
             icon: Icons.bolt_rounded,
-            isSelected: false,
+            title: context.l10n.playMagnetTorrent,
             onTap: () => showPlayMagnetSheet(context),
           ),
-          PillItem(
-            label: context.l10n.pickMediaFile,
+          AnymeXTile(
             icon: Icons.video_file_outlined,
-            isSelected: false,
+            title: context.l10n.pickMediaFile,
             onTap: () => pickAndPlayLocalMediaFile(context),
           ),
-          PillItem(
-            label: context.l10n.manageFolders,
+          AnymeXTile(
             icon: Icons.folder_copy_outlined,
-            isSelected: false,
+            title: context.l10n.manageFolders,
             onTap: () => navigate(() => const LocalLibraryPage()),
           ),
         ],
@@ -364,12 +367,98 @@ class OfflineMediaService extends GetxController implements BaseService {
     });
   }
 
+  Widget _buildContinueSection(BuildContext context) {
+    if (!Get.isRegistered<OfflineStorageController>()) {
+      return const SizedBox.shrink();
+    }
+    final storage = Get.find<OfflineStorageController>();
+
+    final localController = LocalLibraryController.to;
+
+    bool hasValidLocalFile(OfflineMedia item, ItemType type) {
+      final path = type == ItemType.anime
+          ? item.currentEpisode?.link ?? item.episodes?.firstOrNull?.link
+          : item.currentChapter?.localPath ??
+              item.chapters?.firstOrNull?.localPath ??
+              item.chapters?.firstOrNull?.link;
+      if (path == null || path.isEmpty) return false;
+      if (path.startsWith('http://') || path.startsWith('https://')) {
+        return true;
+      }
+      if (!File(path).existsSync()) return false;
+      final id = item.mediaId ?? '';
+      final isPicked = id.contains('#');
+      if (isPicked) return true;
+      return localController.entriesForType(type).any((e) => e.mediaId == id);
+    }
+
+    bool hasProgress(OfflineMedia item, ItemType type) {
+      if (type == ItemType.anime) {
+        return (item.currentEpisode?.timeStampInMilliseconds ?? 0) > 0 ||
+            (item.watchedEpisodes?.isNotEmpty ?? false);
+      }
+      return (item.currentChapter?.pageNumber ?? 0) > 0 ||
+          (item.currentChapter?.currentOffset ?? 0) > 0 ||
+          (item.readChapters?.isNotEmpty ?? false);
+    }
+
+    return Obx(() {
+      storage.customListsRevision.value;
+      final anime = storage
+          .getAnimeLibrarySync()
+          .where((e) =>
+              LocalLibraryPaths.isLocalMediaId(e.mediaId) &&
+              hasProgress(e, ItemType.anime) &&
+              hasValidLocalFile(e, ItemType.anime))
+          .toList();
+      final manga = storage
+          .getMangaLibrarySync()
+          .where((e) =>
+              LocalLibraryPaths.isLocalMediaId(e.mediaId) &&
+              hasProgress(e, ItemType.manga) &&
+              hasValidLocalFile(e, ItemType.manga))
+          .toList();
+      final novel = storage
+          .getNovelLibrarySync()
+          .where((e) =>
+              LocalLibraryPaths.isLocalMediaId(e.mediaId) &&
+              hasProgress(e, ItemType.novel) &&
+              hasValidLocalFile(e, ItemType.novel))
+          .toList();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ReusableCarousel(
+            data: anime,
+            title: context.l10n.continueWatching,
+            type: ItemType.anime,
+            variant: DataVariant.offline,
+          ),
+          ReusableCarousel(
+            data: manga,
+            title: context.l10n.continueReading,
+            type: ItemType.manga,
+            variant: DataVariant.offline,
+          ),
+          ReusableCarousel(
+            data: novel,
+            title: '${context.l10n.continueReading} (${context.l10n.novel})',
+            type: ItemType.novel,
+            variant: DataVariant.offline,
+          ),
+        ],
+      );
+    });
+  }
+
   @override
   RxList<Widget> homeWidgets(BuildContext context) {
     final controller = LocalLibraryController.to;
     controller.ensureInitializedScan();
     return <Widget>[
       _buildQuickActionsSection(context),
+      _buildContinueSection(context),
       _buildRecentStreamsSection(context),
       _buildGridSection(
         context,
