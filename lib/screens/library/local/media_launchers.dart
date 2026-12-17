@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -26,6 +27,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
     show ItemType;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 
 bool _isValidStreamUrl(String raw) {
@@ -96,13 +98,24 @@ Future<void> pickAndPlayLocalMediaFile(BuildContext context) async {
     final path = res?.files.singleOrNull?.path;
     if (path == null || path.trim().isEmpty) return;
     final title = p.basenameWithoutExtension(path);
-    final episode = Episode(number: '1', title: title, link: path);
+    final mediaId =
+        '${LocalLibraryPaths.buildMediaId(ItemType.anime, p.basename(path))}#${path.hashCode.toRadixString(16)}';
+    final episode = Episode(
+      number: '1',
+      title: title,
+      link: path,
+      source: 'local',
+    );
     final video = model.Video(url: path, quality: 'Local', originalUrl: path);
     final media = Media(
-      id: 'local_file_${path.hashCode}',
+      id: mediaId,
       title: title,
       serviceType: ServicesType.offline,
     );
+    if (Get.isRegistered<OfflineStorageController>()) {
+      await Get.find<OfflineStorageController>()
+          .addOrUpdateAnime(media, [episode], episode);
+    }
     navigate(
       () => WatchScreen(
         episodeSrc: video,
@@ -153,6 +166,8 @@ Future<void> pickAndOpenDocumentFile(
       File(path),
     );
     if (entry == null) return;
+    entry.mediaId =
+        '${LocalLibraryPaths.buildMediaId(type, p.basename(path))}#${path.hashCode.toRadixString(16)}';
     final list = LocalLibraryController.to.entriesForType(type);
     final existingIdx = list.indexWhere((e) => e.mediaId == entry.mediaId);
     if (existingIdx >= 0) {
@@ -161,6 +176,24 @@ Future<void> pickAndOpenDocumentFile(
       list.insert(0, entry);
     }
     final media = Media.fromOfflineMedia(entry, type);
+    if (Get.isRegistered<OfflineStorageController>()) {
+      final storage = Get.find<OfflineStorageController>();
+      final chapters = entry.chapters ?? const [];
+      if (type == ItemType.manga) {
+        await storage.addOrUpdateManga(
+          media,
+          chapters,
+          chapters.firstOrNull,
+        );
+      } else {
+        await storage.addOrUpdateNovel(
+          media,
+          chapters,
+          chapters.firstOrNull,
+          null,
+        );
+      }
+    }
     final tag = '${entry.mediaId}-picked-${type.name}';
     if (type == ItemType.manga) {
       await navigateWithAnimation(

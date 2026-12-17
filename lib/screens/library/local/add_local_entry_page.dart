@@ -6,6 +6,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -26,6 +27,13 @@ class AddLocalEntryPage extends StatefulWidget {
 }
 
 class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
+  static const List<ItemType> _tabTypes = [
+    ItemType.anime,
+    ItemType.manga,
+    ItemType.novel,
+  ];
+
+  late ItemType _activeType;
   final _titleController = TextEditingController();
   final _descController = TextEditingController();
   final _genresController = TextEditingController();
@@ -36,6 +44,12 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
   String? _videoFolderPath;
   bool _isSaving = false;
   bool _isPicking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _activeType = widget.type;
+  }
 
   @override
   void dispose() {
@@ -145,7 +159,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
     if (_isPicking) return;
     _isPicking = true;
     try {
-      final extensions = widget.type == ItemType.manga
+      final extensions = _activeType == ItemType.manga
           ? const [
               'cbz',
               'cbr',
@@ -194,11 +208,16 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
     }
     setState(() => _isSaving = true);
     try {
-      final baseDir = await LocalLibraryPaths.resolveTypeSubfolder(widget.type);
-      final entryDir = Directory(p.join(baseDir, _sanitizeFolderName(title)));
-      if (!await entryDir.exists()) {
-        await entryDir.create(recursive: true);
+      final baseDir = await LocalLibraryPaths.resolveTypeSubfolder(_activeType);
+      final baseName = _sanitizeFolderName(title);
+      var folderName = baseName;
+      var suffix = 2;
+      while (await Directory(p.join(baseDir, folderName)).exists()) {
+        folderName = '$baseName ($suffix)';
+        suffix++;
       }
+      final entryDir = Directory(p.join(baseDir, folderName));
+      await entryDir.create(recursive: true);
 
       String? savedCoverName;
       if (_coverPath != null && File(_coverPath!).existsSync()) {
@@ -210,7 +229,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
       }
 
       final savedChapters = <Map<String, dynamic>>[];
-      if (widget.type != ItemType.anime) {
+      if (_activeType != ItemType.anime) {
         for (var i = 0; i < _chapters.length; i++) {
           final item = _chapters[i];
           final src = File(item.sourcePath);
@@ -239,12 +258,12 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
 
       final meta = <String, dynamic>{
         'title': title,
-        'type': widget.type.name,
+        'type': _activeType.name,
         if (_descController.text.trim().isNotEmpty)
           'description': _descController.text.trim(),
         if (genres.isNotEmpty) 'genres': genres,
         if (savedCoverName != null) 'cover': savedCoverName,
-        if (widget.type == ItemType.anime &&
+        if (_activeType == ItemType.anime &&
             _videoFolderPath != null &&
             _videoFolderPath!.trim().isNotEmpty)
           'sourceFolder': _videoFolderPath!.trim(),
@@ -254,7 +273,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
       final metaFile = File(p.join(entryDir.path, 'metadata.json'));
       await metaFile.writeAsString(json.encode(meta));
 
-      await LocalLibraryController.to.scanType(widget.type);
+      await LocalLibraryController.to.scanType(_activeType);
       if (!mounted) return;
       snackBar(context.l10n.entryCreated);
       Navigator.of(context).pop(true);
@@ -366,7 +385,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final typeLabel = switch (widget.type) {
+    final typeLabel = switch (_activeType) {
       ItemType.anime => context.l10n.media,
       ItemType.manga => context.l10n.manga,
       ItemType.novel => context.l10n.novel,
@@ -376,6 +395,36 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
       showHeader: true,
       headerTitle: context.l10n.createLocalEntry,
       headerSubtitle: typeLabel,
+      headerBottomHeight: 42,
+      headerBottom: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+        child: AnymeXTabBar(
+          selectTabs: [
+            context.l10n.media,
+            context.l10n.manga,
+            context.l10n.novel,
+          ],
+          icons: const [
+            Icons.movie_creation_outlined,
+            Icons.menu_book_outlined,
+            Icons.auto_stories_outlined,
+          ],
+          size: AnymeXTabBarSize.s,
+          selectedIndex: _tabTypes.indexOf(_activeType).clamp(0, 2),
+          onTabSelected: (index) {
+            final next = _tabTypes[index];
+            if (next != _activeType) {
+              setState(() {
+                _activeType = next;
+                for (final c in _chapters) {
+                  c.nameCtrl.dispose();
+                }
+                _chapters.clear();
+              });
+            }
+          },
+        ),
+      ),
       headerAction: IconButton(
         tooltip: context.l10n.save,
         onPressed: _isSaving ? null : _saveEntry,
@@ -437,7 +486,7 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
                       prefixIcon: Icons.category_outlined,
                     ),
                     const SizedBox(height: 18),
-                    if (widget.type == ItemType.anime)
+                    if (_activeType == ItemType.anime)
                       AnymeXSectionBuilder(
                         title: context.l10n.mediaSource,
                         margin: EdgeInsets.zero,
