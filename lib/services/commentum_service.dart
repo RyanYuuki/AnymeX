@@ -72,6 +72,7 @@ class CommentumService extends GetxController {
   final RxString currentUserNameplateTheme = ''.obs;
   final RxString currentUserProfileEffect = ''.obs;
   final RxList<String> unlockedCustomizations = <String>[].obs;
+  final RxList<String> wishlistCustomizations = <String>[].obs;
   final Rxn<UserPoints> currentUserPoints = Rxn<UserPoints>();
   final Rx<Map<String, dynamic>> currentUserLinkedAccounts =
       Rx<Map<String, dynamic>>({});
@@ -1442,6 +1443,10 @@ class CommentumService extends GetxController {
             unlockedCustomizations.value =
                 List<String>.from(user['unlocked_customizations']);
           }
+          if (user['wishlist_customizations'] is List) {
+            wishlistCustomizations.value =
+                List<String>.from(user['wishlist_customizations']);
+          }
           if (user['linked_accounts'] is Map) {
             currentUserLinkedAccounts.value =
                 Map<String, dynamic>.from(user['linked_accounts']);
@@ -1578,6 +1583,44 @@ class CommentumService extends GetxController {
     } catch (e) {
       Logger.i('Error unlocking customization: $e');
       return {'success': false, 'error': e.toString()};
+    }
+  }
+
+  Future<bool> toggleCustomizationInWishlist(String customizationId) async {
+    if (currentUserId == null) return false;
+    try {
+      final token = await _authToken;
+      if (token == null) return false;
+
+      final response = await http.post(
+        Uri.parse('$_baseUrl/users'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'action': 'toggle_wishlist',
+          'client_type': _clientType,
+          'access_token': token,
+          'customization_id': customizationId,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          if (data['is_wishlisted'] == true) {
+            if (!wishlistCustomizations.contains(customizationId)) {
+              wishlistCustomizations.add(customizationId);
+            }
+          } else {
+            wishlistCustomizations.remove(customizationId);
+          }
+          return true;
+        }
+        return false;
+      }
+      return false;
+    } catch (e) {
+      Logger.i('Error toggling wishlist customization: $e');
+      return false;
     }
   }
 

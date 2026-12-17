@@ -20,6 +20,7 @@ dependencies:
     extended_image: ^10.0.1
     flutter_tts: any
     file_picker: ^8.1.7
+    image_picker: ^1.2.4
     flutter:
         sdk: flutter
     flutter_localizations:

@@ -27,6 +27,7 @@ import 'package:anymex/screens/anime/widgets/comments/widgets/expandable_comment
 import 'package:anymex/screens/anime/widgets/comments/widgets/user_comments_sheet.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/services/commentum_service.dart';
+import 'package:anymex/services/image_upload_service.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:anymex/services/translation_service.dart';
 import 'package:anymex/widgets/common/translatable_text.dart';
@@ -67,6 +68,7 @@ class _CommentSectionState extends State<CommentSection>
   final Map<String, FocusNode> _replyFocusNodes = {};
   final Map<String, int> _visibleReplyCount = {};
   final Set<String> _collapsedThreads = <String>{};
+  final Set<String> _uploadingReplies = <String>{};
   final GlobalKey _targetCommentKey = GlobalKey();
   bool _hasScrolledToTarget = false;
 
@@ -1700,6 +1702,44 @@ class _CommentSectionState extends State<CommentSection>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.end,
                       children: [
+                        IconButton(
+                          tooltip: context.l10n.attachImage,
+                          icon: _uploadingReplies.contains(comment.id)
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.add_photo_alternate_rounded),
+                          onPressed: _uploadingReplies.contains(comment.id)
+                              ? null
+                              : () async {
+                                  final l10n = context.l10n;
+                                  _uploadingReplies.add(comment.id);
+                                  setReplyState(() {});
+                                  try {
+                                    final outcome =
+                                        await ImageAttachmentHelper.pickAndUpload(
+                                      onPicked: () =>
+                                          snackBar(l10n.uploadingImage),
+                                    );
+                                    if (outcome != null && mounted) {
+                                      ImageAttachmentHelper.insertInto(
+                                        replyController,
+                                        outcome.url,
+                                        ImageEmbedFlavor.comment,
+                                        mimeType: outcome.mimeType,
+                                      );
+                                      setReplyState(() {});
+                                    }
+                                  } catch (e) {
+                                    snackBar(ImageAttachmentHelper.message(e, l10n));
+                                  } finally {
+                                    _uploadingReplies.remove(comment.id);
+                                    if (mounted) setReplyState(() {});
+                                  }
+                                },
+                        ),
                         Obx(() => FilledButton.tonal(
                               onPressed: controller.isSubmitting.value ||
                                       !hasText
