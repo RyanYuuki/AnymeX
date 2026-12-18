@@ -3,7 +3,6 @@ import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart' show VoidCallback;
 import 'package:anymex/controllers/discord/discord_rpc.dart';
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
@@ -34,6 +33,31 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as d;
 import 'package:get/get.dart';
+
+/// Fraction of a single chapter that has been read, for progress
+/// lines: halfway through the current chapter (page 10 of 20) is
+/// 0.5, so the chapter progress line is half-length. Chapters count
+/// as complete at the last page / 95%+, matching the completion
+/// predicates used elsewhere. Falls back to [hasSavedProgress]
+/// (1.0) only when no page/offset data exists at all.
+double chapterReadFraction({
+  int? pageNumber,
+  int? totalPages,
+  double? currentOffset,
+  double? maxOffset,
+  bool hasSavedProgress = false,
+}) {
+  if (pageNumber != null && totalPages != null && totalPages > 0) {
+    final fraction = (pageNumber / totalPages).clamp(0.0, 1.0);
+    final isComplete = pageNumber >= totalPages - 1 || fraction >= 0.95;
+    return isComplete ? 1.0 : fraction;
+  }
+  if (currentOffset != null && maxOffset != null && maxOffset > 0) {
+    final fraction = (currentOffset / maxOffset).clamp(0.0, 1.0);
+    return fraction >= 0.95 ? 1.0 : fraction;
+  }
+  return hasSavedProgress ? 1.0 : 0.0;
+}
 
 class MediaDetailsController extends GetxController {
   final Media initialMedia;
@@ -145,6 +169,37 @@ class MediaDetailsController extends GetxController {
 
   final RxDouble mediaScore = 0.0.obs;
   final RxInt mediaProgress = 0.obs;
+
+  /// Progress shown for the current content: the last opened
+  /// episode/chapter or the completed progress, whichever is higher.
+  final RxInt currentContentProgress = 0.obs;
+
+  int get _offlineCurrentNumber {
+    final offline = offlineMedia.value;
+    if (offline == null) return 0;
+    final number = isAnime
+        ? int.tryParse(offline.currentEpisode?.number ?? '')
+        : offline.currentChapter?.number?.toInt();
+    return number ?? 0;
+  }
+
+  void _syncCurrentContentProgress() {
+    final opened = _offlineCurrentNumber;
+    final completed = mediaProgress.value;
+    final computed = opened > completed ? opened : completed;
+    if (computed != currentContentProgress.value) {
+      currentContentProgress.value = computed;
+    }
+  }
+
+  /// Raises [currentContentProgress] when the user opens/selects an
+  /// episode or chapter (e.g. tapping the next one in the lists).
+  void bumpCurrentContentProgress(int number) {
+    if (number > currentContentProgress.value) {
+      currentContentProgress.value = number;
+    }
+  }
+
   final RxString mediaStatus = "".obs;
   final RxBool isListedMedia = false.obs;
 
@@ -478,9 +533,13 @@ class MediaDetailsController extends GetxController {
           ? serviceHandler.onlineService.animeList
           : serviceHandler.onlineService.mangaList;
       final targetIdStr = targetId.toString();
-      final found = list.firstWhereOrNull((e) =>
-          e.id?.toString() == targetIdStr ||
-          (e.idMal != null && e.idMal.toString() == targetIdStr));
+      // Exact id match first across the whole list; the idMal fallback
+      // (a different service's id space) must not win over it, or an
+      // unrelated entry whose MAL id happens to equal this media's id
+      // shows up as a random progress number on the info page.
+      final found = list.firstWhereOrNull((e) => e.id?.toString() == targetIdStr) ??
+          list.firstWhereOrNull(
+              (e) => e.idMal != null && e.idMal.toString() == targetIdStr);
       if (found != null) {
         trackedMedia.value = found;
         isListedMedia.value = true;
@@ -500,17 +559,9 @@ class MediaDetailsController extends GetxController {
       if (isAnime) {
         final currentEp = offline.currentEpisode;
         if (currentEp != null) {
-          final epNum = double.tryParse(currentEp.number.toString())?.toInt() ?? 0;
-          final ts = currentEp.timeStampInMilliseconds ?? 0;
-          final dur = currentEp.durationInMilliseconds ?? 0;
-          final markAsCompleted = Get.isRegistered<Settings>()
-              ? Get.find<Settings>().markAsCompleted
-              : 85.0;
-          if (dur > 0 && (ts / dur) * 100 >= markAsCompleted) {
-            localProgress = epNum;
-          } else {
-            localProgress = max(0, epNum - 1);
-          }
+          // Current episode number itself (same as comment section).
+          localProgress =
+              double.tryParse(currentEp.number.toString())?.toInt() ?? 0;
         }
       } else if (isNovel) {
         final currentCh = offline.currentChapter;
@@ -529,18 +580,9 @@ class MediaDetailsController extends GetxController {
       } else {
         final currentCh = offline.currentChapter;
         if (currentCh != null) {
-          final chNum = double.tryParse(currentCh.number.toString())?.toInt() ?? 0;
-          final page = currentCh.pageNumber;
-          final total = currentCh.totalPages;
-          final isComplete = page != null &&
-              total != null &&
-              total > 0 &&
-              (page >= total || page >= total - 1 || (page / total) >= 0.95);
-          if (isComplete) {
-            localProgress = chNum;
-          } else {
-            localProgress = max(0, chNum - 1);
-          }
+          // Current chapter number itself (same as comment section).
+          localProgress =
+              double.tryParse(currentCh.number.toString())?.toInt() ?? 0;
         }
       }
     }
@@ -1482,7 +1524,6 @@ class MediaDetailsController extends GetxController {
   double getChapterProgress(Chapter chapter) {
     final offline = offlineMedia.value;
     if (offline == null) return 0.0;
-
     bool matches(Chapter c) =>
         (c.link != null && c.link!.isNotEmpty && c.link == chapter.link) ||
         (c.number != null && c.number == chapter.number);
@@ -1493,20 +1534,13 @@ class MediaDetailsController extends GetxController {
     final savedMatch = readChaptersList.firstWhereOrNull(matches);
     final candidate = currentMatch ?? savedMatch ?? chapter;
 
-    final totalPages = candidate.totalPages ?? 0;
-    final currentPage = candidate.pageNumber ?? 0;
-    if (totalPages > 0 && currentPage > 0) {
-      return (currentPage / totalPages).clamp(0.0, 1.0);
-    }
-
-    final maxOffset = candidate.maxOffset ?? 0.0;
-    final currentOffset = candidate.currentOffset ?? 0.0;
-    if (maxOffset > 0 && currentOffset > 0) {
-      return (currentOffset / maxOffset).clamp(0.0, 1.0);
-    }
-
-    if (savedMatch != null) return 1.0;
-    return 0.0;
+    return chapterReadFraction(
+      pageNumber: candidate.pageNumber,
+      totalPages: candidate.totalPages,
+      currentOffset: candidate.currentOffset,
+      maxOffset: candidate.maxOffset,
+      hasSavedProgress: savedMatch != null,
+    );
   }
 
   Future<void> checkIfInCustomList() async {

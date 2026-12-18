@@ -58,6 +58,7 @@ Widget buildMediaStatsSection(
               totalEpisodes: media.totalEpisodes.isNotEmpty
                   ? media.totalEpisodes
                   : media.totalChapters,
+              currentProgress: controller.currentContentProgress.value,
             )
           : null;
   final seasonsCard = buildSeasonsSection(context, media);

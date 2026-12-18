@@ -195,7 +195,10 @@ class FavoritesSection extends StatelessWidget {
     bool isAnime,
   ) {
     final mediaId = item.id;
-    final mediaTag = item.title ?? 'fav-${item.id}';
+    // Anime and manga favourites can share the same title, so the title alone
+    // is not a safe Hero tag (Flutter requires unique tags per route subtree).
+    final mediaTag =
+        'profile_fav_${isAnime ? 'anime' : 'manga'}_${mediaId ?? item.title ?? 'unknown'}';
     final media = mediaId == null
         ? null
         : Media(

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
@@ -464,6 +465,7 @@ class NovelReaderController extends GetxController {
         novelContent.value = processedContent;
         await _parseCurrentHtml();
         _extractTtsSegments(processedContent);
+        _markSourceHealthy();
       }
       loadingState.value = LoadingState.loaded;
       await _waitForScrollAndJump();
@@ -472,6 +474,14 @@ class NovelReaderController extends GetxController {
       Logger.i(e.toString());
       loadingState.value = LoadingState.error;
     }
+  }
+
+  /// Chapter content loaded fine, so drop any warning badge for the source.
+  void _markSourceHealthy() {
+    if (!Get.isRegistered<ExtensionHealthController>()) return;
+    final active = source;
+    if (active == null) return;
+    Get.find<ExtensionHealthController>().markHealthy(active);
   }
 
   void _extractTtsSegments(String html) {
@@ -933,11 +943,9 @@ class NovelReaderController extends GetxController {
     final ch = currentChapter.value;
     final chNum = ch.number?.toInt();
     if (chNum == null) return;
-    final totalPgs = ch.totalPages ?? 0;
-    final pageNum = ch.pageNumber ?? 0;
-    final isComplete =
-        totalPgs <= 0 || pageNum >= totalPgs || (pageNum / totalPgs) >= 0.85;
-    final newProgress = isComplete ? chNum : (chNum - 1);
+    // Tracked progress is the current chapter number itself — the
+    // same number shown as current progress / in the comment section.
+    final newProgress = chNum;
     if (newProgress <= 0) return;
     unawaited(Get.find<TrackBindingController>()
         .pushExtraBindings(media, newProgress, isAnime: false)

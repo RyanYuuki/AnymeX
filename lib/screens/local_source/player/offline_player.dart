@@ -3,6 +3,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ambient_background.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/themed_controls.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/audio_popup.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/double_tap_seek.dart';
@@ -121,6 +122,9 @@ class _OfflineWatchPageState extends State<OfflineWatchPage> {
             final isPip = controller.isPipMode.value;
             return Stack(
               children: [
+                Positioned.fill(
+                  child: AmbientBackground(controller: controller),
+                ),
                 Obx(() => KeyedSubtree(
                       key: ValueKey(controller.playerReloadVersion.value),
                       child: controller.videoWidget,

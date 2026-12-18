@@ -132,25 +132,35 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
                     HapticFeedback.selectionClick();
                     setState(() => _isExpanded = true);
                   },
-                  child: ConstrainedBox(
-                    constraints:
-                        BoxConstraints(maxHeight: maxCollapsedHeight),
-                    child: ClipRect(
-                      child: ShaderMask(
-                        shaderCallback: (rect) {
-                          return const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.black,
-                              Colors.black,
-                              Colors.transparent,
-                            ],
-                            stops: [0.0, 0.65, 1.0],
-                          ).createShader(rect);
-                        },
-                        blendMode: BlendMode.dstIn,
-                        child: markdownWidget,
+                  // Fixed-height box + OverflowBox: the full-height
+                  // markdown Column is laid out unbounded and clipped
+                  // to the collapsed height. Passing maxHeight into
+                  // the Column itself made RenderFlex report an
+                  // overflow instead of clipping. ShaderMask stays
+                  // outside so its fade ends at the collapse boundary.
+                  child: ShaderMask(
+                    shaderCallback: (rect) {
+                      return const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black,
+                          Colors.black,
+                          Colors.transparent,
+                        ],
+                        stops: [0.0, 0.65, 1.0],
+                      ).createShader(rect);
+                    },
+                    blendMode: BlendMode.dstIn,
+                    child: SizedBox(
+                      height: maxCollapsedHeight,
+                      child: ClipRect(
+                        child: OverflowBox(
+                          alignment: Alignment.topLeft,
+                          minHeight: 0,
+                          maxHeight: double.infinity,
+                          child: markdownWidget,
+                        ),
                       ),
                     ),
                   ),

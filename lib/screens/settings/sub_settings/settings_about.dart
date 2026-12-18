@@ -266,6 +266,16 @@ class _AboutPageState extends State<AboutPage> {
                                 context.l10n.ifYouHaveAnIssueOr,
                           ),
                           CustomListTile(
+                            onTap: () async {
+                              await launchUrlHelper(
+                                  'https://anymex-desk.asheby.workers.dev/');
+                            },
+                            leading: const Icon(Icons.support_agent_rounded),
+                            title: 'Anymex Desk',
+                            subtitle:
+                                'Get help and report bugs on Anymex Desk',
+                          ),
+                          CustomListTile(
                             onTap: () {
                               navigate(() => const _ForksPage());
                             },

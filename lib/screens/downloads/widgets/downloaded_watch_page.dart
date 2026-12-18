@@ -6,6 +6,7 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/models/Media/media.dart' as anymex;
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ambient_background.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/themed_controls.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/double_tap_seek.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
@@ -139,6 +140,9 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
         child: Scaffold(
           body: Stack(
             children: [
+              Positioned.fill(
+                child: AmbientBackground(controller: _controller),
+              ),
               Obx(() => _controller.videoWidget),
               PlayerOverlay(controller: _controller),
               BufferingOverlay(controller: _controller),

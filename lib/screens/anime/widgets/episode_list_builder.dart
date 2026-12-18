@@ -331,14 +331,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     int localProgress = 0;
     final currentEp = savedAnime?.currentEpisode;
     if (currentEp != null) {
-      final epNum = currentEp.number.toInt();
-      final ts = currentEp.timeStampInMilliseconds ?? 0;
-      final dur = currentEp.durationInMilliseconds ?? 0;
-      if (dur > 0 && (ts / dur) * 100 >= settingsController.markAsCompleted) {
-        localProgress = epNum;
-      } else {
-        localProgress = max(0, epNum - 1);
-      }
+      // Current episode number itself (same as comment section).
+      localProgress = currentEp.number.toInt();
     }
 
     final combinedProgress = max(trackerProgress, localProgress);

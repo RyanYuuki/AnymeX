@@ -13,7 +13,18 @@ import 'package:flutter/material.dart';
 class SocialSection extends StatelessWidget {
   final List<TrackedMedia> friends;
   final String? totalEpisodes;
-  const SocialSection({super.key, required this.friends, this.totalEpisodes});
+
+  /// The logged-in user's current chapter/episode progress on this
+  /// media. Used for their own entry so the info page shows the same
+  /// number as current (comment-section) progress instead of the
+  /// possibly lagging server value.
+  final int? currentProgress;
+  const SocialSection({
+    super.key,
+    required this.friends,
+    this.totalEpisodes,
+    this.currentProgress,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +48,25 @@ class SocialSection extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Progress to show for [user]: the AniList server value, except
+  /// for the logged-in user's own entry, where the current local
+  /// progress wins when it is further ahead — the server number can
+  /// lag by one or more chapters when a tracking push was missed.
+  int? _displayProgress(TrackedMedia user) {
+    final serverProgress = user.userProgress;
+    final current = currentProgress;
+    if (current == null) return serverProgress;
+    if (!Get.isRegistered<ServiceHandler>()) return serverProgress;
+    final ownUserId = serviceHandler.profileData.value.id;
+    final isOwnEntry =
+        ownUserId != null && user.userId?.toString() == ownUserId;
+    if (!isOwnEntry) return serverProgress;
+    if (serverProgress == null || current > serverProgress) {
+      return current;
+    }
+    return serverProgress;
   }
 
   Widget _buildFriendItem(TrackedMedia user, dynamic theme) {
@@ -146,7 +176,7 @@ class SocialSection extends StatelessWidget {
               color: theme.onSurface,
             ),
             const SizedBox(height: 2),
-            if (user.userProgress != null)
+            if (_displayProgress(user) != null)
               Text.rich(
                 TextSpan(
                   style: const TextStyle(
@@ -156,7 +186,7 @@ class SocialSection extends StatelessWidget {
                   ),
                   children: [
                     TextSpan(
-                      text: "${user.userProgress}",
+                      text: "${_displayProgress(user)}",
                       style: TextStyle(color: theme.primary),
                     ),
                     TextSpan(

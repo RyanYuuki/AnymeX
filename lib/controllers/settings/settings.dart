@@ -296,13 +296,6 @@ class Settings extends GetxController {
     UISettingsKeys.enableSeekPreview.set(enabled);
   }
 
-  final RxBool ambientMode = PlayerKeys.ambientMode.get<bool>(false).obs;
-
-  void setAmbientMode(bool enabled) {
-    ambientMode.value = enabled;
-    PlayerKeys.ambientMode.set(enabled);
-  }
-
   void toggleIncognito([bool? value]) {
     final next = value ?? !isIncognito.value;
     isIncognito.value = next;
