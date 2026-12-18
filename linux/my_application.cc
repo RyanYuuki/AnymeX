@@ -56,8 +56,17 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_default_size(window, 1280, 720);
   gtk_widget_show(GTK_WIDGET(window));
 
-  g_setenv("FLUTTER_ENGINE_SWITCHES", "1", TRUE);
-  g_setenv("FLUTTER_ENGINE_SWITCH_1", "enable-impeller=true", TRUE);
+  if (g_getenv("FLUTTER_ENGINE_SWITCHES") == nullptr) {
+    const gchar* impeller_opt_in = g_getenv("ANYMEX_ENABLE_IMPELLER");
+    const gboolean enable_impeller =
+        impeller_opt_in != nullptr &&
+        (g_strcmp0(impeller_opt_in, "1") == 0 ||
+         g_strcmp0(impeller_opt_in, "true") == 0);
+    g_setenv("FLUTTER_ENGINE_SWITCHES", "1", TRUE);
+    g_setenv("FLUTTER_ENGINE_SWITCH_1",
+             enable_impeller ? "enable-impeller=true" : "enable-impeller=false",
+             TRUE);
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(project, self->dart_entrypoint_arguments);

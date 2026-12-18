@@ -336,29 +336,40 @@ class _StoryGroupViewState extends State<_StoryGroupView>
 
   (IconData, String) _getStatusInfo(AnilistActivity activity) {
     final status = activity.status?.toLowerCase() ?? '';
+    final isManga =
+        activity.type == 'MANGA_LIST' || status.contains('read');
     if (status.contains('completed')) {
       return (Icons.check_rounded, context.l10n.detailsCompleted);
-    } else if (status.contains('watched') || status.contains('read')) {
-      final p = activity.progress;
-      final label = p != null && p.isNotEmpty
-          ? (activity.type == 'MANGA_LIST'
-              ? context.l10n.readChapter(p)
-              : context.l10n.watchedEpisode(p))
-          : context.l10n.watched;
-      return (Icons.play_arrow_rounded, label);
     } else if (status.contains('plan')) {
       return (Icons.bookmark_border_rounded, context.l10n.planning);
     } else if (status.contains('drop')) {
       return (Icons.close_rounded, context.l10n.libraryDropped);
     } else if (status.contains('pause')) {
-      return (Icons.pause_rounded, context.l10n.downloadsPaused);
+      return (
+        Icons.pause_rounded,
+        isManga ? context.l10n.pausedReading : context.l10n.downloadsPaused,
+      );
     } else if (status.contains('rewatch') || status.contains('reread')) {
-      return (Icons.refresh_rounded, context.l10n.rewatching);
+      return (
+        Icons.refresh_rounded,
+        isManga ? context.l10n.rereading : context.l10n.rewatching,
+      );
+    } else if (status.contains('watched') || status.contains('read')) {
+      final p = activity.progress;
+      final label = p != null && p.isNotEmpty
+          ? (isManga
+              ? context.l10n.readChapter(p)
+              : context.l10n.watchedEpisode(p))
+          : (isManga ? context.l10n.read : context.l10n.watched);
+      return (
+        isManga ? Icons.menu_book_rounded : Icons.play_arrow_rounded,
+        label,
+      );
     }
     final raw = activity.status;
     if (raw != null && raw.isNotEmpty) {
       return (
-        Icons.play_arrow_rounded,
+        isManga ? Icons.menu_book_rounded : Icons.play_arrow_rounded,
         '${raw[0].toUpperCase()}${raw.substring(1)}'
       );
     }

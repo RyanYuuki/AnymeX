@@ -41,11 +41,11 @@ class AnymeXTitleBar {
     );
 
     await windowManager.waitUntilReadyToShow(windowOptions, () async {
-      await windowManager.show();
       await windowManager.setTitleBarStyle(
         TitleBarStyle.hidden,
         windowButtonVisibility: showNativeButtons,
       );
+      await windowManager.show();
       await windowManager.focus();
 
       AnymeXTitleBar.isMaximized.value = await windowManager.isMaximized();

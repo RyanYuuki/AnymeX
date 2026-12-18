@@ -716,7 +716,7 @@
   "enterSearchQuery": "Enter search query",
   "enterUsername": "Enter Username",
   "enterValue": "Enter value",
-  "entryDeleted": "Entry deleted.",
+  "entryDeleted": "Deleted \"{title}\"",
   "episode1": "Episode 1",
   "episodeListSettings": "Episode List Settings",
   "episodes": "Episodes",
@@ -867,6 +867,7 @@
   "grid": "Grid",
   "gridSize": "Grid Size",
   "gridView": "Grid View",
+  "listView": "List View",
   "guest": "Guest",
   "happySnacking": "Happy snacking",
   "hardwareDisplayModeSwitchingIsNot": "Hardware display mode switching is not supported by your device.",
@@ -1002,7 +1003,7 @@
   "loadingMedia": "Loading Media...",
   "local": "Local",
   "localLibrary": "Local Library",
-  "localMedia": "Local Media",
+  "localMedia": "Media",
   "location": "Location",
   "logCapture": "Log Capture",
   "logDirectory": "Log directory",
@@ -1192,6 +1193,19 @@
   "oneOptionPerLineLikeHwdec": "One option per line, like hwdec=auto or scale=ewa_lanczossharp. Lines starting with # are comments. Profiles in [brackets] are ignored.",
   "online": "Online",
   "openCloset": "Open Closet",
+  "closet": "Closet",
+  "wishlist": "Whitelist",
+  "shop": "Shop",
+  "allTypes": "All",
+  "allCategories": "All categories",
+  "addToWhitelist": "Add to Whitelist",
+  "removeFromWhitelist": "Remove from Whitelist",
+  "cost": "Cost",
+  "yourBalance": "Your balance",
+  "equip": "Equip",
+  "buyAndEquip": "Buy & Equip",
+  "buy": "Buy",
+  "purchased": "Purchased",
   "openInBrowser": "Open in Browser",
   "openSettings": "Open Settings",
   "openSource": "Open Source",
@@ -7485,7 +7499,7 @@
   "popularityAsc": "Popularity ↑",
   "trendingDesc": "Trending ↓",
   "trendingAsc": "Trending ↑",
-  "titleAZ": "Title A-Z",
+  "titleAZ": "Title (A - Z)",
   "titleZA": "Title Z-A",
   "notYetAired": "Not Yet Aired",
   "tvShowLabel": "TV Show",
@@ -8853,6 +8867,7 @@
   "showSeparateNotifications": "Show separate notifications",
   "separateNotificationsSubtitle": "Show each AniList notification individually instead of merging into a digest",
   "serviceSettings": "Service Settings",
+  "autoHideControls": "Auto-hide controls",
   "serviceSettingsDesc": "Configure AniList, MAL & Simkl carousels, titles and API settings",
   "serviceOverrides": "Service Overrides",
   "titleLanguageOverride": "Title Language Override",
@@ -8860,15 +8875,12 @@
   "visibleCarousels": "Visible Carousels",
   "myAnimeListSettings": "MyAnimeList Settings",
   "defaultListSortOrder": "Default List Sort Order",
-  "unifiedLibrary": "Unified Library",
   "unifiedLibraryDesc": "Combine entries across connected tracking services",
   "activeTrackingService": "Active Tracking Service",
   "animeAndMangaCarousels": "Anime & Manga Carousels",
   "moviesAndSeriesCarousels": "Movies & Series Carousels",
   "homePageListCards": "Home Page List Cards",
   "visibleHomeLists": "Visible Home Lists",
-  "enableAll": "Enable All",
-  "disableAll": "Disable All",
   "includeNsfwInSearchAndFeed": "Include NSFW in Search & Feed",
   "includeNsfwMalDesc": "Pass nsfw=true when querying MyAnimeList",
   "syncMyAnimeListLists": "Sync MyAnimeList Lists",
@@ -8883,7 +8895,6 @@
   "nativeScriptOriginal": "Native Script (Original)",
   "malListSortOrder": "MAL List Sort Order",
   "scoreHighestFirst": "Score (Highest First)",
-  "titleAZ": "Title (A - Z)",
   "startDateNewest": "Start Date (Newest)",
   "lastUpdatedSort": "Last Updated",
   "animeCarousels": "Anime Carousels",
@@ -9038,5 +9049,148 @@
   },
   "rebindAnyway": "Rebind anyway",
   "rebindConflictNote": "Current command loses this shortcut if you rebind.",
-  "recordShortcutInstructions": "Esc to cancel · Backspace to reset · press a new combo after a conflict"
+  "recordShortcutInstructions": "Esc to cancel · Backspace to reset · press a new combo after a conflict",
+  "defaultHomeTab": "Default Home Tab",
+  "defaultDetailsTab": "Default Details Tab",
+  "customizeDetailsTabs": "Customize Details Tabs",
+  "reorderOrHideDetailsTabs": "Reorder or hide Overview, Watch/Read, and Comments tabs",
+  "watchRead": "Watch / Read",
+  "ambientMode": "Ambient Mode",
+  "ambientModeSubtitle": "Softly glow video colors into letterbox bars",
+  "media": "Media",
+  "offlineMode": "Offline Mode",
+  "allFolders": "All Folders",
+  "selectedFolders": "Selected Folders",
+  "selectAllFolders": "Select All Folders",
+  "deselectAll": "Deselect All",
+  "manageFolders": "Manage Folders",
+  "folderItemCount": "{count, plural, =1{1 item} other{{count} items}}",
+  "@folderItemCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "playUrlHeaders": "Play URL / Headers",
+  "playMagnetTorrent": "Play Magnet / Torrent",
+  "pickMediaFile": "Pick File",
+  "streamUrl": "Stream URL",
+  "streamUrlHint": "https://example.com/stream.m3u8",
+  "optionalTitle": "Title (optional)",
+  "customHeaders": "Custom Headers",
+  "addHeader": "Add Header",
+  "headerKey": "Header Key",
+  "headerValue": "Header Value",
+  "pasteJsonOrCurlHeaders": "Paste JSON or headers",
+  "saveToMediaHistory": "Save to Media History",
+  "playStream": "Play Stream",
+  "invalidStreamUrl": "Enter a valid stream URL (http, https, rtsp, rtmp, udp)",
+  "magnetOrTorrentLink": "Magnet Link or .torrent",
+  "magnetLinkHint": "magnet:?xt=urn:btih:...",
+  "pickTorrentFile": "Pick .torrent file",
+  "playTorrent": "Play Torrent",
+  "invalidMagnetOrTorrent": "Enter a valid magnet link or pick a .torrent file",
+  "noPlayableTorrentFiles": "No playable video files found in this torrent",
+  "resolvingTorrent": "Resolving torrent metadata...",
+  "recentStreams": "Recent Streams",
+  "quickActions": "Quick Actions",
+  "grantStoragePermission": "Grant Storage Permission",
+  "storagePermissionNeededForAllFolders": "Storage permission is needed to scan all folders on your device",
+  "noMediaFoldersFound": "No media folders found",
+  "addCustomFolder": "Add Custom Folder",
+  "defaultFolder": "Default Folder",
+  "customFolders": "Custom Folders",
+  "hideFromGallery": "Hide from Gallery (.nomedia)",
+  "hideFromGalleryDesc": "Prevents Android Gallery from scanning {type} files",
+  "@hideFromGalleryDesc": {
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "noCustomFoldersAdded": "No custom folders added",
+  "tapAddCustomFolder": "Tap Add Custom Folder below to include another directory",
+  "addedFolder": "Added folder: {name}",
+  "@addedFolder": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotSelectFolder": "Could not select folder: {error}",
+  "@couldNotSelectFolder": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "nowPlayingLabel": "Now Playing",
+  "playlistFilesCount": "{count} files",
+  "@playlistFilesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "addEntry": "Add Entry",
+  "entryTitle": "Title",
+  "entryDescription": "Description (optional)",
+  "entryGenres": "Genres (comma separated)",
+  "pickCoverImage": "Pick Cover Image",
+  "selectVideoFolder": "Select Video Folder",
+  "addChapterVolume": "Add Chapter / Volume",
+  "chapterVolumeName": "Chapter / Volume Name (optional)",
+  "entryCreated": "Entry saved to folder",
+  "entryTitleRequired": "Please enter a title",
+  "pausedReading": "Paused reading",
+  "rereading": "Rereading",
+  "deleteEntry": "Delete Entry",
+  "deleteEntryConfirm": "Are you sure you want to delete \"{title}\"? This will remove the local entry and its metadata from disk.",
+  "@deleteEntryConfirm": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "@entryDeleted": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "createLocalEntry": "Create Local Entry",
+  "basicDetails": "Basic Details",
+  "coverImage": "Cover Image",
+  "mediaSource": "Media Source",
+  "chaptersAndVolumes": "Chapters & Volumes",
+  "noFolderSelected": "No folder selected",
+  "noCoverSelected": "No cover image selected",
+  "noChaptersAdded": "No chapters or volumes added yet",
+  "frontMatter": "Front Matter",
+  "supplementary": "Supplementary",
+  "attachImage": "Attach image",
+  "uploadingImage": "Uploading image...",
+  "imageAttachmentUnreadable": "Could not read that file.",
+  "imageAttachmentUnsupportedType": "Only jpeg, png, webp, gif, avif or bmp images can be attached.",
+  "imageAttachmentTooLarge": "That image is too large.",
+  "imageAttachmentFailed": "The image upload did not go through.",
+  "imageHostRateLimited": "The image host is rate limiting uploads. Try again shortly.",
+  "imageHostRefused": "The image host refused the upload.",
+  "imageHostNoUrl": "The image host returned no image URL.",
+  "imageHostUnreachable": "Could not reach the image host - check the connection.",
+  "searchKlipy": "Search KLIPY",
+  "poweredByKlipy": "Powered by KLIPY",
+  "insertMedia": "Insert media",
+  "selectEpisode": "Select episode",
+  "selectChapter": "Select chapter",
+  "enterEpisodeNumber": "Episode number",
+  "enterChapterNumber": "Chapter number",
+  "invalidNumber": "Enter a valid number"
 }

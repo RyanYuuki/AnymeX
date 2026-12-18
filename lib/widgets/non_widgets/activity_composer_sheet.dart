@@ -6,8 +6,11 @@ import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/markdown.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/screens/anime/widgets/comments/discord_markdown.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/gif_picker_sheet.dart';
+import 'package:anymex/services/image_upload_service.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 
 enum ComposerFlavor { anilist, comment }
 
@@ -65,6 +68,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
   bool _isSubmitting = false;
   bool _isExpanded = false;
   bool _isPrivate = false;
+  bool _isUploadingImage = false;
 
   bool get isExpanded => _isExpanded;
   set isExpanded(bool value) {
@@ -164,7 +168,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
 
   Future<void> _submit() async {
     final text = _textController.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _isUploadingImage) return;
 
     setState(() => _isSubmitting = true);
 
@@ -368,25 +372,113 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
     );
   }
 
-  Widget _buildGifButton() {
-    return IconButton(
-      tooltip: context.l10n.gif,
-      icon: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-        decoration: BoxDecoration(
-          color: context.theme.colorScheme.primary.withValues(alpha: 0.15),
-          borderRadius: BorderRadius.circular(5),
+  void _insertImageEmbed(String url, String mimeType) {
+    final flavor = widget.flavor == ComposerFlavor.comment
+        ? ImageEmbedFlavor.comment
+        : ImageEmbedFlavor.anilist;
+    final embed = imageEmbedFor(url, flavor, mimeType: mimeType);
+    final text = _textController.text;
+    final selection = _textController.selection;
+    final hasValidSelection =
+        selection.start >= 0 && selection.end >= selection.start;
+    final startIdx = hasValidSelection ? selection.start : text.length;
+    final endIdx = hasValidSelection ? selection.end : text.length;
+
+    final prefix = startIdx > 0 &&
+            !text.substring(0, startIdx).endsWith(' ') &&
+            !text.substring(0, startIdx).endsWith('\n')
+        ? '\n'
+        : '';
+    final suffix = endIdx < text.length &&
+            !text.substring(endIdx).startsWith(' ') &&
+            !text.substring(endIdx).startsWith('\n')
+        ? '\n'
+        : '\n';
+
+    final inserted = '$prefix$embed$suffix';
+    final updated = text.replaceRange(startIdx, endIdx, inserted);
+    _textController.text = updated;
+    _textController.selection = TextSelection.collapsed(
+      offset: startIdx + inserted.length,
+    );
+    if (mounted) setState(() {});
+    _focusNode.requestFocus();
+  }
+
+  Future<void> _attachImage() async {
+    if (_isUploadingImage) return;
+    final l10n = context.l10n;
+    setState(() => _isUploadingImage = true);
+    try {
+      final image = await PickedImageReader.pick();
+      if (image == null) return;
+      snackBar(l10n.uploadingImage);
+      final outcome = await ImageUploader.shared.upload(
+        image.bytes,
+        image.fileName,
+        image.mimeType,
+      );
+      if (!mounted) return;
+      _insertImageEmbed(outcome.url, outcome.mimeType);
+    } catch (e) {
+      if (mounted) snackBar(ImageAttachmentHelper.message(e, l10n));
+    } finally {
+      if (mounted) setState(() => _isUploadingImage = false);
+    }
+  }
+
+  Widget _buildMediaMenuButton() {
+    final l10n = context.l10n;
+    return AnymeXPopupMenuButton<String>(
+      theme: Theme.of(context),
+      items: [
+        AnymeXMenuItem<String>(
+          title: l10n.uploadImage,
+          leadingIcon: Icons.upload_rounded,
+          onTap: _attachImage,
         ),
-        child: Text(
-          context.l10n.gif,
-          style: TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w800,
-            color: context.theme.colorScheme.primary,
+        AnymeXMenuItem<String>(
+          title: l10n.image,
+          leadingIcon: Icons.link_rounded,
+          onTap: _insertImageFromUrl,
+        ),
+        if (widget.flavor == ComposerFlavor.comment)
+          AnymeXMenuItem<String>(
+            title: l10n.gif,
+            leadingIcon: Icons.gif_box_rounded,
+            onTap: _openGifPicker,
           ),
+      ],
+      child: Tooltip(
+        message: l10n.insertMedia,
+        child: SizedBox(
+          width: 32,
+          height: 32,
+          child: _isUploadingImage
+              ? const Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : Icon(
+                  Icons.add_photo_alternate_rounded,
+                  color: context.theme.colorScheme.onSurfaceVariant,
+                  size: 20,
+                ),
         ),
       ),
-      onPressed: _openGifPicker,
+    );
+  }
+
+  Future<void> _insertImageFromUrl() async {
+    final url = await _showUrlInputDialog(context.l10n.image);
+    if (url == null || url.trim().isEmpty || !mounted) return;
+    final clean = url.trim();
+    _insertImageEmbed(
+      clean,
+      clean.toLowerCase().endsWith('.gif') ? 'image/gif' : 'image/jpeg',
     );
   }
 
@@ -531,8 +623,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                       _buildFormatButton('```\n', '\n```',
                           Icons.integration_instructions_rounded, context.l10n.codeBlock),
                       _buildFormatButton('[', ']()', Icons.link_rounded, 'Link'),
-                      _buildFormatButton('![', ']()', Icons.image_rounded, 'Image'),
-                      _buildGifButton(),
+                      _buildMediaMenuButton(),
                       _buildFormatButton(
                           '> ', '', Icons.format_quote_rounded, 'Quote'),
                       _buildFormatButton('- ', '', Icons.format_list_bulleted_rounded,
@@ -551,7 +642,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                       _buildFormatButton(
                           '~!', '!~', Icons.visibility_off_rounded, 'Spoiler'),
                       _buildFormatButton('[', ']()', Icons.link_rounded, 'Link'),
-                      _buildFormatButton('img(', ')', Icons.image_rounded, 'Image'),
+                      _buildMediaMenuButton(),
                       _buildFormatButton(
                           'youtube(', ')', Icons.smart_display_rounded, 'YouTube'),
                       _buildFormatButton(
@@ -719,7 +810,9 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                                 ? Colors.grey
                                 : context.theme.colorScheme.onPrimary,
                           ),
-                    onPressed: isEmpty || _isSubmitting ? null : _submit,
+                    onPressed: isEmpty || _isSubmitting || _isUploadingImage
+                        ? null
+                        : _submit,
                   ),
                 );
               },

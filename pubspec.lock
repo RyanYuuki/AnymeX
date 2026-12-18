@@ -62,10 +62,17 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: c97e0cc5cd5587f874d4b7966101a7c5dee77e5e
+      resolved-ref: f6bc2cd210f004dec1ae728c1cfbf67763bf63fc
       url: "https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git"
     source: git
     version: "1.6.1"
+  anymex_unrar:
+    dependency: "direct main"
+    description:
+      path: "packages/anymex_unrar"
+      relative: true
+    source: path
+    version: "0.0.1"
   app_links:
     dependency: "direct main"
     description:
@@ -2085,6 +2092,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.0.0"
+  simple_sparse_list:
+    dependency: transitive
+    description:
+      name: simple_sparse_list
+      sha256: aa648fd240fa39b49dcd11c19c266990006006de6699a412de485695910fbc1f
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.4"
   sky_engine:
     dependency: transitive
     description: flutter
@@ -2218,6 +2233,22 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "0.4.1"
+  syncfusion_flutter_core:
+    dependency: transitive
+    description:
+      name: syncfusion_flutter_core
+      sha256: f054f5636c618dbf1a155409d0b5f3e70f8e9beb7ac7a8fdc870653968875e7d
+      url: "https://pub.dev"
+    source: hosted
+    version: "33.2.15"
+  syncfusion_flutter_pdf:
+    dependency: "direct main"
+    description:
+      name: syncfusion_flutter_pdf
+      sha256: "843633545f6e2d0623d27327d02fbc933bff12b6f7df228b3c936528cbbfb230"
+      url: "https://pub.dev"
+    source: hosted
+    version: "33.2.13"
   synchronized:
     dependency: transitive
     description:
@@ -2282,6 +2313,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.4.0"
+  unicode:
+    dependency: transitive
+    description:
+      name: unicode
+      sha256: a6f7bcfc8ea1d5ce1f6c0b1c39117a9919f4953edd9fd7a64090a9796c499b57
+      url: "https://pub.dev"
+    source: hosted
+    version: "1.1.9"
   universal_io:
     dependency: transitive
     description:
@@ -2506,6 +2545,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.7.0"
+  wasd:
+    dependency: transitive
+    description:
+      name: wasd
+      sha256: "6fa724497d811dc20097c4a8f5ba51ea01ba6fcb429f5be80dfbe6aa1c00e98d"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.6.2"
   watcher:
     dependency: transitive
     description:
@@ -2762,6 +2809,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.4"
+  youtube_explode_dart:
+    dependency: "direct main"
+    description:
+      name: youtube_explode_dart
+      sha256: "10134a53989b2f3dc576121735aec8fc6d88784956f4a2ad1a2525b006373a76"
+      url: "https://pub.dev"
+    source: hosted
+    version: "3.1.0"
 sdks:
   dart: ">=3.13.0 <4.0.0"
   flutter: ">=3.47.0"

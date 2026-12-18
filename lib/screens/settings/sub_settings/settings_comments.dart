@@ -2,7 +2,7 @@ import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
-import 'package:anymex/screens/profile/widgets/decoration_closet_sheet.dart';
+import 'package:anymex/screens/profile/widgets/closet_page.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_moderation.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
@@ -98,7 +98,7 @@ class _SettingsCommentsState extends State<SettingsComments> {
                     title: context.l10n.openCloset,
                     subtitle:
                         context.l10n.avatarDecorationsNameplatesBannersProfileEffects,
-                    onTap: () => DecorationClosetSheet.show(context),
+                    onTap: () => ClosetPage.push(context),
                   ),
                   AnymeXTile(
                     icon: Icons.emoji_events_rounded,

@@ -142,9 +142,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
             onTap: enabled ? () => onItemPressed(item) : null,
             child: AnimatedContainer(
               duration: Duration(milliseconds: isRadio ? 350 : 300),
-              curve: isRadio
-                  ? const Cubic(0.34, 1.4, 0.64, 1)
-                  : const Cubic(0.34, 1.3, 0.64, 1),
+              curve: Curves.easeOutCubic,
               margin: margin,
               padding: EdgeInsets.symmetric(
                 horizontal: 20,
@@ -269,6 +267,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
 
       if (lazy) {
         return ListView.builder(
+          padding: EdgeInsets.zero,
           shrinkWrap: true,
           physics: const BouncingScrollPhysics(),
           itemCount: items.length,
@@ -289,6 +288,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
           resolvedHeaderChildren.length + items.length + footerItems.length;
 
       final listView = ListView.separated(
+        padding: EdgeInsets.zero,
         shrinkWrap: true,
         physics: const BouncingScrollPhysics(),
         itemCount: totalCount,

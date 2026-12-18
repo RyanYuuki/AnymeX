@@ -70,13 +70,36 @@ import 'package:volume_controller/volume_controller.dart';
 import '../../../../database/isar_models/track.dart' as model;
 
 extension PlayerControllerExtensions on PlayerController {
+  bool get _isTorrentPlaylistMode =>
+      currentTorrentFile.value != null &&
+      episodeList.length <= 1 &&
+      TorrentService.instance.activeTorrentFiles.length > 1;
+
+  TorrentFileStat? get nextTorrentFile {
+    if (!_isTorrentPlaylistMode) return null;
+    final files = TorrentService.instance.activeTorrentFiles;
+    final idx = files.indexWhere((f) => f.id == currentTorrentFile.value?.id);
+    if (idx == -1 || idx >= files.length - 1) return null;
+    return files[idx + 1];
+  }
+
+  TorrentFileStat? get previousTorrentFile {
+    if (!_isTorrentPlaylistMode) return null;
+    final files = TorrentService.instance.activeTorrentFiles;
+    final idx = files.indexWhere((f) => f.id == currentTorrentFile.value?.id);
+    if (idx <= 0) return null;
+    return files[idx - 1];
+  }
+
   bool get hasNextEpisode {
+    if (nextTorrentFile != null) return true;
     final index =
         episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
     return index != -1 && index < episodeList.length - 1;
   }
 
   bool get hasPreviousEpisode {
+    if (previousTorrentFile != null) return true;
     final index =
         episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
     return index > 0;
@@ -665,12 +688,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           pause();
         },
         onSkipToNext: () {
-          if (hasNextEpisode) {
+          if (nextTorrentFile != null) {
+            switchTorrentFile(nextTorrentFile!);
+          } else if (hasNextEpisode) {
             changeEpisode(nextEpisode!);
           }
         },
         onSkipToPrevious: () {
-          if (hasPreviousEpisode) {
+          if (previousTorrentFile != null) {
+            switchTorrentFile(previousTorrentFile!);
+          } else if (hasPreviousEpisode) {
             changeEpisode(previousEpisode!);
           }
         },
@@ -844,10 +871,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       } else if (defaultMode == 'landscape_right') {
         isOrientationLocked.value = true;
         _applyOrientation(DeviceOrientation.landscapeRight);
+      } else if (defaultMode == 'auto_full') {
+        isOrientationLocked.value = false;
+        _applyAutoOrientations(allowPortrait: true);
       } else {
         isOrientationLocked.value = false;
-        final orientation = await _getClosestLandscapeOrientation();
-        _applyOrientation(orientation);
+        _applyAutoOrientations(allowPortrait: false);
       }
     }
   }
@@ -887,42 +916,24 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
         if (targetOrientation != null) {
           physicalOrientation.value = targetOrientation;
-          if (!isOrientationLocked.value &&
-              !isLocked.value &&
-              currentOrientation.value != targetOrientation) {
-            _applyOrientation(targetOrientation);
-          }
         }
       });
     } catch (_) {}
   }
 
-  Future<DeviceOrientation> _getClosestLandscapeOrientation() async {
-    try {
-      final samples = await accelerometerEvents
-          .take(4)
-          .timeout(
-            const Duration(milliseconds: 250),
-            onTimeout: (sink) => sink.close(),
-          )
-          .toList();
-
-      if (samples.isNotEmpty) {
-        final averageX =
-            samples.map((event) => event.x).reduce((a, b) => a + b) /
-                samples.length;
-
-        const double slightLeanThreshold = 0.05;
-        if (averageX >= slightLeanThreshold) {
-          return DeviceOrientation.landscapeLeft;
-        }
-        if (averageX <= -slightLeanThreshold) {
-          return DeviceOrientation.landscapeRight;
-        }
-      }
-    } catch (_) {}
-
-    return DeviceOrientation.landscapeLeft;
+  void _applyAutoOrientations({required bool allowPortrait}) {
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    SystemChrome.setPreferredOrientations([
+      if (allowPortrait) ...[
+        DeviceOrientation.portraitUp,
+        DeviceOrientation.portraitDown,
+      ],
+      DeviceOrientation.landscapeLeft,
+      DeviceOrientation.landscapeRight,
+    ]);
+    Future.delayed(const Duration(milliseconds: 300), () {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+    });
   }
 
   void _applyOrientation(DeviceOrientation orientation) {
@@ -944,9 +955,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   void toggleOrientation() {
     isOrientationLocked.value = !isOrientationLocked.value;
     if (!isOrientationLocked.value) {
-      if (currentOrientation.value != physicalOrientation.value) {
-        _applyOrientation(physicalOrientation.value);
-      }
+      _applyAutoOrientations(
+        allowPortrait: playerSettings.defaultOrientation == 'auto_full',
+      );
       snackBar(Get.context!.l10n.orientationUnlocked);
     } else {
       snackBar(Get.context!.l10n.orientationLocked);
@@ -2336,6 +2347,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isBuffering.value = true;
       final newUrl = TorrentService.instance.switchStreamFile(file.id);
       currentTorrentFile.value = file;
+      currentEpisode.value.title = p.basenameWithoutExtension(file.path);
+      currentEpisode.refresh();
       if (_basePlayer is MediaKitPlayer) {
         await _basePlayer.open("");
       }
@@ -3142,6 +3155,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   void navigator(bool forward) {
     if (forward) {
+      if (nextTorrentFile != null) {
+        switchTorrentFile(nextTorrentFile!);
+        onUserInteraction();
+        return;
+      }
       if (playerSettings.autoSkipFiller) {
         final targetEpisode = _getNextNonFillerEpisode();
         if (targetEpisode != null) {
@@ -3149,9 +3167,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         } else if (hasNextEpisode) {
           changeEpisode(nextEpisode!);
         }
-      } else {
+      } else if (hasNextEpisode) {
         changeEpisode(nextEpisode!);
       }
+    } else if (previousTorrentFile != null) {
+      switchTorrentFile(previousTorrentFile!);
     } else if (hasPreviousEpisode) {
       changeEpisode(previousEpisode!);
     }

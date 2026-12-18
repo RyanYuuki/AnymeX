@@ -35,7 +35,7 @@ String sourceTypeName(Source source) {
 
 bool _matchesType(Source source, String type) {
   if (type == 'All') return true;
-  return sourceTypeName(source) == type;
+  return sourceTypeName(source).toLowerCase() == type.toLowerCase();
 }
 
 class SourceSelectorWidget extends StatelessWidget {
@@ -460,7 +460,7 @@ class _SourceSheetContent extends StatefulWidget {
 class _SourceSheetContentState extends State<_SourceSheetContent> {
   final _searchCtrl = TextEditingController();
   String _query = '';
-  int _tabIndex = 0;
+  String _selectedType = 'All';
 
   @override
   void dispose() {
@@ -477,7 +477,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
   }
 
   List<Source> _filtered(List<String> tabs) {
-    final type = _tabIndex < tabs.length ? tabs[_tabIndex] : 'All';
+    final type = tabs.contains(_selectedType) ? _selectedType : 'All';
     final q = _query.toLowerCase();
     return widget.installedSources.where((s) {
       final matchType = _matchesType(s, type);
@@ -555,6 +555,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
     final tabs = _tabs();
     final filtered = _filtered(tabs);
     final showTabs = tabs.length > 1;
+    final activeType = tabs.contains(_selectedType) ? _selectedType : 'All';
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -654,17 +655,19 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
         ),
         if (showTabs) ...[
           const SizedBox(height: 12),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+          Align(
+            alignment: Alignment.centerLeft,
             child: AnymeXPills(
+              scrollPadding: EdgeInsets.zero,
               items: tabs
                   .map((tab) => PillItem(
                         label: tab,
-                        isSelected: _tabIndex == tabs.indexOf(tab),
-                        iconUrl: _getManagerIcon(tab),
+                        icon: tab == 'All' ? Icons.apps_rounded : null,
+                        iconUrl: tab == 'All' ? null : _getManagerIcon(tab),
+                        isSelected: activeType == tab,
                         onTap: () {
                           setState(() {
-                            _tabIndex = tabs.indexOf(tab);
+                            _selectedType = tab;
                           });
                         },
                       ))

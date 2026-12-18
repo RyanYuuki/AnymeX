@@ -1,6 +1,5 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
-import 'dart:io';
 import 'dart:ui';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -10,11 +9,11 @@ import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details/widgets/media_stats_section.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anime/media_header.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/baked_blur_image.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -43,7 +42,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
   final appliedBackdropBrightness =
       UISettingsKeys.detailsBackdropBrightness.get<double>(1.0).obs;
 
-  bool _isTransitionReady = false;
+  bool _isTransitionReady = UISettingsKeys.immediateBlur.get<bool>(false);
   Timer? _blurDebounceTimer;
   Timer? _brightnessDebounceTimer;
 
@@ -265,6 +264,37 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                       },
                     ),
                   ),
+                  Builder(
+                    builder: (context) {
+                      final enabledTabs = settings.enabledDetailsTabs;
+                      final currentDefault =
+                          enabledTabs.contains(settings.defaultDetailsTab)
+                              ? settings.defaultDetailsTab
+                              : enabledTabs.first;
+                      return AnymeXTile.pills<String>(
+                        icon: Icons.tab_rounded,
+                        title: context.l10n.defaultDetailsTab,
+                        value: currentDefault,
+                        options: enabledTabs,
+                        optionLabelTransformer: (id) =>
+                            _detailsTabLabel(context, id),
+                        onChanged: (val) {
+                          setState(() {
+                            settings.defaultDetailsTab = val;
+                          });
+                        },
+                      );
+                    },
+                  ),
+                  AnymeXTile(
+                    icon: Icons.reorder_rounded,
+                    title: context.l10n.customizeDetailsTabs,
+                    subtitle: context.l10n.reorderOrHideDetailsTabs,
+                    onTap: () async {
+                      await _showDetailsTabsDialog(context);
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ],
               ),
               const SizedBox(height: 14),
@@ -276,11 +306,12 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                       icon: Icons.blur_linear_rounded,
                       title: context.l10n.blurAmount,
                       subtitle: context.l10n.adjustFrostedBlurIntensity,
-                      value: blurAmount.value,
-                      min: 2.0,
+                      value: blurAmount.value.clamp(0.0, 50.0),
+                      min: 0.0,
                       max: 50.0,
-                      divisions: 48,
-                      valueTransformer: (val) => '${val.toInt()} px',
+                      divisions: 50,
+                      valueTransformer: (val) =>
+                          val <= 0 ? 'Off' : '${val.toInt()} px',
                       onChanged: (val) {
                         blurAmount.value = val;
                         _blurDebounceTimer?.cancel();
@@ -320,6 +351,128 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  String _detailsTabLabel(BuildContext context, String id) {
+    switch (id) {
+      case 'content':
+        return context.l10n.watchRead;
+      case 'comments':
+        return context.l10n.comments;
+      case 'overview':
+      default:
+        return context.l10n.overview;
+    }
+  }
+
+  IconData _detailsTabIcon(String id) {
+    switch (id) {
+      case 'content':
+        return Icons.play_circle_outline_rounded;
+      case 'comments':
+        return Icons.comment_outlined;
+      case 'overview':
+      default:
+        return Icons.info_outline_rounded;
+    }
+  }
+
+  Future<void> _showDetailsTabsDialog(BuildContext context) {
+    final items = List<CarouselItem>.from(settings.detailsTabsConfig);
+    final theme = Theme.of(context);
+    return showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final enabledCount = items.where((e) => e.enabled).length;
+          return AnymeXDialog(
+            title: context.l10n.customizeDetailsTabs,
+            confirmText: context.l10n.save,
+            onConfirm: () {
+              settings.detailsTabsConfig = items;
+            },
+            contentWidget: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+              ),
+              child: ReorderableListView.builder(
+                shrinkWrap: true,
+                buildDefaultDragHandles: false,
+                itemCount: items.length,
+                onReorder: (oldIndex, newIndex) {
+                  setDialogState(() {
+                    if (newIndex > oldIndex) newIndex -= 1;
+                    final moved = items.removeAt(oldIndex);
+                    items.insert(newIndex, moved);
+                  });
+                },
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return Container(
+                    key: ValueKey(item.id),
+                    margin: const EdgeInsets.symmetric(vertical: 4),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surfaceContainerHigh
+                          .withValues(alpha: 0.5),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: ListTile(
+                      leading: ReorderableDragStartListener(
+                        index: index,
+                        child: Icon(
+                          Icons.drag_handle_rounded,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      title: Row(
+                        children: [
+                          Icon(
+                            _detailsTabIcon(item.id),
+                            size: 18,
+                            color: item.enabled
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 10),
+                          AnymeXText(
+                            _detailsTabLabel(dialogContext, item.id),
+                            variant: TextVariant.semiBold,
+                            color: item.enabled
+                                ? theme.colorScheme.onSurface
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                      trailing: IconButton(
+                        icon: Icon(
+                          item.enabled
+                              ? Icons.visibility_rounded
+                              : Icons.visibility_off_rounded,
+                          size: 20,
+                        ),
+                        color: item.enabled
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                        onPressed: () {
+                          if (item.enabled && enabledCount <= 1) {
+                            snackBar('At least one tab must remain visible');
+                            return;
+                          }
+                          setDialogState(() {
+                            items[index] =
+                                (id: item.id, enabled: !item.enabled);
+                          });
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -416,59 +569,96 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
               height: height ?? double.infinity,
             );
           }
-          final blurWidget = isBaked
-              ? BakedBlurImage(
-                  url: blurUrl,
-                  fallback: blurFallback,
-                  saturation: 1.0,
-                  blurAmount: currentBlur,
-                  brightness: currentBrightness,
-                  color: blurColor,
-                  fit: BoxFit.cover,
-                  height: height,
-                  width: double.infinity,
-                  fadeBottom: fadeBottom,
-                  isMesh: isMesh,
-                )
-              : ColorFiltered(
-                  colorFilter: ColorFilter.matrix([
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    currentBrightness,
-                    0,
-                    0,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                  ]),
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(
-                        sigmaX: currentBlur, sigmaY: currentBlur),
-                    child: AnymeXImage(
-                      imageUrl: blurUrl,
-                      errorImage: blurFallback,
-                      radius: 0,
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      height: height ?? double.infinity,
-                      color: blurColor,
+          final Widget blurWidget;
+          if (currentBlur <= 0) {
+            blurWidget = ColorFiltered(
+              colorFilter: ColorFilter.matrix([
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                currentBrightness,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                0,
+              ]),
+              child: AnymeXImage(
+                imageUrl: blurUrl,
+                errorImage: blurFallback,
+                radius: 0,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: height ?? double.infinity,
+                color: blurColor,
+              ),
+            );
+          } else {
+            blurWidget = isBaked
+                ? BakedBlurImage(
+                    url: blurUrl,
+                    fallback: blurFallback,
+                    saturation: 1.0,
+                    blurAmount: currentBlur,
+                    brightness: currentBrightness,
+                    color: blurColor,
+                    fit: BoxFit.cover,
+                    height: height,
+                    width: double.infinity,
+                    fadeBottom: fadeBottom,
+                    isMesh: isMesh,
+                  )
+                : ColorFiltered(
+                    colorFilter: ColorFilter.matrix([
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      currentBrightness,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      1,
+                      0,
+                    ]),
+                    child: ImageFiltered(
+                      imageFilter: ImageFilter.blur(
+                          sigmaX: currentBlur, sigmaY: currentBlur),
+                      child: AnymeXImage(
+                        imageUrl: blurUrl,
+                        errorImage: blurFallback,
+                        radius: 0,
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: height ?? double.infinity,
+                        color: blurColor,
+                      ),
                     ),
-                  ),
-                );
+                  );
+          }
 
-          if (fadeBottom && !isBaked) {
+          if (fadeBottom && (!isBaked || currentBlur <= 0)) {
             return ShaderMask(
               shaderCallback: (bounds) {
                 return const LinearGradient(

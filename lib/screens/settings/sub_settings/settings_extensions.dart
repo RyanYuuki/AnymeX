@@ -806,6 +806,8 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   Widget _buildRepoCell(Repo repo, bool isDeleting) {
     final colors = context.colors;
     final host = _host(repo.url);
+    final iconUrl =
+        Extension.resolveRepoIconUrl(repo.url, explicitIconUrl: repo.iconUrl);
 
     return AnimatedOpacity(
       opacity: isDeleting ? 0.4 : 1.0,
@@ -821,11 +823,19 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                 color: colors.surfaceContainerHighest.withOpacity(0.4),
                 borderRadius: BorderRadius.circular(8.multiplyRoundness()),
               ),
-              child: Icon(
-                Icons.storage_rounded,
-                size: 16,
-                color: colors.onSurfaceVariant,
-              ),
+              clipBehavior: Clip.antiAlias,
+              child: iconUrl != null
+                  ? AnymeXImage(
+                      imageUrl: iconUrl,
+                      width: 32,
+                      height: 32,
+                      radius: 8.multiplyRoundness(),
+                    )
+                  : Icon(
+                      Icons.storage_rounded,
+                      size: 16,
+                      color: colors.onSurfaceVariant,
+                    ),
             ),
             const SizedBox(width: 10),
             Expanded(

@@ -128,6 +128,7 @@ class Media {
   List<String> synonyms;
   List<MediaTag> tags;
   List<ExternalLink>? externalLinks;
+  MediaTrailer? trailer;
 
   // String get uniqueId => "$id-${serviceType.name}";
   String get uniqueId => id.split('*').first;
@@ -179,6 +180,7 @@ class Media {
       this.synonyms = const [],
       this.tags = const [],
       this.externalLinks,
+      this.trailer,
       DateTime? createdAt})
       : createdAt = createdAt ?? DateTime.now();
 
@@ -883,6 +885,7 @@ class Media {
       }
     }
 
+    MediaTrailer? parsedTrailer;
     if (json['trailers'] is List) {
       for (final t in (json['trailers'] as List)) {
         if (t is Map &&
@@ -890,6 +893,11 @@ class Media {
             t['youtube'].toString().isNotEmpty) {
           final ytId = t['youtube'].toString();
           final tName = t['name']?.toString() ?? 'Trailer';
+          parsedTrailer ??= MediaTrailer(
+            id: ytId,
+            site: 'youtube',
+            thumbnail: 'https://img.youtube.com/vi/$ytId/hqdefault.jpg',
+          );
           linksList.add(ExternalLink(
             site: 'Trailer ($tName)',
             url: 'https://www.youtube.com/watch?v=$ytId',
@@ -941,6 +949,7 @@ class Media {
       tags: tagsList,
       relations: relationsList,
       externalLinks: linksList.isNotEmpty ? linksList : null,
+      trailer: parsedTrailer,
       nextAiringEpisode: parseNextAiringEpisode(),
       recommendations: (json['users_recommendations'] as List<dynamic>?)
               ?.map((e) {
@@ -1364,6 +1373,14 @@ class Media {
           .toList();
     }
 
+    if (json['trailer'] is Map) {
+      final parsed = MediaTrailer.fromJson(
+          Map<String, dynamic>.from(json['trailer'] as Map));
+      if (parsed.id.isNotEmpty) {
+        media.trailer = parsed;
+      }
+    }
+
     if (pageJson != null) {
       media.friendsWatching = (pageJson['mediaList'] as List?)
           ?.map((e) => TrackedMedia.fromSocialJson(e))
@@ -1416,6 +1433,14 @@ class Media {
             })
             .whereType<Media>()
             .toList();
+      }
+    }
+
+    if (mediaJson['trailer'] is Map<String, dynamic>) {
+      final parsed = MediaTrailer.fromJson(
+          mediaJson['trailer'] as Map<String, dynamic>);
+      if (parsed.id.isNotEmpty) {
+        trailer = parsed;
       }
     }
 
@@ -1825,4 +1850,35 @@ String formatSourceMaterial(String? source) {
         return word[0] + word.substring(1).toLowerCase();
       }).join(' ');
   }
+}
+
+class MediaTrailer {
+  final String id;
+  final String site;
+  final String? thumbnail;
+
+  const MediaTrailer({
+    required this.id,
+    required this.site,
+    this.thumbnail,
+  });
+
+  factory MediaTrailer.fromJson(Map<String, dynamic> json) {
+    return MediaTrailer(
+      id: json['id']?.toString() ?? '',
+      site: json['site']?.toString().toLowerCase() ?? '',
+      thumbnail: json['thumbnail']?.toString(),
+    );
+  }
+
+  bool get isYoutube => site == 'youtube' && id.isNotEmpty;
+
+  String get youtubeWatchUrl => 'https://www.youtube.com/watch?v=$id';
+
+  String get youtubeEmbedUrl =>
+      'https://www.youtube.com/embed/$id?playsinline=1&rel=0';
+
+  String get resolvedThumbnail => (thumbnail != null && thumbnail!.isNotEmpty)
+      ? thumbnail!
+      : 'https://img.youtube.com/vi/$id/hqdefault.jpg';
 }

@@ -28,9 +28,11 @@ class VisualsPopup extends StatefulWidget {
     required this.malId,
     required this.originalCover,
     this.isAnime = true,
+    this.isOffline = false,
   });
 
   final bool isAnime;
+  final bool isOffline;
 
   @override
   State<VisualsPopup> createState() => _VisualsPopupState();
@@ -52,7 +54,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
     super.initState();
     _pageController = PageController();
     images[VisualSource.anilist] = [widget.originalCover];
-    if (widget.isAnime) {
+    if (widget.isAnime && !widget.isOffline) {
       _fetchLiveChartVisuals();
       _fetchMalVisuals();
     }
@@ -433,61 +435,64 @@ class _VisualsPopupState extends State<VisualsPopup> {
             ),
           ),
 
-          // Bottom 3
-          Positioned(
-            bottom: 40,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
-                        borderRadius: BorderRadius.circular(100),
-                        border:
-                            Border.all(color: Colors.white.withOpacity(0.15)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
-                            blurRadius: 20,
-                            spreadRadius: 2,
-                          )
-                        ]),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildSourceButton(
-                              "Anilist",
-                              VisualSource.anilist,
-                              "https://anilist.co/img/icons/android-chrome-192x192.png",
-                              const Color(0xFF02A9FF)),
-                          if (widget.isAnime) ...[
+          if (!widget.isOffline &&
+              widget.isAnime &&
+              ((images[VisualSource.livechart]?.isNotEmpty ?? false) ||
+                  (images[VisualSource.mal]?.isNotEmpty ?? false)))
+            Positioned(
+              bottom: 40,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(100),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.15)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 20,
+                              spreadRadius: 2,
+                            )
+                          ]),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             _buildSourceButton(
-                                "LiveChart",
-                                VisualSource.livechart,
-                                "https://www.livechart.me/favicon_32x32.png",
-                                const Color(0xFF5ABF16)),
-                            _buildSourceButton(
-                                "MAL",
-                                VisualSource.mal,
-                                "https://cdn.myanimelist.net/img/sp/icon/apple-touch-icon-256.png",
-                                const Color(0xFF2E51A2)),
+                                "Anilist",
+                                VisualSource.anilist,
+                                "https://anilist.co/img/icons/android-chrome-192x192.png",
+                                const Color(0xFF02A9FF)),
+                            if (widget.isAnime) ...[
+                              _buildSourceButton(
+                                  "LiveChart",
+                                  VisualSource.livechart,
+                                  "https://www.livechart.me/favicon_32x32.png",
+                                  const Color(0xFF5ABF16)),
+                              _buildSourceButton(
+                                  "MAL",
+                                  VisualSource.mal,
+                                  "https://cdn.myanimelist.net/img/sp/icon/apple-touch-icon-256.png",
+                                  const Color(0xFF2E51A2)),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );
