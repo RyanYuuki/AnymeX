@@ -1763,6 +1763,45 @@
   "watchAnAdToSupport": "Watch an Ad to Support",
   "watchAnime": "Watch Anime",
   "watchOrder": "Watch Order",
+  "mangaOrder": "Manga Order",
+  "viewMangaOrderOf": "See the manga chapter to read after each anime season",
+  "noMangaOrderFound": "No manga chapter data found for this anime.",
+  "startReadingFromChapter": "Start reading from chapter {chapter}",
+  "@startReadingFromChapter": {
+    "placeholders": {
+      "chapter": {
+        "type": "String"
+      }
+    }
+  },
+  "mangaOrderAdaptedChapters": "Anime adapted chapters {start} to {end}",
+  "@mangaOrderAdaptedChapters": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "mangaOrderAdaptedFromChapter": "Anime adapted from chapter {chapter}",
+  "@mangaOrderAdaptedFromChapter": {
+    "placeholders": {
+      "chapter": {
+        "type": "String"
+      }
+    }
+  },
+  "mangaOrderChapterStopped": "Anime stopped at chapter {chapter}",
+  "@mangaOrderChapterStopped": {
+    "placeholders": {
+      "chapter": {
+        "type": "String"
+      }
+    }
+  },
+  "mangaOrderNote": "Chapter numbers come from MangaUpdates data. Use them as a guide, not as exact numbers.",
   "watchTogether": "Watch Together",
   "watchTogetherPolicy": "Watch Together Policy",
   "watchingAnime": "Watching Anime",
@@ -3285,7 +3324,7 @@
   "bleachThousandYearBloodWar": "BLEACH: Thousand-Year Blood War",
   "cardCustomizer": "Card Customizer",
   "presetStyle": "Preset Style",
-  "chooseFrom5AuthenticBuiltIn": "Choose from 5 authentic built-in designs",
+  "chooseFrom5AuthenticBuiltIn": "Choose from 6 authentic built-in designs",
   "sizingGeometry": "Sizing & Geometry",
   "cardSize": "Card Size",
   "scaleCardsProportionallyWithoutDistortion": "Scale cards proportionally without distortion",
@@ -4240,6 +4279,22 @@
   "loginToDiscord": "Login to Discord",
   "signInToContinue": "Sign in to continue",
   "detectedCloudflareProtectionTapTo": "⚠️ Detected Cloudflare protection (Tap to solve)",
+  "cloudflareChallengeOnSource": "Cloudflare challenge on {source} — solve it to continue",
+  "@cloudflareChallengeOnSource": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudflareBlockedOnSourceRetry": "Cloudflare blocked {source}. Solve the challenge for it, then tap Retry.",
+  "@cloudflareBlockedOnSourceRetry": {
+    "placeholders": {
+      "source": {
+        "type": "String"
+      }
+    }
+  },
   "pleasePasteTheTokenFrom": "Please paste the token from the browser",
   "saveBackupFile": "Save Backup File",
   "selectAnymexBackupFile": "Select Anymex Backup File",
@@ -8518,6 +8573,7 @@
   "cardModernDesc": "Full cover card with dark gradient title overlay at the bottom.",
   "cardSaikouDesc": "Clean vertical poster card with bottom-right badge rating.",
   "cardSimpleDesc": "Container card layout with poster, title, extension info, and progress count.",
+  "cardMinimalDesc": "Poster-only card with just the episode count in the bottom-right corner.",
   "tapToReadDescription": "Tap to read description",
   "syncedExclaim": "Synced!",
   "syncCookies": "Sync Cookies",
@@ -8870,6 +8926,8 @@
   "autoHideControls": "Auto-hide controls",
   "serviceSettingsDesc": "Configure AniList, MAL & Simkl carousels, titles and API settings",
   "serviceOverrides": "Service Overrides",
+  "autoFallbackAcrossExtensions": "Auto-fallback across extensions",
+  "autoFallbackAcrossExtensionsDesc": "When an extension can't find a title, automatically try the next installed extension",
   "titleLanguageOverride": "Title Language Override",
   "browseAndHomeCarousels": "Browse & Home Carousels",
   "visibleCarousels": "Visible Carousels",

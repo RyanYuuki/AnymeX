@@ -24,12 +24,7 @@ class ReaderTopControls extends StatelessWidget {
 
   String _formatNumber(double? number) {
     if (number == null) return '-';
-    if (number % 1 == 0) return number.toInt().toString();
-    var str = number.toStringAsFixed(4);
-    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
-      str = str.substring(0, str.length - 1);
-    }
-    return str;
+    return number.toInt().toString();
   }
 
   void _onChaptersTap(BuildContext context) {

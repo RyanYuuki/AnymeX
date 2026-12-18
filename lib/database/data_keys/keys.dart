@@ -52,6 +52,7 @@ enum General {
   titleLanguageOverride,
   malIncludeNsfw,
   malListSortOrder,
+  autoFallbackAcrossExtensions,
 }
 
 enum ThemeKeys {

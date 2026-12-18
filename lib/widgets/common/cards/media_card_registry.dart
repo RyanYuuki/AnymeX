@@ -9,11 +9,16 @@ class MediaCardProps {
   final DataVariant variant;
   final ItemType type;
 
+  /// Shows the title on cards that are normally poster only (e.g. the
+  /// Minimal style). Only the search page turns this on.
+  final bool showTitle;
+
   const MediaCardProps({
     required this.itemData,
     required this.tag,
     required this.variant,
     required this.type,
+    this.showTitle = false,
   });
 
   bool isDesktop(BuildContext context) => MediaQuery.sizeOf(context).width > 600;

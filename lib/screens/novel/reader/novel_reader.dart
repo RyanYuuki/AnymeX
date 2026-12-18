@@ -347,8 +347,8 @@ class _NovelReaderState extends State<NovelReader>
               : null;
 
       final subtitleText = isNext ? 'Next Chapter' : 'Previous Chapter';
-      final titleText =
-          targetChapter?.title ?? 'Chapter ${targetChapter?.number ?? '?'}';
+      final titleText = targetChapter?.title ??
+          'Chapter ${targetChapter?.formattedNumber ?? '?'}';
 
       final String displaySubtitle;
       final String displayTitle;

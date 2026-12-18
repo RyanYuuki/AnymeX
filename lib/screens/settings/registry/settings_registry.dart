@@ -1131,6 +1131,13 @@ abstract final class SettingsRegistry {
           ],
         ),
         SettingItem(
+          title: 'Auto-fallback across extensions',
+          category: 'Service Settings',
+          section: 'Service Overrides',
+          icon: Icons.swap_horiz_rounded,
+          searchTags: ['fallback', 'extension', 'source', 'auto', 'switch'],
+        ),
+        SettingItem(
           title: 'Library Custom Lists',
           category: 'Service Settings',
           section: 'Home Custom Lists',

@@ -84,7 +84,9 @@ class CardData {
       poster: data.poster,
       rating: data.rating,
       episodeCount: 'N/A',
-      totalEpisodes: data.totalEpisodes,
+      totalEpisodes: data.mediaType == ItemType.anime
+          ? data.totalEpisodes
+          : (data.totalChapters ?? data.totalEpisodes),
       nextEpisode: data.nextAiringEpisode?.episode.toString(),
       score: data.rating,
       type: data.type,
@@ -150,6 +152,8 @@ class GridAnimeCard extends StatelessWidget {
       romajiTitle: media.data.romajiTitle,
       englishTitle: media.data.title,
       poster: media.poster,
+      episodeCount: media.totalEpisodes,
+      progress: media.episodeCount == 'N/A' ? null : media.episodeCount,
       extraData: extraData,
       userScore: isOnlineList ? media.score : null,
       rating: media.rating,
@@ -170,6 +174,7 @@ class GridAnimeCard extends StatelessWidget {
           ? DataVariant.regular
           : (isOnlineList ? DataVariant.anilist : DataVariant.library),
       type: itemType,
+      showTitle: variant == CardVariant.search,
     );
 
     return GestureDetector(

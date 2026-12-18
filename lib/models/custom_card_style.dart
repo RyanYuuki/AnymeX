@@ -75,6 +75,7 @@ class CardCustomization {
       2 => 8.0 + (titleLines * (isDesktop ? 22.0 : 20.0)) + 8.0 + 26.0 + 6.0,
       3 => 38.0,
       4 => 0.0,
+      5 => 0.0,
       _ => (isDesktop ? 48.0 : 46.0) + (titleLines * lineHeight),
     };
   }
@@ -134,6 +135,7 @@ class CardCustomization {
   static const minimalExoticStyle = CardCustomization();
   static const saikouStyle = CardCustomization();
   static const modernStyle = CardCustomization();
+  static const minimalStyle = CardCustomization();
 }
 
 typedef CustomCardStyle = CardCustomization;

@@ -47,6 +47,7 @@ class MediaCardGate extends StatelessWidget {
   final DataVariant variant;
   final ItemType type;
   final int? cardStyleIndex;
+  final bool showTitle;
 
   const MediaCardGate({
     super.key,
@@ -55,6 +56,7 @@ class MediaCardGate extends StatelessWidget {
     required this.variant,
     required this.type,
     this.cardStyleIndex,
+    this.showTitle = false,
   });
 
   @override
@@ -76,6 +78,7 @@ class MediaCardGate extends StatelessWidget {
         tag: tag,
         variant: variant,
         type: type,
+        showTitle: showTitle,
       );
 
       return MediaCardRegistry.buildByIndex(
@@ -94,6 +97,9 @@ class MediaCardGate extends StatelessWidget {
       nativeTitle: data.japanese,
       id: data.id.toString(),
       poster: data.poster,
+      episodeCount: isManga ? data.totalChapters : data.totalEpisodes,
+      progress: (data.currentChapter?.number ?? data.currentEpisode?.number)
+          ?.toString(),
       extraData: data.rating,
       source: (isManga
               ? data.currentChapter?.number?.toString()

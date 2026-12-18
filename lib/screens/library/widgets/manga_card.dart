@@ -23,7 +23,7 @@ class MangaHistoryCard extends StatelessWidget {
   String _formatEpisodeNumber() {
     final episode = data.currentChapter;
     if (episode == null) return Get.context!.l10n.chapterUnknown;
-    return 'Chapter ${episode.number}';
+    return 'Chapter ${episode.formattedNumber}';
   }
 
   double calculateProgress() {

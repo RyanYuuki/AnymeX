@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/source/cloudflare_challenge.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
@@ -9,9 +12,18 @@ import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
 import 'package:anymex/screens/novel/reader/novel_reader.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/common/cloudflare_webview.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:get/get.dart';
+
+/// Control-flow marker: the fallback chain must stop at the current
+/// extension because it hit a Cloudflare challenge that was not (or
+/// could no longer be) bypassed, or because that extension is known
+/// to have the title and its post-bypass retry came back empty.
+class _StopFallbackForCloudflare implements Exception {
+  const _StopFallbackForCloudflare();
+}
 
 class NovelDetailsController extends GetxController {
   final Source? initialSource;
@@ -64,7 +76,7 @@ class NovelDetailsController extends GetxController {
     );
 
     getOfflineMedia();
-    _fetchChaptersOnly(url: initialMedia.id);
+    _fetchInitialWithFallback();
     if (Get.isRegistered<DiscordRPCController>()) {
       DiscordRPCController.instance.updateMediaPresence(media: media.value);
     }
@@ -82,6 +94,121 @@ class NovelDetailsController extends GetxController {
     offlineMedia.value = offlineStorage.getNovelById(initialMedia.id);
   }
 
+  Future<Media> _fetchMediaFromSource(Source source, String url) async {
+    final data = await source.methods
+        .getDetail(DMedia(url: url))
+        .timeout(const Duration(seconds: 30));
+    final fetched = Media.fromDManga(data, ItemType.novel);
+    if (fetched.id.isEmpty || fetched.id == '0') {
+      fetched.id = url;
+    }
+    fetched.mediaType = ItemType.novel;
+    fetched.season = source.name ?? '';
+    if (fetched.title.isEmpty ||
+        fetched.title == '?' ||
+        fetched.title == 'Unknown Title') {
+      fetched.title = initialMedia.title;
+    }
+    if (fetched.romajiTitle.isEmpty ||
+        fetched.romajiTitle == '?' ||
+        fetched.romajiTitle == 'Unknown Title') {
+      fetched.romajiTitle = initialMedia.romajiTitle.isNotEmpty
+          ? initialMedia.romajiTitle
+          : initialMedia.title;
+    }
+    if (fetched.poster.isEmpty) {
+      fetched.poster = initialMedia.poster;
+    }
+    return fetched;
+  }
+
+  void _applyFetchedChapters(Media fetched) {
+    chapters.value = fetched.altMediaContent ?? [];
+    _cachedSourceMedia = fetched;
+    media.value = fetched;
+    CommentPreloader.to.preloadComments(media.value);
+  }
+
+  /// Pauses the fallback chain and opens the Cloudflare bypass prompt
+  /// for [source]. Returns true only when the user completed the
+  /// challenge; the caller then starts the chain again at that source.
+  /// The interceptor's recorded hit is consumed either way so it
+  /// cannot re-trigger for the next candidate.
+  Future<bool> _pauseForCloudflare(Source source, {String? fallbackUrl}) async {
+    searchedTitle.value =
+        Get.context!.l10n.cloudflareChallengeOnSource(source.name ?? '');
+    final completed = await promptCloudflareBypass(
+      baseUrl: source.baseUrl,
+      fallbackUrl: fallbackUrl,
+    );
+    CloudflareChallengeStore.instance.clear();
+    return completed;
+  }
+
+  /// Tries one fallback candidate: its own URL when [ownUrl] is given,
+  /// otherwise a title search ([urlFallback] is used when that search
+  /// finds nothing). Returns the fetched media (chapters may be empty)
+  /// or null when the caller should simply move to the next candidate.
+  ///
+  /// A Cloudflare block on search or detail pauses the chain for the
+  /// bypass prompt (once per candidate); after a completed bypass the
+  /// same candidate is tried again. Dismissing the prompt, being
+  /// blocked again after it, or an empty retry from an extension known
+  /// to have the title throws [_StopFallbackForCloudflare] so the chain
+  /// stops at this extension instead of falling back further.
+  Future<({Media fetched, String? matchTitle})?>
+      _fetchCandidateWithCloudflarePause(
+    Source candidate, {
+    String? ownUrl,
+    String? urlFallback,
+    required bool requireConfirmedSearch,
+  }) async {
+    var prompted = false;
+    var attemptStart = DateTime.now();
+    String? lastUrl = ownUrl ?? urlFallback;
+    while (true) {
+      DMedia? match;
+      try {
+        final String? url;
+        if (ownUrl != null) {
+          url = ownUrl;
+        } else {
+          searchedTitle.value =
+              'Searching on ${candidate.name ?? ''}: ${initialMedia.title}';
+          match = await _searchBestMatch(
+            candidate,
+            initialMedia.title,
+            requireConfirmed: requireConfirmedSearch,
+          );
+          url = match?.url ?? urlFallback;
+        }
+        if (url != null && url.isNotEmpty) lastUrl = url;
+        if (url == null || url.isEmpty) return null;
+
+        final fetched = await _fetchMediaFromSource(candidate, url);
+        final hasTitle = ownUrl != null || match != null;
+        if (prompted &&
+            hasTitle &&
+            (fetched.altMediaContent ?? []).isEmpty) {
+          throw const _StopFallbackForCloudflare();
+        }
+        return (fetched: fetched, matchTitle: match?.title);
+      } catch (e) {
+        if (e is _StopFallbackForCloudflare) rethrow;
+        if (isCloudflareBlockedAttempt(e, attemptStart: attemptStart)) {
+          if (prompted) throw const _StopFallbackForCloudflare();
+          prompted = true;
+          final completed =
+              await _pauseForCloudflare(candidate, fallbackUrl: lastUrl);
+          if (!completed) throw const _StopFallbackForCloudflare();
+          attemptStart = DateTime.now();
+          continue; // start the chain again at this extension
+        }
+        return null;
+      }
+    }
+  }
+
   Future<void> _fetchChaptersOnly({required String url}) async {
     final source = activeSource.value;
     if (source == null) {
@@ -90,32 +217,7 @@ class NovelDetailsController extends GetxController {
       return;
     }
     try {
-      final data = await source.methods.getDetail(DMedia(url: url));
-      final fetched = Media.fromDManga(data, ItemType.novel);
-      if (fetched.id.isEmpty || fetched.id == '0') {
-        fetched.id = url;
-      }
-      fetched.mediaType = ItemType.novel;
-      fetched.season = source.name ?? '';
-      if (fetched.title.isEmpty ||
-          fetched.title == '?' ||
-          fetched.title == 'Unknown Title') {
-        fetched.title = initialMedia.title;
-      }
-      if (fetched.romajiTitle.isEmpty ||
-          fetched.romajiTitle == '?' ||
-          fetched.romajiTitle == 'Unknown Title') {
-        fetched.romajiTitle = initialMedia.romajiTitle.isNotEmpty
-            ? initialMedia.romajiTitle
-            : initialMedia.title;
-      }
-      if (fetched.poster.isEmpty) {
-        fetched.poster = initialMedia.poster;
-      }
-      chapters.value = fetched.altMediaContent ?? [];
-      _cachedSourceMedia = fetched;
-      media.value = fetched;
-      CommentPreloader.to.preloadComments(media.value);
+      _applyFetchedChapters(await _fetchMediaFromSource(source, url));
     } catch (e) {
       errorSnackBar(Get.context!.l10n.failedToFetchChapters);
     } finally {
@@ -124,9 +226,78 @@ class NovelDetailsController extends GetxController {
     }
   }
 
-  Future<DMedia?> _searchBestMatch(Source source, String query) async {
+  /// Initial load with auto-fallback: try the active extension with the
+  /// novel's own URL first; if that fails or has no chapters, search the
+  /// title on each next installed novel extension until one returns
+  /// chapters, then stop.
+  Future<void> _fetchInitialWithFallback() async {
+    final preferred = activeSource.value;
+    if (preferred == null) {
+      isLoading.value = false;
+      isChaptersLoading.value = false;
+      return;
+    }
+
+    final candidates = sourceController.getSourceFallbackCandidates(
+      ItemType.novel,
+      preferred: preferred,
+    );
+
+    var stoppedForCloudflare = false;
     try {
-      final results = (await source.methods.search(query, 1, [])).list;
+      for (final candidate in candidates) {
+        // Show the extension currently being tried (locally only; the
+        // global active source is persisted on a winner below) so the
+        // selector animates as the fallback moves between extensions.
+        activeSource.value = candidate;
+        try {
+          final result = await _fetchCandidateWithCloudflarePause(
+            candidate,
+            ownUrl: identical(candidate, preferred) ? initialMedia.id : null,
+            requireConfirmedSearch: true,
+          );
+          if (result == null ||
+              (result.fetched.altMediaContent ?? []).isEmpty) {
+            continue;
+          }
+
+          activeSource.value = candidate;
+          sourceController.activeNovelSource.value = candidate;
+          searchedTitle.value = 'Found: ${result.fetched.title}';
+          _applyFetchedChapters(result.fetched);
+          return;
+        } on _StopFallbackForCloudflare {
+          // Chain stopped at the Cloudflare-blocked extension: keep it
+          // selected so its bypass button / a manual retry can resume.
+          stoppedForCloudflare = true;
+          activeSource.value = candidate;
+          searchedTitle.value = Get.context!.l10n
+              .cloudflareChallengeOnSource(candidate.name ?? '');
+          break;
+        }
+      }
+      if (!stoppedForCloudflare) {
+        // Nothing worked: restore the preferred extension locally.
+        activeSource.value = preferred;
+      }
+      errorSnackBar(Get.context!.l10n.failedToFetchChapters);
+    } finally {
+      isLoading.value = false;
+      isChaptersLoading.value = false;
+    }
+  }
+
+  Future<DMedia?> _searchBestMatch(
+    Source source,
+    String query, {
+    bool requireConfirmed = false,
+  }) async {
+    final searchStart = DateTime.now();
+    try {
+      final results = (await source.methods
+              .search(query, 1, [])
+              .timeout(const Duration(seconds: 20)))
+          .list;
       if (results.isEmpty) return null;
       final valid = results.whereType<DMedia>().toList();
       if (valid.isEmpty) return null;
@@ -138,26 +309,83 @@ class NovelDetailsController extends GetxController {
         final t = (m.title ?? '').toLowerCase().trim();
         return t.contains(lQuery) || lQuery.contains(t);
       });
-      return contains ?? valid.first;
-    } catch (_) {
+      if (contains != null) return contains;
+      // Auto-fallback candidates must actually match; only the user's
+      // explicitly picked source may fall back to its first result.
+      return requireConfirmed ? null : valid.first;
+    } catch (e) {
+      // A Cloudflare block must not be swallowed as "no match": the
+      // fallback chain stops at this extension and prompts the bypass.
+      if (isCloudflareBlockedAttempt(e, attemptStart: searchStart)) {
+        throw CloudflareChallengeException(
+          url: CloudflareChallengeStore.instance.lastUrl,
+          cause: e,
+        );
+      }
       return null;
     }
   }
 
   Future<void> switchSource(Source newSource) async {
-    activeSource.value = newSource;
-    sourceController.activeNovelSource.value = newSource;
     chapters.clear();
     _cachedSourceMedia = null;
     searchedTitle.value = '';
     isChaptersLoading.value = true;
 
-    final match = await _searchBestMatch(newSource, initialMedia.title);
-    if (match != null) {
-      searchedTitle.value = 'Found: ${match.title}';
-      await _fetchChaptersOnly(url: match.url ?? initialMedia.id);
-    } else {
-      await _fetchChaptersOnly(url: initialMedia.id);
+    // Try the picked extension first (preserving the old behaviour of
+    // falling back to the novel's own URL on it), then automatically move
+    // to the next installed novel extensions until one returns chapters.
+    final candidates = sourceController.getSourceFallbackCandidates(
+      ItemType.novel,
+      preferred: newSource,
+    );
+
+    try {
+      var isFirst = true;
+      var stoppedForCloudflare = false;
+      for (final candidate in candidates) {
+        final first = isFirst;
+        isFirst = false;
+        // Show the extension currently being tried (see
+        // [_fetchInitialWithFallback]).
+        activeSource.value = candidate;
+        try {
+          final result = await _fetchCandidateWithCloudflarePause(
+            candidate,
+            requireConfirmedSearch: !first,
+            urlFallback: first ? initialMedia.id : null,
+          );
+          if (result == null ||
+              (result.fetched.altMediaContent ?? []).isEmpty) {
+            continue;
+          }
+
+          activeSource.value = candidate;
+          sourceController.activeNovelSource.value = candidate;
+          searchedTitle.value =
+              'Found: ${result.matchTitle ?? result.fetched.title}';
+          _applyFetchedChapters(result.fetched);
+          return;
+        } on _StopFallbackForCloudflare {
+          // Chain stopped at the Cloudflare-blocked extension: keep it
+          // selected (below) so its bypass button can resume the load.
+          stoppedForCloudflare = true;
+          activeSource.value = candidate;
+          sourceController.activeNovelSource.value = candidate;
+          searchedTitle.value = Get.context!.l10n
+              .cloudflareChallengeOnSource(candidate.name ?? '');
+          break;
+        }
+      }
+
+      if (!stoppedForCloudflare) {
+        activeSource.value = newSource;
+        sourceController.activeNovelSource.value = newSource;
+      }
+      errorSnackBar(Get.context!.l10n.failedToFetchChapters);
+    } finally {
+      isLoading.value = false;
+      isChaptersLoading.value = false;
     }
   }
 

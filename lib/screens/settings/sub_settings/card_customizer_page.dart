@@ -35,6 +35,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     'Minimal Exotic',
     'Saikou',
     'Modern',
+    'Minimal',
   ];
 
   @override
@@ -91,6 +92,9 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         romajiTitle: item.romajiTitle,
         englishTitle: item.englishTitle,
         poster: item.poster,
+        episodeCount: item.source,
+        progress:
+            sampleProgress[i % sampleProgress.length].split('|').first.trim(),
         extraData: sampleProgress[i % sampleProgress.length],
         userScore: sampleUserScores[i % sampleUserScores.length],
         rating: item.rating ?? item.extraData ?? '8.5',
@@ -108,6 +112,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         'Exotic' => 2,
         'Minimal Exotic' => 3,
         'Modern' => 4,
+        'Minimal' => 5,
         _ => 0,
       };
 
@@ -117,6 +122,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         2 => 'Exotic',
         3 => 'Minimal Exotic',
         4 => 'Modern',
+        5 => 'Minimal',
         _ => 'Default',
       };
 
@@ -163,7 +169,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
 
   Widget _buildLivePreview(bool desktop) {
     return Obx(() {
-      final styleIdx = settings.cardStyle.clamp(0, 4);
+      final styleIdx = settings.cardStyle.clamp(0, 5);
       final config = settings.cardCustomization;
       final previewHeight = config.getCardHeight(styleIdx, desktop) + 15;
       final activeStyleName = _styleNameFromIndex(styleIdx);

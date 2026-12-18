@@ -131,87 +131,121 @@ class SourceSelectorWidget extends StatelessWidget {
             InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: () => _openSheet(context),
-              child: Row(
-                children: [
-                  _SourceIcon(source: hasSource ? activeSource! : null),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnymeXText(
-                          hasSource
-                              ? (activeSource!.name?.toUpperCase() ??
-                                  context.l10n.unknownSourceUpper)
-                              : context.l10n.selectSourceUpper,
-                          style: TextStyle(
-                            fontSize: 14,
-                            fontFamily: 'Linotte',
-                            fontWeight: FontWeight.w700,
-                            color: hasSource
-                                ? colors.onSurface
-                                : colors.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        const SizedBox(height: 4),
-                        if (hasSource)
-                          Row(
-                            children: [
-                              _TypeBadge(source: activeSource!),
-                              const SizedBox(width: 5),
-                              if ((activeSource!.lang ?? '').isNotEmpty)
-                                _LangBadge(lang: activeSource!.lang!),
-                              if (activeSource!.isNsfw == true) ...[
-                                const SizedBox(width: 5),
-                                const _NsfwBadge(),
-                              ],
-                            ],
-                          )
-                        else
-                          AnymeXText(
-                            context.l10n.tapToChooseASource,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontFamily: 'Linotte',
-                              color: colors.onSurfaceVariant
-                                  .opaque(0.55, iReallyMeanIt: true),
-                            ),
-                          ),
-                      ],
-                    ),
+              child: ClipRect(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  layoutBuilder: (currentChild, previousChildren) => Stack(
+                    alignment: Alignment.centerLeft,
+                    children: [
+                      ...previousChildren,
+                      if (currentChild != null) currentChild,
+                    ],
                   ),
-                  if (hasSource) ...[
-                    Icon(
-                      Icons.unfold_more_rounded,
-                      size: 20,
-                      color: colors.onSurfaceVariant
-                          .opaque(0.7, iReallyMeanIt: true),
-                    ),
-                    if (onCloudflareBypass != null) ...[
-                      const SizedBox(width: 4),
-                      _ActionIconButton(
-                        icon: Icons.shield_outlined,
-                        onTap: onCloudflareBypass!,
+                  transitionBuilder: (child, animation) {
+                    final slide = Tween<Offset>(
+                      begin: const Offset(0.15, 0),
+                      end: Offset.zero,
+                    ).animate(animation);
+                    return FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: slide,
+                        child: child,
                       ),
-                    ],
-                    if (onPreferencesTap != null) ...[
-                      const SizedBox(width: 4),
-                      _ActionIconButton(
-                        icon: Icons.tune_rounded,
-                        onTap: onPreferencesTap!,
-                      ),
-                    ],
-                  ] else
-                    Icon(
-                      Icons.keyboard_arrow_down_rounded,
-                      size: 22,
-                      color: colors.onSurfaceVariant
-                          .opaque(0.55, iReallyMeanIt: true),
+                    );
+                  },
+                  // Keyed by the extension being shown, so changing
+                  // extensions (a manual pick, or the auto-fallback
+                  // moving on to the next candidate) slides/fades to
+                  // the new icon and name instead of jumping to it.
+                  child: Row(
+                    key: ValueKey(
+                      'active-source-${activeSource?.id}-${activeSource?.name}-${activeSource?.lang}',
                     ),
-                ],
+                    children: [
+                      _SourceIcon(source: hasSource ? activeSource! : null),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnymeXText(
+                              hasSource
+                                  ? (activeSource!.name?.toUpperCase() ??
+                                      context.l10n.unknownSourceUpper)
+                                  : context.l10n.selectSourceUpper,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontFamily: 'Linotte',
+                                fontWeight: FontWeight.w700,
+                                color: hasSource
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            const SizedBox(height: 4),
+                            if (hasSource)
+                              Row(
+                                children: [
+                                  _TypeBadge(source: activeSource!),
+                                  const SizedBox(width: 5),
+                                  if ((activeSource!.lang ?? '').isNotEmpty)
+                                    _LangBadge(lang: activeSource!.lang!),
+                                  if (activeSource!.isNsfw == true) ...[
+                                    const SizedBox(width: 5),
+                                    const _NsfwBadge(),
+                                  ],
+                                ],
+                              )
+                            else
+                              AnymeXText(
+                                context.l10n.tapToChooseASource,
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontFamily: 'Linotte',
+                                  color: colors.onSurfaceVariant
+                                      .opaque(0.55, iReallyMeanIt: true),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (hasSource) ...[
+                        Icon(
+                          Icons.unfold_more_rounded,
+                          size: 20,
+                          color: colors.onSurfaceVariant
+                              .opaque(0.7, iReallyMeanIt: true),
+                        ),
+                        if (onCloudflareBypass != null) ...[
+                          const SizedBox(width: 4),
+                          _ActionIconButton(
+                            icon: Icons.shield_outlined,
+                            onTap: onCloudflareBypass!,
+                          ),
+                        ],
+                        if (onPreferencesTap != null) ...[
+                          const SizedBox(width: 4),
+                          _ActionIconButton(
+                            icon: Icons.tune_rounded,
+                            onTap: onPreferencesTap!,
+                          ),
+                        ],
+                      ] else
+                        Icon(
+                          Icons.keyboard_arrow_down_rounded,
+                          size: 22,
+                          color: colors.onSurfaceVariant
+                              .opaque(0.55, iReallyMeanIt: true),
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
             if (bottomWidget != null) ...[

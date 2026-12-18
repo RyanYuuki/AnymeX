@@ -1,8 +1,11 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/mangaupdates/manga_order.dart';
 import 'package:anymex/screens/anime/details_page.dart';
+import 'package:anymex/screens/anime/widgets/manga_order_page.dart';
 import 'package:anymex/screens/other_features.dart';
+import 'package:anymex/utils/anime_adaptation_util.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/watch_order_util.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -14,7 +17,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 
 class WatchOrderPage extends StatefulWidget {
   final String title;
-  const WatchOrderPage({super.key, required this.title});
+  final Media? media;
+  const WatchOrderPage({super.key, required this.title, this.media});
 
   @override
   State<WatchOrderPage> createState() => _WatchOrderPageState();
@@ -93,17 +97,24 @@ class _WatchOrderPageState extends State<WatchOrderPage> {
                         child: AnymeXText(context.l10n.noWatchOrderFound));
                   }
 
-                  return ListView.builder(
-                    itemExtent: 180,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 20),
-                    itemCount: watchOrder.length,
-                    itemBuilder: (context, index) {
-                      final item = watchOrder[index];
-                      final isLast = index == watchOrder.length - 1;
-                      return _buildTimelineItem(
-                          context, item, index + 1, isLast);
-                    },
+                  return Column(
+                    children: [
+                      Expanded(
+                        child: ListView.builder(
+                          itemExtent: 180,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 20),
+                          itemCount: watchOrder.length,
+                          itemBuilder: (context, index) {
+                            final item = watchOrder[index];
+                            final isLast = index == watchOrder.length - 1;
+                            return _buildTimelineItem(
+                                context, item, index + 1, isLast);
+                          },
+                        ),
+                      ),
+                      _buildMangaOrderFooter(context),
+                    ],
                   );
                 },
               ),
@@ -111,6 +122,83 @@ class _WatchOrderPageState extends State<WatchOrderPage> {
           ],
         )
 );
+  }
+
+  Widget _buildMangaOrderFooter(BuildContext context) {
+    final media = widget.media;
+    if (media == null) return const SizedBox.shrink();
+    final colorScheme = context.colors;
+    return FutureBuilder<List<MangaOrderSeason>>(
+      future: MangaAnimeUtil.getMangaOrder(media),
+      builder: (context, snapshot) {
+        final seasons = snapshot.data;
+        if (seasons == null || seasons.isEmpty) {
+          return const SizedBox.shrink();
+        }
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: GestureDetector(
+            onTap: () {
+              navigate(() => MangaOrderPage(
+                    media: media,
+                    initialData: seasons,
+                  ));
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: colorScheme.surfaceContainer.opaque(0.5),
+                borderRadius: BorderRadius.circular(16),
+                border:
+                    Border.all(color: colorScheme.outlineVariant.opaque(0.2)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color:
+                          colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      Icons.auto_stories_rounded,
+                      size: 22,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnymeXText(
+                          context.l10n.mangaOrder,
+                          variant: TextVariant.bold,
+                          size: 14,
+                        ),
+                        const SizedBox(height: 4),
+                        AnymeXText(
+                          context.l10n.viewMangaOrderOf,
+                          variant: TextVariant.regular,
+                          size: 13,
+                          color: colorScheme.onSurface.opaque(0.6),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 20,
+                    color: colorScheme.primary.opaque(0.7),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildTimelineItem(
