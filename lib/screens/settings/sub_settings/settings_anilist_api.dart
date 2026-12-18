@@ -1,5 +1,6 @@
 import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/services/image_upload_service.dart';
 import 'dart:convert';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
@@ -238,6 +239,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
   bool _aboutPreview = false;
   bool _aboutEditorExpanded = false;
   bool _aboutPreviewExpanded = true;
+  bool _isUploadingAboutImage = false;
   String? _error;
   String? _initialSnapshot;
   AnilistUserSettings? _settings;
@@ -376,6 +378,30 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
   }
 
   // About
+
+  Future<void> _attachAboutImage() async {
+    if (_isUploadingAboutImage) return;
+    final l10n = context.l10n;
+    setState(() => _isUploadingAboutImage = true);
+    try {
+      final outcome = await ImageAttachmentHelper.pickAndUpload(
+        onPicked: () => snackBar(l10n.uploadingImage),
+      );
+      if (outcome != null && mounted) {
+        ImageAttachmentHelper.insertInto(
+          _aboutController,
+          outcome.url,
+          ImageEmbedFlavor.anilist,
+          mimeType: outcome.mimeType,
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      snackBar(ImageAttachmentHelper.message(e, l10n));
+    } finally {
+      if (mounted) setState(() => _isUploadingAboutImage = false);
+    }
+  }
 
   void _insertAboutText(String text) {
     final sel = _aboutController.selection;
@@ -1075,6 +1101,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       (Icons.visibility_off_rounded, () => _wrapAboutSelection(prefix: '~!', suffix: '!~', placeholder: 'spoiler')),
       (Icons.link_rounded, () => _insertAboutText('[title](https://example.com)')),
       (Icons.image_rounded, () => _insertAboutText('![alt](https://image.url)')),
+      (Icons.add_photo_alternate_rounded, () => _attachAboutImage()),
       (Icons.ondemand_video_rounded, () => _insertAboutText('[Video](https://youtube.com/watch?v=)')),
       (Icons.format_list_numbered_rounded, () => _insertAboutText('1. Item\n2. Item\n')),
       (Icons.format_list_bulleted_rounded, () => _insertAboutText('- Item\n- Item\n')),

@@ -3,6 +3,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
+import 'package:anymex/controllers/services/offline/offline_media_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -20,11 +21,13 @@ enum ServicesType {
   anilist,
   mal,
   simkl,
-  extensions;
+  extensions,
+  offline;
 
   bool get isMal => this == ServicesType.mal;
   bool get isAL => this == ServicesType.anilist;
   bool get isSimkl => this == ServicesType.simkl;
+  bool get isOffline => this == ServicesType.offline;
 
   BaseService get service {
     switch (this) {
@@ -36,6 +39,8 @@ enum ServicesType {
         return Get.find<SimklService>();
       case ServicesType.extensions:
         return Get.find<SourceController>();
+      case ServicesType.offline:
+        return Get.find<OfflineMediaService>();
     }
   }
 
@@ -61,6 +66,7 @@ class ServiceHandler extends GetxController {
   final malService = Get.find<MalService>();
   final simklService = Get.find<SimklService>();
   final extensionService = Get.find<SourceController>();
+  final offlineService = Get.find<OfflineMediaService>();
 
   BaseService get service {
     switch (serviceType.value) {
@@ -72,6 +78,8 @@ class ServiceHandler extends GetxController {
         return simklService;
       case ServicesType.extensions:
         return extensionService;
+      case ServicesType.offline:
+        return offlineService;
     }
   }
 
@@ -89,6 +97,9 @@ class ServiceHandler extends GetxController {
   }
 
   OnlineService? get activeOrLoggedInOnlineService {
+    if (serviceType.value == ServicesType.offline) {
+      return null;
+    }
     if (serviceType.value == ServicesType.extensions) {
       if (anilistService.isLoggedIn.value) return anilistService;
       if (malService.isLoggedIn.value) return malService;
@@ -99,7 +110,8 @@ class ServiceHandler extends GetxController {
   }
 
   Rx<Profile> get profileData {
-    if (serviceType.value == ServicesType.extensions) {
+    if (serviceType.value == ServicesType.extensions ||
+        serviceType.value == ServicesType.offline) {
       final activeService = activeOrLoggedInOnlineService;
       if (activeService != null) {
         return activeService.profileData;
@@ -115,6 +127,9 @@ class ServiceHandler extends GetxController {
   Rx<TrackedMedia> get currentMedia => onlineService.currentMedia;
 
   RxBool get isLoggedIn {
+    if (serviceType.value == ServicesType.offline) {
+      return false.obs;
+    }
     if (serviceType.value == ServicesType.extensions) {
       return (activeOrLoggedInOnlineService != null).obs;
     }
@@ -130,11 +145,20 @@ class ServiceHandler extends GetxController {
         simklService.autoLogin(),
       ]);
   @override
-  Future<void> refresh() => onlineService.refresh();
+  Future<void> refresh() {
+    if (serviceType.value == ServicesType.offline) {
+      return offlineService.refresh();
+    }
+    if (serviceType.value == ServicesType.extensions) {
+      return extensionService.fetchHomePage();
+    }
+    return onlineService.refresh();
+  }
 
   Future<void> updateListEntry(
     UpdateListEntryParams params,
   ) async {
+    if (serviceType.value == ServicesType.offline) return;
     if (Get.isRegistered<Settings>() &&
         Get.find<Settings>().isIncognito.value) {
       return;
@@ -165,22 +189,27 @@ class ServiceHandler extends GetxController {
   @override
   void onInit() {
     super.onInit();
-    serviceType.value =
-        ServicesType.values[ServiceKeys.serviceType.get<int>(0)];
+    final idx = ServiceKeys.serviceType
+        .get<int>(0)
+        .clamp(0, ServicesType.values.length - 1);
+    serviceType.value = ServicesType.values[idx];
   }
 
   @override
   void onReady() {
     super.onReady();
     fetchHomePage();
-    autoLogin();
+    if (serviceType.value != ServicesType.offline) {
+      autoLogin();
+    }
   }
 
   Future<void> fetchHomePage() => service.fetchHomePage();
 
   Future<Media> fetchDetails(FetchDetailsParams params) async {
     try {
-      if (serviceType.value == ServicesType.extensions) {
+      if (serviceType.value == ServicesType.extensions ||
+          serviceType.value == ServicesType.offline) {
         return await service.fetchDetails(params);
       }
       Media? data = cacheController.getCacheById(params.id, serviceType.value);
@@ -197,9 +226,13 @@ class ServiceHandler extends GetxController {
   void clearState() => service.clearState();
 
   void changeService(ServicesType type) {
+    final wasOffline = serviceType.value == ServicesType.offline;
     ServiceKeys.serviceType.set(type.index);
     serviceType.value = type;
-    if (!service.isDataLoaded) {
+    if (wasOffline && type != ServicesType.offline) {
+      autoLogin();
+    }
+    if (!service.isDataLoaded || type == ServicesType.offline) {
       fetchHomePage();
     }
   }

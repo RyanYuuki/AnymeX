@@ -19,6 +19,7 @@ import 'package:anymex/screens/stats/controller/user_stats_controller.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
+import 'package:anymex/controllers/services/offline/offline_media_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
 import 'package:anymex/controllers/services/storage/storage_manager_service.dart';
 import 'package:anymex/controllers/services/community_service.dart';
@@ -133,11 +134,18 @@ void initDeepLinkListener(List<String> args) async {
   if (args.isNotEmpty) {
     for (final arg in args) {
       try {
-        final uri = Uri.parse(arg);
+        final rawArg = arg.trim();
+        if (Deeplink.isMediaFilePath(rawArg) && await File(rawArg).exists()) {
+          Deeplink.handleDeepLink(Uri.file(rawArg));
+          break;
+        }
+        final uri = Uri.parse(rawArg);
         final schemes = {
           ...ExtensionManager.allSupportedSchemes,
           'http',
           'https',
+          'file',
+          'content',
         };
         if (uri.hasScheme && schemes.contains(uri.scheme.toLowerCase())) {
           Deeplink.handleDeepLink(uri);
@@ -203,6 +211,7 @@ void main(List<String> args) async {
     if (Platform.isWindows || Platform.isLinux) {
       await safeCall(() {
         ExtensionManager.allSupportedSchemes.forEach(registerProtocolHandler);
+        registerMediaFileAssociations();
       }, errorMessage: 'Failed to register protocol handlers');
     }
 
@@ -313,6 +322,7 @@ void _initializeGetxController() async {
     Get.put(AnilistData());
     Get.put(SimklService());
     Get.put(MalService());
+    Get.put(OfflineMediaService());
     Get.put(DiscordRPCController());
     if (!Get.isRegistered<SourceController>()) {
       Get.put(SourceController());
@@ -413,7 +423,15 @@ class _MainAppState extends State<MainApp> {
         for (final path in assetImages) {
           precacheImage(AssetImage(path), context);
         }
-        final customBg = Get.find<Settings>().liquidBackgroundPath;
+        var customBg = Get.find<Settings>().liquidBackgroundPath;
+        // The stored path may be stale (the file was deleted), so only
+        // precache when the file actually exists.
+        if (customBg.isNotEmpty && !File(customBg).existsSync()) {
+          // The recorded background no longer exists on disk; stop
+          // referencing it and fall back to the default image.
+          Get.find<Settings>().liquidBackgroundPath = '';
+          customBg = '';
+        }
         if (customBg.isNotEmpty) {
           precacheImage(FileImage(File(customBg)), context);
         }
@@ -566,8 +584,12 @@ class _FilterScreenState extends State<FilterScreen> {
   @override
   void initState() {
     super.initState();
-    _mobileSelectedIndex = 0;
-    _selectedIndex = 1;
+    final settings = Get.find<Settings>();
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), settings);
+    final defaultIdx = tabs.indexOf(settings.defaultHomeTab);
+    final initialIdx = defaultIdx >= 0 ? defaultIdx : 0;
+    _mobileSelectedIndex = initialIdx;
+    _selectedIndex = initialIdx + 1;
 
     _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
       'nav.home': () => _goToTab('Home'),

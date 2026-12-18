@@ -92,9 +92,10 @@ class _MangaHomePageState extends State<MangaHomePage> {
                   : 'Manga',
               subtitleWidget: const HeaderGreetingSubtitle(),
               actions: [
-                HeaderActionButton(
-                  icon: IconlyLight.search,
-                  onTap: () {
+                if (serviceHandler.serviceType.value != ServicesType.offline)
+                  HeaderActionButton(
+                    icon: IconlyLight.search,
+                    onTap: () {
                     if (serviceHandler.serviceType.value ==
                         ServicesType.extensions) {
                       navigateWithAnimation(() => const SourceSearchPage(

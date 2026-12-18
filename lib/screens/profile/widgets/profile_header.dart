@@ -15,7 +15,7 @@ import 'package:url_launcher/url_launcher_string.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/screens/profile/widgets/decoration_closet_sheet.dart';
+import 'package:anymex/screens/profile/widgets/closet_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/screens/profile/compatibility/compatibility_input_page.dart';
@@ -404,7 +404,7 @@ class DesktopProfileHeader extends StatelessWidget {
                               HoverActionButton(
                                 icon: Icons.palette_outlined,
                                 onTap: () =>
-                                    DecorationClosetSheet.show(context),
+                                    ClosetPage.push(context),
                               ),
                               const SizedBox(width: 10),
                             ],
@@ -674,7 +674,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
             child: IconButton(
               icon: const Icon(Icons.palette_outlined),
               tooltip: context.l10n.decorationCloset,
-              onPressed: () => DecorationClosetSheet.show(context),
+              onPressed: () => ClosetPage.push(context),
             ),
           ),
         Container(
@@ -750,7 +750,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                             label: context.l10n.decorationCloset,
                             onTap: () {
                               Navigator.pop(ctx);
-                              DecorationClosetSheet.show(context);
+                              ClosetPage.push(context);
                             },
                           ),
                         _buildBottomSheetOption(

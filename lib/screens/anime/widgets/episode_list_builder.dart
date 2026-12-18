@@ -157,6 +157,17 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   Worker? _userProgressWorker;
   Worker? _currentMediaWorker;
   VoidCallback? _offlineStorageListener;
+  bool get _isLocalMedia {
+    final media = widget.anilistData;
+    if (media != null &&
+        (LocalLibraryPaths.isLocalMediaId(media.id) ||
+            media.serviceType == ServicesType.offline)) {
+      return true;
+    }
+    return widget.episodeList.isNotEmpty &&
+        widget.episodeList.every((e) => e.source == 'local');
+  }
+
   bool _isUpdatingChunk = false;
   List<EpisodeSortSection> _cachedSortSections = const [];
   List<Episode> _cachedEpisodesToShow = const [];
@@ -553,7 +564,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       final extName = sourceController.activeSource.value?.name ?? '';
       final downloadedEpisodes =
           downloadController.getDownloadedEpisodes(extName, mediaTitle);
-      final isDownloadedTab = selectedViewTab.value == 1;
+      final isDownloadedTab = !_isLocalMedia && selectedViewTab.value == 1;
 
       final chunkedEpisodes = _cachedChunkedEpisodes;
       final safeChunkIndex = chunkedEpisodes.isEmpty
@@ -711,12 +722,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       selectedEpisode.value = episode;
                       fetchServers(episode, bypassDialog: true);
                     },
-                    downloadButton: _buildEpisodeDownloadButton(
-                      context,
-                      episode,
-                      extName,
-                      mediaTitle,
-                    ),
+                    downloadButton: _isLocalMedia
+                        ? null
+                        : _buildEpisodeDownloadButton(
+                            context,
+                            episode,
+                            extName,
+                            mediaTitle,
+                          ),
                   ).animatePop(index: index);
                 },
               )
@@ -744,12 +757,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                         selectedEpisode.value = episode;
                         fetchServers(episode, bypassDialog: true);
                       },
-                      downloadButton: _buildEpisodeDownloadButton(
-                        context,
-                        episode,
-                        extName,
-                        mediaTitle,
-                      ),
+                      downloadButton: _isLocalMedia
+                          ? null
+                          : _buildEpisodeDownloadButton(
+                              context,
+                              episode,
+                              extName,
+                              mediaTitle,
+                            ),
                     ),
                   ).animatePop(index: index);
                 },
@@ -840,12 +855,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       selectedEpisode.value = episode;
                       fetchServers(episode, bypassDialog: true);
                     },
-                    downloadButton: _buildEpisodeDownloadButton(
-                      context,
-                      episode,
-                      extName,
-                      mediaTitle,
-                    ),
+                    downloadButton: _isLocalMedia
+                        ? null
+                        : _buildEpisodeDownloadButton(
+                            context,
+                            episode,
+                            extName,
+                            mediaTitle,
+                          ),
                   ),
                 ).animatePop(index: index);
               },
@@ -1020,35 +1037,41 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: _buildSegmentedTabs(
-                  context: context,
-                  onlineCount: widget.episodeList.length,
-                  downloadedCount: downloadedCount,
-                  isDownloadedTab: isDownloadedTab,
-                ),
-              ),
-              const SizedBox(width: 8),
-              _buildHeaderActionButton(
-                context: context,
-                icon: Icons.file_download_outlined,
-                onTap: () =>
-                    _showBatchDownloadSheet(context, extName, mediaTitle),
-              ),
-              if (widget.onSettingsTap != null) ...[
-                const SizedBox(width: 8),
-                _buildHeaderActionButton(
-                  context: context,
-                  icon: Icons.tune_rounded,
-                  onTap: widget.onSettingsTap!,
-                ),
+          if (!_isLocalMedia || widget.onSettingsTap != null) ...[
+            Row(
+              children: [
+                if (!_isLocalMedia) ...[
+                  Expanded(
+                    child: _buildSegmentedTabs(
+                      context: context,
+                      onlineCount: widget.episodeList.length,
+                      downloadedCount: downloadedCount,
+                      isDownloadedTab: isDownloadedTab,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _buildHeaderActionButton(
+                    context: context,
+                    icon: Icons.file_download_outlined,
+                    onTap: () =>
+                        _showBatchDownloadSheet(context, extName, mediaTitle),
+                  ),
+                ] else
+                  const Spacer(),
+                if (widget.onSettingsTap != null) ...[
+                  const SizedBox(width: 8),
+                  _buildHeaderActionButton(
+                    context: context,
+                    icon: Icons.tune_rounded,
+                    onTap: widget.onSettingsTap!,
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
+          ],
           if (!isDownloadedTab) ...[
-            const SizedBox(height: 12),
+            if (!_isLocalMedia || widget.onSettingsTap != null)
+              const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(

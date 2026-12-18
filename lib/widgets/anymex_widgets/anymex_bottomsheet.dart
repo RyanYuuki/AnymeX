@@ -153,6 +153,7 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
   double? _lastBottomInset;
   Size? _lastScreenSize;
   Timer? _layoutSettleTimer;
+  double _dragDismissOffset = 0.0;
 
   bool get _isMoving => _isRouteAnimating || _isLayoutMoving;
 
@@ -231,9 +232,42 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final buttonBg = widget.primaryButtonColor ?? colors.primary;
     final buttonFg = widget.primaryButtonTextColor ?? colors.onPrimary;
 
-    final sheetContent = SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+    final sheetContent = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        if (notification.metrics.axis != Axis.vertical) return false;
+        if (notification is ScrollUpdateNotification) {
+          if (notification.metrics.pixels < notification.metrics.minScrollExtent) {
+            final pull = (notification.metrics.minScrollExtent -
+                    notification.metrics.pixels)
+                .clamp(0.0, 400.0);
+            if (pull != _dragDismissOffset && mounted) {
+              setState(() => _dragDismissOffset = pull);
+            }
+          } else if (_dragDismissOffset > 0 && mounted) {
+            setState(() => _dragDismissOffset = 0.0);
+          }
+        } else if (notification is OverscrollNotification) {
+          if (notification.overscroll < 0 &&
+              notification.metrics.pixels <=
+                  notification.metrics.minScrollExtent) {
+            final next = (_dragDismissOffset - notification.overscroll)
+                .clamp(0.0, 400.0);
+            if (next != _dragDismissOffset && mounted) {
+              setState(() => _dragDismissOffset = next);
+            }
+          }
+        } else if (notification is ScrollEndNotification) {
+          if (_dragDismissOffset > 70.0) {
+            Navigator.of(context).maybePop();
+          } else if (_dragDismissOffset > 0 && mounted) {
+            setState(() => _dragDismissOffset = 0.0);
+          }
+        }
+        return false;
+      },
+      child: SingleChildScrollView(
+        physics: const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -432,7 +466,8 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
                 ],
               ],
             ),
-          );
+          ),
+        );
 
     return SafeArea(
       top: false,
@@ -441,11 +476,16 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-          ),
+        child: Transform.translate(
+          offset: Offset(0, _dragDismissOffset),
+          child: Container(
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height *
+                  (Theme.of(context).platform == TargetPlatform.iOS
+                      ? 0.90
+                      : 0.88),
+            ),
           decoration: BoxDecoration(
             color: sheetBg,
             borderRadius: BorderRadius.circular(widget.borderRadius),
@@ -476,9 +516,16 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
                     child: const SizedBox.expand(),
                   ),
                 ),
-              sheetContent,
+              // Material between the decorated sheet container and its content
+              // so ListTiles inside sheets paint ink splashes on this (nearest)
+              // Material instead of being hidden behind the sheet background.
+              Material(
+                color: Colors.transparent,
+                child: sheetContent,
+              ),
             ],
           ),
+        ),
         ),
       ),
     );

@@ -1,27 +1,21 @@
 import 'dart:io';
 
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
-import 'package:anymex/controllers/track/track_binding_controller.dart';
-import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/screens/anime/details_page.dart';
-import 'package:anymex/screens/anime/widgets/custom_list_dialog.dart';
-import 'package:anymex/screens/downloads/widgets/track_sheet.dart';
-import 'package:anymex/screens/manga/details_page.dart';
-import 'package:anymex/screens/novel/details/details_view.dart';
+import 'package:anymex/screens/library/local/local_media_grid.dart';
+import 'package:anymex/screens/library/local/media_launchers.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/services/local_library/local_library_scanner.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
-import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:file_picker/file_picker.dart';
@@ -45,6 +39,8 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
   final LocalLibraryController _controller = LocalLibraryController.to;
   final TextEditingController _searchController = TextEditingController();
   late final RxInt _selectedTab;
+  bool _showFoldersView = true;
+  String? _selectedFolderPath;
 
   static const List<ItemType> _tabTypes = [
     ItemType.anime,
@@ -70,49 +66,16 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
 
   ItemType get _activeType => _tabTypes[_selectedTab.value];
 
-  Future<void> _openEntryDetails(OfflineMedia entry, ItemType type) async {
-    final media = Media.fromOfflineMedia(entry, type);
-    final tag = '${entry.mediaId}-local-${type.name}';
-    if (type == ItemType.anime) {
-      await navigateWithAnimation(() =>
-          AnimeDetailsPage(media: media, tag: tag, isLibraryEntry: true));
-    } else if (type == ItemType.manga) {
-      await navigateWithAnimation(() =>
-          MangaDetailsPage(media: media, tag: tag, isLibraryEntry: true));
-    } else {
-      await navigateWithAnimation(() =>
-          NovelDetailsPage(media: media, tag: tag, isLibraryEntry: true));
-    }
-  }
-
-  Future<void> _addToCustomList(OfflineMedia entry, ItemType type) async {
-    final media = Media.fromOfflineMedia(entry, type);
-    await showCustomListDialog(context, media);
-    await _controller.syncSingleEntryWithIsar(entry);
-  }
-
-  Future<void> _openTrackSheet(OfflineMedia entry, ItemType type) async {
-    final mediaId = entry.mediaId ?? '';
-    if (mediaId.isEmpty) return;
-    await showTrackSheetForMedia(
-      context,
-      mediaId: mediaId,
-      title: entry.name ?? 'Local Entry',
-      poster: entry.poster ?? entry.cover,
-      isManga: type != ItemType.anime,
-    );
-  }
-
   Future<void> _pickCustomFolder(ItemType type) async {
     try {
-      final picked = await FilePicker.platform.getDirectoryPath(
-        dialogTitle: 'Select Local ${type.name.toUpperCase()} Folder',
-      );
+      final picked = await FilePicker.platform.getDirectoryPath();
       if (picked == null || picked.trim().isEmpty) return;
       await _controller.addCustomFolder(type, picked);
-      snackBar('Added local folder: ${p.basename(picked)}');
+      if (!mounted) return;
+      snackBar(context.l10n.addedFolder(p.basename(picked)));
     } catch (e) {
-      errorSnackBar('Could not select folder: $e');
+      if (!mounted) return;
+      errorSnackBar(context.l10n.couldNotSelectFolder(e.toString()));
     }
   }
 
@@ -130,7 +93,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
         final hideDefault = _controller.isDefaultHiddenFromGallery(type);
 
         return AnymeXDialog(
-          title: 'Local Folders (${type.name.toUpperCase()})',
+          title: '${context.l10n.manageFolders} (${type.name.toUpperCase()})',
           showCancelButton: false,
           confirmText: context.l10n.actionClose,
           onConfirm: () {},
@@ -144,7 +107,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   AnymeXSectionBuilder(
-                    title: 'Default Folder',
+                    title: context.l10n.defaultFolder,
                     margin: EdgeInsets.zero,
                     children: [
                       AnymeXTile(
@@ -156,9 +119,9 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                       if (Platform.isAndroid)
                         AnymeXTile.toggle(
                           icon: Icons.visibility_off_outlined,
-                          title: 'Hide from Gallery (.nomedia)',
+                          title: context.l10n.hideFromGallery,
                           subtitle:
-                              'Prevents Android Gallery from scanning ${type.name} files',
+                              context.l10n.hideFromGalleryDesc(type.name),
                           value: hideDefault,
                           onChanged: (value) => _controller
                               .setDefaultHiddenFromGallery(type, value),
@@ -167,14 +130,14 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                   ),
                   const SizedBox(height: 14),
                   AnymeXSectionBuilder(
-                    title: 'Custom Folders',
+                    title: context.l10n.customFolders,
                     margin: EdgeInsets.zero,
                     children: [
                       if (customFolders.isEmpty)
-                        const AnymeXTile(
+                        AnymeXTile(
                           icon: Icons.folder_off_outlined,
-                          title: 'No custom folders added',
-                          subtitle: 'Tap Add Custom Folder below to include another directory',
+                          title: context.l10n.noCustomFoldersAdded,
+                          subtitle: context.l10n.tapAddCustomFolder,
                           showChevron: false,
                         )
                       else
@@ -202,7 +165,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                                       children: [
                                         Expanded(
                                           child: AnymeXText(
-                                            'Hide from Gallery (.nomedia)',
+                                            context.l10n.hideFromGallery,
                                             size: 12,
                                             color:
                                                 context.colors.onSurfaceVariant,
@@ -227,7 +190,7 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                   OutlinedButton.icon(
                     onPressed: () => _pickCustomFolder(type),
                     icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                    label: const AnymeXText('Add Custom Folder', size: 13),
+                    label: AnymeXText(context.l10n.addCustomFolder, size: 13),
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(double.infinity, 46),
                       shape: RoundedRectangleBorder(
@@ -250,25 +213,32 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
 
     return Obx(() {
       final activeType = _activeType;
-      final items = _controller.filteredEntries(activeType);
+      final folderGroups = _controller.filteredFolders(activeType);
+      final selectedGroup = _selectedFolderPath == null
+          ? null
+          : folderGroups.firstWhereOrNull((g) => g.path == _selectedFolderPath);
+      final items = selectedGroup != null
+          ? selectedGroup.entries
+          : _controller.filteredEntries(activeType);
       final isScanning = _controller.isScanning.value;
       final hasPerm = _controller.hasPermission.value;
+      final isAllMode = _controller.isAllFoldersMode.value;
 
       return AnymeXScaffold(
         showHeader: true,
-        headerTitle: 'Local Files',
-        headerSubtitle: '${items.length} ${activeType.name} entries',
+        headerTitle: context.l10n.media,
+        headerSubtitle: context.l10n.folderItemCount(items.length),
         headerEnableSearch: true,
         headerSearchController: _searchController,
-        headerSearchHint: 'Search local ${activeType.name}...',
+        headerSearchHint: context.l10n.search,
         onHeaderSearchChanged: (val) => _controller.searchQuery.value = val,
         onHeaderSearchClear: () => _controller.searchQuery.value = '',
-        headerBottomHeight: 54,
+        headerBottomHeight: 42,
         headerBottom: Padding(
-          padding: const EdgeInsets.only(bottom: 4),
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
           child: AnymeXTabBar(
             selectTabs: [
-              context.l10n.anime,
+              context.l10n.media,
               context.l10n.manga,
               context.l10n.novel,
             ],
@@ -277,31 +247,39 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
               Icons.menu_book_outlined,
               Icons.auto_stories_outlined,
             ],
+            size: AnymeXTabBarSize.s,
             selectedIndex: _selectedTab.value,
-            onTabSelected: (index) => _selectedTab.value = index,
+            onTabSelected: (index) {
+              setState(() => _selectedFolderPath = null);
+              _selectedTab.value = index;
+            },
           ),
         ),
         headerAction: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: 'Manage Folders',
-              onPressed: _showFoldersDialog,
-              icon: Icon(
-                Icons.create_new_folder_outlined,
-                color: colors.onSurface,
+            if (activeType == ItemType.anime)
+              IconButton(
+                tooltip: context.l10n.manageFolders,
+                onPressed: _showFoldersDialog,
+                icon: Icon(
+                  Icons.create_new_folder_outlined,
+                  color: colors.primary,
+                ),
               ),
-            ),
             IconButton(
-              tooltip: 'Rescan Local Folders',
+              tooltip: context.l10n.refresh,
               onPressed: isScanning ? null : () => _controller.scanType(activeType),
               icon: isScanning
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                  ? SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.primary,
+                      ),
                     )
-                  : Icon(Icons.refresh_rounded, color: colors.onSurface),
+                  : Icon(Icons.refresh_rounded, color: colors.primary),
             ),
           ],
         ),
@@ -313,32 +291,178 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
               return _buildPermissionView(context, topPad);
             }
 
-            if (isScanning && items.isEmpty) {
-              return Padding(
-                padding: EdgeInsets.only(top: topPad + 48),
-                child: const Center(child: AnymeXProgressIndicator()),
-              );
-            }
+            final isMediaTab = activeType == ItemType.anime;
+            final scanProgress = _controller.scanProgress.value;
+            final scanFolder = _controller.scanStatusFolder.value;
+            final effectiveTopPad =
+                (topPad - 30.0).clamp(0.0, double.infinity);
 
-            if (items.isEmpty) {
-              return _buildEmptyState(context, activeType, topPad);
-            }
-
-            final isDesktop = getPlatform(context);
             return RefreshIndicator(
               onRefresh: () => _controller.scanType(activeType),
-              child: GridView.builder(
-                padding: EdgeInsets.fromLTRB(16, topPad + 8, 16, 40),
-                gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: isDesktop ? 190 : 165,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.58,
-                ),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  return _buildEntryCard(context, items[index], activeType);
-                },
+              child: CustomScrollView(
+                slivers: [
+                  if (isScanning)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          effectiveTopPad,
+                          16,
+                          isMediaTab ? 4 : 8,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AnymeXLinearIndicator(
+                              value: scanProgress > 0 && scanProgress < 1
+                                  ? scanProgress
+                                  : null,
+                            ),
+                            if (scanFolder.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              AnymeXText(
+                                scanFolder,
+                                size: 12,
+                                color: colors.onSurfaceVariant,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (isMediaTab)
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          isScanning ? 4 : effectiveTopPad,
+                          16,
+                          8,
+                        ),
+                        child: _buildMediaControlsHeader(
+                          context,
+                          activeType,
+                          folderGroups,
+                          selectedGroup,
+                          isAllMode,
+                        ),
+                      ),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          isScanning ? 4 : effectiveTopPad,
+                          16,
+                          8,
+                        ),
+                        child: AnymeXPills(
+                          style: PillStyle.standalone,
+                          items: [
+                            PillItem(
+                              label: context.l10n.addEntry,
+                              icon: Icons.add_circle_outline_rounded,
+                              isSelected: false,
+                              onTap: () =>
+                                  showAddLocalEntrySheet(context, activeType),
+                            ),
+                            PillItem(
+                              label: context.l10n.addCustomFolder,
+                              icon: Icons.create_new_folder_outlined,
+                              isSelected: false,
+                              onTap: () => _pickCustomFolder(activeType),
+                            ),
+                            PillItem(
+                              label: context.l10n.pickMediaFile,
+                              icon: Icons.file_open_outlined,
+                              isSelected: false,
+                              onTap: () =>
+                                  pickAndOpenDocumentFile(context, activeType),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  if (isScanning &&
+                      items.isEmpty &&
+                      (!isMediaTab || folderGroups.isEmpty))
+                    const SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(child: AnymeXProgressIndicator()),
+                    )
+                  else if (isMediaTab &&
+                      _showFoldersView &&
+                      selectedGroup == null) ...[
+                    if (folderGroups.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Center(
+                          child: AnymeXText(
+                            context.l10n.noMediaFoldersFound,
+                            size: 15,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      )
+                    else
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
+                          child: AnymeXSectionBuilder(
+                            title: isAllMode
+                                ? context.l10n.allFolders
+                                : context.l10n.selectedFolders,
+                            margin: EdgeInsets.zero,
+                            children: [
+                              for (final group in folderGroups)
+                                AnymeXTile(
+                                  icon: group.isDefault
+                                      ? Icons.folder_special_rounded
+                                      : Icons.folder_rounded,
+                                  title: group.name,
+                                  subtitle: group.path,
+                                  trailing: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: colors.primaryContainer
+                                          .opaque(0.6, iReallyMeanIt: true),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: AnymeXText(
+                                      context.l10n
+                                          .folderItemCount(group.itemCount),
+                                      size: 12,
+                                      variant: TextVariant.semiBold,
+                                      color: colors.onPrimaryContainer,
+                                    ),
+                                  ),
+                                  onTap: () => setState(
+                                      () => _selectedFolderPath = group.path),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ] else if (items.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: _buildEmptyState(context, activeType, 0),
+                    )
+                  else
+                    SliverToBoxAdapter(
+                      child: LocalMediaGrid(
+                        entries: items,
+                        type: activeType,
+                        shrinkWrap: true,
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
+                        tagPrefix: 'local-page',
+                      ),
+                    ),
+                ],
               ),
             );
           },
@@ -347,178 +471,154 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
     });
   }
 
-  Widget _buildEntryCard(
-      BuildContext context, OfflineMedia entry, ItemType type) {
+  Widget _buildMediaControlsHeader(
+    BuildContext context,
+    ItemType activeType,
+    List<LocalFolderGroup> folderGroups,
+    LocalFolderGroup? selectedGroup,
+    bool isAllMode,
+  ) {
     final colors = context.colors;
-    final count = type == ItemType.anime
-        ? (entry.episodes?.length ?? 0)
-        : (entry.chapters?.length ?? 0);
-    final unit = type == ItemType.anime ? 'Eps' : 'Chs';
-    final poster = entry.poster ?? entry.cover ?? '';
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: () => _openEntryDetails(entry, type),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final streams = _controller.streamHistory;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AnymeXPills(
+          style: PillStyle.standalone,
+          items: [
+            PillItem(
+              label: context.l10n.addEntry,
+              icon: Icons.add_circle_outline_rounded,
+              isSelected: false,
+              onTap: () => showAddLocalEntrySheet(context, activeType),
+            ),
+            PillItem(
+              label: context.l10n.playUrlHeaders,
+              icon: Icons.link_rounded,
+              isSelected: false,
+              onTap: () => showPlayUrlHeadersSheet(context, _controller),
+            ),
+            PillItem(
+              label: context.l10n.playMagnetTorrent,
+              icon: Icons.bolt_rounded,
+              isSelected: false,
+              onTap: () => showPlayMagnetSheet(context),
+            ),
+            PillItem(
+              label: context.l10n.pickMediaFile,
+              icon: Icons.video_file_outlined,
+              isSelected: false,
+              onTap: () => pickAndPlayLocalMediaFile(context),
+            ),
+            PillItem(
+              label: context.l10n.manageFolders,
+              icon: Icons.folder_open_rounded,
+              isSelected: false,
+              onTap: _showFoldersDialog,
+            ),
+          ],
+        ),
+        if (streams.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AnymeXSectionBuilder(
+            title: context.l10n.recentStreams,
+            margin: EdgeInsets.zero,
+            children: [
+              for (final entry in streams.take(5))
+                AnymeXTile(
+                  icon: Icons.play_circle_outline_rounded,
+                  title: entry.title.isNotEmpty ? entry.title : entry.url,
+                  subtitle: entry.url,
+                  trailing: IconButton(
+                    icon: Icon(
+                      Icons.close_rounded,
+                      size: 18,
+                      color: colors.onSurfaceVariant,
+                    ),
+                    onPressed: () =>
+                        _controller.removeStreamHistoryEntry(entry.url),
+                  ),
+                  showChevron: false,
+                  onTap: () => showPlayUrlHeadersSheet(
+                    context,
+                    _controller,
+                    initial: entry,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 10),
+        Row(
           children: [
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (poster.isNotEmpty)
-                    AnymeXImage(
-                      imageUrl: poster,
-                      radius: 14,
-                      fit: BoxFit.cover,
-                    )
-                  else
-                    Container(
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainerHighest
-                            .opaque(0.5, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: colors.outlineVariant
-                              .opaque(0.25, iReallyMeanIt: true),
-                        ),
-                      ),
-                      child: Center(
-                        child: Icon(
-                          type == ItemType.anime
-                              ? Icons.movie_creation_outlined
-                              : (type == ItemType.manga
-                                  ? Icons.menu_book_outlined
-                                  : Icons.auto_stories_outlined),
-                          size: 38,
-                          color: colors.primary
-                              .opaque(0.7, iReallyMeanIt: true),
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    left: 8,
-                    bottom: 8,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 7, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.black.opaque(0.7, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: AnymeXText(
-                        '$count $unit',
-                        size: 10.5,
-                        variant: TextVariant.semiBold,
-                        color: Colors.white,
-                      ),
-                    ),
+              child: AnymeXPills(
+                style: PillStyle.connective,
+                scrollable: false,
+                expandEqually: true,
+                items: [
+                  PillItem(
+                    label: context.l10n.allFolders,
+                    icon: Icons.folder_copy_outlined,
+                    isSelected: isAllMode,
+                    onTap: () {
+                      setState(() => _selectedFolderPath = null);
+                      _controller.setFolderScanMode(true);
+                    },
                   ),
-                  if (Get.isRegistered<TrackBindingController>() &&
-                      (entry.mediaId?.isNotEmpty ?? false))
-                    Positioned(
-                      left: 6,
-                      top: 6,
-                      child: Obx(() {
-                        final trackCtrl = Get.find<TrackBindingController>();
-                        trackCtrl.bindingsVersion.value;
-                        final bound = trackCtrl.bindingCount(entry.mediaId!);
-                        if (bound == 0) return const SizedBox.shrink();
-                        return Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: Colors.black.opaque(0.65, iReallyMeanIt: true),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(Icons.track_changes_rounded,
-                                  size: 11, color: Colors.white),
-                              const SizedBox(width: 3),
-                              AnymeXText(
-                                '$bound',
-                                size: 10,
-                                variant: TextVariant.bold,
-                                color: Colors.white,
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                    ),
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (Get.isRegistered<TrackBindingController>()) ...[
-                          Material(
-                            color: colors.surfaceContainer
-                                .opaque(0.88, iReallyMeanIt: true),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: () => _openTrackSheet(entry, type),
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Obx(() {
-                                  final trackCtrl =
-                                      Get.find<TrackBindingController>();
-                                  trackCtrl.bindingsVersion.value;
-                                  final isBound = (entry.mediaId != null &&
-                                      trackCtrl.hasAnyBinding(entry.mediaId!));
-                                  return Icon(
-                                    Icons.track_changes_rounded,
-                                    size: 17,
-                                    color: isBound
-                                        ? colors.primary
-                                        : colors.onSurfaceVariant,
-                                  );
-                                }),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                        ],
-                        Material(
-                          color: colors.surfaceContainer
-                              .opaque(0.88, iReallyMeanIt: true),
-                          shape: const CircleBorder(),
-                          child: InkWell(
-                            customBorder: const CircleBorder(),
-                            onTap: () => _addToCustomList(entry, type),
-                            child: Padding(
-                              padding: const EdgeInsets.all(6),
-                              child: Icon(
-                                Icons.playlist_add_rounded,
-                                size: 18,
-                                color: colors.primary,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  PillItem(
+                    label: context.l10n.selectedFolders,
+                    icon: Icons.folder_special_outlined,
+                    isSelected: !isAllMode,
+                    onTap: () {
+                      setState(() => _selectedFolderPath = null);
+                      _controller.setFolderScanMode(false);
+                    },
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 6),
-            AnymeXText(
-              entry.name ?? 'Local Entry',
-              size: 13,
-              maxLines: 2,
-              variant: TextVariant.semiBold,
-              color: colors.onSurface,
+            const SizedBox(width: 8),
+            if (isAllMode && folderGroups.isNotEmpty)
+              IconButton(
+                tooltip: context.l10n.selectAllFolders,
+                icon: Icon(Icons.done_all_rounded, color: colors.primary),
+                onPressed: () => _controller.selectAllFolders(activeType),
+              ),
+            IconButton(
+              tooltip: _showFoldersView
+                  ? context.l10n.media
+                  : context.l10n.allFolders,
+              icon: Icon(
+                _showFoldersView
+                    ? Icons.grid_view_rounded
+                    : Icons.folder_copy_outlined,
+                color: colors.primary,
+                size: 20,
+              ),
+              onPressed: () => setState(() {
+                _selectedFolderPath = null;
+                _showFoldersView = !_showFoldersView;
+              }),
             ),
           ],
         ),
-      ),
+        if (selectedGroup != null) ...[
+          const SizedBox(height: 8),
+          AnymeXPills(
+            style: PillStyle.standalone,
+            items: [
+              PillItem(
+                label:
+                    '${selectedGroup.name} • ${context.l10n.folderItemCount(selectedGroup.itemCount)}',
+                icon: Icons.arrow_back_rounded,
+                isSelected: true,
+                onTap: () => setState(() => _selectedFolderPath = null),
+              ),
+            ],
+          ),
+        ],
+      ],
     );
   }
 
@@ -565,106 +665,20 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
 
   Widget _buildEmptyState(
       BuildContext context, ItemType type, double topPad) {
-    final colors = context.colors;
     final root = _controller.defaultRootPath.value;
     final sub = LocalLibraryPaths.typeSubfolderName(type);
     final activePath = root.isEmpty ? 'AnymeX/local/$sub' : p.join(root, sub);
-
-    final formatHint = switch (type) {
-      ItemType.anime =>
-        '$sub/\n  └── Show Name/\n      ├── cover.jpg (optional)\n      ├── Episode 01.mkv (.mp4, .mkv, .mov...)\n      └── Episode 01.srt (optional)',
-      ItemType.manga =>
-        '$sub/\n  └── Manga Name/\n      ├── cover.jpg (optional)\n      ├── Chapter 01/ (image files)\n      └── Chapter 02.cbz (.cbz, .cbr, .rar, .zip, .cbt, .tar)',
-      ItemType.novel =>
-        '$sub/\n  └── Novel Name/\n      ├── cover.jpg (optional)\n      ├── Volume 01.epub\n      └── Chapter 01.txt / .html',
-    };
-
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(24, topPad + 28, 24, 40),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: colors.primary.opaque(0.1, iReallyMeanIt: true),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.folder_open_rounded,
-                  size: 48,
-                  color: colors.primary,
-                ),
-              ),
-              const SizedBox(height: 16),
-              AnymeXText(
-                'No Local ${type.name.toUpperCase()} Found',
-                size: 18,
-                variant: TextVariant.bold,
-                color: colors.onSurface,
-              ),
-              const SizedBox(height: 8),
-              AnymeXText(
-                'Place your ${type.name} folders inside:',
-                size: 13,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(height: 6),
-              SelectableText(
-                activePath,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colors.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: colors.surfaceContainer
-                      .opaque(0.55, iReallyMeanIt: true),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: colors.outlineVariant
-                        .opaque(0.2, iReallyMeanIt: true),
-                  ),
-                ),
-                child: Text(
-                  formatHint,
-                  style: TextStyle(
-                    fontFamily: 'monospace',
-                    fontSize: 11.5,
-                    height: 1.45,
-                    color: colors.onSurfaceVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    onPressed: () => _pickCustomFolder(type),
-                    icon: const Icon(Icons.create_new_folder_outlined, size: 18),
-                    label: const AnymeXText('Add Custom Folder', size: 13),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _controller.scanType(type),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: const AnymeXText('Rescan', size: 13),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
+      child: buildLocalStructureEmptyState(
+        context,
+        type,
+        activePath: activePath,
+        onAddFolder: () => _pickCustomFolder(type),
+        onPickFile: type == ItemType.anime
+            ? null
+            : () => pickAndOpenDocumentFile(context, type),
+        onRescan: () => _controller.scanType(type),
       ),
     );
   }

@@ -1,5 +1,7 @@
 import 'dart:ui';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -275,15 +277,21 @@ class MediaHeader extends StatelessWidget {
                   children: [
                     GestureDetector(
                       onTap: () {
+                        final isLocal = data != null &&
+                            (LocalLibraryPaths.isLocalMediaId(data!.id) ||
+                                data!.serviceType == ServicesType.offline);
                         Get.to(
                           () => VisualsPopup(
                             animeTitle:
                                 data?.displayTitle ?? data?.title ?? 'Unknown',
-                            malId:
-                                data?.idMal.toString() ?? data?.id.toString(),
+                            malId: isLocal
+                                ? null
+                                : (data?.idMal.toString() ??
+                                    data?.id.toString()),
                             originalCover: posterUrl,
                             isAnime:
                                 data?.mediaType.name.toUpperCase() == 'ANIME',
+                            isOffline: isLocal,
                           ),
                           transition: Transition.fadeIn,
                           duration: const Duration(milliseconds: 300),
@@ -429,7 +437,9 @@ class MediaHeader extends StatelessWidget {
                             },
                           ),
                           const SizedBox(height: 8),
-                          GestureDetector(
+                          _ExpandableTitle(
+                            title: data?.displayTitle ?? data?.title ?? 'Loading...',
+                            size: isDesktop ? 30 : 21,
                             onLongPress: () {
                               final title = data?.displayTitle ??
                                   data?.title ??
@@ -437,14 +447,6 @@ class MediaHeader extends StatelessWidget {
                               Clipboard.setData(ClipboardData(text: title));
                               snackBar(context.l10n.titleCopied);
                             },
-                            child: AnymeXText(
-                              data?.displayTitle ?? data?.title ?? 'Loading...',
-                              variant: TextVariant.bold,
-                              size: isDesktop ? 30 : 21,
-                              maxLines: 3,
-                              overflow: TextOverflow.ellipsis,
-                              isMarquee: false,
-                            ),
                           ),
                           if (isDesktop && quickActions != null) ...[
                             const SizedBox(height: 10),
@@ -540,6 +542,53 @@ class MediaHeader extends StatelessWidget {
       );
     }
     return chip;
+  }
+}
+
+class _ExpandableTitle extends StatefulWidget {
+  const _ExpandableTitle({
+    required this.title,
+    required this.size,
+    this.onLongPress,
+  });
+
+  final String title;
+  final double size;
+  final VoidCallback? onLongPress;
+
+  @override
+  State<_ExpandableTitle> createState() => _ExpandableTitleState();
+}
+
+class _ExpandableTitleState extends State<_ExpandableTitle> {
+  bool _expanded = false;
+
+  @override
+  void didUpdateWidget(covariant _ExpandableTitle oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.title != widget.title) _expanded = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => setState(() => _expanded = !_expanded),
+      onLongPress: widget.onLongPress,
+      child: AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topLeft,
+        child: AnymeXText(
+          widget.title,
+          variant: TextVariant.bold,
+          size: widget.size,
+          maxLines: _expanded ? null : 2,
+          overflow: _expanded ? TextOverflow.clip : TextOverflow.ellipsis,
+          isMarquee: false,
+        ),
+      ),
+    );
   }
 }
 

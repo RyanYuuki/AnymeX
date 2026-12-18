@@ -1,5 +1,4 @@
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'dart:io';
 import 'dart:ui';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/utils/media_share.dart';
@@ -57,7 +56,7 @@ class MediaDetailsPage extends StatefulWidget {
   final Media media;
   final String tag;
   final Source? source;
-  final int initialTabIndex;
+  final int? initialTabIndex;
   final String? scrollToCommentId;
   final bool isLibraryEntry;
 
@@ -66,7 +65,7 @@ class MediaDetailsPage extends StatefulWidget {
     required this.media,
     required this.tag,
     this.source,
-    this.initialTabIndex = 0,
+    this.initialTabIndex,
     this.scrollToCommentId,
     this.isLibraryEntry = false,
   });
@@ -108,7 +107,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     }
     final preloaded = CommentPreloader.to.getPreloadedController(tag);
     if (preloaded != null) {
-      preloaded.updateProgress(controller.mediaProgress.value);
+      if (preloaded.initialProgress != controller.mediaProgress.value) {
+        preloaded.updateProgress(controller.mediaProgress.value);
+      }
       return preloaded;
     }
     return Get.put(
@@ -196,8 +197,17 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         (usePoster && widget.media.color.isNotEmpty ? widget.media.color : '')
             .obs;
     _resolveDynamicColor(widget.media, allowExtract: false);
-    final initialPage =
-        widget.scrollToCommentId != null ? 2 : widget.initialTabIndex;
+    final tabs = _visibleTabs;
+    int initialPage;
+    if (widget.scrollToCommentId != null) {
+      final commentIdx = tabs.indexOf('comments');
+      initialPage = commentIdx >= 0 ? commentIdx : 0;
+    } else if (widget.initialTabIndex != null) {
+      initialPage = widget.initialTabIndex!.clamp(0, tabs.length - 1);
+    } else {
+      final defIdx = tabs.indexOf(settingsController.defaultDetailsTab);
+      initialPage = defIdx >= 0 ? defIdx : 0;
+    }
     _visitedTabs = {initialPage};
     controller = Get.put(
       MediaDetailsController(
@@ -263,6 +273,26 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     super.dispose();
   }
 
+  List<String> get _visibleTabs {
+    final enabled = List<String>.from(settingsController.enabledDetailsTabs);
+    if (widget.scrollToCommentId != null && !enabled.contains('comments')) {
+      enabled.add('comments');
+    }
+    return enabled.isEmpty ? ['overview'] : enabled;
+  }
+
+  Widget _buildTabSliverById(String id, BuildContext context) {
+    switch (id) {
+      case 'content':
+        return _buildContentTab(context);
+      case 'comments':
+        return _buildCommentsTab(context);
+      case 'overview':
+      default:
+        return _buildOverviewTab(context);
+    }
+  }
+
   void _onTabSelected(int index) {
     _visitedTabs.add(index);
     if (controller.selectedPage.value == index) return;
@@ -274,7 +304,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   void _nextTab() {
     final current = controller.selectedPage.value;
-    if (current < 2) {
+    if (current < _visibleTabs.length - 1) {
       _onTabSelected(current + 1);
     }
   }
@@ -429,38 +459,24 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                               )),
                         ),
                         Obx(() {
-                          final selected = controller.selectedPage.value;
+                          final tabs = _visibleTabs;
+                          final selected = controller.selectedPage.value
+                              .clamp(0, tabs.length - 1);
                           return SliverSlideFadeTransition(
                             opacity: _tabOpacityAnimation,
                             position: _tabPositionAnimation,
                             sliver: SliverMainAxisGroup(
                               slivers: [
-                                _visitedTabs.contains(0)
-                                    ? SliverVisibility(
-                                        visible: selected == 0,
-                                        maintainState: true,
-                                        sliver:
-                                            _buildOverviewTab(themedContext),
-                                      )
-                                    : const SliverToBoxAdapter(
-                                        child: SizedBox.shrink()),
-                                _visitedTabs.contains(1)
-                                    ? SliverVisibility(
-                                        visible: selected == 1,
-                                        maintainState: true,
-                                        sliver: _buildContentTab(themedContext),
-                                      )
-                                    : const SliverToBoxAdapter(
-                                        child: SizedBox.shrink()),
-                                _visitedTabs.contains(2)
-                                    ? SliverVisibility(
-                                        visible: selected == 2,
-                                        maintainState: true,
-                                        sliver:
-                                            _buildCommentsTab(themedContext),
-                                      )
-                                    : const SliverToBoxAdapter(
-                                        child: SizedBox.shrink()),
+                                for (int i = 0; i < tabs.length; i++)
+                                  _visitedTabs.contains(i)
+                                      ? SliverVisibility(
+                                          visible: selected == i,
+                                          maintainState: true,
+                                          sliver: _buildTabSliverById(
+                                              tabs[i], themedContext),
+                                        )
+                                      : const SliverToBoxAdapter(
+                                          child: SizedBox.shrink()),
                               ],
                             ),
                           );
@@ -713,29 +729,39 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   Widget buildBottomNavBar(BuildContext context) {
     final isAnime = controller.isAnime;
-    final navItems = [
-      NavItem(
-        selectedIcon: Iconsax.info_circle5,
-        unselectedIcon: Iconsax.info_circle,
-        label: context.l10n.info,
-        onTap: (index) => _onTabSelected(index),
-      ),
-      NavItem(
-        selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
-        unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
-        label: isAnime ? 'Watch' : 'Read',
-        onTap: (index) => _onTabSelected(index),
-      ),
-      NavItem(
-        selectedIcon: HugeIcons.strokeRoundedComment01,
-        unselectedIcon: HugeIcons.strokeRoundedComment02,
-        label: context.l10n.comments,
-        onTap: (index) => _onTabSelected(index),
-      ),
-    ];
+
+    NavItem navItemFor(String id) {
+      switch (id) {
+        case 'content':
+          return NavItem(
+            selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
+            unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
+            label: isAnime ? context.l10n.watch : context.l10n.read,
+            onTap: (index) => _onTabSelected(index),
+          );
+        case 'comments':
+          return NavItem(
+            selectedIcon: HugeIcons.strokeRoundedComment01,
+            unselectedIcon: HugeIcons.strokeRoundedComment02,
+            label: context.l10n.comments,
+            onTap: (index) => _onTabSelected(index),
+          );
+        case 'overview':
+        default:
+          return NavItem(
+            selectedIcon: Iconsax.info_circle5,
+            unselectedIcon: Iconsax.info_circle,
+            label: context.l10n.info,
+            onTap: (index) => _onTabSelected(index),
+          );
+      }
+    }
 
     return Obx(() {
-      final selected = controller.selectedPage.value;
+      final tabs = _visibleTabs;
+      final navItems = tabs.map(navItemFor).toList();
+      final selected = controller.selectedPage.value.clamp(0, tabs.length - 1);
+      final isContentTab = tabs[selected] == 'content';
       final isDesktop =
           getResponsiveValue(context, mobileValue: false, desktopValue: true);
 
@@ -745,19 +771,20 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           AnimatedSize(
             duration: const Duration(milliseconds: 200),
             curve: Curves.easeOutCubic,
-            child: selected == 1
+            child: isContentTab
                 ? _buildContinueButton(context)
                 : const SizedBox.shrink(),
           ),
-          SafeArea(
-            child: ResponsiveNavBar(
-              isDesktop: false,
-              currentIndex: selected,
-              margin: EdgeInsets.fromLTRB(
-                  32, 0, 32, settingsController.bottomNavBarMargin),
-              items: navItems,
+          if (navItems.length > 1)
+            SafeArea(
+              child: ResponsiveNavBar(
+                isDesktop: false,
+                currentIndex: selected,
+                margin: EdgeInsets.fromLTRB(
+                    32, 0, 32, settingsController.bottomNavBarMargin),
+                items: navItems,
+              ),
             ),
-          ),
         ],
       );
       if (isDesktop) {
@@ -1085,7 +1112,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                         AnymeXText(
                           media.displayTitle.isNotEmpty
                               ? media.displayTitle
-                              : 'Comments',
+                              : context.l10n.comments,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           size: 15,
@@ -1289,7 +1316,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   Widget _buildContinueButton(BuildContext context) {
     return Obx(() {
-      final selectedPage = controller.selectedPage.value;
+      final tabs = _visibleTabs;
+      final selectedPage =
+          controller.selectedPage.value.clamp(0, tabs.length - 1);
       final isLoading = controller.isLoading.value;
       final isAnime = controller.isAnime;
       final count = isAnime
@@ -1297,7 +1326,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           : controller.chapterList.length;
 
       final bool hasContent = count > 0 && !isLoading;
-      final bool showButton = selectedPage == 1 && hasContent;
+      final bool showButton = tabs[selectedPage] == 'content' && hasContent;
 
       if (!showButton) return const SizedBox.shrink();
 

@@ -181,12 +181,17 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   final RxBool volumeKeysEnabled = false.obs;
   final RxBool invertVolumeKeys = false.obs;
   final RxBool autoScrollEnabled = false.obs;
+  final RxBool showAutoScrollControls = false.obs;
   final RxDouble autoScrollSpeed = 3.0.obs;
   Timer? _autoScrollTimer;
   Timer? _autoScrollResumeTimer;
   Timer? _positionDebounceTimer;
   static const Duration _autoScrollResumeDebounce = Duration(milliseconds: 300);
   final RxBool showControls = true.obs;
+  final RxBool showChapters = false.obs;
+  final RxBool showSettings = false.obs;
+  final RxBool preferChaptersSheet = false.obs;
+  final RxBool preferSettingsSheet = false.obs;
   final Rx<LoadingState> loadingState = LoadingState.loading.obs;
   final RxString errorMessage = ''.obs;
   final Map<int, double> imageHeights = {};
@@ -207,6 +212,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   final RxBool autoWebtoonMode = false.obs;
   final RxBool navigateByNumber = false.obs;
   bool _wasAlreadyCompletedAndRated = false;
+  final Set<int> _trackedCompletedChapters = {};
   Future<dynamic>? _routeCompleted;
 
   void attachRouteCompletion(Future<dynamic>? routeCompleted) {
@@ -751,92 +757,142 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
       unawaited(_syncCloudProgressOnExit(chapter));
 
       if (!shouldTrack) return;
-      if (chapter.pageNumber != null &&
-          chapter.totalPages != null &&
-          chapter.number != null &&
-          chapter.totalPages! > 0) {
-        final pageNum = chapter.pageNumber!;
-        final totalPgs = chapter.totalPages!;
-        final isChapterComplete = pageNum >= totalPgs ||
-            pageNum >= totalPgs - 1 ||
-            (pageNum / totalPgs) >= 0.95;
-        if (isChapterComplete) {
-          final int newProgress = chapter.number!.toInt();
-          final currNum = chapter.number!;
-          final hasNextChapter = chapterList
-              .any((item) => item.number != null && item.number! > currNum);
-
-          final isExtension = media.serviceType == ServicesType.extensions;
-          if (isExtension) {
-            if (Get.isRegistered<TrackBindingController>() &&
-                Get.find<TrackBindingController>().hasAnyBinding(media.id)) {
-              unawaited(Get.find<TrackBindingController>()
-                  .pushProgress(
-                    media.id,
-                    newProgress,
-                    isAnime: false,
-                    canMarkComplete: true,
-                    hasNextItem: hasNextChapter,
-                    mediaStatus: media.status,
-                  )
-                  .catchError((e) =>
-                      Logger.i('Extension manga tracking failed: $e')));
-            }
-          } else {
-            final auth = Get.find<ServiceHandler>();
-            final currentItem = auth.mangaList.firstWhereOrNull(
-                (m) => m.id == media.id || m.mediaListId == media.id);
-            final currentStatus = (auth
-                        .onlineService.currentMedia.value.watchingStatus ??
-                    currentItem?.watchingStatus)
-                ?.toUpperCase();
-            final isPlanning =
-                currentStatus == 'PLANNING' || currentStatus == 'PLAN_TO_READ';
-            final targetStatus = resolveTrackedListStatus(
-              currentListStatus: currentStatus,
-              progress: newProgress,
-              totalCountRaw: media.totalChapters,
-              fallbackTotalCountRaw: currentItem?.totalEpisodes,
-              mediaStatus: media.status,
-              hasNextItem: hasNextChapter,
-              canMarkComplete: true,
-            );
-            final int currentOnlineProgress = int.tryParse(
-                    auth.onlineService.currentMedia.value.episodeCount ??
-                        currentItem?.episodeCount ??
-                        '0') ??
-                0;
-            if (newProgress > currentOnlineProgress ||
-                (isPlanning && newProgress >= 1) ||
-                (targetStatus == 'COMPLETED' && currentStatus != 'COMPLETED')) {
-              auth.onlineService.updateListEntry(UpdateListEntryParams(
-                  listId: media.id,
-                  status: targetStatus,
-                  progress: newProgress,
-                  syncIds: [media.idMal],
-                  isAnime: false));
-              if (Get.isRegistered<TrackBindingController>()) {
-                unawaited(Get.find<TrackBindingController>()
-                    .pushExtraBindings(
-                      media,
-                      newProgress,
-                      isAnime: false,
-                      status: targetStatus == 'COMPLETED' ? 'COMPLETED' : null,
-                      canMarkComplete: true,
-                      hasNextItem: hasNextChapter,
-                      mediaStatus: media.status,
-                    )
-                    .catchError((e) =>
-                        Logger.i('Extra manga tracking failed: $e')));
-              }
-            }
-          }
-          _maybePromptCompletionRating(newProgress, hasNextChapter);
-        }
+      final completed = _syncOnlineChapterProgress(chapter);
+      if (completed && chapter.number != null) {
+        final currNum = chapter.number!;
+        final hasNextChapter = chapterList
+            .any((item) => item.number != null && item.number! > currNum);
+        _maybePromptCompletionRating(currNum.toInt(), hasNextChapter);
       }
     } catch (e) {
       Logger.i('Error during final save: ${e.toString()}');
     }
+  }
+
+  bool _syncOnlineChapterProgress(
+    Chapter chapter, {
+    int? pageOverride,
+    int? totalPagesOverride,
+  }) {
+    if (!shouldTrack) return false;
+    final currNum = chapter.number;
+    if (currNum == null) return false;
+
+    final chapterKey = _getChapterKey(chapter);
+    final totalPgs = totalPagesOverride ??
+        chapter.totalPages ??
+        loadedChapterPages[chapterKey]?.length ??
+        (currentChapter.value == chapter ? pageList.length : null) ??
+        0;
+    final pageNum = pageOverride ?? chapter.pageNumber;
+    if (pageNum == null || totalPgs <= 0) return false;
+
+    final isChapterComplete = pageNum >= totalPgs ||
+        pageNum >= totalPgs - 1 ||
+        (pageNum / totalPgs) >= 0.95;
+    if (!isChapterComplete) return false;
+
+    final int newProgress = currNum.toInt();
+    if (!_trackedCompletedChapters.add(newProgress)) {
+      return true;
+    }
+
+    final hasNextChapter = chapterList
+        .any((item) => item.number != null && item.number! > currNum);
+
+    final isExtension = media.serviceType == ServicesType.extensions;
+    if (isExtension) {
+      if (Get.isRegistered<TrackBindingController>() &&
+          Get.find<TrackBindingController>().hasAnyBinding(media.id)) {
+        unawaited(Get.find<TrackBindingController>()
+            .pushProgress(
+              media.id,
+              newProgress,
+              isAnime: false,
+              canMarkComplete: true,
+              hasNextItem: hasNextChapter,
+              mediaStatus: media.status,
+            )
+            .catchError(
+                (e) => Logger.i('Extension manga tracking failed: $e')));
+      }
+      return true;
+    }
+
+    final auth = Get.find<ServiceHandler>();
+    final currentItem = auth.mangaList.firstWhereOrNull(
+        (m) => m.id == media.id || m.mediaListId == media.id);
+    final currentStatus =
+        (auth.onlineService.currentMedia.value.watchingStatus ??
+                currentItem?.watchingStatus)
+            ?.toUpperCase();
+    final isPlanning =
+        currentStatus == 'PLANNING' || currentStatus == 'PLAN_TO_READ';
+    final targetStatus = resolveTrackedListStatus(
+      currentListStatus: currentStatus,
+      progress: newProgress,
+      totalCountRaw: media.totalChapters,
+      fallbackTotalCountRaw: currentItem?.totalEpisodes,
+      mediaStatus: media.status,
+      hasNextItem: hasNextChapter,
+      canMarkComplete: true,
+    );
+    final int currentOnlineProgress = int.tryParse(
+            auth.onlineService.currentMedia.value.episodeCount ??
+                currentItem?.episodeCount ??
+                '0') ??
+        0;
+    if (newProgress > currentOnlineProgress ||
+        (isPlanning && newProgress >= 1) ||
+        (targetStatus == 'COMPLETED' && currentStatus != 'COMPLETED')) {
+      auth.onlineService.updateListEntry(UpdateListEntryParams(
+          listId: media.id,
+          status: targetStatus,
+          progress: newProgress,
+          syncIds: [media.idMal],
+          isAnime: false));
+      if (auth.onlineService.currentMedia.value.id == media.id) {
+        auth.onlineService.currentMedia.value.episodeCount =
+            newProgress.toString();
+        auth.onlineService.currentMedia.value.watchingStatus = targetStatus;
+        auth.onlineService.currentMedia.refresh();
+      }
+      if (Get.isRegistered<TrackBindingController>()) {
+        unawaited(Get.find<TrackBindingController>()
+            .pushExtraBindings(
+              media,
+              newProgress,
+              isAnime: false,
+              status: targetStatus == 'COMPLETED' ? 'COMPLETED' : null,
+              canMarkComplete: true,
+              hasNextItem: hasNextChapter,
+              mediaStatus: media.status,
+            )
+            .catchError((e) => Logger.i('Extra manga tracking failed: $e')));
+      }
+    }
+    return true;
+  }
+
+  void _markTransitionChapterComplete(ReaderPage spread) {
+    if (!spread.isTransition || !spread.isNextTransition) return;
+    final chapter = spread.chapter ?? currentChapter.value;
+    if (chapter == null) return;
+    final key = _getChapterKey(chapter);
+    final total = chapter.totalPages ??
+        loadedChapterPages[key]?.length ??
+        pageList.length;
+    if (total <= 0) return;
+    chapter.totalPages = total;
+    chapter.pageNumber = total;
+    if (currentChapter.value == chapter && currentPageIndex.value < total) {
+      currentPageIndex.value = total;
+    }
+    _syncOnlineChapterProgress(
+      chapter,
+      pageOverride: total,
+      totalPagesOverride: total,
+    );
   }
 
   void _maybePromptCompletionRating(int progress, bool hasNextChapter) {
@@ -950,9 +1006,36 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     );
   }
 
+  void toggleChapters() {
+    showChapters.value = !showChapters.value;
+  }
+
+  void toggleSettings() {
+    showSettings.value = !showSettings.value;
+  }
+
+  void startAutoScrollMode() {
+    showAutoScrollControls.value = true;
+    if (!autoScrollEnabled.value) {
+      autoScrollEnabled.value = true;
+      _startAutoScroll();
+      savePreferences();
+    }
+  }
+
+  void stopAutoScrollMode() {
+    showAutoScrollControls.value = false;
+    if (autoScrollEnabled.value) {
+      autoScrollEnabled.value = false;
+      _stopAutoScroll();
+      savePreferences();
+    }
+  }
+
   void toggleAutoScroll() {
     autoScrollEnabled.value = !autoScrollEnabled.value;
     if (autoScrollEnabled.value) {
+      showAutoScrollControls.value = true;
       _startAutoScroll();
     } else {
       _stopAutoScroll();
@@ -1018,17 +1101,33 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  void navigateToChapter(int index, {bool initialAtBottom = false}) async {
+  void navigateToChapter(int index,
+      {bool initialAtBottom = false, bool restoreSavedPage = true}) async {
     if (index < 0 || index >= chapterList.length) return;
+
+    _positionDebounceTimer?.cancel();
+    _mouseResetTimer?.cancel();
+    _isNavigating = true;
+    _resetOverscroll();
 
     final oldChapter = currentChapter.value;
     final oldPage = currentPageIndex.value;
+    final oldTotal = oldChapter?.totalPages ??
+        loadedChapterPages[_getChapterKey(oldChapter)]?.length ??
+        pageList.length;
 
     Future.microtask(() {
       _performSave(
           reason: 'Chapter navigation',
           manualChapter: oldChapter,
           manualPage: oldPage);
+      if (oldChapter != null) {
+        _syncOnlineChapterProgress(
+          oldChapter,
+          pageOverride: oldPage,
+          totalPagesOverride: oldTotal,
+        );
+      }
     });
 
     currentChapter.value = chapterList[index];
@@ -1038,8 +1137,11 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     final hasLocal = _hasLocalChapterSource(chapter);
     final hasLink = chapter?.link != null && chapter!.link!.isNotEmpty;
     if (chapter != null && (hasLocal || hasLink)) {
-      await fetchImages(chapter.link ?? chapter.localPath ?? '',
-          initialAtBottom: initialAtBottom);
+      await fetchImages(
+        chapter.link ?? chapter.localPath ?? '',
+        initialAtBottom: initialAtBottom,
+        restoreSavedPage: restoreSavedPage,
+      );
     } else {
       _isNavigating = false;
     }
@@ -1506,7 +1608,10 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
       }
 
       final spread = spreads[index];
-      if (spread.isTransition) return;
+      if (spread.isTransition) {
+        _markTransitionChapterComplete(spread);
+        return;
+      }
 
       final activeChapter = spread.chapter;
       if (activeChapter == null) return;
@@ -1545,6 +1650,11 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           manualPage: oldTotal,
           syncToCloud: false,
         );
+        _syncOnlineChapterProgress(
+          oldChapter,
+          pageOverride: oldTotal,
+          totalPagesOverride: oldTotal,
+        );
       }
       currentChapter.value = activeChapter;
       _syncAvailability();
@@ -1571,9 +1681,14 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
     if (chapterPageIndex != currentPageIndex.value) {
       currentPageIndex.value = chapterPageIndex;
-      _safelyUpdateChapterPageNumber(chapterPageIndex);
-      _safelyUpdateTotalPages(activeTotalPages);
     }
+    _safelyUpdateChapterPageNumber(chapterPageIndex);
+    _safelyUpdateTotalPages(activeTotalPages);
+    _syncOnlineChapterProgress(
+      activeChapter,
+      pageOverride: chapterPageIndex,
+      totalPagesOverride: activeTotalPages,
+    );
   }
 
   void onPageChanged(int index) {
@@ -1587,7 +1702,10 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     }
 
     final spread = spreads[index];
-    if (spread.isTransition) return;
+    if (spread.isTransition) {
+      _markTransitionChapterComplete(spread);
+      return;
+    }
 
     final activeChapter = spread.chapter;
     if (activeChapter == null) return;
@@ -2131,7 +2249,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     final newIndex = next ? getNextChapterIndex(index) : getPrevChapterIndex(index);
 
     if (newIndex != -1) {
-      navigateToChapter(newIndex);
+      navigateToChapter(newIndex, restoreSavedPage: !next);
     } else {
       if (next) {
         snackBar(
@@ -2166,8 +2284,11 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     canGoNext.value = getNextChapterIndex(index) != -1;
   }
 
-  Future<void> fetchImages(String url, {bool initialAtBottom = false}) async {
+  Future<void> fetchImages(String url,
+      {bool initialAtBottom = false, bool restoreSavedPage = true}) async {
     final curChapter = currentChapter.value;
+    _positionDebounceTimer?.cancel();
+    _mouseResetTimer?.cancel();
     _isNavigating = true;
     _resetOverscroll();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initTracking());
@@ -2220,15 +2341,22 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
         if (!initialAtBottom) {
           final saved = savedChapter.value;
-          if (saved != null &&
+          final shouldRestoreSaved = restoreSavedPage &&
+              saved != null &&
               saved.pageNumber != null &&
-              _isValidPageNumber(saved.pageNumber!)) {
+              _isValidPageNumber(saved.pageNumber!) &&
+              saved.pageNumber! > 1;
+          if (shouldRestoreSaved) {
             _safelyUpdateTotalPages(pageList.length);
-
-            if (saved.pageNumber! > 1) {
-              currentPageIndex.value = saved.pageNumber!;
-              await Future.delayed(const Duration(milliseconds: 150));
-              navigateToPage(saved.pageNumber! - 1);
+            currentPageIndex.value = saved.pageNumber!;
+            await Future.delayed(const Duration(milliseconds: 150));
+            navigateToPage(saved.pageNumber! - 1);
+          } else {
+            await Future.delayed(const Duration(milliseconds: 80));
+            if (readingLayout.value == MangaPageViewMode.continuous) {
+              itemScrollController?.jumpTo(index: 0);
+            } else {
+              pageController?.jumpToPage(0);
             }
           }
         }

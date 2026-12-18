@@ -68,7 +68,13 @@ enum ThemeKeys {
   selectedCustomLogoId,
 }
 
-enum PlayerKeys { useLibass, useMediaKit, useExternalPlayer, audioChannelLayout }
+enum PlayerKeys {
+  useLibass,
+  useMediaKit,
+  useExternalPlayer,
+  audioChannelLayout,
+  ambientMode,
+}
 
 enum PlayerUiKeys {
   playerExperimentalEnabled,
@@ -166,8 +172,12 @@ enum NovelReaderKeys {
   ttsPitch,
   ttsVoice,
   ttsAutoAdvance,
+  autoHideControls,
   ttsEnabled,
   overscrollToChapter,
+  cleanText,
+  replacementRules,
+  customFonts,
 }
 
 /// Namespaces novel reader preferences so they cannot collide with manga
@@ -375,6 +385,9 @@ enum UISettingsKeys {
   appFontScale,
   bottomNavBarMargin,
   useLegacyNavbar,
+  defaultHomeTab,
+  defaultDetailsTab,
+  detailsTabsConfig,
   useComputedBlur,
   fullScreenBlur,
   tintBlur,
@@ -468,5 +481,8 @@ enum LocalLibraryKeys {
   hideAnimeFromGallery,
   hideMangaFromGallery,
   hideNovelFromGallery,
+  folderScanMode,
+  streamHistory,
+  cachedScanSnapshot,
 }
 

@@ -112,6 +112,19 @@ class AnymeXScaffold extends StatelessWidget {
 
   static final Map<String, ColorScheme> _colorSchemeCache = {};
 
+  // Existence of the liquid background file, checked once per path instead
+  // of on every build: synchronous disk I/O on the UI thread causes jank.
+  // A stale entry only matters if the file is deleted externally while the
+  // app runs (Image.file then falls back to the container colour) — the
+  // path is cleared at startup in main.dart.
+  static final Map<String, bool> _liquidBgExistsCache = {};
+
+  static bool _liquidBgExists(String path) {
+    if (path.isEmpty) return false;
+    return _liquidBgExistsCache.putIfAbsent(
+        path, () => File(path).existsSync());
+  }
+
   ColorScheme _getTheme(BuildContext context, Settings settings) {
     if (color.isEmpty || !settings.usePosterColor) {
       return context.colors;
@@ -274,7 +287,8 @@ class AnymeXScaffold extends StatelessWidget {
     required bool isOled,
     required Widget child,
   }) {
-    final hasCustomBg = settingsController.liquidBackgroundPath.isNotEmpty;
+    final hasCustomBg =
+        _liquidBgExists(settingsController.liquidBackgroundPath);
     final imagePath = hasCustomBg
         ? "file://${settingsController.liquidBackgroundPath}"
         : 'assets/images/bg_glass.png';

@@ -150,6 +150,26 @@
         </array>
       </dict>
     </array>
+    <key>LSSupportsOpeningDocumentsInPlace</key>
+    <true/>
+    <key>CFBundleDocumentTypes</key>
+    <array>
+      <dict>
+        <key>CFBundleTypeName</key>
+        <string>Video and Audio Media</string>
+        <key>CFBundleTypeRole</key>
+        <string>Viewer</string>
+        <key>LSHandlerRank</key>
+        <string>Alternate</string>
+        <key>LSItemContentTypes</key>
+        <array>
+          <string>public.movie</string>
+          <string>public.video</string>
+          <string>public.audio</string>
+          <string>public.audiovisual-content</string>
+        </array>
+      </dict>
+    </array>
     <key>UIBackgroundModes</key>
     <array>
       <string>audio</string>
