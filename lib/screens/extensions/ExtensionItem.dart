@@ -4,7 +4,9 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/models/extension_health.dart';
 import 'package:anymex/screens/extensions/ExtensionList.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
 import 'package:anymex/screens/extensions/widgets/plugin_manager.dart';
@@ -271,6 +273,12 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       final isInstalled = _isInstalled;
       final showRepoBadge = Get.isRegistered<Settings>() &&
           Get.find<Settings>().showExtensionRepoBadge.value;
+      final health = Get.isRegistered<ExtensionHealthController>()
+          ? Get.find<ExtensionHealthController>()
+          : null;
+      final warningRecord = health?.recordFor(widget.source);
+      final showWarning =
+          (health?.enabled ?? false) && warningRecord != null;
       final repoUrl = (widget.source.repo?.trim().isNotEmpty ?? false)
           ? widget.source.repo!.trim()
           : (widget.resolvedRepoUrl ?? '');
@@ -333,16 +341,29 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  AnymeXText(
-                    widget.source.name!,
-                    style: TextStyle(
-                      color: theme.onSurface,
-                      fontFamily: 'Linotte',
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14.5,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      Flexible(
+                        child: AnymeXText(
+                          widget.source.name!,
+                          style: TextStyle(
+                            color: theme.onSurface,
+                            fontFamily: 'Linotte',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14.5,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (showWarning) ...[
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: _buildWarningBadge(
+                              warningRecord, health!, theme),
+                        ),
+                      ],
+                    ],
                   ),
                   const SizedBox(height: 5),
                   Wrap(
@@ -470,6 +491,57 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
         ),
       );
     });
+  }
+
+  Widget _buildWarningBadge(
+    ExtensionHealthRecord record,
+    ExtensionHealthController health,
+    ColorScheme theme,
+  ) {
+    final reason = record.reason?.trim() ?? '';
+    final label = record.manual
+        ? 'Marked as broken'
+        : (reason.isNotEmpty ? reason : 'Extension failed');
+
+    return Tooltip(
+      message: record.manual
+          ? 'Long press to clear this warning'
+          : 'Long press to keep this warning',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPress: () => health.toggleManual(widget.source),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: theme.error.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: theme.error.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_rounded, size: 13, color: theme.error),
+              const SizedBox(width: 4),
+              Flexible(
+                child: AnymeXText(
+                  label,
+                  style: TextStyle(
+                    fontFamily: 'Linotte',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 10.5,
+                    color: theme.error,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildTrailing(

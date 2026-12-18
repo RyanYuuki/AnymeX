@@ -26,6 +26,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 
 class SettingsExtensions extends StatefulWidget {
   final Function()? onSave;
@@ -366,6 +367,23 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                         value: settings.showExtensionRepoBadge.value,
                         onChanged: settings.saveShowExtensionRepoBadge,
                       ),
+                      AnymeXTile.toggle(
+                        icon: Icons.warning_amber_rounded,
+                        title: 'Extension warning badges',
+                        subtitle:
+                            'Show a warning on extensions that failed a test or were marked broken',
+                        value: settings.showExtensionWarningBadges.value,
+                        onChanged: settings.saveShowExtensionWarningBadges,
+                      ),
+                      if (settings.showExtensionWarningBadges.value)
+                        AnymeXTile(
+                          icon: Icons.timer_outlined,
+                          title: 'Warning badge expiry',
+                          subtitle: settings.extensionWarningExpiryDays.value == 0
+                              ? 'Never expires'
+                              : 'Hidden after ${settings.extensionWarningExpiryDays.value} days',
+                          onTap: () => _showWarningExpiryPicker(settings),
+                        ),
                     ],
                   );
                 }),
@@ -378,6 +396,34 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                 child: const SettingsAddons(embedded: true),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _showWarningExpiryPicker(Settings settings) {
+    const options = <int>[0, 7, 14, 21, 30, 60, 90];
+    int temp = settings.extensionWarningExpiryDays.value;
+    if (!options.contains(temp)) temp = 21;
+
+    showDialog(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AnymeXDialog(
+          title: 'Warning badge expiry',
+          onConfirm: () => settings.saveExtensionWarningExpiryDays(temp),
+          contentWidget: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(context).height * 0.45,
+            ),
+            child: AnymeXTileBuilder<int>(
+              items: options,
+              selectedItem: temp,
+              getTitle: (days) => days == 0 ? 'Never expire' : '$days days',
+              lazy: true,
+              onItemPressed: (days) => setDialogState(() => temp = days),
+            ),
+          ),
         ),
       ),
     );

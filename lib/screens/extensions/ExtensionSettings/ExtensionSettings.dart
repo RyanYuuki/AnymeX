@@ -1,4 +1,5 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/controllers/network/network_manager.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/screens/other_features.dart';
@@ -225,6 +226,43 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
         snackBar(Get.context!.l10n.cacheClearedFor(widget.source.name.toString()));
       },
     ).show(context);
+  }
+
+  Widget _buildHealthSection(BuildContext context) {
+    final health = ExtensionHealthController.instance;
+    return Obx(() {
+      final record = health.recordFor(widget.source);
+      final flagged = record != null;
+      return AnymeXSectionBuilder(
+        title: 'Extension health',
+        margin: EdgeInsets.zero,
+        children: [
+          AnymeXTile.toggle(
+            leading: const Icon(Icons.warning_amber_rounded),
+            title: 'Mark as broken',
+            subtitle: flagged
+                ? (record.manual
+                    ? 'Marked manually'
+                    : (record.reason?.trim().isNotEmpty == true
+                        ? record.reason!
+                        : 'Extension failed'))
+                : 'Show a warning badge in the extensions list',
+            value: flagged,
+            onChanged: (value) {
+              if (value) {
+                health.markFailed(
+                  widget.source,
+                  manual: true,
+                  reason: 'Marked manually',
+                );
+              } else {
+                health.clear(widget.source);
+              }
+            },
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildDataAndCacheSection(BuildContext context) {
@@ -471,6 +509,8 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
                         const SizedBox(height: 16),
                       ],
                       _buildDataAndCacheSection(context),
+                      const SizedBox(height: 16),
+                      _buildHealthSection(context),
                     ],
                   ),
                 );
