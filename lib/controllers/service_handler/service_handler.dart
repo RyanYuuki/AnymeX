@@ -385,6 +385,40 @@ bool hasReachedFinalMediaProgress({
   return mediaFinished && !hasNextItem;
 }
 
+/// Server-side progress already recorded for [mediaId], used to decide
+/// whether a new progress value is actually an advance worth pushing.
+///
+/// The matching entry in [list] wins. [currentMedia] is only trusted when
+/// it belongs to [mediaId]: it may hold a different title, or be a
+/// `setCurrentMedia` fallback seeded from *local* progress — both make
+/// the guard think the tracker is already caught up and silently skip
+/// the push that marks the last chapter/episode read, leaving the
+/// tracker exactly 1 behind local progress. Returns 0 when no server
+/// progress for this media is known, so the push goes through.
+int resolveTrackedServerProgress({
+  required String mediaId,
+  required List<TrackedMedia> list,
+  TrackedMedia? currentMedia,
+}) {
+  int? progressOf(TrackedMedia entry) =>
+      int.tryParse(entry.episodeCount ?? '') ?? entry.userProgress;
+  // Exact media-id matches win over mediaListId matches: list-entry
+  // ids live in a different id space, so a single first-match pass can
+  // return another title's progress when the numbers collide.
+  for (final entry in list) {
+    if (entry.id == mediaId) return progressOf(entry) ?? 0;
+  }
+  for (final entry in list) {
+    if (entry.mediaListId == mediaId) return progressOf(entry) ?? 0;
+  }
+  final current = currentMedia;
+  if (current != null) {
+    if (current.id == mediaId) return progressOf(current) ?? 0;
+    if (current.mediaListId == mediaId) return progressOf(current) ?? 0;
+  }
+  return 0;
+}
+
 String resolveTrackedListStatus({
   required String? currentListStatus,
   required int progress,

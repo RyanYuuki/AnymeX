@@ -149,6 +149,8 @@ class Settings extends GetxController {
   final Rx<Map<String, bool>> anilistHomeCustomLists = Rx<Map<String, bool>>({});
   final Rx<Map<String, bool>> malHomeTagLists = Rx<Map<String, bool>>({});
   RxBool showExtensionRepoBadge = false.obs;
+  RxBool showExtensionWarningBadges = true.obs;
+  RxInt extensionWarningExpiryDays = 21.obs;
   Rxn<DisplayMode> preferredDisplayMode = Rxn<DisplayMode>();
   Rxn<DisplayMode> activeDisplayMode = Rxn<DisplayMode>();
   RxList<DisplayMode> supportedModes = <DisplayMode>[].obs;
@@ -244,6 +246,10 @@ class Settings extends GetxController {
     _loadBoolMapPref(General.malHomeTagLists, malHomeTagLists);
     showExtensionRepoBadge.value =
         General.showExtensionRepoBadge.get<bool>(false);
+    showExtensionWarningBadges.value =
+        General.showExtensionWarningBadges.get<bool>(true);
+    extensionWarningExpiryDays.value =
+        General.extensionWarningExpiryDays.get<int>(21);
     customLogDirectory.value = General.customLogDirectory.get<String>("");
 
     downloadPath.value = DownloadKeys.downloadPath.get<String>("");
@@ -469,6 +475,16 @@ class Settings extends GetxController {
   void saveShowExtensionRepoBadge(bool value) {
     showExtensionRepoBadge.value = value;
     General.showExtensionRepoBadge.set(value);
+  }
+
+  void saveShowExtensionWarningBadges(bool value) {
+    showExtensionWarningBadges.value = value;
+    General.showExtensionWarningBadges.set(value);
+  }
+
+  void saveExtensionWarningExpiryDays(int value) {
+    extensionWarningExpiryDays.value = value;
+    General.extensionWarningExpiryDays.set(value);
   }
 
   void saveHideWatchedContinueWatching(bool value) {
@@ -1314,6 +1330,45 @@ class Settings extends GetxController {
   set pauseOnPaneOpen(bool value) {
     playerSettings.update((s) => s?.pauseOnPaneOpen = value);
     PlayerSettingsKeys.pauseOnPaneOpen.set(value);
+  }
+
+  bool get ambientMode {
+    try {
+      return _getPlayerSetting((s) => s.ambientMode);
+    } catch (_) {
+      return PlayerSettingsKeys.ambientMode.get<bool>(false);
+    }
+  }
+
+  set ambientMode(bool value) {
+    playerSettings.update((s) => s?.ambientMode = value);
+    PlayerSettingsKeys.ambientMode.set(value);
+  }
+
+  double get ambientBlur {
+    try {
+      return _getPlayerSetting((s) => s.ambientBlur);
+    } catch (_) {
+      return PlayerSettingsKeys.ambientBlur.get<double>(50);
+    }
+  }
+
+  set ambientBlur(double value) {
+    playerSettings.update((s) => s?.ambientBlur = value);
+    PlayerSettingsKeys.ambientBlur.set(value);
+  }
+
+  double get ambientBrightness {
+    try {
+      return _getPlayerSetting((s) => s.ambientBrightness);
+    } catch (_) {
+      return PlayerSettingsKeys.ambientBrightness.get<double>(100);
+    }
+  }
+
+  set ambientBrightness(double value) {
+    playerSettings.update((s) => s?.ambientBrightness = value);
+    PlayerSettingsKeys.ambientBrightness.set(value);
   }
 
   bool get enableSlideToSeek => _getPlayerSetting((s) => s.enableSlideToSeek);
