@@ -435,6 +435,13 @@ class EpisodeSection extends StatelessWidget {
         anilistData: anilistData is Media ? anilistData : null,
         isSliverMode: true,
         onSettingsTap: () => _showEpisodeSettingsDialog(context),
+        onEpisodeOpened: (episode) {
+          if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
+            Get.find<MediaDetailsController>(tag: tag)
+                .bumpCurrentContentProgress(
+                    (double.tryParse(episode.number) ?? 0).toInt());
+          }
+        },
       );
     });
   }

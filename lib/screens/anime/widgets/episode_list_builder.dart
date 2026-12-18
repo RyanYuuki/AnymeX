@@ -58,12 +58,17 @@ class EpisodeListBuilder extends StatefulWidget {
     required this.anilistData,
     this.isSliverMode = false,
     this.onSettingsTap,
+    this.onEpisodeOpened,
   });
 
   final List<Episode> episodeList;
   final Media? anilistData;
   final bool isSliverMode;
   final VoidCallback? onSettingsTap;
+
+  /// Called when the user opens an episode (tap/select/downloaded play),
+  /// so the details page can keep the current episode number in sync.
+  final ValueChanged<Episode>? onEpisodeOpened;
 
   static Future<void> showServerSheet(
     BuildContext context, {
@@ -520,6 +525,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   }
 
   Future<void> fetchServers(Episode ep, {bool bypassDialog = false}) async {
+    widget.onEpisodeOpened?.call(ep);
     final mediaData =
         widget.anilistData ?? Media(serviceType: ServicesType.extensions);
     await EpisodeListBuilder.showServerSheet(
@@ -1467,6 +1473,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     String extName,
     String mediaTitle,
   ) async {
+    widget.onEpisodeOpened?.call(item.episode);
     final meta =
         await downloadController.ensureMediaMetaLoaded(extName, mediaTitle) ??
             await downloadController.getMediaMeta(extName, mediaTitle) ??

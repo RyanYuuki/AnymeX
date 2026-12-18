@@ -197,8 +197,19 @@ class CommentSectionController extends GetxController
   }
 
   void updateProgress(int progress) {
+    if (progress == initialProgress) return;
+    final previousAutoTag = getAutoProgressTag(media, initialProgress);
     initialProgress = progress;
-    setEpisode(progress);
+    final quick = quickTag.value;
+    final previousComposedTag = (quick == null || quick.isEmpty)
+        ? previousAutoTag
+        : '$previousAutoTag · $quick';
+    final currentTag = tagController.value.text.trim();
+    selectedEpisode.value = progress < 1 ? 1 : progress;
+    // Keep a tag the user picked or typed; only refresh the auto chapter tag.
+    if (currentTag.isEmpty || currentTag == previousComposedTag) {
+      _syncTag();
+    }
   }
 
   final RxBool isModerator = false.obs;
