@@ -3,7 +3,6 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -84,14 +83,8 @@ class _EpisodeWatchScreenState extends State<EpisodeWatchScreen> {
       final savedAnime = offlineStorage.getAnimeById(widget.anilistData!.id);
       final currentEp = savedAnime?.currentEpisode;
       if (currentEp == null) return 0;
-      final progress = currentEp.number.toInt();
-      final ts = currentEp.timeStampInMilliseconds ?? 0;
-      final dur = currentEp.durationInMilliseconds ?? 0;
-      bool isCompleted = false;
-      if (dur > 0) {
-        isCompleted = (ts / dur) * 100 >= settingsController.markAsCompleted;
-      }
-      return isCompleted ? progress : (progress > 0 ? progress - 1 : 0);
+      // Current episode number itself (same as comment section).
+      return currentEp.number.toInt();
     }
   }
 

@@ -9192,5 +9192,8 @@
   "selectChapter": "Select chapter",
   "enterEpisodeNumber": "Episode number",
   "enterChapterNumber": "Chapter number",
-  "invalidNumber": "Enter a valid number"
+  "invalidNumber": "Enter a valid number",
+  "ambientModeDescription": "Blurred scene glow around the video",
+  "ambientBlur": "Ambient Blur",
+  "ambientBrightness": "Ambient Brightness"
 }

@@ -125,27 +125,8 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
     final currentChapter = saved?.currentChapter;
     final progress = currentChapter?.number?.toInt();
 
-    bool isCompleted = false;
-    if (currentChapter != null) {
-      if (currentChapter.currentOffset != null &&
-          currentChapter.maxOffset != null &&
-          currentChapter.maxOffset! > 0) {
-        isCompleted =
-            (currentChapter.currentOffset! / currentChapter.maxOffset!) >= 0.95;
-      } else if (currentChapter.pageNumber != null &&
-          currentChapter.totalPages != null &&
-          currentChapter.totalPages! > 0) {
-        final pageNum = currentChapter.pageNumber!;
-        final totalPgs = currentChapter.totalPages!;
-        isCompleted = pageNum >= totalPgs ||
-            pageNum >= totalPgs - 1 ||
-            (pageNum / totalPgs) >= 0.95;
-      }
-    }
-
-    return progress != null
-        ? (isCompleted ? progress : (progress > 0 ? progress - 1 : 0))
-        : 0;
+    // Current chapter number itself (same as comment section).
+    return progress ?? 0;
   }
 
   bool _isChapterCompleted(Chapter? chapter) {
