@@ -25,6 +25,7 @@ import 'package:anymex/controllers/services/storage/storage_manager_service.dart
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/controllers/theme.dart';
@@ -327,6 +328,7 @@ void _initializeGetxController() async {
     if (!Get.isRegistered<SourceController>()) {
       Get.put(SourceController());
     }
+    Get.put(ExtensionHealthController());
     Get.put(ServiceHandler());
     Get.put(TrackBindingController());
     Get.put(GreetingController());
