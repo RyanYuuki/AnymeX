@@ -43,6 +43,7 @@ class PlayerSettings {
   bool useMediaSession;
   bool relativeHoldSpeed;
   bool pauseOnPaneOpen;
+  bool autoPlayNextEpisode;
 
   PlayerSettings({
     this.speed = 1.0,
@@ -87,6 +88,7 @@ class PlayerSettings {
     this.useMediaSession = false,
     this.relativeHoldSpeed = false,
     this.pauseOnPaneOpen = true,
+    this.autoPlayNextEpisode = true,
   });
 
   factory PlayerSettings.fromDB() {
@@ -179,6 +181,8 @@ class PlayerSettings {
           .get<bool>(defaults.relativeHoldSpeed),
       pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
           .get<bool>(defaults.pauseOnPaneOpen),
+      autoPlayNextEpisode: PlayerSettingsKeys.autoPlayNextEpisode
+          .get<bool>(defaults.autoPlayNextEpisode),
     );
   }
 }
