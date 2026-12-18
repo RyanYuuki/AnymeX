@@ -15,6 +15,7 @@ import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
@@ -233,7 +234,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         ),
       );
     }
-    return _basePlayer.getVideoWidget(fit: videoFit.value);
+    return _basePlayer.getVideoWidget(
+      fit: videoFit.value,
+      fill: settings.ambientMode ? Colors.transparent : null,
+    );
   }
 
   Episode? get savedEpisode => offlineStorage.getWatchedEpisode(
@@ -746,6 +750,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     } catch (e) {
       Logger.e('Failed to update media session metadata: $e');
     }
+  }
+
+  /// Playback succeeded, so any warning badge for the active extension can go.
+  void _markActiveSourceHealthy() {
+    if (!Get.isRegistered<ExtensionHealthController>()) return;
+    final source = sourceController.activeSource.value;
+    if (source == null) return;
+    Get.find<ExtensionHealthController>()
+        .markHealthy(source, clearManual: true);
   }
 
   Future<void> _updateMediaSessionState(bool playing,
@@ -1579,6 +1592,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       PipController.updatePlaybackState(e);
       _updateMediaSessionState(e);
       if (e) {
+        _markActiveSourceHealthy();
         _resetAutoHideTimer();
         if (playbackSpeed.value != _sessionSpeed) {
           _basePlayer.setRate(_sessionSpeed);
@@ -3435,7 +3449,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
         final currEpisodeNum = currentEpisode.value.number.toInt();
         final newProgress =
-            hasCrossedLimit ? currEpisodeNum : currEpisodeNum - 1;
+            currEpisodeNum;
         if (newProgress <= 0) return;
 
         final detectedSeason = extractSeason(currentEpisode.value);
@@ -3462,22 +3476,22 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    if (!hasCrossedLimit &&
-        currentEpisode.value.number.toString() ==
-            anilistData
-                .serviceType.onlineService.currentMedia.value.episodeCount) {
-      return;
-    }
-
     try {
       final service = anilistData.serviceType.onlineService;
       final currEpisodeNum = currentEpisode.value.number.toInt();
 
       final int newProgress =
-          hasCrossedLimit ? currEpisodeNum : currEpisodeNum - 1;
+          currEpisodeNum;
 
-      final int previousProgress =
-          int.tryParse(service.currentMedia.value.episodeCount ?? '0') ?? 0;
+      // Compare against this media's server progress, not whatever
+      // currentMedia happens to hold (another title, or a fallback
+      // seeded from local progress) — that blocked every push and
+      // left the tracker behind what was actually watched.
+      final int previousProgress = resolveTrackedServerProgress(
+        mediaId: anilistData.id,
+        list: service.animeList,
+        currentMedia: service.currentMedia.value,
+      );
 
       if (newProgress < previousProgress ||
           (!hasCrossedLimit && newProgress <= previousProgress)) {

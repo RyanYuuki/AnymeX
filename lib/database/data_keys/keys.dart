@@ -43,6 +43,9 @@ enum General {
   anilistHomeCustomLists,
   malHomeTagLists,
   showExtensionRepoBadge,
+  showExtensionWarningBadges,
+  extensionWarningExpiryDays,
+  extensionHealthRecords,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
@@ -344,6 +347,9 @@ enum PlayerSettingsKeys {
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
   pauseOnPaneOpen,
+  ambientMode,
+  ambientBlur,
+  ambientBrightness,
 }
 
 enum UISettingsKeys {

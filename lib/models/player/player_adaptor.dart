@@ -43,6 +43,9 @@ class PlayerSettings {
   bool useMediaSession;
   bool relativeHoldSpeed;
   bool pauseOnPaneOpen;
+  bool ambientMode;
+  double ambientBlur;
+  double ambientBrightness;
 
   PlayerSettings({
     this.speed = 1.0,
@@ -87,6 +90,9 @@ class PlayerSettings {
     this.useMediaSession = false,
     this.relativeHoldSpeed = false,
     this.pauseOnPaneOpen = true,
+    this.ambientMode = false,
+    this.ambientBlur = 50,
+    this.ambientBrightness = 100,
   });
 
   factory PlayerSettings.fromDB() {
@@ -179,6 +185,12 @@ class PlayerSettings {
           .get<bool>(defaults.relativeHoldSpeed),
       pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
           .get<bool>(defaults.pauseOnPaneOpen),
+      ambientMode:
+          PlayerSettingsKeys.ambientMode.get<bool>(defaults.ambientMode),
+      ambientBlur:
+          PlayerSettingsKeys.ambientBlur.get<double>(defaults.ambientBlur),
+      ambientBrightness: PlayerSettingsKeys.ambientBrightness
+          .get<double>(defaults.ambientBrightness),
     );
   }
 }
