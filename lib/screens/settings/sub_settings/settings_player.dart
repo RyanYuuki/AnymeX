@@ -231,6 +231,35 @@ class _SettingsPlayerState extends State<SettingsPlayer> {
                       onTap: _showResizeModeDialog,
                     ),
                     AnymeXTile.toggle(
+                      icon: Icons.blur_on_rounded,
+                      title: context.l10n.ambientMode,
+                      subtitle: context.l10n.ambientModeDescription,
+                      value: settings.ambientMode,
+                      onChanged: (val) => settings.ambientMode = val,
+                    ),
+                    if (settings.ambientMode) ...[
+                      AnymeXTile.slider(
+                        icon: Icons.blur_circular_rounded,
+                        title: context.l10n.ambientBlur,
+                        value: settings.ambientBlur,
+                        min: 0,
+                        max: 100,
+                        divisions: 20,
+                        valueTransformer: (v) => '${v.round()}%',
+                        onChanged: (v) => settings.ambientBlur = v,
+                      ),
+                      AnymeXTile.slider(
+                        icon: Icons.brightness_6_rounded,
+                        title: context.l10n.ambientBrightness,
+                        value: settings.ambientBrightness,
+                        min: 10,
+                        max: 100,
+                        divisions: 18,
+                        valueTransformer: (v) => '${v.round()}%',
+                        onChanged: (v) => settings.ambientBrightness = v,
+                      ),
+                    ],
+                    AnymeXTile.toggle(
                       icon: Icons.launch_rounded,
                       title: context.l10n.useExternalPlayer,
                       subtitle:

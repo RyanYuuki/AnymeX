@@ -8,6 +8,7 @@ import 'package:anymex/database/isar_models/video.dart' as model;
 import 'package:anymex/models/Media/media.dart' as anymex;
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/themed_controls.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ambient_background.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/chapters_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/double_tap_seek.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
@@ -203,6 +204,9 @@ class _WatchScreenState extends State<WatchScreen> {
               final isPip = controller.isPipMode.value;
               return Stack(
                 children: [
+                  Positioned.fill(
+                    child: AmbientBackground(controller: controller),
+                  ),
                   Obx(() => KeyedSubtree(
                         key: ValueKey(controller.playerReloadVersion.value),
                         child: controller.videoWidget,

@@ -78,6 +78,7 @@ abstract class BasePlayer {
     BoxFit? fit,
     double? width,
     double? height,
+    Color? fill,
   });
 
   Future<void> setHardwareDecoding(String mode);

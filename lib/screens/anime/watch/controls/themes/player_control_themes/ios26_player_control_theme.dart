@@ -407,76 +407,81 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    _Ios26GlassPillButton(
-                                      label: context.l10n.episodes,
-                                      onPressed: () {
-                                        controller.isTracksPaneOpened.value = false;
-                                        controller.isSpeedPaneOpened.value = false;
-                                        controller.isSyncSubsPaneOpened.value = false;
-                                        controller.isSourcePaneOpened.value = false;
-                                        controller.isEpisodePaneOpened.value =
-                                            !controller.isEpisodePaneOpened.value;
-                                      },
-                                    ),
-                                    const SizedBox(width: 8),
-                                    _Ios26GlassPillButton(
-                                      label: context.l10n.tracks,
-                                      onPressed: () {
-                                        controller.isEpisodePaneOpened.value = false;
-                                        controller.isSpeedPaneOpened.value = false;
-                                        controller.isSyncSubsPaneOpened.value = false;
-                                        controller.isSourcePaneOpened.value = false;
-                                        controller.isTracksPaneOpened.value =
-                                            !controller.isTracksPaneOpened.value;
-                                      },
-                                    ),
-                                    Obx(() {
-                                      if (!controller.isTorrentStream.value) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      return Padding(
-                                        padding: const EdgeInsets.only(left: 8),
-                                        child: _Ios26GlassPillButton(
-                                          label: context.l10n.files,
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        _Ios26GlassPillButton(
+                                          label: context.l10n.episodes,
+                                          onPressed: () {
+                                            controller.isTracksPaneOpened.value = false;
+                                            controller.isSpeedPaneOpened.value = false;
+                                            controller.isSyncSubsPaneOpened.value = false;
+                                            controller.isSourcePaneOpened.value = false;
+                                            controller.isEpisodePaneOpened.value =
+                                                !controller.isEpisodePaneOpened.value;
+                                          },
+                                        ),
+                                        const SizedBox(width: 8),
+                                        _Ios26GlassPillButton(
+                                          label: context.l10n.tracks,
                                           onPressed: () {
                                             controller.isEpisodePaneOpened.value = false;
                                             controller.isSpeedPaneOpened.value = false;
                                             controller.isSyncSubsPaneOpened.value = false;
                                             controller.isSourcePaneOpened.value = false;
-                                            controller.isTracksPaneOpened.value = false;
-                                            controller.isTorrentFilesPaneOpened.value =
-                                                !controller.isTorrentFilesPaneOpened.value;
+                                            controller.isTracksPaneOpened.value =
+                                                !controller.isTracksPaneOpened.value;
                                           },
                                         ),
-                                      );
-                                    }),
-                                    const SizedBox(width: 8),
-                                    Obx(() => _Ios26GlassPillButton(
-                                          label: controller.skipButtonLabel,
-                                          onPressed: controller.performSkipAction,
-                                        )),
-                                    if (!controller.isOffline.value) ...[
-                                      const SizedBox(width: 8),
-                                      _Ios26GlassPillButton(
-                                        label: context.l10n.servers,
-                                        onPressed: () {
-                                          PlayerBottomSheets.showVideoServers(
-                                              context, controller);
-                                        },
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _Ios26GlassPillButton(
-                                        label: context.l10n.quality,
-                                        onPressed: () {
-                                          PlayerBottomSheets.showVideoQuality(
-                                              context, controller);
-                                        },
-                                      ),
-                                    ],
-                                  ],
+                                        Obx(() {
+                                          if (!controller.isTorrentStream.value) {
+                                            return const SizedBox.shrink();
+                                          }
+                                          return Padding(
+                                            padding: const EdgeInsets.only(left: 8),
+                                            child: _Ios26GlassPillButton(
+                                              label: context.l10n.files,
+                                              onPressed: () {
+                                                controller.isEpisodePaneOpened.value = false;
+                                                controller.isSpeedPaneOpened.value = false;
+                                                controller.isSyncSubsPaneOpened.value = false;
+                                                controller.isSourcePaneOpened.value = false;
+                                                controller.isTracksPaneOpened.value = false;
+                                                controller.isTorrentFilesPaneOpened.value =
+                                                    !controller.isTorrentFilesPaneOpened.value;
+                                              },
+                                            ),
+                                          );
+                                        }),
+                                        const SizedBox(width: 8),
+                                        Obx(() => _Ios26GlassPillButton(
+                                              label: controller.skipButtonLabel,
+                                              onPressed: controller.performSkipAction,
+                                            )),
+                                        if (!controller.isOffline.value) ...[
+                                          const SizedBox(width: 8),
+                                          _Ios26GlassPillButton(
+                                            label: context.l10n.servers,
+                                            onPressed: () {
+                                              PlayerBottomSheets.showVideoServers(
+                                                  context, controller);
+                                            },
+                                          ),
+                                          const SizedBox(width: 8),
+                                          _Ios26GlassPillButton(
+                                            label: context.l10n.quality,
+                                            onPressed: () {
+                                              PlayerBottomSheets.showVideoQuality(
+                                                  context, controller);
+                                            },
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
                                 ),
                                 _Ios26GlassCapsule(
                                   padding: const EdgeInsets.symmetric(

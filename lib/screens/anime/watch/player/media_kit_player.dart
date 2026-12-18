@@ -488,6 +488,7 @@ class MediaKitPlayer extends base.BasePlayer {
     BoxFit? fit,
     double? width,
     double? height,
+    Color? fill,
   }) {
     if (_isDisposed) return const SizedBox.shrink();
 
@@ -496,6 +497,7 @@ class MediaKitPlayer extends base.BasePlayer {
       controls: null,
       controller: _videoController,
       fit: fit ?? BoxFit.contain,
+      fill: fill ?? const Color(0xFF000000),
       resumeUponEnteringForegroundMode: true,
       subtitleViewConfiguration:
           SubtitleViewConfiguration(visible: config.useLibass),
