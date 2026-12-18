@@ -1,10 +1,12 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 
+import 'package:anymex/controllers/extensions/extension_health_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 enum TestState { notStarted, running, completed }
@@ -125,9 +127,64 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
     } catch (e) {
       debugPrint('Unhandled test error for ${widget.source.name}: $e');
     } finally {
+      _recordHealthResult();
       if (mounted) {
         setState(() {});
       }
+    }
+  }
+
+  String? _failureReason() {
+    final steps = <({String label, TestResult result, bool checkSize})>[
+      if (widget.testType == 'ping')
+        (
+          label: context.l10n.pingLabel,
+          result: pingResult,
+          checkSize: false,
+        ),
+      if (widget.testType != 'ping')
+        (label: 'Search', result: searchResult, checkSize: true),
+      if (widget.testType == 'full') ...[
+        (label: _getEpisodeLabel(), result: detailResult, checkSize: true),
+        if (widget.itemType != ItemType.novel)
+          (
+            label: _getServerLabel(),
+            result: contentResult,
+            checkSize: true,
+          ),
+      ],
+    ];
+
+    for (final step in steps) {
+      if (step.result.state != TestState.completed) continue;
+      if (step.result.errorMessage != null) {
+        return '${step.label} failed: ${_shortError(step.result.errorMessage!)}';
+      }
+      if (step.checkSize && step.result.size == 0) {
+        return '${step.label} returned no results';
+      }
+    }
+    return null;
+  }
+
+  String _shortError(String raw) {
+    final oneLine = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (oneLine.isEmpty) return 'unknown error';
+    return oneLine.length > 90 ? '${oneLine.substring(0, 90)}…' : oneLine;
+  }
+
+  void _recordHealthResult() {
+    if (!mounted) return;
+    if (!Get.isRegistered<ExtensionHealthController>()) return;
+    // An empty query is a user input problem, not an extension failure.
+    if (widget.testType != 'ping' && widget.searchQuery.trim().isEmpty) return;
+
+    final health = Get.find<ExtensionHealthController>();
+    final reason = _failureReason();
+    if (reason == null) {
+      health.markHealthy(widget.source);
+    } else {
+      health.markFailed(widget.source, reason: reason);
     }
   }
 
