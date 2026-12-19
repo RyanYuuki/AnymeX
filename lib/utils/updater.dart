@@ -416,8 +416,19 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
     return File('$bundleDir/../_TrollStore').existsSync();
   }
 
-  bool get _isLiveContainer =>
-      Platform.isIOS && Platform.environment.containsKey('LC_HOME_PATH');
+  bool get _isLiveContainer {
+    if (!Platform.isIOS) return false;
+    final env = Platform.environment;
+    if (env.keys.any((k) => k.startsWith('LC_'))) return true;
+    final exe = Platform.resolvedExecutable.toLowerCase();
+    if (exe.contains('livecontainer') ||
+        exe.contains('/documents/applications/')) {
+      return true;
+    }
+    final home = (env['HOME'] ?? '').toLowerCase();
+    return home.contains('/documents/data/application/') ||
+        home.contains('livecontainer');
+  }
 
   bool get _canInstallInApp =>
       Platform.isAndroid || _isInnoInstall || _isTrollStore;
@@ -597,7 +608,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
       message: Get.context!.l10n.sideloadInstallInstructions,
       onContinue: () => SharePlus.instance.share(
         ShareParams(
-          files: [XFile(savePath)],
+          files: [XFile(savePath, mimeType: 'application/octet-stream')],
+          fileNameOverrides: ['AnymeX-${widget.newVersion}.ipa'],
+          subject: 'AnymeX ${widget.newVersion}',
           sharePositionOrigin: shareOrigin,
         ),
       ),
@@ -634,7 +647,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
           size: 32,
         ),
         title: AnymeXText(Get.context!.l10n.downloadComplete),
-        content: AnymeXText(message),
+        content: SingleChildScrollView(
+          child: AnymeXText(message, maxLines: null, overflow: TextOverflow.visible),
+        ),
         actions: [
           TextButton(
             onPressed: () {
