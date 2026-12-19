@@ -309,7 +309,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final Rx<bool> isChaptersPaneOpened = false.obs;
   final Rx<bool> isSpeedPaneOpened = false.obs;
   final Rx<bool> isWatchTogetherPaneOpened = false.obs;
-  final RxBool isTorrentFilesPaneOpened = false.obs;
   final RxBool isTorrentStream = false.obs;
   final Rx<TorrentInfo?> currentTorrentInfo = Rx<TorrentInfo?>(null);
   final Rx<TorrentFileStat?> currentTorrentFile = Rx<TorrentFileStat?>(null);
@@ -364,7 +363,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value ||
       isEpisodePaneOpened.value ||
       isChaptersPaneOpened.value ||
-      isTorrentFilesPaneOpened.value ||
       isWatchTogetherPaneOpened.value ||
       isSpeedPaneOpened.value ||
       isSettingsPaneOpened.value ||
@@ -1273,9 +1271,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
     } else {
-      isTorrentStream.value = false;
-      currentTorrentInfo.value = null;
-      currentTorrentFile.value = null;
+      _syncExistingTorrentSession();
     }
 
     await _basePlayer.open(url, headers: headers, startPosition: startPosition);
@@ -1461,7 +1457,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isChaptersPaneOpened,
       isSpeedPaneOpened,
       isWatchTogetherPaneOpened,
-      isTorrentFilesPaneOpened,
     ], (_) => _handlePaneVisibilityChanged());
   }
 
@@ -1958,7 +1953,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value = false;
       isSpeedPaneOpened.value = false;
       isWatchTogetherPaneOpened.value = false;
-      isTorrentFilesPaneOpened.value = false;
       isSettingsPaneOpened.value = false;
       isCastPaneOpened.value = false;
       currentEpisode.value = episode;
@@ -2001,7 +1995,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value = false;
       isSpeedPaneOpened.value = false;
       isWatchTogetherPaneOpened.value = false;
-      isTorrentFilesPaneOpened.value = false;
       isSettingsPaneOpened.value = false;
       isCastPaneOpened.value = false;
       currentEpisode.value = episode;
@@ -2330,14 +2323,31 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
     } else {
-      isTorrentStream.value = false;
-      currentTorrentInfo.value = null;
-      currentTorrentFile.value = null;
+      _syncExistingTorrentSession();
     }
 
     await _basePlayer.open(url, headers: headers, startPosition: startPosition);
     await _basePlayer.setRate(_sessionSpeed);
     _autoSelectAudioTrack();
+  }
+
+  void _syncExistingTorrentSession() {
+    final video = selectedVideo.value;
+    final activeTorrent = TorrentService.instance.activeTorrent;
+    final activeFile = TorrentService.instance.activeFile;
+    final isResolvedTorrent = video != null &&
+        activeTorrent != null &&
+        activeFile != null &&
+        (video.quality == 'Torrent' || isTorrentUrl(video.originalUrl ?? ''));
+    if (isResolvedTorrent) {
+      isTorrentStream.value = true;
+      currentTorrentInfo.value = activeTorrent;
+      currentTorrentFile.value = activeFile;
+    } else {
+      isTorrentStream.value = false;
+      currentTorrentInfo.value = null;
+      currentTorrentFile.value = null;
+    }
   }
 
   Future<void> switchTorrentFile(TorrentFileStat file) async {
@@ -2427,7 +2437,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     try {
       unawaited(TorrentService.instance.stopStream());
     } catch (_) {}
-    isTorrentFilesPaneOpened.value = false;
     isTorrentStream.value = false;
     currentTorrentInfo.value = null;
     currentTorrentFile.value = null;
@@ -3232,7 +3241,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     isSyncSubsPaneOpened.value = false;
     isSpeedPaneOpened.value = false;
     isWatchTogetherPaneOpened.value = false;
-    isTorrentFilesPaneOpened.value = false;
     isSettingsPaneOpened.value = false;
     isCastPaneOpened.value = false;
   }

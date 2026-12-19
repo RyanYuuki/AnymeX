@@ -403,13 +403,6 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         tooltip: context.l10n.playlist,
         compact: true,
       ),
-      'torrent': ControlButton(
-        icon: Icons.folder_zip_rounded,
-        onPressed: () => controller.isTorrentFilesPaneOpened.value =
-            !controller.isTorrentFilesPaneOpened.value,
-        tooltip: context.l10n.torrentFiles,
-        compact: true,
-      ),
       'shaders': ControlButton(
         icon: Icons.tune_rounded,
         onPressed: () => controller.openColorProfileBottomSheet(context),
