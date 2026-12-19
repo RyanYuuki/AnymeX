@@ -46,7 +46,9 @@ class AnymeXTitleBar {
         windowButtonVisibility: showNativeButtons,
       );
       await windowManager.show();
+      await windowManager.setAlwaysOnTop(true);
       await windowManager.focus();
+      await windowManager.setAlwaysOnTop(false);
 
       AnymeXTitleBar.isMaximized.value = await windowManager.isMaximized();
       await windowManager.setPreventClose(true);

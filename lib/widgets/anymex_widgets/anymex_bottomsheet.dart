@@ -232,7 +232,7 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final buttonBg = widget.primaryButtonColor ?? colors.primary;
     final buttonFg = widget.primaryButtonTextColor ?? colors.onPrimary;
 
-    final sheetContent = NotificationListener<ScrollNotification>(
+    final scrollContent = NotificationListener<ScrollNotification>(
       onNotification: (notification) {
         if (notification.metrics.axis != Axis.vertical) return false;
         if (notification is ScrollUpdateNotification) {
@@ -267,23 +267,11 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
       },
       child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, widget.showDragHandle ? 0 : 20, 20, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (widget.showDragHandle)
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: secondaryTextColor.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-            ),
                 if (widget.headerIcon != null) ...[
                   widget.headerIcon!,
                   const SizedBox(height: 12),
@@ -468,6 +456,47 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             ),
           ),
         );
+
+    final dragHandle = GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (details) {
+        setState(() {
+          _dragDismissOffset =
+              (_dragDismissOffset + details.delta.dy).clamp(0.0, 400.0);
+        });
+      },
+      onVerticalDragEnd: (details) {
+        if (_dragDismissOffset > 70.0 || (details.primaryVelocity ?? 0) > 700) {
+          Navigator.of(context).maybePop();
+        } else {
+          setState(() => _dragDismissOffset = 0.0);
+        }
+      },
+      onVerticalDragCancel: () {
+        setState(() => _dragDismissOffset = 0.0);
+      },
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(0, 20, 0, 14),
+        child: Center(
+          child: Container(
+            width: 36,
+            height: 4,
+            decoration: BoxDecoration(
+              color: secondaryTextColor.withValues(alpha: 0.35),
+              borderRadius: BorderRadius.circular(10),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final sheetContent = widget.showDragHandle
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [dragHandle, Flexible(child: scrollContent)],
+          )
+        : scrollContent;
 
     return SafeArea(
       top: false,

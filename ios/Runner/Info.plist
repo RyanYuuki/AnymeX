@@ -74,6 +74,7 @@
       <string>bhim</string>
       <string>credpay</string>
       <string>upi</string>
+      <string>apple-magnifier</string>
     </array>
     <key>CFBundleURLTypes</key>
     <array>
