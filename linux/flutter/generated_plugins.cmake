@@ -6,6 +6,7 @@ list(APPEND FLUTTER_PLUGIN_LIST
   app_links_linux
   desktop_webview_window
   dynamic_color
+  file_selector_linux
   flutter_qjs
   isar_community_flutter_libs
   anymex_extension_runtime_bridge

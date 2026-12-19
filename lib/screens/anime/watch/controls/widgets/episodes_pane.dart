@@ -3,11 +3,13 @@ import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/database/isar_models/episode.dart';
+import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/Models/TorrentInfo.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/utils/string_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -126,10 +128,17 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                       .withValues(alpha: _overlayAnimation.value),
                 ),
               ),
-              Positioned(
-                right: 0,
-                top: 0,
-                bottom: 0,
+              ValueListenableBuilder<bool>(
+                valueListenable: AnymeXTitleBar.isFullScreen,
+                builder: (context, isFullScreen, child) {
+                  final topInset = (isDesktop && !isFullScreen) ? 44.0 : 0.0;
+                  return Positioned(
+                    right: 0,
+                    top: topInset,
+                    bottom: 0,
+                    child: child!,
+                  );
+                },
                 child: SlideTransition(
                   position: _slideAnimation,
                   child: FadeTransition(
@@ -207,6 +216,280 @@ class EpisodesPane extends StatelessWidget {
     controller.isEpisodePaneOpened.value = false;
   }
 
+  String _formatFileSize(int bytes) {
+    if (bytes <= 0) return '';
+    const suffixes = ['B', 'KB', 'MB', 'GB', 'TB'];
+    var i = 0;
+    var size = bytes.toDouble();
+    while (size >= 1024 && i < suffixes.length - 1) {
+      size /= 1024;
+      i++;
+    }
+    return '${size.toStringAsFixed(1)} ${suffixes[i]}';
+  }
+
+  Widget _buildTorrentFileTile(
+    BuildContext context,
+    TorrentFileStat file,
+    int index,
+    int? activeFileId,
+  ) {
+    final currentStyle = EpisodeStyleRegistry.activeStyle;
+    final isSelected = activeFileId == file.id;
+    final sizeLabel = _formatFileSize(file.length);
+    final episode = Episode(
+      number: '${index + 1}',
+      title: p.basenameWithoutExtension(file.path),
+      link: file.path,
+      source: 'torrent',
+      desc: sizeLabel.isNotEmpty ? sizeLabel : null,
+    );
+
+    return currentStyle.builder(
+      context,
+      episode,
+      isSelected,
+      false,
+      0.0,
+      controller.anilistData,
+      () => controller.switchTorrentFile(file),
+      null,
+    );
+  }
+
+  Widget _buildTorrentFileCollection(
+    BuildContext context,
+    List<TorrentFileStat> files,
+    int? activeFileId, {
+    required bool nested,
+  }) {
+    final currentStyle = EpisodeStyleRegistry.activeStyle;
+    if (currentStyle.isGrid) {
+      final crossAxisCount = getResponsiveCrossAxisCount(
+        context,
+        baseColumns: 1,
+        maxColumns: 2,
+        mobileItemWidth: 200,
+        tabletItemWidth: 200,
+        desktopItemWidth: 200,
+      );
+      final extent = currentStyle.id == 'minimal' ? 65.0 : 100.0;
+      if (nested) {
+        final rows = <Widget>[];
+        for (var i = 0; i < files.length; i += crossAxisCount) {
+          final children = <Widget>[];
+          for (var j = 0; j < crossAxisCount; j++) {
+            final idx = i + j;
+            if (j > 0) {
+              children.add(const SizedBox(width: 10));
+            }
+            children.add(
+              Expanded(
+                child: idx < files.length
+                    ? SizedBox(
+                        height: extent,
+                        child: _buildTorrentFileTile(
+                          context,
+                          files[idx],
+                          idx,
+                          activeFileId,
+                        ),
+                      )
+                    : const SizedBox.shrink(),
+              ),
+            );
+          }
+          rows.add(
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Row(children: children),
+            ),
+          );
+        }
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: rows,
+        );
+      }
+
+      return GridView.builder(
+        key: const PageStorageKey<String>('torrent_files_grid'),
+        padding: const EdgeInsets.all(16),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: extent,
+        ),
+        itemCount: files.length,
+        itemBuilder: (context, index) => _buildTorrentFileTile(
+          context,
+          files[index],
+          index,
+          activeFileId,
+        ),
+      );
+    }
+
+    if (nested) {
+      return Column(
+        children: List.generate(
+          files.length,
+          (index) => Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _buildTorrentFileTile(
+              context,
+              files[index],
+              index,
+              activeFileId,
+            ),
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      key: const PageStorageKey<String>('torrent_files_list'),
+      padding: const EdgeInsets.all(16),
+      itemCount: files.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: _buildTorrentFileTile(
+          context,
+          files[index],
+          index,
+          activeFileId,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTorrentFolderList(
+    BuildContext context,
+    List<TorrentFileStat> torrentFiles,
+  ) {
+    final colors = context.theme.colorScheme;
+    final activeFileId = controller.currentTorrentFile.value?.id;
+    final splitPaths = torrentFiles
+        .map((f) => f.path
+            .split(RegExp(r'[/\\]'))
+            .where((part) => part.isNotEmpty)
+            .toList())
+        .toList();
+
+    var commonPrefixLength = 0;
+    if (splitPaths.isNotEmpty && splitPaths.every((parts) => parts.length > 1)) {
+      final first = splitPaths.first;
+      while (commonPrefixLength < first.length - 1) {
+        final segment = first[commonPrefixLength];
+        final allMatch = splitPaths.every(
+          (parts) =>
+              parts.length - 1 > commonPrefixLength &&
+              parts[commonPrefixLength] == segment,
+        );
+        if (!allMatch) break;
+        commonPrefixLength++;
+      }
+    }
+
+    final folders = <String, List<TorrentFileStat>>{};
+    final rootFiles = <TorrentFileStat>[];
+
+    for (var i = 0; i < torrentFiles.length; i++) {
+      final file = torrentFiles[i];
+      final relativeParts = splitPaths[i].sublist(commonPrefixLength);
+      if (relativeParts.length <= 1) {
+        rootFiles.add(file);
+      } else {
+        final folderName =
+            relativeParts.sublist(0, relativeParts.length - 1).join(' / ');
+        folders.putIfAbsent(folderName, () => []).add(file);
+      }
+    }
+
+    if (folders.isEmpty) {
+      return _buildTorrentFileCollection(
+        context,
+        torrentFiles,
+        activeFileId,
+        nested: false,
+      );
+    }
+
+    final entries = <Widget>[
+      ...folders.entries.map((entry) {
+        final folderFiles = entry.value;
+        final containsActive =
+            folderFiles.any((file) => file.id == activeFileId);
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Theme(
+              data: Theme.of(context).copyWith(
+                dividerColor: Colors.transparent,
+              ),
+              child: ExpansionTile(
+                key: PageStorageKey<String>('torrent_folder_${entry.key}'),
+                initiallyExpanded: containsActive,
+                maintainState: false,
+                backgroundColor:
+                    colors.surfaceContainerHigh.withValues(alpha: 0.55),
+                collapsedBackgroundColor:
+                    colors.surfaceContainerHigh.withValues(alpha: 0.35),
+                tilePadding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                childrenPadding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+                leading: Icon(
+                  containsActive
+                      ? Icons.folder_open_rounded
+                      : Icons.folder_rounded,
+                  color: containsActive
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                ),
+                title: AnymeXText(
+                  entry.key,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  variant: TextVariant.semiBold,
+                  size: 14,
+                  color: containsActive ? colors.primary : colors.onSurface,
+                ),
+                subtitle: AnymeXText(
+                  '${folderFiles.length} ${folderFiles.length == 1 ? 'file' : 'files'}',
+                  size: 12,
+                  color: colors.onSurfaceVariant,
+                ),
+                children: [
+                  _buildTorrentFileCollection(
+                    context,
+                    folderFiles,
+                    activeFileId,
+                    nested: true,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+      if (rootFiles.isNotEmpty)
+        _buildTorrentFileCollection(
+          context,
+          rootFiles,
+          activeFileId,
+          nested: true,
+        ),
+    ];
+
+    return ListView(
+      key: const PageStorageKey<String>('torrent_folders_list'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      children: entries,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Obx(() => EpisodeSidePane(
@@ -248,37 +531,7 @@ class EpisodesPane extends StatelessWidget {
                       controller.episodeList.length <= 1 &&
                       torrentFiles.length > 1;
               if (isTorrentPlaylist) {
-                final colors = context.theme.colorScheme;
-                return ListView.builder(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  itemCount: torrentFiles.length,
-                  itemBuilder: (context, index) {
-                    final file = torrentFiles[index];
-                    final isSelected =
-                        controller.currentTorrentFile.value?.id == file.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: AnymeXTile(
-                        title: p.basename(file.path),
-                        subtitle: isSelected ? context.l10n.nowPlayingLabel : null,
-                        icon: isSelected
-                            ? Icons.play_circle_filled_rounded
-                            : Icons.movie_outlined,
-                        iconColor: isSelected
-                            ? colors.primary
-                            : colors.onSurfaceVariant,
-                        trailing: isSelected
-                            ? Icon(Icons.check_circle_rounded,
-                                color: colors.primary)
-                            : null,
-                        showChevron: false,
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: () => controller.switchTorrentFile(file),
-                      ),
-                    );
-                  },
-                );
+                return _buildTorrentFolderList(context, torrentFiles);
               }
               if (controller.episodeList.isEmpty) {
                 return const SizedBox.shrink();

@@ -549,7 +549,7 @@ void showPlayMagnetSheet(BuildContext context) {
 
           setSheetState(() => isLoading = true);
           try {
-            final streamUrl = await TorrentService.instance.startStream(
+            var streamUrl = await TorrentService.instance.startStream(
               url: target,
               title: effectiveTitle,
             );
@@ -562,7 +562,11 @@ void showPlayMagnetSheet(BuildContext context) {
               }
               return;
             }
-            final activeFile = TorrentService.instance.activeFile ?? files.first;
+            var activeFile = TorrentService.instance.activeFile ?? files.first;
+            if (files.length > 1 && activeFile.id != files.first.id) {
+              activeFile = files.first;
+              streamUrl = TorrentService.instance.switchStreamFile(activeFile.id);
+            }
             final episodeTitle = p.basenameWithoutExtension(activeFile.path);
             final episode = Episode(
               number: '1',
