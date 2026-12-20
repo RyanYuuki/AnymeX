@@ -2452,7 +2452,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   void _revertOrientations() {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-    if (!Platform.isAndroid && !Platform.isIOS) {
+    if (!Platform.isAndroid &&
+        !Platform.isIOS &&
+        AnymeXTitleBar.isFullScreen.value) {
       AnymeXTitleBar.setFullScreen(false);
     }
     SystemChrome.setPreferredOrientations([

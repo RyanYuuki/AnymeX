@@ -75,8 +75,16 @@ class AnymeXTitleBar {
       );
 
   static Future<void> setFullScreen(bool enable) async {
+    final currentlyFullScreen = await windowManager.isFullScreen();
+    if (currentlyFullScreen == enable) {
+      if (isFullScreen.value != enable) {
+        isFullScreen.value = enable;
+      }
+      return;
+    }
     await windowManager.setFullScreen(enable);
     isFullScreen.value = enable;
+    WidgetsBinding.instance.scheduleForcedFrame();
   }
 
   static Future<void> toggleFullScreen() async {
