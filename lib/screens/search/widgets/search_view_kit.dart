@@ -357,6 +357,10 @@ class SourceSearchCarousel extends StatefulWidget {
   final Future<List<dynamic>> future;
   final ItemType type;
   final Future<List<dynamic>> Function()? onRetry;
+  final bool isInitiallyResolved;
+  final List<dynamic>? initialData;
+  final Object? initialError;
+  final void Function(List<dynamic>? data, Object? error)? onResolved;
 
   const SourceSearchCarousel({
     super.key,
@@ -364,6 +368,10 @@ class SourceSearchCarousel extends StatefulWidget {
     required this.future,
     required this.type,
     this.onRetry,
+    this.isInitiallyResolved = false,
+    this.initialData,
+    this.initialError,
+    this.onResolved,
   });
 
   @override
@@ -372,32 +380,72 @@ class SourceSearchCarousel extends StatefulWidget {
 
 class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
   late Future<List<dynamic>> _future;
+  bool _resolved = false;
+  List<dynamic>? _data;
+  Object? _error;
+
+  void _attachFuture(Future<List<dynamic>> future) {
+    _future = future;
+    future.then(
+      (result) {
+        if (!identical(_future, future)) return;
+        _resolved = true;
+        _data = result;
+        _error = null;
+        widget.onResolved?.call(result, null);
+        if (mounted) setState(() {});
+      },
+      onError: (Object err) {
+        if (!identical(_future, future)) return;
+        _resolved = true;
+        _data = null;
+        _error = err;
+        widget.onResolved?.call(null, err);
+        if (mounted) setState(() {});
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _future = widget.future;
+    if (widget.isInitiallyResolved) {
+      _future = widget.future;
+      _resolved = true;
+      _data = widget.initialData;
+      _error = widget.initialError;
+    } else {
+      _attachFuture(widget.future);
+    }
   }
 
   @override
   void didUpdateWidget(covariant SourceSearchCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.future != widget.future) {
-      _future = widget.future;
+      if (widget.isInitiallyResolved) {
+        _future = widget.future;
+        _resolved = true;
+        _data = widget.initialData;
+        _error = widget.initialError;
+      } else {
+        _resolved = false;
+        _data = null;
+        _error = null;
+        _attachFuture(widget.future);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isWaiting = !_resolved;
+    final hasError = _resolved && _error != null;
+    final data = _data ?? const [];
 
-    return FutureBuilder<List<dynamic>>(
-      future: _future,
-      builder: (context, snapshot) {
-        final isWaiting = snapshot.connectionState == ConnectionState.waiting;
-        final hasError = snapshot.hasError;
-        final data = snapshot.data ?? const [];
-
+    return Builder(
+      builder: (context) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -534,7 +582,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: AnymeXText.regular(
-                          '${snapshot.error}',
+                          '$_error',
                           size: 12,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -547,7 +595,10 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                         GestureDetector(
                           onTap: () {
                             setState(() {
-                              _future = widget.onRetry!();
+                              _resolved = false;
+                              _data = null;
+                              _error = null;
+                              _attachFuture(widget.onRetry!());
                             });
                           },
                           child: Container(

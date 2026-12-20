@@ -54,12 +54,18 @@ class ExtensionSearchItem {
   final Future<List<dynamic>> future;
   int status;
   String errorMessage;
+  bool isResolved;
+  List<dynamic>? cachedData;
+  Object? cachedError;
 
   ExtensionSearchItem({
     required this.source,
     required this.future,
     this.status = 1,
     this.errorMessage = '',
+    this.isResolved = false,
+    this.cachedData,
+    this.cachedError,
   });
 }
 
@@ -104,7 +110,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   bool _isFilterPaneOpen = false;
   bool _isExtensionFilterPane = false;
   bool _isBestMatch = false;
-  bool _showScrollToTop = false;
+  final ValueNotifier<bool> _showScrollToTop = ValueNotifier<bool>(false);
   ItemType? _selectedTypeOverride;
   late ServicesType _searchServiceType;
   ServicesType? _previousNonNovelService;
@@ -241,8 +247,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     if (!_resultsScrollController.hasClients) return;
 
     final shouldShowTop = _resultsScrollController.offset > 220;
-    if (shouldShowTop != _showScrollToTop) {
-      setState(() => _showScrollToTop = shouldShowTop);
+    if (shouldShowTop != _showScrollToTop.value) {
+      _showScrollToTop.value = shouldShowTop;
     }
 
     if (_searchState != SearchState.success ||
@@ -858,6 +864,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     _resultsScrollController
       ..removeListener(_onResultsScroll)
       ..dispose();
+    _showScrollToTop.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _shortcutFocusNode.dispose();
@@ -924,23 +931,26 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
               ),
             ),
             if (!_isFilterPaneOpen)
-              SearchFloatingBar(
-                itemType: effectiveType,
-                serviceType: _searchServiceType,
-                onServiceChanged: _switchSearchService,
-                viewMode: _currentViewMode,
-                onViewModeChanged: (mode) =>
-                    setState(() => _currentViewMode = mode),
-                showScrollToTop: _showScrollToTop,
-                onScrollToTop: () {
-                  if (_resultsScrollController.hasClients) {
-                    _resultsScrollController.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOutCubic,
-                    );
-                  }
-                },
+              ValueListenableBuilder<bool>(
+                valueListenable: _showScrollToTop,
+                builder: (context, showTop, _) => SearchFloatingBar(
+                  itemType: effectiveType,
+                  serviceType: _searchServiceType,
+                  onServiceChanged: _switchSearchService,
+                  viewMode: _currentViewMode,
+                  onViewModeChanged: (mode) =>
+                      setState(() => _currentViewMode = mode),
+                  showScrollToTop: showTop,
+                  onScrollToTop: () {
+                    if (_resultsScrollController.hasClients) {
+                      _resultsScrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                ),
               ),
             FilterSidePane(
               isOpen: _isFilterPaneOpen,
@@ -1012,7 +1022,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _extensionActiveFilters.clear();
       _extensionFilterList.clear();
       _extensionFiltersLoaded = false;
-      _showScrollToTop = false;
+      _showScrollToTop.value = false;
       _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
         '${nextType.name}_${_searchServiceType.name}',
         <String>[],
@@ -1047,7 +1057,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _extensionActiveFilters.clear();
       _extensionFilterList.clear();
       _extensionFiltersLoaded = false;
-      _showScrollToTop = false;
+      _showScrollToTop.value = false;
       _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
         '${effectiveType.name}_${_searchServiceType.name}',
         <String>[],
@@ -1109,7 +1119,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           _currentPage = 1;
           _isLoadingMore = false;
           _hasMoreResults = false;
-          _showScrollToTop = false;
+          _showScrollToTop.value = false;
           _lastSearchQuery = '';
           _lastApiFilters = {};
           _extensionSearchItems.clear();
@@ -1511,6 +1521,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     return ListView.builder(
       controller: _resultsScrollController,
       physics: const BouncingScrollPhysics(),
+      cacheExtent: 600,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(0, 4, 0, bottomPadding),
       itemCount: _extensionSearchItems.length,
@@ -1521,8 +1532,22 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           source: item.source,
           future: item.future,
           type: effectiveType,
-          onRetry: () => item.source.methods.search(
-              _lastSearchQuery, 1, []).then<List<dynamic>>((res) => res.list),
+          isInitiallyResolved: item.isResolved,
+          initialData: item.cachedData,
+          initialError: item.cachedError,
+          onResolved: (data, error) {
+            item.isResolved = true;
+            item.cachedData = data;
+            item.cachedError = error;
+          },
+          onRetry: () {
+            item.isResolved = false;
+            item.cachedData = null;
+            item.cachedError = null;
+            return item.source.methods
+                .search(_lastSearchQuery, 1, [])
+                .then<List<dynamic>>((res) => res.list);
+          },
         );
       },
     );
