@@ -1656,7 +1656,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       if ((errorStr.contains('Failed to open') || isNativePlayer) &&
           !errorStr.contains('.glsl') &&
           !errorStr.contains('Cannot open file')) {
-        snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
+        if (isOffline.value) {
+          snackBar('Failed to play local file: $errorStr');
+        } else {
+          snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
+        }
       }
     }));
 

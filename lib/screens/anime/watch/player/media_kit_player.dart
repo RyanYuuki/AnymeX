@@ -286,13 +286,22 @@ class MediaKitPlayer extends base.BasePlayer {
   }
 
   String _resolveMediaUrl(String url) {
-    final uri = Uri.tryParse(url);
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return trimmed;
+    if (trimmed.startsWith('file://')) {
+      try {
+        return Uri.parse(trimmed).toFilePath();
+      } catch (_) {
+        return trimmed;
+      }
+    }
+    final uri = Uri.tryParse(trimmed);
     if (uri != null &&
         uri.hasScheme &&
-        !(Platform.isWindows && RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url))) {
-      return url;
+        !(Platform.isWindows && RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed))) {
+      return trimmed;
     }
-    return Uri.file(url).toString();
+    return trimmed;
   }
 
   @override
