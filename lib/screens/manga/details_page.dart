@@ -7,7 +7,7 @@ class MangaDetailsPage extends StatelessWidget {
   final Media media;
   final String tag;
   final Source? source;
-  final int initialTabIndex;
+  final int? initialTabIndex;
   final String? scrollToCommentId;
   final bool isLibraryEntry;
 
@@ -16,7 +16,7 @@ class MangaDetailsPage extends StatelessWidget {
     required this.media,
     required this.tag,
     this.source,
-    this.initialTabIndex = 0,
+    this.initialTabIndex,
     this.scrollToCommentId,
     this.isLibraryEntry = false,
   });
