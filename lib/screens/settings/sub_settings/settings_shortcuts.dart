@@ -223,14 +223,6 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
           value: enabled,
           onChanged: _service.setEnabled,
         ),
-        if (!ShortcutService.isSupported)
-          AnymeXTile(
-            icon: Icons.info_outline_rounded,
-            iconColor: colors.onSecondaryContainer,
-            iconBackgroundColor: colors.secondaryContainer,
-            title: l10n.keyboardShortcutsDesktopOnly,
-            showChevron: false,
-          ),
       ],
     );
   }
