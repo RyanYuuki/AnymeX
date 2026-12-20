@@ -1,12 +1,15 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
+import 'package:get/get.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXHeader extends StatefulWidget {
   final String title;
@@ -176,37 +179,48 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
 
     final isLongTitle = textPainter.size.width > maxHeaderWidth;
 
-    return Row(
-      key: const ValueKey('split'),
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Flexible(
+    final isDark = theme.brightness == Brightness.dark;
+    final settings = Get.isRegistered<Settings>() ? Get.find<Settings>() : null;
+
+    Widget buildLeadingAndTitle(bool backOutside) {
+      if (canPop && backOutside) {
+        final backColor = theme.colorScheme.surfaceContainer
+            .withValues(alpha: isDark ? 0.65 : 0.85);
+        return Flexible(
           fit: FlexFit.loose,
-          child: _buildPill(
-            context,
-            onTap: canPop ? () => Navigator.of(context).pop() : null,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (canPop) ...[
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_rounded,
-                      color: theme.colorScheme.onSurface,
-                      size: 16,
-                    ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: theme.colorScheme.surfaceContainerHighest
-                          .opaque(0.3, iReallyMeanIt: true),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                behavior: HitTestBehavior.opaque,
+                child: MouseRegion(
+                  cursor: SystemMouseCursors.click,
+                  child: M3EShapeContainer(
+                    kind: M3EShapeKind.cookie12Sided,
+                    width: 48,
+                    height: 48,
+                    color: backColor,
+                    child: Center(
+                      child: Icon(
+                        Icons.arrow_back_ios_rounded,
+                        color: theme.colorScheme.onSurface,
+                        size: 16,
+                      ),
                     ),
                   ),
-                  SizedBox(
-                      width: getResponsiveSize(context,
-                          mobileSize: 4, desktopSize: 10)),
-                ],
-                Flexible(
+                ),
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: _buildPill(
+                  context,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -228,7 +242,8 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                       if (widget.subtitle != null &&
                           widget.subtitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        AnymeXText(widget.subtitle!,
+                        AnymeXText(
+                          widget.subtitle!,
                           variant: TextVariant.regular,
                           size: 11,
                           color: theme.colorScheme.onSurface.opaque(0.6),
@@ -239,11 +254,85 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                     ],
                   ),
                 ),
-                6.width()
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Flexible(
+        fit: FlexFit.loose,
+        child: _buildPill(
+          context,
+          onTap: canPop ? () => Navigator.of(context).pop() : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canPop) ...[
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(
+                    Icons.arrow_back_ios_rounded,
+                    color: theme.colorScheme.onSurface,
+                    size: 16,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest
+                        .opaque(0.3, iReallyMeanIt: true),
+                  ),
+                ),
+                SizedBox(
+                    width: getResponsiveSize(context,
+                        mobileSize: 4, desktopSize: 10)),
               ],
-            ),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: maxHeaderWidth,
+                      ),
+                      child: AnymeXText(
+                        widget.title,
+                        variant: TextVariant.bold,
+                        size: 16.0,
+                        color: theme.colorScheme.onSurface,
+                        maxLines: 1,
+                        autoResize: true,
+                        isMarquee: isLongTitle,
+                      ),
+                    ),
+                    if (widget.subtitle != null &&
+                        widget.subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      AnymeXText(widget.subtitle!,
+                        variant: TextVariant.regular,
+                        size: 11,
+                        color: theme.colorScheme.onSurface.opaque(0.6),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              6.width()
+            ],
           ),
         ),
+      );
+    }
+
+    return Row(
+      key: const ValueKey('split'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        settings != null
+            ? Obx(() => buildLeadingAndTitle(settings.nestedHeaderBackOutside))
+            : buildLeadingAndTitle(false),
         if (hasActions) ...[
           const SizedBox(width: 8),
           Flexible(

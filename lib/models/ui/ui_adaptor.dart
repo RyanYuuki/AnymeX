@@ -35,6 +35,7 @@ class UISettings {
   int navBarStyle;
   int tileStyle;
   int tileIconShape;
+  bool nestedHeaderBackOutside;
   String appFontFamily;
   double appFontScale;
   double bottomNavBarMargin;
@@ -80,6 +81,7 @@ class UISettings {
     this.navBarStyle = 1,
     this.tileStyle = 1,
     this.tileIconShape = 0,
+    this.nestedHeaderBackOutside = false,
     this.appFontFamily = '',
     this.appFontScale = 1.0,
     this.bottomNavBarMargin = 32.0,
@@ -236,6 +238,8 @@ class UISettings {
       tileStyle: UISettingsKeys.tileStyle.get<int>(uiDefaults.tileStyle),
       tileIconShape:
           UISettingsKeys.tileIconShape.get<int>(uiDefaults.tileIconShape),
+      nestedHeaderBackOutside: UISettingsKeys.nestedHeaderBackOutside
+          .get<bool>(uiDefaults.nestedHeaderBackOutside),
       appFontFamily:
           UISettingsKeys.appFontFamily.get<String>(uiDefaults.appFontFamily),
       appFontScale:

@@ -745,6 +745,13 @@ class Settings extends GetxController {
     UISettingsKeys.tileIconShape.set(value);
   }
 
+  bool get nestedHeaderBackOutside =>
+      _getUISetting((s) => s.nestedHeaderBackOutside);
+  set nestedHeaderBackOutside(bool value) {
+    uiSettings.update((s) => s?.nestedHeaderBackOutside = value);
+    UISettingsKeys.nestedHeaderBackOutside.set(value);
+  }
+
   String get appFontFamily => _getUISetting((s) => s.appFontFamily);
   set appFontFamily(String value) {
     uiSettings.update((s) => s?.appFontFamily = value);

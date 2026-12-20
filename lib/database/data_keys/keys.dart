@@ -380,6 +380,7 @@ enum UISettingsKeys {
   navBarStyle,
   tileStyle,
   tileIconShape,
+  nestedHeaderBackOutside,
   appFontFamily,
   appFontScale,
   bottomNavBarMargin,

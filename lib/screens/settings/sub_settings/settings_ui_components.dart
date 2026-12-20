@@ -23,6 +23,7 @@ import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class SettingsUiComponents extends StatefulWidget {
   const SettingsUiComponents({super.key});
@@ -255,6 +256,34 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
     );
   }
 
+  Widget _buildNestedHeaderBackStyleSection(BuildContext context) {
+    final isOutside = settings.nestedHeaderBackOutside;
+    final colors = context.colors;
+
+    return AnymeXSectionBuilder(
+      title: 'Nested Header',
+      children: [
+        AnymeXTile.radio(
+          icon: Icons.circle_outlined,
+          iconColor: !isOutside ? colors.primary : colors.onSurfaceVariant,
+          title: 'Inside',
+          subtitle: 'Circle back button inside the title pill',
+          selected: !isOutside,
+          onTap: () => settings.nestedHeaderBackOutside = false,
+        ),
+        AnymeXTile.radio(
+          icon: Icons.arrow_back_ios_rounded,
+          iconShape: M3EShapeKind.cookie12Sided,
+          iconColor: isOutside ? colors.primary : colors.onSurfaceVariant,
+          title: 'Outside',
+          subtitle: '12-sided cookie back button next to the title pill',
+          selected: isOutside,
+          onTap: () => settings.nestedHeaderBackOutside = true,
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final desktop = MediaQuery.sizeOf(context).width > 600;
@@ -275,6 +304,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
                 _buildNavBarStyleSection(context),
                 _buildTileStyleSection(context),
                 _buildTileIconShapeSection(context),
+                _buildNestedHeaderBackStyleSection(context),
               ],
             ),
           ),
