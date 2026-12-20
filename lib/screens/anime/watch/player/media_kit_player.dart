@@ -491,43 +491,72 @@ class MediaKitPlayer extends base.BasePlayer {
   }) {
     if (_isDisposed) return const SizedBox.shrink();
 
-    final primaryVideo = Video(
-      filterQuality: FilterQuality.low,
-      controls: null,
-      controller: _videoController,
-      fit: fit ?? BoxFit.contain,
-      resumeUponEnteringForegroundMode: true,
-      subtitleViewConfiguration:
-          SubtitleViewConfiguration(visible: config.useLibass),
-    );
-
     return Obx(() {
       final ambient = Get.isRegistered<Settings>() &&
           Get.find<Settings>().ambientMode.value;
+
+      final primaryVideo = Video(
+        filterQuality: FilterQuality.low,
+        controls: null,
+        controller: _videoController,
+        fit: fit ?? BoxFit.contain,
+        fill: ambient ? Colors.transparent : Colors.black,
+        resumeUponEnteringForegroundMode: true,
+        subtitleViewConfiguration:
+            SubtitleViewConfiguration(visible: config.useLibass),
+      );
+
       if (!ambient) return primaryVideo;
 
-      return Stack(
-        fit: StackFit.expand,
-        children: [
-          IgnorePointer(
-            child: Opacity(
-              opacity: 0.45,
-              child: ImageFiltered(
-                imageFilter: ImageFilter.blur(sigmaX: 48, sigmaY: 48),
-                child: Video(
-                  filterQuality: FilterQuality.low,
-                  controls: null,
-                  controller: _videoController,
-                  fit: BoxFit.cover,
-                  resumeUponEnteringForegroundMode: false,
-                  subtitleViewConfiguration:
-                      const SubtitleViewConfiguration(visible: false),
+      return ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: ClipRect(
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _videoController.id,
+                  builder: (context, textureId, _) {
+                    if (textureId == null) return const SizedBox.shrink();
+                    return ValueListenableBuilder<Rect?>(
+                      valueListenable: _videoController.rect,
+                      builder: (context, rect, _) {
+                        if (rect == null ||
+                            rect.width <= 0 ||
+                            rect.height <= 0) {
+                          return const SizedBox.shrink();
+                        }
+                        return Opacity(
+                          opacity: 0.45,
+                          child: ImageFiltered(
+                            imageFilter: ImageFilter.blur(
+                              sigmaX: 48,
+                              sigmaY: 48,
+                              tileMode: TileMode.decal,
+                            ),
+                            child: FittedBox(
+                              fit: BoxFit.cover,
+                              child: SizedBox(
+                                width: rect.width,
+                                height: rect.height,
+                                child: Texture(
+                                  textureId: textureId,
+                                  filterQuality: FilterQuality.low,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
                 ),
               ),
             ),
-          ),
-          primaryVideo,
-        ],
+            primaryVideo,
+          ],
+        ),
       );
     });
   }
