@@ -131,12 +131,17 @@ class PluginManager {
           ? 'https://api.github.com/repos/RyanYuuki/AnymeXExtensionRuntimeBridge/releases/tags/${Uri.encodeComponent(channelMetadata.version)}'
           : _latestReleaseUrl;
 
-      final response = await http.get(
-        Uri.parse(releaseApiUrl),
-        headers: const {'Accept': 'application/vnd.github+json'},
-      );
+      http.Response? response;
+      try {
+        response = await http.get(
+          Uri.parse(releaseApiUrl),
+          headers: const {'Accept': 'application/vnd.github+json'},
+        );
+      } catch (e) {
+        Logger.e('Failed to fetch runtime host release: $e');
+      }
 
-      if (response.statusCode != 200) {
+      if (response == null || response.statusCode != 200) {
         if (channelMetadata != null && channelMetadata.version.isNotEmpty) {
           final fallbackUrl = Platform.isAndroid
               ? channelMetadata.apkUrl
@@ -156,7 +161,7 @@ class PluginManager {
           );
         }
         Logger.e(
-          'Failed to fetch runtime host release: ${response.statusCode}',
+          'Failed to fetch runtime host release: ${response?.statusCode ?? 'network error'}',
         );
         return null;
       }
@@ -284,15 +289,55 @@ class PluginManager {
       if (latestPart < installedPart) return false;
     }
 
+    final installedPre = _extractPreRelease(installed);
+    final latestPre = _extractPreRelease(latest);
+    if (installedPre.isNotEmpty && latestPre.isEmpty) return true;
+    if (installedPre.isEmpty && latestPre.isNotEmpty) return false;
+    if (installedPre.isEmpty && latestPre.isEmpty) return false;
+
+    final maxPre = installedPre.length > latestPre.length
+        ? installedPre.length
+        : latestPre.length;
+    for (var index = 0; index < maxPre; index++) {
+      if (index >= installedPre.length) return true;
+      if (index >= latestPre.length) return false;
+      final a = installedPre[index];
+      final b = latestPre[index];
+      final aNum = int.tryParse(a);
+      final bNum = int.tryParse(b);
+      if (aNum != null && bNum != null) {
+        if (bNum > aNum) return true;
+        if (bNum < aNum) return false;
+      } else {
+        final cmp = b.compareTo(a);
+        if (cmp > 0) return true;
+        if (cmp < 0) return false;
+      }
+    }
+
     return false;
   }
 
   List<int> _normalizeVersion(String version) {
     final cleaned = version.toLowerCase().replaceFirst(RegExp(r'^v'), '');
-    final stablePart = cleaned.split('-').first;
+    final stablePart = cleaned.split('-').first.split('+').first;
     return stablePart
         .split('.')
         .map((part) => int.tryParse(part) ?? 0)
+        .toList();
+  }
+
+  List<String> _extractPreRelease(String version) {
+    final cleaned = version.toLowerCase().replaceFirst(RegExp(r'^v'), '');
+    final withoutBuild = cleaned.split('+').first;
+    final dashIndex = withoutBuild.indexOf('-');
+    if (dashIndex < 0 || dashIndex + 1 >= withoutBuild.length) {
+      return const [];
+    }
+    return withoutBuild
+        .substring(dashIndex + 1)
+        .split('.')
+        .where((part) => part.isNotEmpty)
         .toList();
   }
 
