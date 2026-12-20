@@ -459,6 +459,7 @@ enum CloudSyncKeys {
   lastSyncError,
   lastPayloadHash,
   lastRemoteVersion,
+  clearedHistoryIds,
   syncLibrary,
   syncHistory,
   syncSettings,

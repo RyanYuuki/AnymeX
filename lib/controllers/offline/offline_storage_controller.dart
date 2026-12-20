@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -501,7 +502,38 @@ class OfflineStorageController extends GetxController {
       await isar.offlineMedias.put(media);
     });
 
+    _recordClearedHistory([mediaId], mediaType);
     return true;
+  }
+
+  void _recordClearedHistory(Iterable<String> mediaIds, ItemType mediaType) {
+    final raw = CloudSyncKeys.clearedHistoryIds.get<String>('');
+    final map = <String, int>{};
+    if (raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            final ts = v is num ? v.toInt() : int.tryParse(v.toString());
+            if (ts != null) map[k.toString()] = ts;
+          });
+        }
+      } catch (_) {}
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final id in mediaIds) {
+      if (id.isNotEmpty) {
+        map['${mediaType.index}:$id'] = now;
+      }
+    }
+    if (map.length > 100) {
+      final sorted = map.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      map
+        ..clear()
+        ..addEntries(sorted.take(100));
+    }
+    CloudSyncKeys.clearedHistoryIds.set(jsonEncode(map));
   }
 
   Future<int> clearMediaHistoryBulk(
@@ -543,6 +575,12 @@ class OfflineStorageController extends GetxController {
       }
     });
 
+    if (clearedCount > 0) {
+      _recordClearedHistory(
+        mediaItems.map((m) => m.mediaId ?? '').where((id) => id.isNotEmpty),
+        mediaType,
+      );
+    }
     return clearedCount;
   }
 
