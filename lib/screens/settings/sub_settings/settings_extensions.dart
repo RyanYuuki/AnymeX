@@ -198,11 +198,15 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     );
   }
 
-  Future<void> _addRepos(
+  Future<int> _addRepos(
       ItemType type, List<String> urls, Extension activeManager) async {
+    final before = activeManager.getReposRx(type).value.length;
     await em.addRepos(urls, type, activeManager.id);
+    activeManager.getReposRx(type).refresh();
     widget.onSave?.call();
     if (mounted) setState(() {});
+    final after = activeManager.getReposRx(type).value.length;
+    return (after - before).clamp(0, urls.length);
   }
 
   void _confirmRemoveRepo(Repo repo, ItemType type) {
@@ -238,9 +242,18 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
         manager: targetManager,
         colors: context.colors,
         onAdd: (urls) async {
-          await _addRepos(_tab, urls, targetManager);
-          if (mounted) {
-            snackBar(context.l10n.reposAddedCount(urls.length));
+          try {
+            final added = await _addRepos(_tab, urls, targetManager);
+            if (!mounted) return;
+            if (added > 0) {
+              snackBar(context.l10n.reposAddedCount(added));
+            } else {
+              snackBar('Could not save repository. Check the URL and try again.');
+            }
+          } catch (e) {
+            if (mounted) {
+              snackBar('Failed to add repository: $e');
+            }
           }
         },
       ),
