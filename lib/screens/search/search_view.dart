@@ -1572,7 +1572,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       mobileValue: 3,
       desktopValue: getResponsiveCrossAxisVal(
         MediaQuery.sizeOf(context).width,
-        itemWidth: 115,
+        itemWidth: 160,
       ),
     );
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
@@ -1588,13 +1588,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             )
           : SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 6.0,
-              mainAxisSpacing: 10.0,
+              crossAxisSpacing: 10.0,
+              mainAxisSpacing: 12.0,
               childAspectRatio: getGridCardAspectRatio(
                 context: context,
                 crossAxisCount: crossAxisCount,
-                spacing: 6.0,
-                padding: 28.0,
+                spacing: 10.0,
+                padding: 32.0,
               ),
             ),
       itemCount: isList ? 6 : crossAxisCount * 3,
@@ -1700,7 +1700,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         mobileValue: 3,
         desktopValue: getResponsiveCrossAxisVal(
             MediaQuery.sizeOf(context).width,
-            itemWidth: 115));
+            itemWidth: 160));
     final loadingSkeletonCount =
         _isLoadingMore ? (isList ? 1 : crossAxisCount) : 0;
     final itemCount = results.length + loadingSkeletonCount;
@@ -1777,13 +1777,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                   )
                 : SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 6.0,
-                    mainAxisSpacing: 10.0,
+                    crossAxisSpacing: 10.0,
+                    mainAxisSpacing: 12.0,
                     childAspectRatio: getGridCardAspectRatio(
                       context: context,
                       crossAxisCount: crossAxisCount,
-                      spacing: 6.0,
-                      padding: 28.0,
+                      spacing: 10.0,
+                      padding: 32.0,
                     ),
                   ),
             delegate: SliverChildBuilderDelegate(
