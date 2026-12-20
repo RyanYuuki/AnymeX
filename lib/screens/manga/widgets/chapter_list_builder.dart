@@ -14,6 +14,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/animation/widget_animations.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -240,7 +241,11 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
     final Set<String> scanlatorsSet = {};
     for (final ch in widget.chapterList) {
-      if (ch.scanlator?.isNotEmpty == true) {
+      if (ch.scanlators != null && ch.scanlators!.isNotEmpty) {
+        for (final group in ch.scanlators!) {
+          if (group.trim().isNotEmpty) scanlatorsSet.add(group.trim());
+        }
+      } else if (ch.scanlator?.isNotEmpty == true) {
         scanlatorsSet.add(ch.scanlator!);
       }
     }
@@ -255,9 +260,13 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             _cachedScanlatorsList.isEmpty ||
             scanIndex - 1 >= _cachedScanlatorsList.length)
         ? widget.chapterList
-        : widget.chapterList
-            .where((c) => c.scanlator == _cachedScanlatorsList[scanIndex - 1])
-            .toList();
+        : widget.chapterList.where((c) {
+            final selected = _cachedScanlatorsList[scanIndex - 1];
+            if (c.scanlators != null && c.scanlators!.isNotEmpty) {
+              return c.scanlators!.any((g) => g.trim() == selected);
+            }
+            return c.scanlator == selected;
+          }).toList();
 
     final chunkSize = calculateChapterChunkSize(_cachedFilteredChapters);
     _cachedChunks = chunkChapter(_cachedFilteredChapters, chunkSize);
@@ -265,9 +274,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
   void _onTap(Chapter chapter) async {
     final isNovel = widget.anilistData?.mediaType == ItemType.novel;
-    final isLocal =
-        LocalLibraryPaths.isLocalMediaId(widget.anilistData?.id) ||
-            chapter.sourceName == 'local';
+    final isLocal = LocalLibraryPaths.isLocalMediaId(widget.anilistData?.id) ||
+        chapter.sourceName == 'local';
     final activeSource = isNovel
         ? _sourceController.activeNovelSource.value
         : _sourceController.activeMangaSource.value;
@@ -631,13 +639,13 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                                     return AnymeXPopupMenuButton<int>(
                                       title: context.l10n.chapterRange,
                                       theme: Theme.of(context),
-                                      items: List.generate(chunks.length,
-                                          (index) {
+                                      items:
+                                          List.generate(chunks.length, (index) {
                                         final isSelected =
                                             safeChunkIndex == index;
                                         final label = index == 0
-                                            ? context.l10n
-                                                .allWithCount('${filtered.length}')
+                                            ? context.l10n.allWithCount(
+                                                '${filtered.length}')
                                             : context.l10n.chRangeWithCount(
                                                 chunks[index]
                                                     .first
@@ -841,6 +849,81 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     });
   }
 
+  String _chapterMetaSummary(Chapter chapter) {
+    final parts = <String>[];
+    if (chapter.volume != null && chapter.volume!.trim().isNotEmpty) {
+      parts.add('Vol. ${chapter.volume!.trim()}');
+    }
+    if (chapter.scanlator != null && chapter.scanlator!.trim().isNotEmpty) {
+      parts.add(chapter.scanlator!.trim());
+    }
+    if (chapter.language != null && chapter.language!.trim().isNotEmpty) {
+      parts.add(chapter.language!.trim().toUpperCase());
+    }
+    final access = chapter.contentAccess?.trim().toLowerCase() ?? '???';
+    if (access == 'locked' || access == 'scheduled') {
+      parts.add(access[0].toUpperCase() + access.substring(1));
+    }
+    if (chapter.note != null && chapter.note!.trim().isNotEmpty) {
+      parts.add(chapter.note!.trim());
+    }
+    return parts.join(' • ');
+  }
+
+  bool _isChapterLocked(Chapter chapter) {
+    final access = chapter.contentAccess?.trim().toLowerCase();
+    if (access != 'locked' && access != 'scheduled') return false;
+    final unlockAt = chapter.unlockAt;
+    if (unlockAt != null && unlockAt > 0) {
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final unlockMs = unlockAt < 100000000000 ? unlockAt * 1000 : unlockAt;
+      if (nowMs >= unlockMs) return false;
+    }
+    return true;
+  }
+
+  Widget _buildChapterMetaRow(
+    BuildContext context,
+    Chapter chapter, {
+    double fontSize = 10,
+  }) {
+    final colors = context.colors;
+    final metaText = _chapterMetaSummary(chapter);
+    final isLocked = _isChapterLocked(chapter);
+    final hasMusic = chapter.hasMusic == true;
+    if (metaText.isEmpty && !isLocked && !hasMusic) {
+      return const SizedBox.shrink();
+    }
+    final muted = colors.onSurface.opaque(0.6, iReallyMeanIt: true);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isLocked) ...[
+            Icon(Icons.lock_rounded, size: fontSize + 1, color: colors.error),
+            const SizedBox(width: 4),
+          ],
+          if (hasMusic) ...[
+            Icon(Icons.music_note_rounded,
+                size: fontSize + 1, color: colors.primary),
+            const SizedBox(width: 4),
+          ],
+          if (metaText.isNotEmpty)
+            Flexible(
+              child: AnymeXText(
+                metaText,
+                size: fontSize,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                color: muted,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTile(
     BuildContext context,
     int index,
@@ -915,23 +998,35 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           ),
           child: Row(
             children: [
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: data.isSelected
-                      ? colors.primary
-                      : colors.primaryContainer
-                          .opaque(0.3, iReallyMeanIt: true),
+              if (chapter.thumbnail != null && chapter.thumbnail!.isNotEmpty)
+                ClipRRect(
                   borderRadius: BorderRadius.circular(8),
+                  child: AnymeXImage(
+                    imageUrl: chapter.thumbnail!,
+                    width: 44,
+                    height: 44,
+                    radius: 8,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: data.isSelected
+                        ? colors.primary
+                        : colors.primaryContainer
+                            .opaque(0.3, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: AnymeXText(
+                    chNum,
+                    size: 13,
+                    variant: TextVariant.bold,
+                    color: data.isSelected ? colors.onPrimary : colors.primary,
+                  ),
                 ),
-                child: AnymeXText(
-                  chNum,
-                  size: 13,
-                  variant: TextVariant.bold,
-                  color: data.isSelected ? colors.onPrimary : colors.primary,
-                ),
-              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -945,15 +1040,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    if (chapter.scanlator?.isNotEmpty == true) ...[
-                      const SizedBox(height: 2),
-                      AnymeXText(
-                        chapter.scanlator!,
-                        size: 10,
-                        color:
-                            colors.onSurface.opaque(0.6, iReallyMeanIt: true),
-                      ),
-                    ],
+                    _buildChapterMetaRow(context, chapter),
                   ],
                 ),
               ),
@@ -1311,16 +1398,17 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               onTap: () {
                 if (state.errorMessage != null &&
                     state.errorMessage!.isNotEmpty) {
-                  snackBar(context.l10n.downloadFailed2(state.errorMessage.toString()));
+                  snackBar(context.l10n
+                      .downloadFailed2(state.errorMessage.toString()));
                 }
                 _startMangaDownload(context, [chapter]);
               },
               child: Tooltip(
-                message: state.errorMessage != null &&
-                        state.errorMessage!.isNotEmpty
-                    ? context.l10n
-                        .downloadFailedMessageTapRetry(state.errorMessage!)
-                    : 'Download failed. Tap to retry.',
+                message:
+                    state.errorMessage != null && state.errorMessage!.isNotEmpty
+                        ? context.l10n
+                            .downloadFailedMessageTapRetry(state.errorMessage!)
+                        : 'Download failed. Tap to retry.',
                 child: Icon(
                   Icons.error_outline_rounded,
                   size: 12,
@@ -1349,7 +1437,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () {
-                  snackBar(context.l10n.chapterIsDownloaded(chapter.formattedNumber.toString()));
+                  snackBar(context.l10n
+                      .chapterIsDownloaded(chapter.formattedNumber.toString()));
                 },
                 child: Container(
                   width: 32,
@@ -1373,7 +1462,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           );
         case DownloadItemStatus.downloading:
           return Tooltip(
-            message: context.l10n.downloading2(((state.progress * 100).toInt()).toString()),
+            message: context.l10n
+                .downloading2(((state.progress * 100).toInt()).toString()),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -1466,7 +1556,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                 onTap: () {
                   if (state.errorMessage != null &&
                       state.errorMessage!.isNotEmpty) {
-                    snackBar(context.l10n.downloadFailed2(state.errorMessage.toString()));
+                    snackBar(context.l10n
+                        .downloadFailed2(state.errorMessage.toString()));
                   }
                   _startMangaDownload(context, [chapter]);
                 },
@@ -1580,7 +1671,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.deleteChapter, variant: TextVariant.bold),
+        title:
+            AnymeXText(context.l10n.deleteChapter, variant: TextVariant.bold),
         content: AnymeXText(
             context.l10n.confirmDeleteChapter(chMeta.chapter.formattedNumber)),
         actions: [

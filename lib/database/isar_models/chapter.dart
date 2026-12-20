@@ -21,6 +21,25 @@ class Chapter {
   List<String>? headerValues;
 
   @ignore
+  String? thumbnail;
+  @ignore
+  List<String>? scanlators;
+  @ignore
+  String? volume;
+  @ignore
+  String? language;
+  @ignore
+  String? contentAccess;
+  @ignore
+  int? unlockAt;
+  @ignore
+  String? note;
+  @ignore
+  bool? hasMusic;
+  @ignore
+  Map<String, int?>? stats;
+
+  @ignore
   Map<String, String> get headers {
     if (headerKeys == null || headerValues == null) return {};
     if (headerKeys!.isEmpty || headerValues!.isEmpty) return {};
@@ -67,7 +86,16 @@ class Chapter {
       this.sourceName,
       this.localPath,
       this.headerKeys,
-      this.headerValues});
+      this.headerValues,
+      this.thumbnail,
+      this.scanlators,
+      this.volume,
+      this.language,
+      this.contentAccess,
+      this.unlockAt,
+      this.note,
+      this.hasMusic,
+      this.stats});
 
   Map<String, dynamic> toJson() {
     return {

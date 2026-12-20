@@ -482,7 +482,8 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
 
 extension ChapterMapper on DEpisode {
   Chapter toChapter() {
-    final chapterNumber = double.tryParse(episodeNumber) ?? 0;
+    final chapterNumber =
+        double.tryParse(episodeNumber) ?? double.tryParse(number ?? '') ?? 0;
 
     return Chapter(
       title: name,
@@ -492,6 +493,15 @@ extension ChapterMapper on DEpisode {
           ? calcTime(dateUpload!)
           : "",
       scanlator: scanlator,
+      thumbnail: thumbnail,
+      scanlators: scanlators,
+      volume: volume,
+      language: language,
+      contentAccess: contentAccess,
+      unlockAt: unlockAt,
+      note: note,
+      hasMusic: hasMusic,
+      stats: stats,
     );
   }
 }

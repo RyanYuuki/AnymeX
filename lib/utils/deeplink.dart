@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/services/anilist/compatibility_controller.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -25,6 +26,56 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class Deeplink {
+  static Future<bool> _tryResolveExtensionUrl(Uri uri) async {
+    if (!Get.isRegistered<SourceController>()) return false;
+    final sc = Get.find<SourceController>();
+    final rawUrl = uri.toString();
+    final candidates = <({Source source, ItemType type})>[
+      for (final s in sc.installedExtensions)
+        (source: s, type: ItemType.anime),
+      for (final s in sc.installedMangaExtensions)
+        (source: s, type: ItemType.manga),
+      for (final s in sc.installedNovelExtensions)
+        (source: s, type: ItemType.novel),
+    ];
+    for (final entry in candidates) {
+      final baseUrl = entry.source.baseUrl ?? '';
+      if (baseUrl.isEmpty) continue;
+      final baseHost = Uri.tryParse(baseUrl)?.host.toLowerCase() ?? '';
+      if (baseHost.isEmpty || !uri.host.toLowerCase().contains(baseHost)) {
+        continue;
+      }
+      try {
+        final resolved = await entry.source.methods.resolveUrl(rawUrl);
+        if (resolved == null) continue;
+        final media = entry.type == ItemType.anime
+            ? Media.froDMedia(resolved, entry.type)
+            : Media.fromDManga(resolved, entry.type);
+        media.sourceId = entry.source.id;
+        media.sourceName = entry.source.name;
+        if (entry.type == ItemType.manga) {
+          sc.setActiveSource(entry.source);
+          navigate(
+            () => MangaDetailsPage(
+              media: media,
+              tag: '${media.id}-resolved',
+            ),
+          );
+        } else {
+          sc.setActiveSource(entry.source);
+          navigate(
+            () => AnimeDetailsPage(
+              media: media,
+              tag: '${media.id}-resolved',
+            ),
+          );
+        }
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
   static Future<void> handleDeepLink(Uri uri) async {
     print("HANDLING DEEEPLIINK => ${uri.toString()}");
 
@@ -72,6 +123,11 @@ class Deeplink {
     if (mediaTarget != null) {
       _openMediaTarget(mediaTarget);
       return;
+    }
+
+    if (uri.scheme == 'http' || uri.scheme == 'https') {
+      final resolved = await _tryResolveExtensionUrl(uri);
+      if (resolved) return;
     }
 
     if (extensionManager == null ||

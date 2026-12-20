@@ -108,6 +108,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   final Rxn<Chapter> currentChapter = Rxn();
   final Rxn<Chapter> savedChapter = Rxn();
   final RxList<PageUrl> pageList = RxList();
+  final RxString activeMusicKey = ''.obs;
   final RxList<ReaderPage> spreads = RxList();
   late ServicesType serviceHandler;
   final bool shouldTrack;
@@ -521,6 +522,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     });
 
     ever(readingLayout, (_) => _computeSpreads());
+    ever(currentPageIndex, (_) => _syncActiveMusicKey());
     _loadTapZones();
   }
 
@@ -1179,6 +1181,39 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     _setupScrollListener();
   }
 
+  void _syncActiveMusicKey() {
+    final idx = currentPageIndex.value - 1;
+    if (idx >= 0 && idx < pageList.length) {
+      final key = pageList[idx].musicKey ?? '';
+      if (activeMusicKey.value != key) {
+        activeMusicKey.value = key;
+      }
+    } else if (activeMusicKey.value.isNotEmpty) {
+      activeMusicKey.value = '';
+    }
+  }
+
+  void _applySourceReadingMode() {
+    final mode = media.readingMode?.trim().toLowerCase();
+    if (mode == null || mode.isEmpty) return;
+    if (mode.contains('webtoon') ||
+        mode.contains('continuous') ||
+        mode.contains('vertical')) {
+      readingLayout.value = MangaPageViewMode.continuous;
+      readingDirection.value = MangaPageViewDirection.down;
+    } else if (mode.contains('right_to_left') ||
+        mode.contains('rtl') ||
+        mode == 'manga') {
+      readingLayout.value = MangaPageViewMode.paged;
+      readingDirection.value = MangaPageViewDirection.left;
+    } else if (mode.contains('left_to_right') ||
+        mode.contains('ltr') ||
+        mode.contains('single')) {
+      readingLayout.value = MangaPageViewMode.paged;
+      readingDirection.value = MangaPageViewDirection.right;
+    }
+  }
+
   void _getPreferences() {
     readingLayout.value =
         MangaPageViewMode.values[ReaderKeys.readingLayout.get<int>(0)];
@@ -1205,6 +1240,8 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     final modeIndex = ReaderKeys.readingLayout.get<int?>();
     if (modeIndex != null) {
       readingLayout.value = MangaPageViewMode.values[modeIndex];
+    } else {
+      _applySourceReadingMode();
     }
 
     customBrightnessEnabled.value =

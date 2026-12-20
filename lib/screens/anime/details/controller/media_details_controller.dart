@@ -741,18 +741,7 @@ class MediaDetailsController extends GetxController {
         }
 
         if (media.value.serviceType == ServicesType.extensions) {
-          if (data.description != null &&
-              data.description!.isNotEmpty &&
-              data.description != '??') {
-            media.value.description = data.description!;
-          }
-          if (data.cover != null && data.cover!.isNotEmpty) {
-            media.value.poster = data.cover!;
-            media.value.cover = data.cover;
-          }
-          if (data.genre != null && data.genre!.isNotEmpty) {
-            media.value.genres = data.genre!;
-          }
+          Media.applyDMediaMetadata(media.value, data);
           if (chapterList.isNotEmpty) {
             media.value.totalChapters = chapterList.length.toString();
             media.value.altMediaContent = chapterList.toList();
@@ -904,6 +893,9 @@ class MediaDetailsController extends GetxController {
         }
       } else {
         final fetched = Media.fromDManga(data, media.value.mediaType);
+        if (media.value.serviceType == ServicesType.extensions) {
+          Media.applyDMediaMetadata(media.value, data);
+        }
         chapterList.assignAll(fetched.altMediaContent ?? []);
         searchedTitle.value = "Found: ${mappedMedia.title}";
         if (chapterList.isNotEmpty) {
@@ -915,6 +907,9 @@ class MediaDetailsController extends GetxController {
           errorType.value = 'empty';
           errorMessage.value = Get.context!.l10n.noChaptersFoundInSource(source.name ?? '');
           searchedTitle.value = "No Chapters Found";
+        }
+        if (media.value.serviceType == ServicesType.extensions) {
+          media.refresh();
         }
         isLoading.value = false;
       }
