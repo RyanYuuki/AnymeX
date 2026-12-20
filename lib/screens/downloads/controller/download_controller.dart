@@ -2126,6 +2126,11 @@ class DownloadController extends GetxController {
     required String mediaType,
   }) async {
     try {
+      final safeFolderName = MediaDownloader.sanitizePathSegment(folderName);
+      if (safeFolderName != folderName) {
+        targetDir = Directory(p.join(p.dirname(targetDir.path), safeFolderName));
+        folderName = safeFolderName;
+      }
       if (!await targetDir.exists()) await targetDir.create(recursive: true);
 
       if (mediaType == 'Anime') {
