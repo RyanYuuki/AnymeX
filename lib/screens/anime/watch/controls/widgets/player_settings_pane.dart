@@ -57,6 +57,7 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
           orientations[value] ?? context.l10n.orientationAutoLandscape,
       onItemSelected: (value) {
         settings.defaultOrientation = value;
+        settings.defaultPortraitMode = value == 'portrait';
         setState(() {});
       },
       leadingIcon: Icons.screen_rotation_rounded,

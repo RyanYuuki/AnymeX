@@ -860,7 +860,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     if (Platform.isAndroid || Platform.isIOS) {
       final defaultMode = playerSettings.defaultOrientation;
-      if (defaultMode == 'portrait' || playerSettings.defaultPortraitMode) {
+      if (defaultMode == 'portrait' ||
+          (defaultMode.isEmpty && playerSettings.defaultPortraitMode)) {
         isOrientationLocked.value = true;
         _applyOrientation(DeviceOrientation.portraitUp);
       } else if (defaultMode == 'landscape_left') {
@@ -900,7 +901,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           } else {
             if (y > 3.0) {
               targetOrientation = DeviceOrientation.portraitUp;
-            } else if (y < -3.0) {
+            } else if (y < -3.0 && !Platform.isIOS) {
               targetOrientation = DeviceOrientation.portraitDown;
             }
           }
@@ -924,7 +925,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     SystemChrome.setPreferredOrientations([
       if (allowPortrait) ...[
         DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
+        if (!Platform.isIOS) DeviceOrientation.portraitDown,
       ],
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
@@ -958,6 +959,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       );
       snackBar(Get.context!.l10n.orientationUnlocked);
     } else {
+      _applyOrientation(currentOrientation.value);
       snackBar(Get.context!.l10n.orientationLocked);
     }
   }
