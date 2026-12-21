@@ -57,12 +57,20 @@ class EpisodeListBuilder extends StatefulWidget {
     required this.episodeList,
     required this.anilistData,
     this.isSliverMode = false,
+    this.seasons = const [],
+    this.selectedSeason,
+    this.isSeasonLoading = false,
+    this.onSeasonSelected,
     this.onSettingsTap,
   });
 
   final List<Episode> episodeList;
   final Media? anilistData;
   final bool isSliverMode;
+  final List<XSeason> seasons;
+  final XSeason? selectedSeason;
+  final bool isSeasonLoading;
+  final ValueChanged<XSeason>? onSeasonSelected;
   final VoidCallback? onSettingsTap;
 
   static Future<void> showServerSheet(
@@ -875,6 +883,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   Widget _buildDropdownPill({
     required BuildContext context,
     required String label,
+    Widget? leading,
   }) {
     final colors = context.colors;
     final containerBg = Color.lerp(
@@ -882,7 +891,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         .opaque(0.3, iReallyMeanIt: true);
     return Container(
       height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
+      padding: EdgeInsets.only(left: leading != null ? 8 : 14, right: 14),
       decoration: BoxDecoration(
         color: containerBg,
         borderRadius: BorderRadius.circular(20),
@@ -893,6 +902,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (leading != null) ...[
+            leading,
+            const SizedBox(width: 8),
+          ],
           AnymeXText(
             label,
             size: 12.5,
@@ -1023,6 +1036,84 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     );
   }
 
+  Widget _buildSeasonDropdown(BuildContext context) {
+    final currentSeason = widget.selectedSeason ?? widget.seasons.first;
+    final currentLabel = (currentSeason.title?.isNotEmpty ?? false)
+        ? currentSeason.title!
+        : 'Season ${currentSeason.seasonNumber ?? ''}';
+    final currentCover = currentSeason.cover;
+    final Widget? pillLeading = widget.isSeasonLoading
+        ? SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: context.colors.primary,
+            ),
+          )
+        : (currentCover != null && currentCover.isNotEmpty)
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: AnymeXImage(
+                  imageUrl: currentCover,
+                  width: 22,
+                  height: 22,
+                  radius: 10,
+                ),
+              )
+            : null;
+
+    return AnymeXPopupMenuButton<XSeason>(
+      title: 'Seasons',
+      theme: Theme.of(context),
+      items: widget.seasons.map((season) {
+        final isSelected = season.url == currentSeason.url &&
+            season.title == currentSeason.title &&
+            season.seasonNumber == currentSeason.seasonNumber;
+        final label = (season.title?.isNotEmpty ?? false)
+            ? season.title!
+            : 'Season ${season.seasonNumber ?? ''}';
+        final cover = season.cover;
+        final sub = season.seasonNumber != null &&
+                !label.toLowerCase().contains('season ${season.seasonNumber}')
+            ? 'Season ${season.seasonNumber}'
+            : null;
+
+        return AnymeXMenuItem<XSeason>(
+          title: label,
+          subtitle: sub,
+          value: season,
+          leading: (cover != null && cover.isNotEmpty)
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: AnymeXImage(
+                    imageUrl: cover,
+                    width: 30,
+                    height: 42,
+                    radius: 6,
+                  ),
+                )
+              : null,
+          trailing: isSelected
+              ? Icon(Icons.check_rounded,
+                  size: 16, color: context.colors.primary)
+              : null,
+          color: isSelected ? context.colors.primary : null,
+          onTap: () {
+            if (!isSelected) {
+              widget.onSeasonSelected?.call(season);
+            }
+          },
+        );
+      }).toList(),
+      child: _buildDropdownPill(
+        context: context,
+        label: currentLabel,
+        leading: pillLeading,
+      ),
+    );
+  }
+
   Widget _buildHeaderCard(
     BuildContext context, {
     required List<EpisodeSortSection> sortSections,
@@ -1080,7 +1171,16 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (widget.seasons.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _buildSeasonDropdown(context),
+                          ),
                         ...sortSections.map((section) {
+                          if (widget.seasons.isNotEmpty &&
+                              section.key == 'season') {
+                            return const SizedBox.shrink();
+                          }
                           final values = _availableValuesForKey(section.key,
                               sections: sortSections);
                           if (values.length <= 1) {
@@ -1905,7 +2005,7 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     streamList.clear();
     isServerStreamLoading.value = true;
     final ep = widget.episode;
-    final sourceEpisode = DEpisode(
+    final sourceEpisode = XEpisode(
       episodeNumber: ep.number,
       url: ep.link,
       sortMap: ep.sortMap.isEmpty ? null : ep.sortMap,

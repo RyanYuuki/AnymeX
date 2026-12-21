@@ -72,7 +72,6 @@ Widget buildMediaStatsSection(
       : null;
   final extensionInfoCard = buildExtensionExtraInfoCard(context, media);
   final externalLinksCard = buildExternalLinksCard(context, media);
-  final relatedMediaCard = buildRelatedMediaCard(context, media);
 
   if (isDesktop) {
     final leftCards = <Widget>[];
@@ -106,7 +105,6 @@ Widget buildMediaStatsSection(
       if (extrasCard != null) MapEntry(extrasCard, _estimateExtrasHeight()),
       if (extensionInfoCard != null) MapEntry(extensionInfoCard, 180),
       if (externalLinksCard != null) MapEntry(externalLinksCard, 120),
-      if (relatedMediaCard != null) MapEntry(relatedMediaCard, 220),
     ];
 
     for (final item in dynamicPool) {
@@ -157,7 +155,6 @@ Widget buildMediaStatsSection(
     if (extrasCard != null) extrasCard,
     if (extensionInfoCard != null) extensionInfoCard,
     if (externalLinksCard != null) externalLinksCard,
-    if (relatedMediaCard != null) relatedMediaCard,
   ];
 
   return Padding(
@@ -2286,82 +2283,6 @@ Widget? buildExternalLinksCard(BuildContext context, Media media) {
               ),
             );
           }).toList(),
-        ),
-      ],
-    ),
-  );
-}
-
-Widget? buildRelatedMediaCard(BuildContext context, Media media) {
-  final related = media.relatedMedia;
-  if (related == null || related.isEmpty) return null;
-  final colors = context.colors;
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(
-        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
-      ),
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const AnymeXText(
-          'Related',
-          size: 14,
-          variant: TextVariant.bold,
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 175,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: related.length,
-            separatorBuilder: (_, __) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final item = related[index];
-              return GestureDetector(
-                onTap: () {
-                  navigate(
-                    () => MediaDetailsPage(
-                      media: item,
-                      tag: '${item.id}-related-$index',
-                    ),
-                  );
-                },
-                child: SizedBox(
-                  width: 100,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(10),
-                        child: AnymeXImage(
-                          imageUrl: item.poster,
-                          width: 100,
-                          height: 136,
-                          radius: 10,
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      AnymeXText(
-                        item.displayTitle,
-                        size: 11,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        variant: TextVariant.semiBold,
-                        color: colors.onSurface,
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
         ),
       ],
     ),

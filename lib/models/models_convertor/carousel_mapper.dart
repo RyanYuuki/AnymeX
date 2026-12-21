@@ -12,7 +12,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:get/get.dart';
 
-extension DMediaMapper on DMedia {
+extension XMediaMapper on XMedia {
   CarouselData toCarouselData({
     DataVariant variant = DataVariant.extension,
     bool isManga = false,

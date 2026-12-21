@@ -1001,6 +1001,29 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
               }),
             ),
           ),
+          SliverToBoxAdapter(
+            child: RepaintBoundary(
+              child: Obx(() {
+                final related = controller.media.value.relatedMedia;
+                if (related == null || related.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return KeyedSubtree(
+                  key: const ValueKey('media_extension_related'),
+                  child: ReusableCarousel(
+                    data: related,
+                    title: context.l10n.relations,
+                    variant: DataVariant.regular,
+                    type: controller.isNovel
+                        ? ItemType.novel
+                        : (controller.isAnime
+                            ? ItemType.anime
+                            : ItemType.manga),
+                  ).bottomSpacing(16),
+                );
+              }),
+            ),
+          ),
           const SliverToBoxAdapter(child: SizedBox(height: 250)),
         ],
       );

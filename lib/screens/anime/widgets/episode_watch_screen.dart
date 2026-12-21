@@ -228,7 +228,7 @@ class _EpisodeWatchScreenState extends State<EpisodeWatchScreen> {
           width: double.infinity,
           child: FutureBuilder<List<Video>>(
             future: sourceController.activeSource.value!.methods.getVideoList(
-                    d.DEpisode(episodeNumber: ep.number, url: ep.link))
+                    d.XEpisode(episodeNumber: ep.number, url: ep.link))
                 as Future<List<Video>>?,
             // future: getVideo(
             // source: sourceController.activeSource.value!, url: url),

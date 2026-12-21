@@ -118,8 +118,8 @@ class CacheController extends GetxController {
         case ServicesType.extensions:
           parsedMap['status'] =
               parseStatusToInt(parsedMap['status']?.toString() ?? '');
-          return Media.froDMedia(
-              DMedia.fromJson(Map.from(parsedMap)),
+          return Media.froXMedia(
+              XMedia.fromJson(Map.from(parsedMap)),
               serviceHandler.extensionService.lastUpdatedSource.value == "ANIME"
                   ? ItemType.anime
                   : ItemType.manga);

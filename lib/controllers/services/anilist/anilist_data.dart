@@ -77,7 +77,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   RxList<Media> trendingMangas = <Media>[].obs;
 
   // Novel Data
-  RxList<DMedia> novelData = <DMedia>[].obs;
+  RxList<XMedia> novelData = <XMedia>[].obs;
 
   Media? _firstMediaWithCover(Iterable<Media> mediaList) {
     for (final media in mediaList) {

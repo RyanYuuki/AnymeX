@@ -348,7 +348,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                       controller.initialMedia.title,
                       (selected) async {
                         final media =
-                            Media.froDMedia(selected, ItemType.novel);
+                            Media.froXMedia(selected, ItemType.novel);
                         await controller.getDetailsFromSource(media);
                         final key =
                             '${controller.activeSource.value?.id}-${controller.initialMedia.id}';
@@ -480,7 +480,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 }
 
-extension ChapterMapper on DEpisode {
+extension ChapterMapper on XEpisode {
   Chapter toChapter() {
     final chapterNumber =
         double.tryParse(episodeNumber) ?? double.tryParse(number ?? '') ?? 0;

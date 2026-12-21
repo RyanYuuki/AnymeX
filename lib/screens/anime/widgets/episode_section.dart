@@ -374,7 +374,7 @@ class EpisodeSection extends StatelessWidget {
               final controller = Get.find<MediaDetailsController>(tag: tag);
               controller.episodeList.clear();
               await controller.fetchSourceDetailsFromMedia(
-                  Media.froDMedia(manga, controller.media.value.mediaType));
+                  Media.froXMedia(manga, controller.media.value.mediaType));
             },
           ),
           const SizedBox(height: 12),
@@ -418,7 +418,7 @@ class EpisodeSection extends StatelessWidget {
                 (manga) async {
                   controller.episodeList.clear();
                   await controller.fetchSourceDetailsFromMedia(
-                    Media.froDMedia(manga, controller.media.value.mediaType),
+                    Media.froXMedia(manga, controller.media.value.mediaType),
                   );
                 },
                 isManga: false,
@@ -434,6 +434,10 @@ class EpisodeSection extends StatelessWidget {
         episodeList: episodes.toList(),
         anilistData: anilistData is Media ? anilistData : null,
         isSliverMode: true,
+        seasons: controller.seasons.toList(),
+        selectedSeason: controller.selectedSeason.value,
+        isSeasonLoading: controller.isSeasonLoading.value,
+        onSeasonSelected: controller.selectSeason,
         onSettingsTap: () => _showEpisodeSettingsDialog(context),
       );
     });

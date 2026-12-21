@@ -67,7 +67,7 @@ class SourceMapper {
     return score.clamp(0.0, 1.0);
   }
 
-  static Media createMediaFromExtension(DMedia data, ItemType type) {
+  static Media createMediaFromExtension(XMedia data, ItemType type) {
     final activeSource = type == ItemType.manga
         ? sourceController.activeMangaSource.value
         : type == ItemType.novel
@@ -133,7 +133,7 @@ class SourceMapper {
 
     double bestScore = 0;
     dynamic bestMatch;
-    List<DMedia> fallbackResults = [];
+    List<XMedia> fallbackResults = [];
     bool hasError = false;
 
     Future<void> search(
@@ -144,7 +144,7 @@ class SourceMapper {
       final token = "map_${mappingToken}_${query.hashCode}";
       sourceController.updateToken(isManga ? 'manga_search' : 'search', token);
 
-      List<DMedia> results;
+      List<XMedia> results;
       try {
         results = (await activeSource.methods.search(
           query,
@@ -220,7 +220,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.7 && bestMatch != null) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -229,7 +229,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -241,7 +241,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -257,7 +257,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -276,7 +276,7 @@ class SourceMapper {
 
     if (bestScore >= 0.7 && bestMatch != null) {
       searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-      return Media.froDMedia(bestMatch, type);
+      return Media.froXMedia(bestMatch, type);
     }
 
     searchedTitle.value = fallbackResults.isNotEmpty
@@ -284,7 +284,7 @@ class SourceMapper {
         : "No Match Found";
 
     return fallbackResults.isNotEmpty
-        ? Media.froDMedia(fallbackResults.first, type)
+        ? Media.froXMedia(fallbackResults.first, type)
         : (isManga
             ? Media(
                 serviceType: ServicesType.anilist, mediaType: ItemType.manga)

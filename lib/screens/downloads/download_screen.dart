@@ -1220,7 +1220,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
   }
 
   Widget _buildChapterStep(BuildContext context,
-      DownloadSearchController controller, ColorScheme theme, DMedia? media) {
+      DownloadSearchController controller, ColorScheme theme, XMedia? media) {
     return Column(
       children: [
         Padding(

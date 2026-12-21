@@ -90,7 +90,7 @@ class NovelDetailsController extends GetxController {
       return;
     }
     try {
-      final data = await source.methods.getDetail(DMedia(url: url));
+      final data = await source.methods.getDetail(XMedia(url: url));
       final fetched = Media.fromDManga(data, ItemType.novel);
       if (fetched.id.isEmpty || fetched.id == '0') {
         fetched.id = url;
@@ -124,11 +124,11 @@ class NovelDetailsController extends GetxController {
     }
   }
 
-  Future<DMedia?> _searchBestMatch(Source source, String query) async {
+  Future<XMedia?> _searchBestMatch(Source source, String query) async {
     try {
       final results = (await source.methods.search(query, 1, [])).list;
       if (results.isEmpty) return null;
-      final valid = results.whereType<DMedia>().toList();
+      final valid = results.whereType<XMedia>().toList();
       if (valid.isEmpty) return null;
       final lQuery = query.toLowerCase().trim();
       final exact = valid.firstWhereOrNull(
@@ -170,7 +170,7 @@ class NovelDetailsController extends GetxController {
     }
     try {
       final data =
-          await source.methods.getDetail(DMedia(url: selectedMedia.id));
+          await source.methods.getDetail(XMedia(url: selectedMedia.id));
       final fetched = Media.fromDManga(data, ItemType.novel);
       chapters.value = fetched.altMediaContent ?? [];
       searchedTitle.value = 'Found: ${selectedMedia.title}';

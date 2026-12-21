@@ -335,7 +335,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
         chapter.link!.isNotEmpty &&
         activeSource != null) {
       return await activeSource.methods
-          .getPageList(DEpisode(episodeNumber: '1', url: chapter.link!));
+          .getPageList(XEpisode(episodeNumber: '1', url: chapter.link!));
     }
     return [];
   }
@@ -2352,7 +2352,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           );
         }
         data = await activeSource.methods
-            .getPageList(DEpisode(episodeNumber: '1', url: url));
+            .getPageList(XEpisode(episodeNumber: '1', url: url));
       }
       if (data.isNotEmpty) {
         pageList.assignAll(data);

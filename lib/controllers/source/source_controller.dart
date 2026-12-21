@@ -566,12 +566,12 @@ class SourceController extends GetxController implements BaseService {
   Future<Media> fetchDetails(FetchDetailsParams params) async {
     final isAnime = lastUpdatedSource.value == 'ANIME';
     final source = isAnime ? activeSource.value! : activeMangaSource.value!;
-    final data = await source.methods.getDetail(DMedia.withUrl(params.id));
+    final data = await source.methods.getDetail(XMedia.withUrl(params.id));
 
     final map = data.toJson();
     map['id'] = params.id;
     cacheController.addCache(map, ServicesType.extensions);
-    return Media.froDMedia(data, isAnime ? ItemType.anime : ItemType.manga)
+    return Media.froXMedia(data, isAnime ? ItemType.anime : ItemType.manga)
       ..sourceId = source.id;
   }
 
@@ -582,7 +582,7 @@ class SourceController extends GetxController implements BaseService {
     final type = params.isManga ? ItemType.manga : ItemType.anime;
     return (await source!.methods.search(params.query, params.page, []))
         .list
-        .map((e) => Media.froDMedia(e, type)..sourceId = source.id)
+        .map((e) => Media.froXMedia(e, type)..sourceId = source.id)
         .toList();
   }
 

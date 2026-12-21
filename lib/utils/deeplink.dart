@@ -49,7 +49,7 @@ class Deeplink {
         final resolved = await entry.source.methods.resolveUrl(rawUrl);
         if (resolved == null) continue;
         final media = entry.type == ItemType.anime
-            ? Media.froDMedia(resolved, entry.type)
+            ? Media.froXMedia(resolved, entry.type)
             : Media.fromDManga(resolved, entry.type);
         media.sourceId = entry.source.id;
         media.sourceName = entry.source.name;

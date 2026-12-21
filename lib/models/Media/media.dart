@@ -103,7 +103,7 @@ class Media {
   String format;
   String aired;
   ItemType mediaType;
-  List<DEpisode>? mediaContent;
+  List<XEpisode>? mediaContent;
   List<Chapter>? altMediaContent;
   String? totalChapters;
   List<String> genres;
@@ -1201,7 +1201,7 @@ class Media {
     return mapped.isEmpty ? null : mapped;
   }
 
-  static void applyDMediaMetadata(Media target, DMedia manga) {
+  static void applyXMediaMetadata(Media target, XMedia manga) {
     if (manga.description != null &&
         manga.description!.isNotEmpty &&
         manga.description != '??') {
@@ -1262,12 +1262,12 @@ class Media {
     }
     if (manga.related != null && manga.related!.isNotEmpty) {
       target.relatedMedia = manga.related!
-          .map((item) => Media.froDMedia(item, target.mediaType))
+          .map((item) => Media.froXMedia(item, target.mediaType))
           .toList();
     }
   }
 
-  factory Media.froDMedia(DMedia manga, ItemType type) {
+  factory Media.froXMedia(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
@@ -1299,11 +1299,11 @@ class Media {
       mediaContent: manga.episodes,
       serviceType: ServicesType.extensions,
     );
-    applyDMediaMetadata(media, manga);
+    applyXMediaMetadata(media, manga);
     return media;
   }
 
-  factory Media.fromDManga(DMedia manga, ItemType type) {
+  factory Media.fromDManga(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
@@ -1336,7 +1336,7 @@ class Media {
           manga.episodes?.map((e) => e.toChapter()).toList().reversed.toList(),
       serviceType: ServicesType.extensions,
     );
-    applyDMediaMetadata(media, manga);
+    applyXMediaMetadata(media, manga);
     return media;
   }
 

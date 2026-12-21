@@ -266,7 +266,7 @@ String formatEpisodeNumberLabel(dynamic rawNumber, {String? title}) {
   return parseEpisodeInfo(rawNumber, title).number;
 }
 
-Episode DEpisodeToEpisode(DEpisode chapter) {
+Episode XEpisodeToEpisode(XEpisode chapter) {
   final info = parseEpisodeInfo(chapter.episodeNumber, chapter.name);
   final sortMap = <String, String>{};
   if (chapter.sortMap != null) {
@@ -387,7 +387,7 @@ String dateFormatHour(String timestamp) {
   return DateFormat.Hm().format(dateTime);
 }
 
-List<Chapter> DEpisodeToChapter(List<DEpisode> chapters, String title) {
+List<Chapter> XEpisodeToChapter(List<XEpisode> chapters, String title) {
   return chapters.map((e) {
     return Chapter(
       title: e.name,
@@ -546,7 +546,7 @@ List<CarouselData> convertData(List<dynamic> data,
   return data.map<CarouselData>((e) {
     switch (variant) {
       case DataVariant.extension:
-        return (e as DMedia).toCarouselData(variant: variant, isManga: isManga);
+        return (e as XMedia).toCarouselData(variant: variant, isManga: isManga);
       case DataVariant.offline:
         return (e as OfflineMedia)
             .toCarouselData(variant: variant, isManga: isManga);

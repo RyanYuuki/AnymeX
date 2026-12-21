@@ -51,7 +51,25 @@ String? formatEpisodeReleaseDate(String? raw) {
   if (raw == null) return null;
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
-  final parsed = DateTime.tryParse(trimmed);
+
+  DateTime? parsed;
+  final epoch = int.tryParse(trimmed);
+  if (epoch != null && epoch > 0) {
+    if (trimmed.length == 10) {
+      parsed = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    } else if (trimmed.length == 13) {
+      parsed = DateTime.fromMillisecondsSinceEpoch(epoch);
+    } else if (trimmed.length == 16) {
+      parsed = DateTime.fromMillisecondsSinceEpoch(epoch ~/ 1000);
+    } else if (epoch > 9999999999) {
+      parsed = DateTime.fromMillisecondsSinceEpoch(epoch);
+    } else {
+      parsed = DateTime.fromMillisecondsSinceEpoch(epoch * 1000);
+    }
+  } else {
+    parsed = DateTime.tryParse(trimmed);
+  }
+
   if (parsed != null) {
     const months = [
       'Jan',

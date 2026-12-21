@@ -151,7 +151,7 @@ class ChapterSection extends StatelessWidget {
             onWrongTitleMapped: (manga) async {
               controller.chapterList.clear();
               await controller.fetchSourceDetailsFromMedia(
-                Media.froDMedia(manga, (anilistData as Media).mediaType),
+                Media.froXMedia(manga, (anilistData as Media).mediaType),
               );
             },
           ),
@@ -198,7 +198,7 @@ class ChapterSection extends StatelessWidget {
                 (manga) async {
                   controller.chapterList.clear();
                   await controller.fetchSourceDetailsFromMedia(
-                    Media.froDMedia(manga, media.mediaType),
+                    Media.froXMedia(manga, media.mediaType),
                   );
                 },
                 isManga: !isNovel,

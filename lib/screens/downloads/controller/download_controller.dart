@@ -817,7 +817,7 @@ class DownloadController extends GetxController {
       {String? passedToken,
       String? preferredQuality,
       Duration timeout = const Duration(seconds: 20)}) async {
-    final deEpisode = DEpisode(
+    final deEpisode = XEpisode(
       episodeNumber: ep.number,
       url: ep.link,
       sortMap: ep.sortMap.isEmpty ? null : ep.sortMap,
@@ -1317,7 +1317,7 @@ class DownloadController extends GetxController {
       }
 
       final pages = await source.methods.getPageList(
-        DEpisode(episodeNumber: '1', url: chapterUrl),
+        XEpisode(episodeNumber: '1', url: chapterUrl),
       );
 
       if (pages.isEmpty) {

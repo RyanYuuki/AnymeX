@@ -526,7 +526,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         try {
           final rawList = await match.future;
           final mediaList = rawList
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -554,7 +554,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       if (!mounted) return;
 
       final mediaList = rawList
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -587,7 +587,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getPopular(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -617,7 +617,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getLatestUpdates(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -760,7 +760,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (_extensionBrowseMode == _ExtensionBrowseMode.popular) {
           final pages = await _selectedSource!.methods.getPopular(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -768,7 +768,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final pages =
               await _selectedSource!.methods.getLatestUpdates(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -776,7 +776,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final res = await _selectedSource!.methods
               .search(_lastSearchQuery, nextPage, _extensionActiveFilters);
           results = res.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();

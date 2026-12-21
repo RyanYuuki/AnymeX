@@ -99,7 +99,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
       }
 
       final firstEp = widget.episodes.first;
-      final deEpisode = DEpisode(
+      final deEpisode = XEpisode(
         episodeNumber: firstEp.number,
         url: firstEp.link,
         sortMap: firstEp.sortMap.isEmpty ? null : firstEp.sortMap,

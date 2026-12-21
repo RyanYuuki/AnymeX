@@ -60,6 +60,10 @@ class MediaDetailsController extends GetxController {
   final RxList<Episode> episodeList = <Episode>[].obs;
   final RxList<Episode> rawEpisodes = <Episode>[].obs;
   final RxList<Episode> anifyEpisodes = <Episode>[].obs;
+  final RxList<d.XSeason> seasons = <d.XSeason>[].obs;
+  final Rxn<d.XSeason> selectedSeason = Rxn<d.XSeason>();
+  final RxBool isSeasonLoading = false.obs;
+  final Map<String, List<Episode>> _seasonEpisodesCache = {};
   final RxList<Chapter> chapterList = <Chapter>[].obs;
   final RxInt selectedScanlatorIndex = 0.obs;
 
@@ -689,7 +693,7 @@ class MediaDetailsController extends GetxController {
             isManga ? 'manga_detail' : 'detail', detailToken);
 
         final data = await source.methods.getDetail(
-          d.DMedia.withUrl(mappedData.id),
+          d.XMedia.withUrl(mappedData.id),
           parameters: d.SourceParams(cancelToken: detailToken),
         );
 
@@ -699,12 +703,20 @@ class MediaDetailsController extends GetxController {
           final foundTitle = (data.title != null && data.title!.isNotEmpty)
               ? data.title!
               : mappedData.title;
-          final converted = _convertEpisodes(
-            (data.episodes ?? []).reversed.toList(),
-            foundTitle,
+          _applyFetchedSeasons(data.seasons);
+          final converted = _applySeasonFallbackThumbnail(
+            _convertEpisodes(
+              (data.episodes ?? []).reversed.toList(),
+              foundTitle,
+            ),
+            selectedSeason.value,
           );
+          final renewed = _renewEpisodeData(converted);
+          if (selectedSeason.value != null) {
+            _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
+          }
           rawEpisodes.assignAll(converted);
-          episodeList.assignAll(_renewEpisodeData(converted));
+          episodeList.assignAll(renewed);
           searchedTitle.value = "Found: $foundTitle";
           if (episodeList.isEmpty) {
             episodeError.value = true;
@@ -741,7 +753,7 @@ class MediaDetailsController extends GetxController {
         }
 
         if (media.value.serviceType == ServicesType.extensions) {
-          Media.applyDMediaMetadata(media.value, data);
+          Media.applyXMediaMetadata(media.value, data);
           if (chapterList.isNotEmpty) {
             media.value.totalChapters = chapterList.length.toString();
             media.value.altMediaContent = chapterList.toList();
@@ -865,19 +877,27 @@ class MediaDetailsController extends GetxController {
           isManga ? 'manga_detail' : 'detail', detailToken);
 
       final data = await source.methods.getDetail(
-        d.DMedia.withUrl(mappedMedia.id),
+        d.XMedia.withUrl(mappedMedia.id),
         parameters: d.SourceParams(cancelToken: detailToken),
       );
 
       if (_isStaleSourceRequest(reqId)) return;
 
       if (isAnime) {
-        final converted = _convertEpisodes(
-          (data.episodes ?? []).reversed.toList(),
-          mappedMedia.title,
+        _applyFetchedSeasons(data.seasons);
+        final converted = _applySeasonFallbackThumbnail(
+          _convertEpisodes(
+            (data.episodes ?? []).reversed.toList(),
+            mappedMedia.title,
+          ),
+          selectedSeason.value,
         );
+        final renewed = _renewEpisodeData(converted);
+        if (selectedSeason.value != null) {
+          _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
+        }
         rawEpisodes.assignAll(converted);
-        episodeList.assignAll(_renewEpisodeData(converted));
+        episodeList.assignAll(renewed);
         searchedTitle.value = "Found: ${mappedMedia.title}";
         if (episodeList.isEmpty) {
           episodeError.value = true;
@@ -894,7 +914,7 @@ class MediaDetailsController extends GetxController {
       } else {
         final fetched = Media.fromDManga(data, media.value.mediaType);
         if (media.value.serviceType == ServicesType.extensions) {
-          Media.applyDMediaMetadata(media.value, data);
+          Media.applyXMediaMetadata(media.value, data);
         }
         chapterList.assignAll(fetched.altMediaContent ?? []);
         searchedTitle.value = "Found: ${mappedMedia.title}";
@@ -928,8 +948,71 @@ class MediaDetailsController extends GetxController {
     }
   }
 
+  String _seasonKey(d.XSeason season) =>
+      '${season.url ?? ''}|${season.seasonNumber ?? ''}|${season.title ?? ''}';
+
+  void _applyFetchedSeasons(List<d.XSeason>? fetchedSeasons) {
+    _seasonEpisodesCache.clear();
+    final list = fetchedSeasons ?? const <d.XSeason>[];
+    seasons.assignAll(list);
+    selectedSeason.value = list.isNotEmpty ? list.first : null;
+  }
+
+  List<Episode> _applySeasonFallbackThumbnail(
+      List<Episode> episodes, d.XSeason? season) {
+    final cover = season?.cover;
+    if (cover == null || cover.isEmpty) return episodes;
+    for (final ep in episodes) {
+      if (ep.thumbnail == null || ep.thumbnail!.isEmpty) {
+        ep.thumbnail = cover;
+      }
+    }
+    return episodes;
+  }
+
+  Future<void> selectSeason(d.XSeason season) async {
+    final source = sourceController.activeSource.value;
+    if (source == null || !isAnime) return;
+    selectedSeason.value = season;
+    final key = _seasonKey(season);
+    final cached = _seasonEpisodesCache[key];
+    if (cached != null) {
+      rawEpisodes.assignAll(cached);
+      episodeList.assignAll(cached);
+      episodeError.value = cached.isEmpty;
+      return;
+    }
+    isSeasonLoading.value = true;
+    episodeError.value = false;
+    try {
+      final rawEps = await source.methods.getSeasonEpisodes(season);
+      final title = media.value.title;
+      final converted = _applySeasonFallbackThumbnail(
+        _convertEpisodes(rawEps.reversed.toList(), title),
+        season,
+      );
+      final renewed = _renewEpisodeData(converted);
+      _seasonEpisodesCache[key] = renewed;
+      rawEpisodes.assignAll(converted);
+      episodeList.assignAll(renewed);
+      if (renewed.isEmpty) {
+        episodeError.value = true;
+        errorType.value = 'empty';
+        errorMessage.value =
+            Get.context!.l10n.noEpisodesFoundInSource(source.name ?? '');
+      }
+    } catch (e) {
+      Logger.e('Failed to fetch season episodes: $e');
+      episodeError.value = true;
+      errorType.value = 'detail';
+      errorMessage.value = e.toString();
+    } finally {
+      isSeasonLoading.value = false;
+    }
+  }
+
   List<Episode> _convertEpisodes(List<dynamic> episodes, String title) {
-    final data = episodes.map((ep) => DEpisodeToEpisode(ep)).toList();
+    final data = episodes.map((ep) => XEpisodeToEpisode(ep)).toList();
     if (data.isEmpty) return data;
     return data;
   }

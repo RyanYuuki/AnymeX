@@ -203,9 +203,9 @@ Future<void> _handleMangaTap(OfflineMedia media) async {
     try {
       final mediaModel = convertOfflineToMedia(media);
       final details = await source.methods
-          .getDetail(DMedia.withUrl(mediaModel.id.toString()));
+          .getDetail(XMedia.withUrl(mediaModel.id.toString()));
       if (details.episodes != null && details.episodes!.isNotEmpty) {
-        chapters = DEpisodeToChapter(
+        chapters = XEpisodeToChapter(
           details.episodes!.reversed.toList(),
           details.title ?? media.name ?? '',
         );
@@ -394,7 +394,7 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
     }
 
     final refreshedVideos = await source.methods.getVideoList(
-      DEpisode(
+      XEpisode(
         url: episodeUrl,
         episodeNumber: currentEpisode.number,
       ),

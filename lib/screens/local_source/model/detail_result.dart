@@ -47,9 +47,9 @@ class DetailResult {
     );
   }
 
-  factory DetailResult.froDMedia(DMedia m) {
+  factory DetailResult.froXMedia(XMedia m) {
     final manga = m..episodes = m.episodes!.reversed.toList();
-    final Map<String, List<DEpisode>> seasonMap = {};
+    final Map<String, List<XEpisode>> seasonMap = {};
 
     final regex = RegExp(r'S(\d+)\s*·\s*E(\d+)', caseSensitive: false);
 

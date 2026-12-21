@@ -19,13 +19,13 @@ class DownloadSearchController extends GetxController {
   final Map<Source, String> _activeSearchTokens = {};
   String? _activeDetailToken;
 
-  final RxMap<Source, List<DMedia>> searchResults =
-      <Source, List<DMedia>>{}.obs;
+  final RxMap<Source, List<XMedia>> searchResults =
+      <Source, List<XMedia>>{}.obs;
   final RxList<Source> searchingSources = <Source>[].obs;
   final RxSet<Source> loadingSources = <Source>{}.obs;
   final RxSet<String> disabledSourceIds = <String>{}.obs;
 
-  final Rx<DMedia?> selectedMedia = Rx<DMedia?>(null);
+  final Rx<XMedia?> selectedMedia = Rx<XMedia?>(null);
   final Rx<Source?> selectedSource = Rx<Source?>(null);
 
   final RxList<Episode> episodes = <Episode>[].obs;
@@ -158,7 +158,7 @@ class DownloadSearchController extends GetxController {
     }
   }
 
-  Future<void> fetchDetail(DMedia media, Source source) async {
+  Future<void> fetchDetail(XMedia media, Source source) async {
     episodes.clear();
     filteredEpisodes.clear();
     selectedEpisodes.clear();
@@ -182,14 +182,14 @@ class DownloadSearchController extends GetxController {
           parameters: SourceParams(cancelToken: _activeDetailToken));
 
       if (mediaType.value == 1) {
-        final converted = DEpisodeToChapter(
+        final converted = XEpisodeToChapter(
           detail.episodes?.reversed.toList() ?? [],
           media.title ?? '',
         );
         chapters.assignAll(converted);
       } else {
         final convertEp = detail.episodes
-            ?.map((ep) => DEpisodeToEpisode(ep))
+            ?.map((ep) => XEpisodeToEpisode(ep))
             .toList()
             .reversed
             .toList();
