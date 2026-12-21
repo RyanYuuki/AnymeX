@@ -46,6 +46,10 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   static const Duration _indicatorTimeout = Duration(milliseconds: 1000);
   static const Duration _seekDebounceTimeout = Duration(milliseconds: 500);
   static const Duration _setRateDebounceTimeout = Duration(milliseconds: 200);
+  static const Duration _doubleTapWindow = Duration(milliseconds: 250);
+  // Slightly longer than the double-tap window so a second tap can never
+  // arrive after the single-tap timer has already revealed the hub.
+  static const Duration _singleTapDelay = Duration(milliseconds: 280);
 
   bool _isHolding = false;
   double _currentSpeed = 1.0;
@@ -807,17 +811,19 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _singleTapTimer?.cancel();
 
     final now = DateTime.now().millisecondsSinceEpoch;
-    final isDoubleTap =
-        _lastGlobalTapTime != 0 && now - _lastGlobalTapTime < 250;
+    final isDoubleTap = _lastGlobalTapTime != 0 &&
+        now - _lastGlobalTapTime < _doubleTapWindow.inMilliseconds;
     _lastGlobalTapTime = isDoubleTap ? 0 : now;
 
     if (isDoubleTap) {
       if (!widget.controller.isLocked.value && !_isFollowMode()) {
         HapticFeedback.lightImpact();
-        widget.controller.togglePlayPause();
+        // Keep the current UI state: a double tap is a "pause while
+        // reading subtitles" gesture, not a request to reveal the hub.
+        widget.controller.togglePlayPause(showUi: false);
       }
     } else {
-      _singleTapTimer = Timer(const Duration(milliseconds: 260), () {
+      _singleTapTimer = Timer(_singleTapDelay, () {
         if (mounted) {
           _lastGlobalTapTime = 0;
           _commitSingleTap();
