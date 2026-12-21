@@ -1391,7 +1391,7 @@ class OfflineStorageController extends GetxController {
       watchedEpisodes: [],
       readChapters: [],
       serviceIndex: LocalLibraryPaths.isLocalMediaId(original.id)
-          ? ServicesType.extensions.index
+          ? ServicesType.offline.index
           : handler.serviceType.value.index,
       mediaTypeIndex: original.mediaType.index,
     );

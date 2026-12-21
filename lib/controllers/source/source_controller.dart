@@ -10,6 +10,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/base_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/screens/search/source_search_page.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -531,12 +532,16 @@ class SourceController extends GetxController implements BaseService {
         .filter()
         .serviceIndexEqualTo(idx)
         .mediaTypeIndexEqualTo(1)
-        .findAllSync();
+        .findAllSync()
+        .where((e) => !LocalLibraryPaths.isLocalMediaId(e.mediaId))
+        .toList();
     final mangaLibrary = isar.offlineMedias
         .filter()
         .serviceIndexEqualTo(idx)
         .mediaTypeIndexEqualTo(0)
-        .findAllSync();
+        .findAllSync()
+        .where((e) => !LocalLibraryPaths.isLocalMediaId(e.mediaId))
+        .toList();
 
     _homeSections.value = [
       buildSection(
