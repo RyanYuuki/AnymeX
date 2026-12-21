@@ -61,30 +61,30 @@ class AnilistAuth extends GetxController {
   AnilistUserSettings? cachedSettings;
   AnilistSettingsMetadata? cachedMetadata;
 
-  String formatScore(double? rawScore) {
+  String formatScore(double? rawScore, {bool isPoint100 = false}) {
     if (rawScore == null || rawScore == 0) return '0.0';
     final format = (isLoggedIn.value ? cachedSettings?.scoreFormat : null) ?? 'POINT_10_DECIMAL';
+    final score100 = isPoint100
+        ? rawScore
+        : (rawScore <= 10.0 ? rawScore * 10.0 : rawScore);
+    final score10 = isPoint100
+        ? rawScore / 10.0
+        : (rawScore > 10.0 ? rawScore / 10.0 : rawScore);
     switch (format) {
       case 'POINT_100':
-        final val = rawScore <= 10.0 ? rawScore * 10.0 : rawScore;
-        return val.round().toString();
+        return score100.round().toString();
       case 'POINT_10_DECIMAL':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
       case 'POINT_10':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.round().toString();
+        return score10.round().toString();
       case 'POINT_5':
-        final val = rawScore > 10.0 ? rawScore / 20.0 : rawScore / 2.0;
-        return val.round().toString();
+        return (score10 / 2.0).round().toString();
       case 'POINT_3':
-        final val = rawScore > 10.0 ? rawScore : rawScore * 10.0;
-        if (val >= 75) return ':)';
-        if (val >= 35) return ':|';
+        if (score100 >= 75) return ':)';
+        if (score100 >= 35) return ':|';
         return ':(';
       default:
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
     }
   }
 

@@ -30,11 +30,12 @@ IconData getIconForVariant(String extraData, DataVariant variant, ItemType type)
   }
 }
 
-String _formatCardScore(double parsed) {
+String _formatCardScore(double parsed, {bool isPoint100 = false}) {
   if (Get.isRegistered<AnilistAuth>()) {
-    return Get.find<AnilistAuth>().formatScore(parsed);
+    return Get.find<AnilistAuth>().formatScore(parsed, isPoint100: isPoint100);
   }
-  return parsed.toStringAsFixed(1);
+  final normalized = isPoint100 ? parsed / 10.0 : parsed;
+  return normalized.toStringAsFixed(1);
 }
 
 class CardScoreDisplay {
@@ -54,7 +55,7 @@ CardScoreDisplay? resolveListCardScore(
   final userParsed = double.tryParse((itemData.userScore ?? '').trim());
   if (userParsed != null && userParsed > 0) {
     return CardScoreDisplay(
-      text: _formatCardScore(userParsed),
+      text: _formatCardScore(userParsed, isPoint100: true),
       isUserScore: true,
     );
   }
