@@ -28,6 +28,9 @@ class ExtensionListTileWidget extends StatefulWidget {
   final ItemType mediaType;
   final VoidCallback? onUpdate;
   final String? resolvedRepoUrl;
+  final bool isFirst;
+  final bool isLast;
+  final BorderRadius? borderRadius;
 
   const ExtensionListTileWidget({
     super.key,
@@ -35,6 +38,9 @@ class ExtensionListTileWidget extends StatefulWidget {
     required this.mediaType,
     this.onUpdate,
     this.resolvedRepoUrl,
+    this.isFirst = true,
+    this.isLast = true,
+    this.borderRadius,
   });
 
   @override
@@ -179,11 +185,17 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       final repoCreator =
           (showRepoBadge && repoUrl.isNotEmpty) ? formatExtensionRepoCreator(repoUrl) : '';
 
+      final tileRadius = widget.borderRadius ??
+          BorderRadius.vertical(
+            top: Radius.circular(widget.isFirst ? 18 : 4),
+            bottom: Radius.circular(widget.isLast ? 18 : 4),
+          );
+
       return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        margin: EdgeInsets.fromLTRB(2, 0, 2, widget.isLast ? 4 : 2),
         decoration: BoxDecoration(
           color: theme.surfaceContainerHighest.withOpacity(0.35),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: tileRadius,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(

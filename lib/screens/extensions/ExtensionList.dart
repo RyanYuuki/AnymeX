@@ -520,6 +520,8 @@ class _ExtensionListState extends State<ExtensionList>
                 index: index,
                 source: source,
                 repoLookup: repoLookup,
+                isFirst: index == 0,
+                isLast: index == installed.length - 1,
               );
             },
           ),
@@ -551,6 +553,8 @@ class _ExtensionListState extends State<ExtensionList>
     required int index,
     required Source source,
     required Map<String, ({String norm, String raw})> repoLookup,
+    required bool isFirst,
+    required bool isLast,
   }) {
     return _CustomReorderableDelayedDragStartListener(
       key: key,
@@ -560,6 +564,8 @@ class _ExtensionListState extends State<ExtensionList>
         source: source,
         mediaType: widget.itemType,
         resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+        isFirst: isFirst,
+        isLast: isLast,
       ),
     );
   }
@@ -604,6 +610,8 @@ class _ExtensionListState extends State<ExtensionList>
             source: source,
             mediaType: widget.itemType,
             resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+            isFirst: itemIndex == 0,
+            isLast: itemIndex == entries.length - 1,
           );
         },
         childCount: entries.length + (title != null ? 1 : 0),
@@ -638,12 +646,15 @@ class _ExtensionListState extends State<ExtensionList>
               ),
             );
           }
-          final source = updates[index - 1];
+          final itemIndex = index - 1;
+          final source = updates[itemIndex];
           return ExtensionListTileWidget(
             key: ValueKey('update_${source.uniqueId}'),
             source: source,
             mediaType: widget.itemType,
             resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+            isFirst: itemIndex == 0,
+            isLast: itemIndex == updates.length - 1,
           );
         },
         childCount: updates.length + 1,
@@ -668,8 +679,12 @@ class _ExtensionListState extends State<ExtensionList>
       items.add(_ListItem.header(key));
       final sources = grouped[key]!
         ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
-      for (final source in sources) {
-        items.add(_ListItem.source(source));
+      for (int i = 0; i < sources.length; i++) {
+        items.add(_ListItem.source(
+          sources[i],
+          isFirst: i == 0,
+          isLast: i == sources.length - 1,
+        ));
       }
     }
 
@@ -685,6 +700,8 @@ class _ExtensionListState extends State<ExtensionList>
             source: item.source!,
             mediaType: widget.itemType,
             resolvedRepoUrl: resolveSourceRepoUrl(item.source!, repoLookup),
+            isFirst: item.isFirst,
+            isLast: item.isLast,
           );
         },
         childCount: items.length,
@@ -759,11 +776,18 @@ class _ListItem {
   final bool isHeader;
   final String? headerTitle;
   final Source? source;
+  final bool isFirst;
+  final bool isLast;
 
   _ListItem.header(this.headerTitle)
       : isHeader = true,
-        source = null;
-  _ListItem.source(this.source)
-      : isHeader = false,
+        source = null,
+        isFirst = false,
+        isLast = false;
+  _ListItem.source(
+    this.source, {
+    this.isFirst = true,
+    this.isLast = true,
+  })  : isHeader = false,
         headerTitle = null;
 }
