@@ -2678,11 +2678,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _controlsTimer?.cancel();
       _hideVolumeIndicatorAfterDelay();
       _hideBrightnessIndicatorAfterDelay();
-
-      if (_wasControlsVisible && !showControls.value) {
-        toggleControls(val: true);
-      }
-
+      _wasControlsVisible = false;
       _resetAutoHideTimer();
     }
   }

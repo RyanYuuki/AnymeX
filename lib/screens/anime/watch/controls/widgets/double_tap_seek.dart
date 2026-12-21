@@ -372,10 +372,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       });
 
       _setPlaybackRate(_previousSpeed, instant: true);
-
-      if (_hadControlsBeforeHold) {
-        widget.controller.toggleControls(val: true);
-      }
+      _hadControlsBeforeHold = false;
 
       _speedAnimationController.reverse();
       _glowAnimationController.reset();
@@ -1079,7 +1076,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
             : null,
         onVerticalDragEnd: enableSwipe
             ? (details) {
-                if (!_isHolding) {
+                if (!_isHolding && _isDragging) {
                   _isDragging = false;
                   widget.controller.onVerticalDragEnd(context, details);
                 }

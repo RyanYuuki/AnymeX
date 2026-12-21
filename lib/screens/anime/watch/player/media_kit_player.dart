@@ -536,22 +536,24 @@ class MediaKitPlayer extends base.BasePlayer {
                             rect.height <= 0) {
                           return const SizedBox.shrink();
                         }
-                        return Opacity(
-                          opacity: 0.45,
-                          child: ImageFiltered(
-                            imageFilter: ImageFilter.blur(
-                              sigmaX: 48,
-                              sigmaY: 48,
-                              tileMode: TileMode.decal,
-                            ),
-                            child: FittedBox(
-                              fit: BoxFit.cover,
-                              child: SizedBox(
-                                width: rect.width,
-                                height: rect.height,
-                                child: Texture(
-                                  textureId: textureId,
-                                  filterQuality: FilterQuality.low,
+                        return RepaintBoundary(
+                          child: Opacity(
+                            opacity: 0.45,
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: 24,
+                                sigmaY: 24,
+                                tileMode: TileMode.decal,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: rect.width,
+                                  height: rect.height,
+                                  child: Texture(
+                                    textureId: textureId,
+                                    filterQuality: FilterQuality.low,
+                                  ),
                                 ),
                               ),
                             ),
