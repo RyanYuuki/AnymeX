@@ -1298,6 +1298,13 @@ class Settings extends GetxController {
     PlayerSettingsKeys.pauseOnPaneOpen.set(value);
   }
 
+  bool get doubleTapToPause =>
+      _getPlayerSetting((s) => s.doubleTapToPause);
+  set doubleTapToPause(bool value) {
+    playerSettings.update((s) => s?.doubleTapToPause = value);
+    PlayerSettingsKeys.doubleTapToPause.set(value);
+  }
+
   bool get enableSlideToSeek => _getPlayerSetting((s) => s.enableSlideToSeek);
   set enableSlideToSeek(bool value) {
     playerSettings.update((s) => s?.enableSlideToSeek = value);
