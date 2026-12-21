@@ -22,6 +22,7 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
+import 'package:anymex/widgets/subsampling_scale_image_view/subsampling_image_provider.dart';
 import 'package:anymex/utils/shaders.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
@@ -408,6 +409,8 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
       spreads.addAll(newSpreads);
       loadedChapters.add(nextChapterObj);
+      _preloadPagesList(nextPages, 0, preloadPages.value,
+          precacheOriginIndex: 0);
     } catch (e) {
       if (kDebugMode) {
         print("Error loading next chapter inline: $e");
@@ -1751,24 +1754,66 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     prefetchVisiblePages();
   }
 
+  static const int _maxPrecacheAhead = 3;
+
+  void _preloadPagesList(List<PageUrl> pages, int startIndex, int count,
+      {int? precacheOriginIndex}) {
+    if (count <= 0 || pages.isEmpty) return;
+    final shouldPrecache =
+        readingLayout.value != MangaPageViewMode.continuous;
+    final origin = precacheOriginIndex ?? startIndex;
+    final endIndex = (startIndex + count).clamp(0, pages.length);
+    for (int i = startIndex.clamp(0, pages.length); i < endIndex; i++) {
+      final page = pages[i];
+      final url = page.url;
+      final withinPrecacheWindow = shouldPrecache &&
+          i >= origin - 1 &&
+          i <= origin + _maxPrecacheAhead;
+      if (url.startsWith('http')) {
+        final cached = SubsamplingImageProvider.getCachedFile(url);
+        if (cached != null) {
+          if (withinPrecacheWindow) {
+            final ctx = Get.context;
+            if (ctx != null && ctx.mounted) {
+              precacheImage(FileImage(cached, scale: 1.0), ctx)
+                  .then((_) {}, onError: (_) {});
+            }
+          }
+          continue;
+        }
+        final headers = getPageImageHeaders(page.headers);
+        AnymeXCacheManager.instance
+            .getSingleFile(url, headers: headers)
+            .then((file) {
+          SubsamplingImageProvider.cacheResolvedFile(url, file);
+          if (withinPrecacheWindow) {
+            final ctx = Get.context;
+            if (ctx != null && ctx.mounted) {
+              precacheImage(FileImage(file, scale: 1.0), ctx)
+                  .then((_) {}, onError: (_) {});
+            }
+          }
+        }, onError: (_) {});
+      } else if (withinPrecacheWindow) {
+        final file = File(url);
+        if (file.existsSync()) {
+          final ctx = Get.context;
+          if (ctx != null && ctx.mounted) {
+            precacheImage(FileImage(file, scale: 1.0), ctx)
+                .then((_) {}, onError: (_) {});
+          }
+        }
+      }
+    }
+  }
+
   void preloadNextPages(int currentIndex) {
     final limit = preloadPages.value;
     if (limit <= 0 || pageList.isEmpty) return;
-
-    for (int i = 1; i <= limit; i++) {
-      final nextIndex = currentIndex + i;
-      if (nextIndex < 0 || nextIndex >= pageList.length) break;
-
-      final page = pageList[nextIndex];
-      final url = page.url;
-      if (url.startsWith('http')) {
-        final headers = getPageImageHeaders(page.headers);
-
-        AnymeXCacheManager.instance
-            .getSingleFile(url, headers: headers)
-            .then((_) {}, onError: (_) {});
-      }
-    }
+    final startIndex = (currentIndex - 1).clamp(0, pageList.length - 1);
+    final count = (currentIndex - startIndex) + limit + 1;
+    _preloadPagesList(pageList, startIndex, count,
+        precacheOriginIndex: currentIndex);
   }
 
   Future<void> init(Media data, List<Chapter> chList, Chapter curCh) async {
@@ -2368,6 +2413,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           }
         }
 
+        _syncAvailability();
         _computeSpreads();
         final initialPage = initialAtBottom ? data.length : 1;
         currentPageIndex.value = initialPage;
@@ -2389,12 +2435,19 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
             await Future.delayed(const Duration(milliseconds: 150));
             navigateToPage(saved.pageNumber! - 1);
           } else {
-            await Future.delayed(const Duration(milliseconds: 80));
-            if (readingLayout.value == MangaPageViewMode.continuous) {
-              itemScrollController?.jumpTo(index: 0);
-            } else {
-              pageController?.jumpToPage(0);
-            }
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              final hasClients =
+                  readingLayout.value == MangaPageViewMode.continuous
+                      ? (itemScrollController?.isAttached ?? false)
+                      : (pageController?.hasClients ?? false);
+              if (hasClients) {
+                navigateToPage(0);
+              } else {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  navigateToPage(0);
+                });
+              }
+            });
           }
         }
       } else {

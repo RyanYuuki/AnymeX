@@ -10,6 +10,24 @@ import 'subsampling_scale_image_view.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class SubsamplingImageProvider extends StatefulWidget {
+  static const int _maxCachedFiles = 60;
+  static final Map<String, File> _resolvedFileCache = {};
+
+  static File? getCachedFile(String url) {
+    final file = _resolvedFileCache[url];
+    if (file != null && file.existsSync()) return file;
+    if (file != null) _resolvedFileCache.remove(url);
+    return null;
+  }
+
+  static void cacheResolvedFile(String url, File file) {
+    if (_resolvedFileCache.length >= _maxCachedFiles &&
+        !_resolvedFileCache.containsKey(url)) {
+      _resolvedFileCache.remove(_resolvedFileCache.keys.first);
+    }
+    _resolvedFileCache[url] = file;
+  }
+
   final PageUrl page;
   final BoxFit fit;
   final Alignment alignment;
@@ -42,6 +60,7 @@ class SubsamplingImageProvider extends StatefulWidget {
 
 class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
   Future<File>? _loadFuture;
+  File? _resolvedFile;
   File? _upscaledFile;
 
   @override
@@ -56,6 +75,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.page.url != widget.page.url) {
       _upscaledFile = null;
+      _resolvedFile = null;
       _initLoad();
       _subscribeUpscale();
     } else if (oldWidget.upscaledFileFuture != widget.upscaledFileFuture) {
@@ -68,6 +88,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
       if (file != null && mounted) {
         setState(() {
           _upscaledFile = file;
+          _resolvedFile = file;
           _loadFuture = Future.value(file);
         });
       }
@@ -76,17 +97,32 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
 
   void _initLoad() {
     if (_upscaledFile != null) {
+      _resolvedFile = _upscaledFile;
       _loadFuture = Future.value(_upscaledFile);
       return;
     }
     final url = widget.page.url;
     if (url.startsWith('http')) {
-      _loadFuture = AnymeXCacheManager.instance.getSingleFile(
-        url,
-        headers: widget.page.headers,
-      );
+      final cached = SubsamplingImageProvider.getCachedFile(url);
+      if (cached != null) {
+        _resolvedFile = cached;
+        _loadFuture = Future.value(cached);
+        return;
+      }
+      _resolvedFile = null;
+      _loadFuture = AnymeXCacheManager.instance
+          .getSingleFile(
+            url,
+            headers: widget.page.headers,
+          )
+          .then((file) {
+        SubsamplingImageProvider.cacheResolvedFile(url, file);
+        return file;
+      });
     } else {
-      _loadFuture = Future.value(File(url));
+      final file = File(url);
+      _resolvedFile = file.existsSync() ? file : null;
+      _loadFuture = Future.value(file);
     }
   }
 
@@ -218,6 +254,35 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
       }
     }
 
+    Widget buildResolvedFile(File file) {
+      final scaleType = widget.fit == BoxFit.fitWidth
+          ? ScaleType.fitWidth
+          : ScaleType.centerInside;
+      Widget subsamplingView = SubsamplingScaleImageView(
+        key: ValueKey(file.path),
+        image: FileImage(file, scale: 1.0),
+        resolvedFilePath: file.path,
+        cropBorders: widget.cropBorders,
+        fit: widget.fit,
+        minimumScaleType: scaleType,
+        panEnabled: false,
+        zoomEnabled: false,
+        quickScaleEnabled: false,
+      );
+      if (widget.width != null) {
+        subsamplingView = SizedBox(
+          width: widget.width,
+          child: subsamplingView,
+        );
+      }
+      return subsamplingView;
+    }
+
+    final syncFile = _resolvedFile;
+    if (syncFile != null && syncFile.existsSync()) {
+      return buildResolvedFile(syncFile);
+    }
+
     return FutureBuilder<File>(
       future: _loadFuture,
       builder: (context, snapshot) {
@@ -228,27 +293,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
         if (snapshot.hasData && snapshot.data != null) {
           final file = snapshot.data!;
           if (file.existsSync()) {
-            final scaleType = widget.fit == BoxFit.fitWidth
-                ? ScaleType.fitWidth
-                : ScaleType.centerInside;
-            Widget subsamplingView = SubsamplingScaleImageView(
-              key: ValueKey(file.path),
-              image: FileImage(file, scale: 1.0),
-              resolvedFilePath: file.path,
-              cropBorders: widget.cropBorders,
-              fit: widget.fit,
-              minimumScaleType: scaleType,
-              panEnabled: false,
-              zoomEnabled: false,
-              quickScaleEnabled: false,
-            );
-            if (widget.width != null) {
-              subsamplingView = SizedBox(
-                width: widget.width,
-                child: subsamplingView,
-              );
-            }
-            return subsamplingView;
+            return buildResolvedFile(file);
           }
         }
         return _buildErrorWidget(context, () {
