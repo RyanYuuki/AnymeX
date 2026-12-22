@@ -333,6 +333,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (widget.controller.isLocked.value) return;
     if (!widget.controller.isPlaying.value || _isDragging) return;
 
+    _cancelAllTapTimers();
     _holdResetTimer?.cancel();
     _longPressStarted = true;
 
@@ -434,6 +435,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (_isHolding || _longPressStarted) return;
     if (!_settings.enableSlideToSeek) return;
 
+    _cancelAllTapTimers();
     _isHorizontalDragging = true;
     _dragStartPlayerPosition = widget.controller.currentPosition.value;
     _dragCurrentPosition = _dragStartPlayerPosition;
@@ -957,6 +959,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
   void _handleSingleTap() {
     _cancelAllTapTimers();
+    if (_isDragging || _isHorizontalDragging || _isHolding || _longPressStarted) {
+      return;
+    }
     _refocusPlayerForShortcuts();
     if (widget.controller.isLocked.value) {
       widget.controller.toggleControls();
@@ -1066,6 +1071,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
         behavior: HitTestBehavior.opaque,
         onVerticalDragStart: enableSwipe
             ? (details) {
+                _cancelAllTapTimers();
                 if (!_longPressStarted && !_isHolding) {
                   _isDragging = true;
                   widget.controller.onVerticalDragStart(context, details);
