@@ -112,6 +112,28 @@ class MangaBakaService extends GetxController
       title: 'Top Rated Manga',
       builder: () => _buildMediaSection('Top Rated Manga', topRatedManga),
     );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Novels',
+      title: 'Popular Novels',
+      builder: () => _buildMediaSection(
+        'Popular Novels',
+        popularNovels,
+        type: ItemType.novel,
+      ),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Novels',
+      title: 'Top Rated Novels',
+      builder: () => _buildMediaSection(
+        'Top Rated Novels',
+        topRatedNovels,
+        type: ItemType.novel,
+      ),
+      defaultEnabled: false,
+    );
 
     registry.register(
       scope: _mangaScope,

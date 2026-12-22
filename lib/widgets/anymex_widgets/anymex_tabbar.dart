@@ -103,9 +103,51 @@ class AnymeXTabBar extends StatelessWidget {
         builder: (context, constraints) {
           final naturalTabWidth = constraints.maxWidth / total;
           final tabWidth = math.max(naturalTabWidth, minTabWidth!);
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: buildBar(tabWidth * total),
+          final contentWidth = tabWidth * total;
+          final isScrollable = contentWidth > constraints.maxWidth + 1;
+          var showLeftFade = false;
+          var showRightFade = isScrollable;
+
+          return StatefulBuilder(
+            builder: (context, setFadeState) {
+              final scrollView = NotificationListener<ScrollNotification>(
+                onNotification: (notification) {
+                  if (notification.metrics.axis == Axis.horizontal) {
+                    final nextLeft = notification.metrics.pixels > 4;
+                    final nextRight = notification.metrics.pixels <
+                        notification.metrics.maxScrollExtent - 4;
+                    if (nextLeft != showLeftFade ||
+                        nextRight != showRightFade) {
+                      setFadeState(() {
+                        showLeftFade = nextLeft;
+                        showRightFade = nextRight;
+                      });
+                    }
+                  }
+                  return false;
+                },
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: buildBar(contentWidth),
+                ),
+              );
+
+              if (!showLeftFade && !showRightFade) return scrollView;
+
+              return ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: (bounds) => LinearGradient(
+                  colors: [
+                    showLeftFade ? Colors.transparent : Colors.white,
+                    Colors.white,
+                    Colors.white,
+                    showRightFade ? Colors.transparent : Colors.white,
+                  ],
+                  stops: const [0.0, 0.08, 0.92, 1.0],
+                ).createShader(bounds),
+                child: scrollView,
+              );
+            },
           );
         },
       );

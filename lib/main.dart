@@ -719,7 +719,6 @@ class _FilterScreenState extends State<FilterScreen> {
 
   bool _handleTabDoubleTap(String tabKey) {
     switch (tabKey) {
-      case 'Home':
       case 'Discover':
         showMediaSearchPickerSheet(context, autoFocus: true);
         return true;
@@ -1014,7 +1013,8 @@ class _FilterScreenState extends State<FilterScreen> {
             Get.find<LocaleController>().currentLocale.value;
             final mediaModeController = Get.put(MediaModeController());
             final _ = mediaModeController.rxMode.value;
-            final isSimkl = authService.serviceType.value == ServicesType.simkl;
+            final isSimkl = authService.serviceType.value == ServicesType.simkl ||
+                authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
             final navRailWidth = settings.navBarStyle == 0 ? 120.0 : 120.0;
             final validIndex = _selectedIndex.clamp(0, navTabs.length);
@@ -1126,7 +1126,8 @@ class _FilterScreenState extends State<FilterScreen> {
     final settings = Get.find<Settings>();
     return Obx(() {
       Get.find<LocaleController>().currentLocale.value;
-      final isSimkl = authService.serviceType.value == ServicesType.simkl;
+      final isSimkl = authService.serviceType.value == ServicesType.simkl ||
+          authService.serviceType.value == ServicesType.trakt;
       final navTabs = _getNavTabs(authService, settings);
       final mobileRoutes = [
         for (final tab in navTabs) _getWidgetForTab(tab),

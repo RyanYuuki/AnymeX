@@ -46,6 +46,9 @@ class MangaUpdatesService extends GetxController
 
   final RxList<Media> topManga = <Media>[].obs;
   final RxList<Media> popularManga = <Media>[].obs;
+  final RxList<Media> popularManhwa = <Media>[].obs;
+  final RxList<Media> popularManhua = <Media>[].obs;
+  final RxList<Media> newestManga = <Media>[].obs;
   final RxList<Media> topNovels = <Media>[].obs;
   final RxList<Media> popularNovels = <Media>[].obs;
 
@@ -129,6 +132,56 @@ class MangaUpdatesService extends GetxController
       title: 'Popular Manga',
       builder: () => _buildMediaSection('Popular Manga', popularManga),
     );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Manga',
+      title: 'Top Rated Manga',
+      builder: () => _buildMediaSection('Top Rated Manga', topManga),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Manhwa',
+      title: 'Popular Manhwa',
+      builder: () => _buildMediaSection('Popular Manhwa', popularManhwa),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Manhua',
+      title: 'Popular Manhua',
+      builder: () => _buildMediaSection('Popular Manhua', popularManhua),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Newest Releases',
+      title: 'Newest Releases',
+      builder: () => _buildMediaSection('Newest Releases', newestManga),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Novels',
+      title: 'Popular Novels',
+      builder: () => _buildMediaSection(
+        'Popular Novels',
+        popularNovels,
+        type: ItemType.novel,
+      ),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Novels',
+      title: 'Top Rated Novels',
+      builder: () => _buildMediaSection(
+        'Top Rated Novels',
+        topNovels,
+        type: ItemType.novel,
+      ),
+      defaultEnabled: false,
+    );
 
     registry.register(
       scope: _mangaScope,
@@ -141,6 +194,24 @@ class MangaUpdatesService extends GetxController
       id: 'Top Rated Manga',
       title: 'Top Rated Manga',
       builder: () => _buildMediaSection('Top Rated Manga', topManga),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Popular Manhwa',
+      title: 'Popular Manhwa',
+      builder: () => _buildMediaSection('Popular Manhwa', popularManhwa),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Popular Manhua',
+      title: 'Popular Manhua',
+      builder: () => _buildMediaSection('Popular Manhua', popularManhua),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Newest Releases',
+      title: 'Newest Releases',
+      builder: () => _buildMediaSection('Newest Releases', newestManga),
     );
 
     registry.register(
@@ -221,6 +292,21 @@ class MangaUpdatesService extends GetxController
           perpage: 18,
         ),
         api.searchSeries(
+          types: const ['Manhwa'],
+          orderby: 'score',
+          perpage: 18,
+        ),
+        api.searchSeries(
+          types: const ['Manhua'],
+          orderby: 'score',
+          perpage: 18,
+        ),
+        api.searchSeries(
+          types: _mangaTypes,
+          orderby: 'year',
+          perpage: 18,
+        ),
+        api.searchSeries(
           types: const ['Novel'],
           orderby: 'score',
           perpage: 18,
@@ -233,8 +319,11 @@ class MangaUpdatesService extends GetxController
       ]);
       popularManga.assignAll(results[0]);
       topManga.assignAll(results[1]);
-      popularNovels.assignAll(results[2]);
-      topNovels.assignAll(results[3]);
+      popularManhwa.assignAll(results[2]);
+      popularManhua.assignAll(results[3]);
+      newestManga.assignAll(results[4]);
+      popularNovels.assignAll(results[5]);
+      topNovels.assignAll(results[6]);
       _loaded = true;
     } catch (_) {
       errorSnackBar('Failed to load MangaUpdates feed');
@@ -276,6 +365,9 @@ class MangaUpdatesService extends GetxController
   void clearState() {
     topManga.clear();
     popularManga.clear();
+    popularManhwa.clear();
+    popularManhua.clear();
+    newestManga.clear();
     topNovels.clear();
     popularNovels.clear();
     api.clearCache();

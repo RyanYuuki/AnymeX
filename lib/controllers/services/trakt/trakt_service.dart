@@ -118,6 +118,20 @@ class TraktService extends GetxController
       title: 'Trending Shows',
       builder: () => _buildMediaSection('Trending Shows', trendingShows),
     );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Movies',
+      title: 'Popular Movies',
+      builder: () => _buildMediaSection('Popular Movies', popularMovies),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Shows',
+      title: 'Popular Shows',
+      builder: () => _buildMediaSection('Popular Shows', popularShows),
+      defaultEnabled: false,
+    );
 
     registry.register(
       scope: _moviesScope,

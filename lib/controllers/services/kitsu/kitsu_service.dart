@@ -168,6 +168,42 @@ class KitsuService extends GetxController
         type: ItemType.novel,
       ),
     );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Anime',
+      title: 'Popular Anime',
+      builder: () => _buildMediaSection('Popular Anime', popularAnime),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Anime',
+      title: 'Top Rated Anime',
+      builder: () => _buildMediaSection('Top Rated Anime', topRatedAnime),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Manga',
+      title: 'Popular Manga',
+      builder: () => _buildMediaSection(
+        'Popular Manga',
+        popularManga,
+        type: ItemType.manga,
+      ),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Manga',
+      title: 'Top Rated Manga',
+      builder: () => _buildMediaSection(
+        'Top Rated Manga',
+        topRatedManga,
+        type: ItemType.manga,
+      ),
+      defaultEnabled: false,
+    );
 
     registry.register(
       scope: _animeScope,

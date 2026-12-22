@@ -346,6 +346,7 @@ class _SettingsServicesState extends State<SettingsServices> {
                   selectedIndex: _selectedTab,
                   theme: AnymeXTabBarTheme.expandingCapsule,
                   size: AnymeXTabBarSize.s,
+                  minTabWidth: 96,
                   onTabSelected: (idx) => setState(() => _selectedTab = idx),
                 ),
               ),
