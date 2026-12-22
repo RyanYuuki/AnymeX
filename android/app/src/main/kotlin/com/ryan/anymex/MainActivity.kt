@@ -120,12 +120,12 @@ class MainActivity : FlutterFragmentActivity() {
             val args = call.arguments as? Map<String, Any?> ?: emptyMap()
             when (call.method) {
                 "getStatus" -> result.success(LogcatCollector.getStatus(applicationContext))
-                "readLogcat", "clearLogcat" -> logcatExecutor.execute {
-                    val payload: Map<String, Any> = try {
-                        if (call.method == "readLogcat") {
-                            LogcatCollector.readLogcat(applicationContext, args)
-                        } else {
-                            LogcatCollector.clearLogcat(applicationContext, args)
+                "readLogcat", "clearLogcat", "getProcessExits" -> logcatExecutor.execute {
+                    val payload: Any = try {
+                        when (call.method) {
+                            "readLogcat" -> LogcatCollector.readLogcat(applicationContext, args)
+                            "clearLogcat" -> LogcatCollector.clearLogcat(applicationContext, args)
+                            else -> LogcatCollector.getProcessExits(applicationContext)
                         }
                     } catch (t: Throwable) {
                         mapOf<String, Any>(

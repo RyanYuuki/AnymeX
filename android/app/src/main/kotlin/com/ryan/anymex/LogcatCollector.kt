@@ -1,6 +1,7 @@
 package com.ryan.anymex
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -19,6 +20,10 @@ object LogcatCollector {
     private const val MAX_OUTPUT_BYTES = 6 * 1024 * 1024
     private const val TIMEOUT_SECONDS = 15L
     private val VALID_LEVELS = setOf("V", "D", "I", "W", "E", "F", "A")
+    private val LOG_LINE_PATTERN = Regex("^\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}\\.\\d{3} ")
+
+    private fun hasLogLines(text: String): Boolean =
+        text.lineSequence().any { LOG_LINE_PATTERN.containsMatchIn(it) }
 
     fun getStatus(context: Context): Map<String, Any> {
         val hasReadLogs = context.checkCallingOrSelfPermission(Manifest.permission.READ_LOGS) ==
@@ -36,6 +41,8 @@ object LogcatCollector {
         val status = getStatus(context)
         val hasReadLogs = status["hasReadLogs"] == true
         val ownPid = status["pid"] as Int
+        val ownUid = status["uid"] as Int
+        val sdk = status["sdk"] as Int
         val requestedLines = (args["lines"] as? Number)?.toInt() ?: 1500
         val lines = min(max(requestedLines, 50), 20000)
         val ownProcessOnly = args["ownProcessOnly"] == true
@@ -48,9 +55,13 @@ object LogcatCollector {
         val systemScope = hasReadLogs && !ownProcessOnly && requestedPid == null
         val targetPid = requestedPid ?: ownPid
 
-        fun buildCommand(pid: Int?): List<String> {
+        fun buildCommand(pid: Int?, uid: Int? = null): List<String> {
             val cmd = mutableListOf("logcat", "-d", "-v", "threadtime", "-t", lines.toString())
-            if (pid != null) cmd.add("--pid=$pid")
+            if (pid != null) {
+                cmd.add("--pid=$pid")
+            } else if (uid != null) {
+                cmd.add("--uid=$uid")
+            }
             val levelSpec = minLevel ?: "V"
             if (tag != null) {
                 cmd.addAll(listOf("-s", "$tag:$levelSpec"))
@@ -94,14 +105,21 @@ object LogcatCollector {
             return output.toString() to truncated
         }
 
-        var usedCommand = buildCommand(requestedPid ?: if (ownProcessOnly) ownPid else null)
+        var usedCommand = when {
+            requestedPid != null -> buildCommand(requestedPid)
+            ownProcessOnly -> buildCommand(ownPid)
+            hasReadLogs -> buildCommand(null)
+            sdk >= Build.VERSION_CODES.R -> buildCommand(null, ownUid)
+            else -> buildCommand(ownPid)
+        }
 
         return try {
             val primary = capture(usedCommand)
             var text = primary.first
             var truncated = primary.second
 
-            if (text.isEmpty() && usedCommand.none { it.startsWith("--pid=") } && !hasReadLogs) {
+            if (!hasLogLines(text) && !hasReadLogs && requestedPid == null &&
+                usedCommand.none { it.startsWith("--pid=") }) {
                 usedCommand = buildCommand(ownPid)
                 val fallback = capture(usedCommand)
                 text = fallback.first
@@ -128,6 +146,27 @@ object LogcatCollector {
                 "error" to (e.message ?: e.javaClass.simpleName),
                 "command" to usedCommand.joinToString(" ")
             )
+        }
+    }
+
+    fun getProcessExits(context: Context): List<Map<String, Any>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return try {
+            val manager = context.getSystemService(ActivityManager::class.java)
+            manager.getHistoricalProcessExitReasons(context.packageName, 0, 20).map { info ->
+                mapOf<String, Any>(
+                    "timestamp" to info.timestamp,
+                    "reason" to info.reason,
+                    "description" to (info.description ?: ""),
+                    "status" to info.status,
+                    "processName" to (info.processName ?: ""),
+                    "pid" to info.pid,
+                    "pss" to info.pss,
+                    "rss" to info.rss
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
         }
     }
 
