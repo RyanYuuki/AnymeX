@@ -9192,5 +9192,63 @@
   "selectChapter": "Select chapter",
   "enterEpisodeNumber": "Episode number",
   "enterChapterNumber": "Chapter number",
-  "invalidNumber": "Enter a valid number"
+  "invalidNumber": "Enter a valid number",
+  "appLogs": "App Logs",
+  "logcatAdb": "Logcat (ADB)",
+  "clearLogcatBuffer": "Clear logcat buffer",
+  "startLiveLogcat": "Start live logcat",
+  "pauseLiveLogcat": "Pause live logcat",
+  "logcatSystemWide": "System-wide logcat",
+  "logcatOwnProcess": "Own-process logcat",
+  "logcatReadingFullBuffer": "Reading full Android log buffer (PID {pid})",
+  "@logcatReadingFullBuffer": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "logcatOwnProcessLimited": "Android limits apps to their own log lines (PID {pid})",
+  "@logcatOwnProcessLimited": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "logcatGrantTitle": "Full system logcat (READ_LOGS)",
+  "logcatGrantExplanation": "Android blocks third-party apps from reading other apps' logcat by default. AnymeX can read its own real logcat lines right now. To see the full system-wide buffer (all apps, system_server, crash tombstones), grant READ_LOGS once with ADB root or Shizuku:",
+  "logcatGrantAlternative": "Alternative: enable Shizuku (wireless debugging) and grant READ_LOGS to com.ryan.anymex from a shell as root/shell. Restart AnymeX after granting.",
+  "copyCommand": "Copy command",
+  "copyAdbCommandToClipboard": "Copy the ADB command to clipboard",
+  "developerOptions": "Developer options",
+  "openAndroidDeveloperSettings": "Open Android developer settings",
+  "savedLogcatFile": "Saved logcat file",
+  "savedLogcatFileSubtitle": "Tap to copy the path of the on-disk logcat archive",
+  "clearSavedLogcatFile": "Clear saved logcat file",
+  "clearSavedLogcatFileSubtitle": "Delete the on-disk logcat archive",
+  "logcatFilePathCopied": "Logcat file path copied",
+  "savedLogcatFileCleared": "Saved logcat file cleared",
+  "adbCommandCopied": "ADB command copied",
+  "couldNotOpenDeveloperOptions": "Could not open Developer options",
+  "logcatLineCopied": "Logcat line copied",
+  "logcatShareFailed": "Failed to share logcat: {error}",
+  "@logcatShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "logcatNoMatch": "No logcat lines match the current filter",
+  "logcatNoLines": "No logcat lines read. Try refreshing or checking permissions.",
+  "logcatBufferCleared": "Logcat buffer cleared",
+  "logcatClearFailed": "Could not clear logcat: {error}",
+  "@logcatClearFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  }
 }

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/screens/settings/sub_settings/logcat_panel.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -40,8 +42,14 @@ class _SettingsLogsState extends State<SettingsLogs> {
   bool _autoScroll = true;
   bool _isUserScrolling = false;
   bool _isLoadingLogs = true;
+  bool _showLogcat = false;
   int _loadedSequenceCutoff = 0;
   int _visibleWindow = _pageSize;
+
+  final GlobalKey<LogcatPanelState> _logcatKey = GlobalKey<LogcatPanelState>();
+  String _logcatLevel = 'ALL';
+  bool _logcatLive = false;
+  Map<String, int> _logcatCounts = const {};
 
   @override
   void initState() {
@@ -407,6 +415,76 @@ class _SettingsLogsState extends State<SettingsLogs> {
     );
   }
 
+  Widget _buildLogcatChipsRow() {
+    final theme = Theme.of(context);
+    final isDesktop = MediaQuery.sizeOf(context).width > 600;
+    final h = isDesktop ? 24.0 : 16.0;
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.symmetric(horizontal: h, vertical: 6.0),
+      child: Row(
+        children: [
+          _buildFilterChip(
+            label: 'ALL',
+            count: _logcatCounts['ALL'] ?? 0,
+            isSelected: _logcatLevel == 'ALL',
+            onTap: () => setState(() => _logcatLevel = 'ALL'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'ERROR',
+            count: _logcatCounts['E'] ?? 0,
+            isSelected: _logcatLevel == 'E',
+            activeColor: Colors.redAccent,
+            onTap: () => setState(() => _logcatLevel = 'E'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'WARN',
+            count: _logcatCounts['W'] ?? 0,
+            isSelected: _logcatLevel == 'W',
+            activeColor: Colors.orangeAccent,
+            onTap: () => setState(() => _logcatLevel = 'W'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'INFO',
+            count: _logcatCounts['I'] ?? 0,
+            isSelected: _logcatLevel == 'I',
+            activeColor: Colors.lightBlueAccent,
+            onTap: () => setState(() => _logcatLevel = 'I'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'DEBUG',
+            count: _logcatCounts['D'] ?? 0,
+            isSelected: _logcatLevel == 'D',
+            activeColor: theme.colorScheme.onSurfaceVariant,
+            onTap: () => setState(() => _logcatLevel = 'D'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'VERBOSE',
+            count: _logcatCounts['V'] ?? 0,
+            isSelected: _logcatLevel == 'V',
+            activeColor: theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+            onTap: () => setState(() => _logcatLevel = 'V'),
+          ),
+          const SizedBox(width: 8),
+          _buildFilterChip(
+            label: 'FATAL',
+            count: (_logcatCounts['F'] ?? 0) + (_logcatCounts['A'] ?? 0),
+            isSelected: _logcatLevel == 'F',
+            activeColor: Colors.red.shade300,
+            onTap: () => setState(() => _logcatLevel = 'F'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildLogTile(LogEntry entry) {
     final entryKey = identityHashCode(entry);
     final theme = Theme.of(context);
@@ -539,7 +617,9 @@ class _SettingsLogsState extends State<SettingsLogs> {
                     });
                   },
                   child: AnymeXText(
-                    isMessageExpanded ? 'Show less' : 'Read more',
+                    isMessageExpanded
+                        ? context.l10n.showLess2
+                        : context.l10n.readMore2,
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
@@ -676,6 +756,75 @@ class _SettingsLogsState extends State<SettingsLogs> {
     );
   }
 
+  Widget _buildModeSwitch() {
+    if (!Platform.isAndroid) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _showLogcat = false),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: !_showLogcat
+                      ? theme.colorScheme.primary.withOpacity(0.2)
+                      : theme.colorScheme.surfaceVariant.opaque(0.2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: !_showLogcat
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.outline.withOpacity(0.2),
+                  ),
+                ),
+                child: Center(
+                  child: AnymeXText(
+                    context.l10n.appLogs,
+                    size: 11,
+                    variant: !_showLogcat
+                        ? TextVariant.semiBold
+                        : TextVariant.regular,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _showLogcat = true),
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  color: _showLogcat
+                      ? theme.colorScheme.primary.withOpacity(0.2)
+                      : theme.colorScheme.surfaceVariant.opaque(0.2),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _showLogcat
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.outline.withOpacity(0.2),
+                  ),
+                ),
+                child: Center(
+                  child: AnymeXText(
+                    context.l10n.logcatAdb,
+                    size: 11,
+                    variant: _showLogcat
+                        ? TextVariant.semiBold
+                        : TextVariant.regular,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -683,6 +832,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
     final hasMoreOlder = logs.length > _visibleWindow;
     final startOffset = hasMoreOlder ? logs.length - _visibleWindow : 0;
     final visibleCount = logs.length - startOffset;
+    final showLogcat = Platform.isAndroid && _showLogcat;
 
     return AnymeXScaffold(
       showHeader: true,
@@ -699,9 +849,57 @@ class _SettingsLogsState extends State<SettingsLogs> {
           _rebuildFilterCache();
         });
       },
-      headerBottom: _buildFilterChipsRow(),
-      headerBottomHeight: 48.0,
-      headerAction: Row(
+      headerBottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildModeSwitch(),
+          if (!showLogcat) _buildFilterChipsRow() else _buildLogcatChipsRow(),
+        ],
+      ),
+      headerBottomHeight: Platform.isAndroid ? 94.0 : 48.0,
+      headerAction: showLogcat
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: _logcatLive
+                      ? context.l10n.pauseLiveLogcat
+                      : context.l10n.startLiveLogcat,
+                  icon: Icon(
+                    _logcatLive
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    size: 20,
+                    color: _logcatLive
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
+                  onPressed: () =>
+                      setState(() => _logcatLive = !_logcatLive),
+                ),
+                IconButton(
+                  tooltip: context.l10n.copyLogs,
+                  icon: const Icon(HugeIcons.strokeRoundedCopy01, size: 20),
+                  onPressed: () => _logcatKey.currentState?.copyAll(),
+                ),
+                IconButton(
+                  tooltip: context.l10n.shareLogs,
+                  icon: const Icon(HugeIcons.strokeRoundedShare08, size: 20),
+                  onPressed: () => _logcatKey.currentState?.shareAll(),
+                ),
+                IconButton(
+                  tooltip: context.l10n.clearLogcatBuffer,
+                  icon: const Icon(HugeIcons.strokeRoundedDelete02, size: 20),
+                  onPressed: () => _logcatKey.currentState?.clearBuffer(),
+                ),
+                IconButton(
+                  tooltip: context.l10n.settings,
+                  icon: const Icon(HugeIcons.strokeRoundedSettings01, size: 20),
+                  onPressed: () => _logcatKey.currentState?.showGrantSheet(),
+                ),
+              ],
+            )
+          : Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           IconButton(
@@ -746,6 +944,20 @@ class _SettingsLogsState extends State<SettingsLogs> {
       body: Builder(
         builder: (ctx) {
           final topPadding = AnymeXHeaderScope.of(ctx);
+
+          if (showLogcat) {
+            return LogcatPanel(
+              key: _logcatKey,
+              searchQuery: _searchQuery,
+              topPadding: topPadding,
+              level: _logcatLevel,
+              live: _logcatLive,
+              onCountsChanged: (counts) {
+                if (!mounted) return;
+                setState(() => _logcatCounts = counts);
+              },
+            );
+          }
 
           if (_isLoadingLogs) {
             return Padding(
