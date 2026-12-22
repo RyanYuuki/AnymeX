@@ -10,6 +10,7 @@ import 'package:anymex/controllers/cacher/cold_cache.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -114,9 +115,229 @@ class SimklService extends GetxController
     canadaMovies.value = results[3];
   }
 
+  static const _homeScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _movieScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'movies',
+    label: 'Movies',
+  );
+  static const _seriesScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'series',
+    label: 'Series',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
+    final settings = Get.find<Settings>();
+    registry.registerLegacyLoader(
+      _homeScope,
+      () => [
+        for (final e in settings.homePageCardsSimkl.entries)
+          (id: e.key, enabled: e.value),
+      ],
+    );
+    registry.registerLegacyLoader(
+      _movieScope,
+      () => settings.carouselsFor(CarouselSection.simklMovie).toList(),
+    );
+    registry.registerLegacyLoader(
+      _seriesScope,
+      () => settings.carouselsFor(CarouselSection.simklSeries).toList(),
+    );
+
+    for (final entry in settings.homePageCardsSimkl.entries) {
+      registry.register(
+        scope: _homeScope,
+        id: entry.key,
+        title: entry.key,
+        defaultEnabled: entry.value,
+        builder: () => const SizedBox.shrink(),
+      );
+    }
+
+    registry.register(
+      scope: _movieScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingMovies.isNotEmpty
+          ? buildBigCarousel(
+              trendingMovies.take(10).toList(),
+              false,
+              type: CarouselType.simkl,
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Trending Movies',
+      title: 'Trending Movies',
+      builder: () => trendingMovies.isNotEmpty
+          ? ReusableCarousel(
+              data: trendingMovies.take(10).toList(),
+              title: Get.context?.l10n.trendingMovies ?? 'Trending Movies',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Korean Movies',
+      title: 'Korean Movies',
+      builder: () => koreanMovies.isNotEmpty
+          ? ReusableCarousel(
+              data: koreanMovies.toList(),
+              title: Get.context?.l10n.koreanMovies ?? 'Korean Movies',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'US Movies',
+      title: 'US Movies',
+      builder: () => usMovies.isNotEmpty
+          ? ReusableCarousel(
+              data: usMovies.toList(),
+              title: Get.context?.l10n.usMovies ?? 'US Movies',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'UK Movies',
+      title: 'UK Movies',
+      builder: () => ukMovies.isNotEmpty
+          ? ReusableCarousel(
+              data: ukMovies.toList(),
+              title: Get.context?.l10n.ukMovies ?? 'UK Movies',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Canadian Movies',
+      title: 'Canadian Movies',
+      builder: () => canadaMovies.isNotEmpty
+          ? ReusableCarousel(
+              data: canadaMovies.toList(),
+              title: Get.context?.l10n.canadianMovies ?? 'Canadian Movies',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => buildUnderratedSection(
+        'Community Recommendations',
+        communityService.getFilteredCommunityMovies(),
+        onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+              category: 'movies',
+              type: ItemType.anime,
+            )),
+      ),
+    );
+
+    registry.register(
+      scope: _seriesScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingSeries.isNotEmpty
+          ? buildBigCarousel(
+              trendingSeries.take(10).toList(),
+              false,
+              type: CarouselType.simkl,
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Trending Series',
+      title: 'Trending Series',
+      builder: () => trendingSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: trendingSeries.take(10).toList(),
+              title: Get.context?.l10n.trendingSeries ?? 'Trending Series',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'K-Dramas',
+      title: 'K-Dramas',
+      builder: () => koreanSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: koreanSeries.toList(),
+              title: Get.context?.l10n.kDramas ?? 'K-Dramas',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'J-Dramas',
+      title: 'J-Dramas',
+      builder: () => japaneseSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: japaneseSeries.toList(),
+              title: Get.context?.l10n.jDramas ?? 'J-Dramas',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'US Shows',
+      title: 'US Shows',
+      builder: () => usSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: usSeries.toList(),
+              title: Get.context?.l10n.usShows ?? 'US Shows',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'UK Shows',
+      title: 'UK Shows',
+      builder: () => ukSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: ukSeries.toList(),
+              title: Get.context?.l10n.ukShows ?? 'UK Shows',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Canadian Shows',
+      title: 'Canadian Shows',
+      builder: () => canadaSeries.isNotEmpty
+          ? ReusableCarousel(
+              data: canadaSeries.toList(),
+              title: Get.context?.l10n.canadianShows ?? 'Canadian Shows',
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => buildUnderratedSection(
+        'Community Recommendations',
+        communityService.getFilteredCommunityShows(),
+        onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+              category: 'shows',
+              type: ItemType.anime,
+            )),
+      ),
+    );
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     _paintCached();
   }
 
@@ -397,10 +618,10 @@ class SimklService extends GetxController
       const SizedBox(height: 25),
       if (isLoggedIn.value)
         Obx(() {
-          settings.uiSettings.value;
-          final acceptedLists = settings.homePageCardsSimkl.entries
-              .where((entry) => entry.value)
-              .map<String>((entry) => entry.key)
+          final acceptedLists = SectionRegistry.to
+              .entriesFor(_homeScope)
+              .where((entry) => entry.enabled)
+              .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           mangaList.length;
@@ -438,18 +659,6 @@ class SimklService extends GetxController
     ].obs;
   }
 
-  List<Widget> _buildOrderedCarousels(
-    CarouselSection section,
-    Map<String, Widget? Function()> builders,
-  ) {
-    final settings = Get.find<Settings>();
-    return [
-      for (final item in settings.carouselsFor(section))
-        if (item.enabled && builders[item.id] != null)
-          if (builders[item.id]!() case final widget?) widget,
-    ];
-  }
-
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
@@ -459,54 +668,7 @@ class SimklService extends GetxController
             child: AnymeXProgressIndicator(),
           );
         }
-        return Column(
-          children: _buildOrderedCarousels(CarouselSection.simklMovie, {
-            'Big Carousel': () => buildBigCarousel(
-                  trendingMovies.value.sublist(0, 10),
-                  false,
-                  type: CarouselType.simkl,
-                ),
-            'Trending Movies': () => trendingMovies.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: trendingMovies.value.sublist(0, 10),
-                    title: context.l10n.trendingMovies,
-                  )
-                : null,
-            'Korean Movies': () => koreanMovies.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: koreanMovies.value,
-                    title: context.l10n.koreanMovies,
-                  )
-                : null,
-            'US Movies': () => usMovies.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: usMovies.value,
-                    title: context.l10n.usMovies,
-                  )
-                : null,
-            'UK Movies': () => ukMovies.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: ukMovies.value,
-                    title: context.l10n.ukMovies,
-                  )
-                : null,
-            'Canadian Movies': () => canadaMovies.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: canadaMovies.value,
-                    title: context.l10n.canadianMovies,
-                  )
-                : null,
-            'Community Recommendations': () => buildUnderratedSection(
-                  'Community Recommendations',
-                  communityService.getFilteredCommunityMovies(),
-                  onSeeAll: () =>
-                      navigate(() => const CommunityRecommendationsPage(
-                            category: 'movies',
-                            type: ItemType.anime,
-                          )),
-                ),
-          }),
-        );
+        return Column(children: SectionRegistry.to.buildScope(_movieScope));
       }),
     ].obs;
   }
@@ -520,60 +682,7 @@ class SimklService extends GetxController
             child: AnymeXProgressIndicator(),
           );
         }
-        return Column(
-          children: _buildOrderedCarousels(CarouselSection.simklSeries, {
-            'Big Carousel': () => buildBigCarousel(
-                  trendingSeries.value.sublist(0, 10),
-                  false,
-                  type: CarouselType.simkl,
-                ),
-            'Trending Series': () => trendingSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: trendingSeries.value.sublist(0, 10),
-                    title: context.l10n.trendingSeries,
-                  )
-                : null,
-            'K-Dramas': () => koreanSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: koreanSeries.value,
-                    title: context.l10n.kDramas,
-                  )
-                : null,
-            'J-Dramas': () => japaneseSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: japaneseSeries.value,
-                    title: context.l10n.jDramas,
-                  )
-                : null,
-            'US Shows': () => usSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: usSeries.value,
-                    title: context.l10n.usShows,
-                  )
-                : null,
-            'UK Shows': () => ukSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: ukSeries.value,
-                    title: context.l10n.ukShows,
-                  )
-                : null,
-            'Canadian Shows': () => canadaSeries.value.isNotEmpty
-                ? ReusableCarousel(
-                    data: canadaSeries.value,
-                    title: context.l10n.canadianShows,
-                  )
-                : null,
-            'Community Recommendations': () => buildUnderratedSection(
-                  'Community Recommendations',
-                  communityService.getFilteredCommunityShows(),
-                  onSeeAll: () =>
-                      navigate(() => const CommunityRecommendationsPage(
-                            category: 'shows',
-                            type: ItemType.anime,
-                          )),
-                ),
-          }),
-        );
+        return Column(children: SectionRegistry.to.buildScope(_seriesScope));
       }),
     ].obs;
   }

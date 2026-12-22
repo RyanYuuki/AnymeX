@@ -271,7 +271,8 @@ Header _buildHeaderFromType({
   VoidCallback? onSortPressed,
 }) {
   final profileData = Get.find<ServiceHandler>();
-  final isSimkl = profileData.serviceType.value == ServicesType.simkl;
+  final isSimkl = profileData.serviceType.value == ServicesType.simkl ||
+      profileData.serviceType.value == ServicesType.trakt;
 
   switch (type) {
     case PageType.home:

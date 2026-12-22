@@ -228,7 +228,8 @@ class _HomePageState extends State<HomePage> {
       insertionIndex = baseWidgets.length;
     } else if (serviceType == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
-    } else if (serviceType == ServicesType.mangabaka) {
+    } else if (serviceType == ServicesType.mangabaka ||
+        serviceType == ServicesType.mangaupdates) {
       insertionIndex = baseWidgets.length;
     } else if (!serviceHandler.isLoggedIn.value ||
         serviceType == ServicesType.extensions) {
@@ -318,7 +319,9 @@ class _HomePageState extends State<HomePage> {
 
     return RefreshIndicator(
       onRefresh: () {
-        if (serviceHandler.serviceType.value != ServicesType.offline &&
+        final currentService = serviceHandler.serviceType.value;
+        if (currentService != ServicesType.offline &&
+            currentService != ServicesType.extensions &&
             !serviceHandler.isLoggedIn.value) {
           snackBar(context.l10n.wWhatAreYouDoingStep, duration: 1200);
         }

@@ -13,6 +13,7 @@ import 'package:anymex/controllers/services/anilist/kitsu.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -208,10 +209,10 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
         }),
         const SizedBox(height: 10),
         Obx(() {
-          settings.uiSettings.value;
-          final acceptedLists = settings.homePageCards.entries
-              .where((entry) => entry.value)
-              .map<String>((entry) => entry.key)
+          final acceptedLists = SectionRegistry.to
+              .entriesFor(_homeScope)
+              .where((entry) => entry.enabled)
+              .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           anilistAuth.animeList.length;
@@ -256,9 +257,10 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
       ],
       Obx(() {
         settings.uiSettings.value;
-        final acceptedLists = settings.homePageCards.entries
-            .where((entry) => entry.value)
-            .map<String>((entry) => entry.key)
+        final acceptedLists = SectionRegistry.to
+            .entriesFor(_homeScope)
+            .where((entry) => entry.enabled)
+            .map<String>((entry) => entry.id)
             .toList();
         return Column(
           children: [
@@ -296,75 +298,168 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
     ].obs;
   }
 
-  List<Widget> _buildOrderedCarousels(
-    CarouselSection section,
-    Map<String, Widget Function()> builders,
-  ) {
+  static const _homeScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _animeScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'anime',
+    label: 'Anime',
+  );
+  static const _mangaScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'manga',
+    label: 'Manga',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
     final settings = Get.find<Settings>();
-    return [
-      for (final item in settings.carouselsFor(section))
-        if (item.enabled && builders[item.id] != null) builders[item.id]!(),
-    ];
+    registry.registerLegacyLoader(
+      _homeScope,
+      () => [
+        for (final e in settings.homePageCards.entries)
+          (id: e.key, enabled: e.value),
+      ],
+    );
+    registry.registerLegacyLoader(
+      _animeScope,
+      () => settings.carouselsFor(CarouselSection.anilistAnime).toList(),
+    );
+    registry.registerLegacyLoader(
+      _mangaScope,
+      () => settings.carouselsFor(CarouselSection.anilistManga).toList(),
+    );
+
+    for (final entry in settings.homePageCards.entries) {
+      registry.register(
+        scope: _homeScope,
+        id: entry.key,
+        title: entry.key,
+        defaultEnabled: entry.value,
+        builder: () => const SizedBox.shrink(),
+      );
+    }
+
+    registry.register(
+      scope: _animeScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingAnimes, false),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Recently Updated',
+      title: 'Recently Updated',
+      builder: () => buildSection('Recently Updated', recentlyUpdatedAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Trending Anime',
+      title: 'Trending Anime',
+      builder: () => buildSection('Trending Anime', trendingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Popular Anime',
+      title: 'Popular Anime',
+      builder: () => buildSection('Popular Anime', popularAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Recently Completed',
+      title: 'Recently Completed',
+      builder: () => buildSection('Recently Completed', latestAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Upcoming Anime',
+      title: 'Upcoming Anime',
+      builder: () => buildSection('Upcoming Anime', upcomingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityAnimes();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'anime',
+                type: ItemType.anime,
+              )),
+        );
+      }),
+    );
+
+    registry.register(
+      scope: _mangaScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingMangas, true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Trending Manga',
+      title: 'Trending Manga',
+      builder: () => buildMangaSection('Trending Manga', trendingMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Latest Manga',
+      title: 'Latest Manga',
+      builder: () => buildMangaSection('Latest Manga', latestMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Popular Manga',
+      title: 'Popular Manga',
+      builder: () => buildMangaSection('Popular Manga', popularMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'More Popular Manga',
+      title: 'More Popular Manga',
+      builder: () => buildMangaSection('More Popular Manga', morePopularMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityMangas();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedMangaSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'manga',
+                type: ItemType.manga,
+              )),
+        );
+      }),
+    );
   }
 
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
-    return _buildOrderedCarousels(CarouselSection.anilistAnime, {
-      'Big Carousel': () => buildBigCarousel(trendingAnimes, false),
-      'Recently Updated': () =>
-          buildSection('Recently Updated', recentlyUpdatedAnimes),
-      'Trending Anime': () => buildSection('Trending Anime', trendingAnimes),
-      'Popular Anime': () => buildSection('Popular Anime', popularAnimes),
-      'Recently Completed': () =>
-          buildSection('Recently Completed', latestAnimes),
-      'Upcoming Anime': () => buildSection('Upcoming Anime', upcomingAnimes),
-      'Community Recommendations': () => Obx(() {
-            final filteredList = communityService.getFilteredCommunityAnimes();
-            if (filteredList.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            return buildUnderratedSection(
-              'Community Recommendations',
-              filteredList,
-              onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
-                    category: 'anime',
-                    type: ItemType.anime,
-                  )),
-            );
-          }),
-    }).obs;
+    return [
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_animeScope))),
+    ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      ..._buildOrderedCarousels(CarouselSection.anilistManga, {
-        'Big Carousel': () => buildBigCarousel(trendingMangas, true),
-        'Trending Manga': () =>
-            buildMangaSection('Trending Manga', trendingMangas),
-        'Latest Manga': () => buildMangaSection('Latest Manga', latestMangas),
-        'Popular Manga': () =>
-            buildMangaSection('Popular Manga', popularMangas),
-        'More Popular Manga': () =>
-            buildMangaSection('More Popular Manga', morePopularMangas),
-        'Community Recommendations': () => Obx(() {
-              final filteredList =
-                  communityService.getFilteredCommunityMangas();
-              if (filteredList.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return buildUnderratedMangaSection(
-                'Community Recommendations',
-                filteredList,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'manga',
-                          type: ItemType.manga,
-                        )),
-              );
-            }),
-      }),
-      ...sourceController.novelSections,
+      Obx(() => Column(children: [
+            ...SectionRegistry.to.buildScope(_mangaScope),
+            ...sourceController.novelSections,
+          ])),
     ].obs;
   }
 
@@ -407,6 +502,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     _initFallback();
     _paintCached();
   }

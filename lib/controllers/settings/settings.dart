@@ -907,12 +907,12 @@ class Settings extends GetxController {
         authService?.serviceType.value == ServicesType.extensions;
     final isOfflineService =
         authService?.serviceType.value == ServicesType.offline;
-    final isMangaBakaService =
-        authService?.serviceType.value == ServicesType.mangabaka;
+    final isMangaOnlyService =
+        !(authService?.serviceType.value.supportsAnime ?? true);
 
     final defaultTabs = isOfflineService
         ? const ['Home', 'Anime', 'Manga', 'Novel', 'Library']
-        : isMangaBakaService
+        : isMangaOnlyService
             ? [
                 'Home',
                 'Manga',
@@ -955,7 +955,7 @@ class Settings extends GetxController {
                         : ['Home', 'Discover', 'Library', 'History', 'Stats'])));
 
     List<String> filterTabs(List<String> tabs) {
-      if (!isMangaBakaService) return tabs;
+      if (!isMangaOnlyService) return tabs;
       return tabs
           .where((tab) => tab != 'Anime' && tab != 'Discover')
           .toList();

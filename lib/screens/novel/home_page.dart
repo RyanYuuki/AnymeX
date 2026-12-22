@@ -62,7 +62,9 @@ class _NovelHomePageState extends State<NovelHomePage> {
                 Obx(() {
                   final currentService = serviceHandler.serviceType.value;
                   if (currentService == ServicesType.offline ||
-                      currentService == ServicesType.mangabaka) {
+                      currentService == ServicesType.mangabaka ||
+                      currentService == ServicesType.mangaupdates ||
+                      currentService == ServicesType.kitsu) {
                     return Column(
                       children: serviceHandler.novelWidgets(context),
                     );

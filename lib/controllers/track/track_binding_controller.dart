@@ -64,7 +64,10 @@ class TrackBindingController extends GetxController {
         ServicesType.anilist => Tracker.anilist,
         ServicesType.mal => Tracker.mal,
         ServicesType.simkl => Tracker.simkl,
+        ServicesType.trakt => null,
         ServicesType.mangabaka => null,
+        ServicesType.mangaupdates => null,
+        ServicesType.kitsu => null,
         ServicesType.extensions => null,
         ServicesType.offline => null,
       };
@@ -95,6 +98,10 @@ class TrackBindingController extends GetxController {
         break;
       case ServicesType.mangabaka:
         if (idMal.isNotEmpty && idMal != '0') map[Tracker.mal] = idMal;
+        break;
+      case ServicesType.trakt:
+      case ServicesType.mangaupdates:
+      case ServicesType.kitsu:
         break;
       case ServicesType.extensions:
       case ServicesType.offline:

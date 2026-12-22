@@ -50,38 +50,38 @@ class SettingsSheet extends StatelessWidget {
     final services = [
       {
         'type': ServicesType.anilist,
-        'name': "AniList",
-        'icon': 'anilist-icon.png',
         'desc': 'Track anime & manga'
       },
       {
         'type': ServicesType.mal,
-        'name': "MyAnimeList",
-        'icon': 'mal-icon.png',
         'desc': 'The largest database of anime & manga'
       },
       {
         'type': ServicesType.simkl,
-        'name': "Simkl",
-        'icon': 'simkl-icon.png',
         'desc': 'Track movies, series & anime'
       },
       {
+        'type': ServicesType.trakt,
+        'desc': 'Track movies & TV shows'
+      },
+      {
         'type': ServicesType.mangabaka,
-        'name': "MangaBaka",
-        'icon': 'mangabaka-icon.png',
         'desc': 'Track manga, manhwa, manhua & novels'
       },
       {
+        'type': ServicesType.mangaupdates,
+        'desc': 'Track manga, manhwa, manhua & novels'
+      },
+      {
+        'type': ServicesType.kitsu,
+        'desc': 'Track anime, manga & novels'
+      },
+      {
         'type': ServicesType.extensions,
-        'name': "Extensions",
-        'icon': null,
         'desc': 'Third-party community plugins'
       },
       {
         'type': ServicesType.offline,
-        'name': context.l10n.media,
-        'icon': null,
         'desc': context.l10n.offlineMode,
       },
     ];
@@ -115,90 +115,81 @@ class SettingsSheet extends StatelessWidget {
 
           final isFirst = index == 0;
           final isLast = index == services.length - 1;
-          final double topRadius = isFirst ? 16 : 4;
-          final double bottomRadius = isLast ? 16 : 4;
-          final radius = BorderRadius.vertical(
-            top: Radius.circular(topRadius),
-            bottom: Radius.circular(bottomRadius),
-          );
-
+          final radius = isSelected
+              ? BorderRadius.circular(28)
+              : BorderRadius.vertical(
+                  top: Radius.circular(isFirst ? 18 : 4),
+                  bottom: Radius.circular(isLast ? 18 : 4),
+                );
+          final type = service['type'] as ServicesType;
+          final iconAsset = type.iconAsset;
+          final fgColor = isSelected
+              ? colors.onPrimaryContainer
+              : colors.onSurface;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: EdgeInsets.only(
+              top: isSelected && !isFirst ? 4 : 0,
+              bottom: isLast ? 0 : (isSelected ? 6 : 2),
+            ),
             child: AnymeXTile(
               style: TileStyle.modern,
               borderRadius: radius,
               backgroundColor: isSelected
-                  ? colors.surfaceContainerHighest.opaque(0.65, iReallyMeanIt: true)
+                  ? colors.primaryContainer
                   : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-              leading: service['icon'] != null
+              leading: iconAsset != null
                   ? Image.asset(
-                      'assets/images/${service['icon']}',
+                      iconAsset,
                       width: 22,
                       height: 22,
-                      color: service['type'] == ServicesType.mangabaka
-                          ? null
-                          : Colors.white,
+                      color: type.tintIcon ? fgColor : null,
                     )
                   : Icon(
-                      service['type'] == ServicesType.offline
+                      type == ServicesType.offline
                           ? Icons.folder_copy_outlined
                           : Icons.extension_rounded,
                       size: 22,
-                      color: Colors.white,
+                      color: fgColor,
                     ),
-              title: service['name'] as String,
+              title: type == ServicesType.offline
+                  ? context.l10n.media
+                  : type.displayName,
               subtitle: service['desc'] as String,
+              titleStyle: TextStyle(color: fgColor),
+              subtitleStyle: TextStyle(
+                color: fgColor.opaque(0.75, iReallyMeanIt: true),
+              ),
               showChevron: false,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.settings_outlined,
-                      size: 20,
-                      color: colors.onSurface.opaque(0.75, iReallyMeanIt: true),
-                    ),
-                    tooltip: context.l10n.serviceSettings,
-                    onPressed: () {
-                      final type = service['type'] as ServicesType;
-                      Get.back();
-                      switch (type) {
-                        case ServicesType.anilist:
-                          navigate(() => const SettingsServices(initialTab: 1));
-                        case ServicesType.mal:
-                          navigate(() => const SettingsServices(initialTab: 2));
-                        case ServicesType.simkl:
-                          navigate(() => const SettingsServices(initialTab: 3));
-                        case ServicesType.mangabaka:
-                          navigate(() => const SettingsServices(initialTab: 0));
-                        case ServicesType.extensions:
-                          navigate(() => const SettingsExtensions());
-                        case ServicesType.offline:
-                          navigate(() => const LocalLibraryPage());
-                      }
-                    },
-                  ),
-                  if (isSelected)
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.primary,
-                      ),
-                      child: Icon(
-                        Icons.check,
-                        size: 14,
-                        color: colors.onPrimary,
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
-                    ),
-                ],
+              trailing: IconButton(
+                icon: Icon(
+                  Icons.settings_outlined,
+                  size: 20,
+                  color: fgColor.opaque(0.85, iReallyMeanIt: true),
+                ),
+                tooltip: context.l10n.serviceSettings,
+                onPressed: () {
+                  Get.back();
+                  switch (type) {
+                    case ServicesType.anilist:
+                      navigate(() => const SettingsServices(initialTab: 1));
+                    case ServicesType.mal:
+                      navigate(() => const SettingsServices(initialTab: 2));
+                    case ServicesType.simkl:
+                      navigate(() => const SettingsServices(initialTab: 3));
+                    case ServicesType.trakt:
+                      navigate(() => const SettingsServices(initialTab: 4));
+                    case ServicesType.mangabaka:
+                      navigate(() => const SettingsServices(initialTab: 5));
+                    case ServicesType.mangaupdates:
+                      navigate(() => const SettingsServices(initialTab: 6));
+                    case ServicesType.kitsu:
+                      navigate(() => const SettingsServices(initialTab: 7));
+                    case ServicesType.extensions:
+                      navigate(() => const SettingsExtensions());
+                    case ServicesType.offline:
+                      navigate(() => const LocalLibraryPage());
+                  }
+                },
               ),
               onTap: () {
                 serviceHandler.changeService(

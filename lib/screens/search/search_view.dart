@@ -135,14 +135,14 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _serviceSearchCache = {};
 
   ItemType get effectiveType {
-    if (_searchServiceType == ServicesType.simkl) {
+    if (_searchServiceType == ServicesType.simkl ||
+        _searchServiceType == ServicesType.trakt) {
       return ItemType.anime;
     }
     final resolved = _selectedTypeOverride ??
         widget.type ??
         (widget.isManga ? ItemType.manga : ItemType.anime);
-    if (_searchServiceType == ServicesType.mangabaka &&
-        resolved == ItemType.anime) {
+    if (!_searchServiceType.supportsAnime && resolved == ItemType.anime) {
       return ItemType.manga;
     }
     return resolved;
@@ -158,7 +158,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _selectedSource != null ||
       (effectiveType == ItemType.novel &&
           _searchServiceType != ServicesType.mangabaka &&
-          _searchServiceType != ServicesType.anilist);
+          _searchServiceType != ServicesType.mangaupdates &&
+          _searchServiceType != ServicesType.anilist &&
+          _searchServiceType != ServicesType.kitsu);
 
   bool get _canOpenServiceFilters =>
       !isExtensionMode &&
@@ -183,7 +185,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final activeService = _serviceHandler.serviceType.value;
       if (_selectedSource == null &&
           (activeService == ServicesType.mangabaka ||
-              activeService == ServicesType.anilist)) {
+              activeService == ServicesType.mangaupdates ||
+              activeService == ServicesType.anilist ||
+              activeService == ServicesType.kitsu)) {
         _searchServiceType = activeService;
       } else {
         if (activeService != ServicesType.extensions) {
@@ -193,7 +197,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       }
     } else {
       _searchServiceType = _serviceHandler.serviceType.value;
-      if (_searchServiceType == ServicesType.mangabaka &&
+      if (!_searchServiceType.supportsAnime &&
           initialType == ItemType.anime) {
         _selectedTypeOverride = ItemType.manga;
       }
@@ -469,8 +473,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       if (effectiveType == ItemType.novel) {
         if (_searchServiceType == ServicesType.mangabaka) {
           effectiveFilters['type'] = const ['novel'];
+        } else if (_searchServiceType == ServicesType.mangaupdates) {
+          effectiveFilters['type'] = const ['Novel'];
         } else if (_searchServiceType == ServicesType.anilist) {
           effectiveFilters['format_in'] = const ['NOVEL'];
+        } else if (_searchServiceType == ServicesType.kitsu) {
+          effectiveFilters['subtype'] = 'novel';
         }
       }
       final results = (await _searchServiceType.service.search(SearchParams(
@@ -813,8 +821,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (effectiveType == ItemType.novel) {
           if (_searchServiceType == ServicesType.mangabaka) {
             effectiveFilters['type'] = const ['novel'];
+          } else if (_searchServiceType == ServicesType.mangaupdates) {
+            effectiveFilters['type'] = const ['Novel'];
           } else if (_searchServiceType == ServicesType.anilist) {
             effectiveFilters['format_in'] = const ['NOVEL'];
+          } else if (_searchServiceType == ServicesType.kitsu) {
+            effectiveFilters['subtype'] = 'novel';
           }
         }
         results = (await _searchServiceType.service.search(SearchParams(
@@ -1033,7 +1045,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _selectedTypeOverride = nextType;
       if (nextType == ItemType.novel) {
         if (_searchServiceType != ServicesType.mangabaka &&
-            _searchServiceType != ServicesType.anilist) {
+            _searchServiceType != ServicesType.mangaupdates &&
+            _searchServiceType != ServicesType.anilist &&
+            _searchServiceType != ServicesType.kitsu) {
           if (_searchServiceType != ServicesType.extensions) {
             _previousNonNovelService = _searchServiceType;
           }
@@ -1075,15 +1089,18 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _searchServiceType = nextService;
       if (nextService != ServicesType.extensions &&
           nextService != ServicesType.mangabaka &&
-          nextService != ServicesType.anilist) {
+          nextService != ServicesType.mangaupdates &&
+          nextService != ServicesType.anilist &&
+          nextService != ServicesType.kitsu) {
         _previousNonNovelService = null;
         if (effectiveType == ItemType.novel) {
           _selectedTypeOverride = ItemType.anime;
         }
       }
-      if (nextService == ServicesType.simkl) {
+      if (nextService == ServicesType.simkl ||
+          nextService == ServicesType.trakt) {
         _selectedTypeOverride = ItemType.anime;
-      } else if (nextService == ServicesType.mangabaka &&
+      } else if (!nextService.supportsAnime &&
           effectiveType == ItemType.anime) {
         _selectedTypeOverride = ItemType.manga;
       }
@@ -1110,9 +1127,11 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   void _cycleSearchMediaType() {
-    final types = _searchServiceType == ServicesType.mangabaka
+    final types = !_searchServiceType.supportsAnime
         ? const [ItemType.manga, ItemType.novel]
-        : ItemType.values;
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
     final index = types.indexOf(effectiveType);
     if (index == -1 || types.length < 2) return;
     _switchMediaType(types[(index + 1) % types.length]);
@@ -1232,9 +1251,11 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       );
     }
 
-    final types = _searchServiceType == ServicesType.mangabaka
+    final types = !_searchServiceType.supportsAnime
         ? const [ItemType.manga, ItemType.novel]
-        : ItemType.values;
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
 
     final tabIcons = types
         .map((t) => switch (t) {

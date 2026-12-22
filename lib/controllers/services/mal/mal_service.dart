@@ -14,6 +14,7 @@ import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -125,15 +126,150 @@ class MalService extends GetxController implements BaseService, OnlineService {
     });
   }
 
-  List<Widget> _buildOrderedCarousels(
-    CarouselSection section,
-    Map<String, Widget Function()> builders,
-  ) {
+  static const _homeScope = SectionScope(
+    service: ServicesType.mal,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _animeScope = SectionScope(
+    service: ServicesType.mal,
+    page: 'anime',
+    label: 'Anime',
+  );
+  static const _mangaScope = SectionScope(
+    service: ServicesType.mal,
+    page: 'manga',
+    label: 'Manga',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
     final settings = Get.find<Settings>();
-    return [
-      for (final item in settings.carouselsFor(section))
-        if (item.enabled && builders[item.id] != null) builders[item.id]!(),
-    ];
+    registry.registerLegacyLoader(
+      _homeScope,
+      () => [
+        for (final e in settings.homePageCardsMal.entries)
+          (id: e.key, enabled: e.value),
+      ],
+    );
+    registry.registerLegacyLoader(
+      _animeScope,
+      () => settings.carouselsFor(CarouselSection.malAnime).toList(),
+    );
+    registry.registerLegacyLoader(
+      _mangaScope,
+      () => settings.carouselsFor(CarouselSection.malManga).toList(),
+    );
+
+    for (final entry in settings.homePageCardsMal.entries) {
+      registry.register(
+        scope: _homeScope,
+        id: entry.key,
+        title: entry.key,
+        defaultEnabled: entry.value,
+        builder: () => const SizedBox.shrink(),
+      );
+    }
+
+    registry.register(
+      scope: _animeScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingAnimes, false),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Trending Anime',
+      title: 'Trending Anime',
+      builder: () => buildSectionIfNotEmpty('Trending Anime', trendingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Popular Anime',
+      title: 'Popular Anime',
+      builder: () => buildSectionIfNotEmpty('Popular Anime', popularAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Top Anime',
+      title: 'Top Anime',
+      builder: () => buildSectionIfNotEmpty('Top Anime', topAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Upcoming Anime',
+      title: 'Upcoming Anime',
+      builder: () => buildSectionIfNotEmpty('Upcoming Anime', upcomingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityAnimes();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'anime',
+                type: ItemType.anime,
+              )),
+        );
+      }),
+    );
+
+    registry.register(
+      scope: _mangaScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingManga, true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Trending Manga',
+      title: 'Trending Manga',
+      builder: () =>
+          buildSectionIfNotEmpty('Trending Manga', trendingManga, isManga: true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Top Manga',
+      title: 'Top Manga',
+      builder: () =>
+          buildSectionIfNotEmpty('Top Manga', topManga, isManga: true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Top Manhwa',
+      title: 'Top Manhwa',
+      builder: () =>
+          buildSectionIfNotEmpty('Top Manhwa', topManhwa, isManga: true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Top Manhua',
+      title: 'Top Manhua',
+      builder: () =>
+          buildSectionIfNotEmpty('Top Manhua', topManhua, isManga: true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityMangas();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedMangaSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'manga',
+                type: ItemType.manga,
+              )),
+        );
+      }),
+    );
   }
 
   @override
@@ -143,34 +279,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
         if (trendingAnimes.isEmpty) {
           return const Center(child: AnymeXProgressIndicator());
         }
-        return Column(
-          children: _buildOrderedCarousels(CarouselSection.malAnime, {
-            'Big Carousel': () => buildBigCarousel(trendingAnimes, false),
-            'Trending Anime': () =>
-                buildSectionIfNotEmpty('Trending Anime', trendingAnimes),
-            'Popular Anime': () =>
-                buildSectionIfNotEmpty('Popular Anime', popularAnimes),
-            'Top Anime': () => buildSectionIfNotEmpty('Top Anime', topAnimes),
-            'Upcoming Anime': () =>
-                buildSectionIfNotEmpty('Upcoming Anime', upcomingAnimes),
-            'Community Recommendations': () {
-              final filteredList =
-                  communityService.getFilteredCommunityAnimes();
-              if (filteredList.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return buildUnderratedSection(
-                'Community Recommendations',
-                filteredList,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'anime',
-                          type: ItemType.anime,
-                        )),
-              );
-            },
-          }),
-        );
+        return Column(children: SectionRegistry.to.buildScope(_animeScope));
       }),
     ].obs;
   }
@@ -184,45 +293,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
         }
         return Column(
           children: [
-            ..._buildOrderedCarousels(CarouselSection.malManga, {
-              'Big Carousel': () => buildBigCarousel(trendingManga, true),
-              'Trending Manga': () => buildSectionIfNotEmpty(
-                    'Trending Manga',
-                    trendingManga,
-                    isManga: true,
-                  ),
-              'Top Manga': () => buildSectionIfNotEmpty(
-                    'Top Manga',
-                    topManga,
-                    isManga: true,
-                  ),
-              'Top Manhwa': () => buildSectionIfNotEmpty(
-                    'Top Manhwa',
-                    topManhwa,
-                    isManga: true,
-                  ),
-              'Top Manhua': () => buildSectionIfNotEmpty(
-                    'Top Manhua',
-                    topManhua,
-                    isManga: true,
-                  ),
-              'Community Recommendations': () {
-                final filteredList =
-                    communityService.getFilteredCommunityMangas();
-                if (filteredList.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-                return buildUnderratedMangaSection(
-                  'Community Recommendations',
-                  filteredList,
-                  onSeeAll: () =>
-                      navigate(() => const CommunityRecommendationsPage(
-                            category: 'manga',
-                            type: ItemType.manga,
-                          )),
-                );
-              },
-            }),
+            ...SectionRegistry.to.buildScope(_mangaScope),
             ...sourceController.novelSections,
           ],
         );
@@ -267,6 +338,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     _paintCached();
   }
 
@@ -576,9 +648,10 @@ class MalService extends GetxController implements BaseService, OnlineService {
             'Trending Manga',
             'Popular Manga',
           };
-          final acceptedLists = settings.homePageCardsMal.entries
-              .where((entry) => entry.value && !discoverKeys.contains(entry.key))
-              .map<String>((entry) => entry.key)
+          final acceptedLists = SectionRegistry.to
+              .entriesFor(_homeScope)
+              .where((entry) => entry.enabled && !discoverKeys.contains(entry.id))
+              .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           mangaList.length;
@@ -617,7 +690,10 @@ class MalService extends GetxController implements BaseService, OnlineService {
       ],
       Obx(() {
         settings.uiSettings.value;
-        final cards = settings.homePageCardsMal;
+        final cards = {
+          for (final entry in SectionRegistry.to.entriesFor(_homeScope))
+            entry.id: entry.enabled,
+        };
         return Column(
           children: [
             if (cards['Trending Animes'] ?? true)

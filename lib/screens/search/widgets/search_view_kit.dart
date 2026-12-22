@@ -112,6 +112,23 @@ class SearchFloatingBar extends StatelessWidget {
                     serviceType == ServicesType.simkl ? colors.primary : null,
               ),
               AnymeXMenuItem<ServicesType>(
+                value: ServicesType.trakt,
+                title: 'Trakt',
+                enabled: _isServiceAllowed(ServicesType.trakt),
+                leading: _buildServiceIcon(
+                  ServicesType.trakt,
+                  serviceType == ServicesType.trakt
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.trakt
+                    ? Icons.check_rounded
+                    : null,
+                color:
+                    serviceType == ServicesType.trakt ? colors.primary : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
                 value: ServicesType.mangabaka,
                 title: 'MangaBaka',
                 enabled: _isServiceAllowed(ServicesType.mangabaka),
@@ -128,6 +145,41 @@ class SearchFloatingBar extends StatelessWidget {
                 color: serviceType == ServicesType.mangabaka
                     ? colors.primary
                     : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.mangaupdates,
+                title: 'MangaUpdates',
+                enabled: _isServiceAllowed(ServicesType.mangaupdates),
+                leading: _buildServiceIcon(
+                  ServicesType.mangaupdates,
+                  serviceType == ServicesType.mangaupdates
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.mangaupdates
+                    ? Icons.check_rounded
+                    : null,
+                color: serviceType == ServicesType.mangaupdates
+                    ? colors.primary
+                    : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.kitsu,
+                title: 'Kitsu',
+                enabled: _isServiceAllowed(ServicesType.kitsu),
+                leading: _buildServiceIcon(
+                  ServicesType.kitsu,
+                  serviceType == ServicesType.kitsu
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.kitsu
+                    ? Icons.check_rounded
+                    : null,
+                color:
+                    serviceType == ServicesType.kitsu ? colors.primary : null,
               ),
               AnymeXMenuItem<ServicesType>(
                 value: ServicesType.extensions,
@@ -215,36 +267,14 @@ class SearchFloatingBar extends StatelessWidget {
     );
   }
 
-  String _serviceLabel(ServicesType type) {
-    switch (type) {
-      case ServicesType.anilist:
-        return 'AniList';
-      case ServicesType.mal:
-        return 'MyAnimeList';
-      case ServicesType.simkl:
-        return 'Simkl';
-      case ServicesType.mangabaka:
-        return 'MangaBaka';
-      case ServicesType.extensions:
-        return 'Extensions';
-      case ServicesType.offline:
-        return 'Media';
-    }
-  }
+  String _serviceLabel(ServicesType type) => type.displayName;
 
   Widget _buildServiceIcon(
     ServicesType type,
     Color color, {
     double size = 20,
   }) {
-    final asset = switch (type) {
-      ServicesType.anilist => 'assets/images/anilist-icon.png',
-      ServicesType.mal => 'assets/images/mal-icon.png',
-      ServicesType.simkl => 'assets/images/simkl-icon.png',
-      ServicesType.mangabaka => 'assets/images/mangabaka-icon.png',
-      ServicesType.extensions => null,
-      ServicesType.offline => null,
-    };
+    final asset = type.iconAsset;
     if (asset == null) {
       return Icon(
         type == ServicesType.offline
@@ -258,7 +288,7 @@ class SearchFloatingBar extends StatelessWidget {
       asset,
       width: size,
       height: size,
-      color: type == ServicesType.mangabaka ? null : color,
+      color: type.tintIcon ? color : null,
     );
   }
 }

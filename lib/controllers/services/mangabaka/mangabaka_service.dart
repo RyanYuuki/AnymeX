@@ -2,6 +2,7 @@ import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/mangabaka/mangabaka_api.dart';
 import 'package:anymex/controllers/services/mangabaka/mangabaka_auth.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
@@ -58,9 +59,143 @@ class MangaBakaService extends GetxController
   @override
   bool get isDataLoaded => _loaded;
 
+  static const _homeScope = SectionScope(
+    service: ServicesType.mangabaka,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _mangaScope = SectionScope(
+    service: ServicesType.mangabaka,
+    page: 'manga',
+    label: 'Manga',
+  );
+  static const _novelScope = SectionScope(
+    service: ServicesType.mangabaka,
+    page: 'novel',
+    label: 'Novel',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
+
+    registry.register(
+      scope: _homeScope,
+      id: 'Continue Reading',
+      title: 'Continue Reading',
+      builder: () => _buildContinueReadingSection(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Trending Manga',
+      title: 'Trending Manga',
+      builder: () => _buildMediaSection('Trending Manga', trendingManga),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Popular Manga',
+      title: 'Popular Manga',
+      builder: () => _buildMediaSection('Popular Manga', popularManga),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Trending Novels',
+      title: 'Trending Novels',
+      builder: () => _buildMediaSection(
+        'Trending Novels',
+        trendingNovels,
+        type: ItemType.novel,
+      ),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Top Rated Manga',
+      title: 'Top Rated Manga',
+      builder: () => _buildMediaSection('Top Rated Manga', topRatedManga),
+    );
+
+    registry.register(
+      scope: _mangaScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingManga.isNotEmpty
+          ? buildBigCarousel(trendingManga, true)
+          : null,
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Continue Reading',
+      title: 'Continue Reading',
+      builder: () => _buildContinueReadingSection(filterType: 'MANGA'),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Trending Manga',
+      title: 'Trending Manga',
+      builder: () => _buildMediaSection('Trending Manga', trendingManga),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Popular Manga',
+      title: 'Popular Manga',
+      builder: () => _buildMediaSection('Popular Manga', popularManga),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Top Rated Manga',
+      title: 'Top Rated Manga',
+      builder: () => _buildMediaSection('Top Rated Manga', topRatedManga),
+    );
+
+    registry.register(
+      scope: _novelScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingNovels.isNotEmpty
+          ? buildBigCarousel(trendingNovels, true)
+          : null,
+    );
+    registry.register(
+      scope: _novelScope,
+      id: 'Continue Reading',
+      title: 'Continue Reading',
+      builder: () => _buildContinueReadingSection(filterType: 'NOVEL'),
+    );
+    registry.register(
+      scope: _novelScope,
+      id: 'Trending Novels',
+      title: 'Trending Novels',
+      builder: () => _buildMediaSection(
+        'Trending Novels',
+        trendingNovels,
+        type: ItemType.novel,
+      ),
+    );
+    registry.register(
+      scope: _novelScope,
+      id: 'Popular Novels',
+      title: 'Popular Novels',
+      builder: () => _buildMediaSection(
+        'Popular Novels',
+        popularNovels,
+        type: ItemType.novel,
+      ),
+    );
+    registry.register(
+      scope: _novelScope,
+      id: 'Top Rated Novels',
+      title: 'Top Rated Novels',
+      builder: () => _buildMediaSection(
+        'Top Rated Novels',
+        topRatedNovels,
+        type: ItemType.novel,
+      ),
+    );
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     autoLogin();
   }
 
@@ -111,19 +246,7 @@ class MangaBakaService extends GetxController
             trendingNovels.isEmpty) {
           return const Center(child: AnymeXProgressIndicator());
         }
-        return Column(
-          children: [
-            _buildContinueReadingSection(),
-            _buildMediaSection('Trending Manga', trendingManga),
-            _buildMediaSection('Popular Manga', popularManga),
-            _buildMediaSection(
-              'Trending Novels',
-              trendingNovels,
-              type: ItemType.novel,
-            ),
-            _buildMediaSection('Top Rated Manga', topRatedManga),
-          ],
-        );
+        return Column(children: SectionRegistry.to.buildScope(_homeScope));
       }),
     ].obs;
   }
@@ -138,15 +261,7 @@ class MangaBakaService extends GetxController
         if (trendingManga.isEmpty && popularManga.isEmpty) {
           return const Center(child: AnymeXProgressIndicator());
         }
-        return Column(
-          children: [
-            if (trendingManga.isNotEmpty) buildBigCarousel(trendingManga, true),
-            _buildContinueReadingSection(filterType: 'MANGA'),
-            _buildMediaSection('Trending Manga', trendingManga),
-            _buildMediaSection('Popular Manga', popularManga),
-            _buildMediaSection('Top Rated Manga', topRatedManga),
-          ],
-        );
+        return Column(children: SectionRegistry.to.buildScope(_mangaScope));
       }),
     ].obs;
   }
@@ -158,28 +273,7 @@ class MangaBakaService extends GetxController
         if (trendingNovels.isEmpty && popularNovels.isEmpty) {
           return const Center(child: AnymeXProgressIndicator());
         }
-        return Column(
-          children: [
-            if (trendingNovels.isNotEmpty)
-              buildBigCarousel(trendingNovels, true),
-            _buildContinueReadingSection(filterType: 'NOVEL'),
-            _buildMediaSection(
-              'Trending Novels',
-              trendingNovels,
-              type: ItemType.novel,
-            ),
-            _buildMediaSection(
-              'Popular Novels',
-              popularNovels,
-              type: ItemType.novel,
-            ),
-            _buildMediaSection(
-              'Top Rated Novels',
-              topRatedNovels,
-              type: ItemType.novel,
-            ),
-          ],
-        );
+        return Column(children: SectionRegistry.to.buildScope(_novelScope));
       }),
     ].obs;
   }
