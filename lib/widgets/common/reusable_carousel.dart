@@ -48,6 +48,9 @@ class ReusableCarousel extends StatefulWidget {
 }
 
 class _ReusableCarouselState extends State<ReusableCarousel> {
+  static int _nextInstanceId = 0;
+  final int _instanceId = _nextInstanceId++;
+
   @override
   Widget build(BuildContext context) {
     if (_isEmptyOrOffline) {
@@ -142,7 +145,7 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   Widget _buildCarouselItem(CarouselData itemData, bool enableAnimation, int index) {
-    final tag = '${widget.title}-${itemData.id}-$index';
+    final tag = '${widget.title}-${itemData.id}-$index-$_instanceId';
 
     final card = enableAnimation
         ? SlideAndScaleAnimation(
