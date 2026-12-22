@@ -254,6 +254,7 @@ Map<String, Widget> buildPlayerControlButtonMap(
       }
       final watchium = Get.find<WatchiumService>();
       final inRoom = watchium.inRoom.value;
+      final unread = watchium.unreadChatCount.value;
       return Stack(
         clipBehavior: Clip.none,
         children: [
@@ -275,21 +276,43 @@ Map<String, Widget> buildPlayerControlButtonMap(
           ),
           if (inRoom)
             Positioned(
-              right: 1,
-              top: 1,
+              right: unread > 0 ? -3 : 1,
+              top: unread > 0 ? -3 : 1,
               child: IgnorePointer(
-                child: Container(
-                  width: 10,
-                  height: 10,
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white,
-                      width: 1.5,
-                    ),
-                  ),
-                ),
+                child: unread > 0
+                    ? Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 1),
+                        constraints:
+                            const BoxConstraints(minWidth: 16, minHeight: 16),
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: Colors.white, width: 1.2),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.bold,
+                            height: 1.0,
+                          ),
+                        ),
+                      )
+                    : Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: Colors.red,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white,
+                            width: 1.5,
+                          ),
+                        ),
+                      ),
               ),
             ),
         ],

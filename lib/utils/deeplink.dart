@@ -708,7 +708,15 @@ class Deeplink {
       final rs = watchium.roomState.value;
       final content = rs?.content;
       if (content != null && content.availableServers.isNotEmpty && Get.context != null) {
-        showWatchiumServerSheet(context: Get.context!, content: content);
+        final hostMatches =
+            rs!.members.where((m) => m.userId == rs.hostUserId);
+        final preferredServerId =
+            hostMatches.isNotEmpty ? hostMatches.first.selectedServerId : null;
+        openWatchiumContentDirectly(
+          context: Get.context!,
+          content: content,
+          preferredServerId: preferredServerId,
+        );
       }
     }
   }

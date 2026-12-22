@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/watchium/watchium_models.dart';
@@ -12,7 +13,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:socket_io_client/socket_io_client.dart' as io;
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 
 class WatchiumService extends GetxController {
   static const _joinTimeout = Duration(seconds: 10);
@@ -23,6 +24,8 @@ class WatchiumService extends GetxController {
   String? _currentRoomCode;
   bool _isHost = false;
   Timer? _heartbeatTimer;
+  Timer? _pingTimer;
+  Worker? _paneUnreadWorker;
   String? _lastClientId;
 
   Completer<bool>? _joinCompleter;
@@ -36,10 +39,14 @@ class WatchiumService extends GetxController {
   final RxList<WatchiumReaction> reactions = RxList();
   final RxBool isConnected = false.obs;
   final RxBool isConnecting = false.obs;
+  final RxBool isReconnecting = false.obs;
   final RxString error = ''.obs;
   final RxBool isHost = false.obs;
   final RxString roomCode = ''.obs;
   final RxBool hasPassword = false.obs;
+  final RxInt rttMs = 0.obs;
+  final RxInt unreadChatCount = 0.obs;
+  final RxBool isReady = false.obs;
 
   String get serverUrl =>
       dotenv.env['WATCHIUM_SERVER_URL'] ??
@@ -64,6 +71,22 @@ class WatchiumService extends GetxController {
 
   bool get canModerateChat => isHost.value || isCohost;
 
+  bool get canControlPlayback {
+    if (_currentRoomCode == null) return false;
+    if (_isHost) return true;
+    final state = roomState.value;
+    if (state == null) return false;
+    return !state.onlyHostControls;
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+    _paneUnreadWorker = ever(isPartyPaneOpened, (opened) {
+      if (opened) unreadChatCount.value = 0;
+    });
+  }
+
   final RxBool followHost = (WatchiumKeys.followHost.get<bool>(true)).obs;
 
   void setFollowHost(bool value) {
@@ -77,19 +100,14 @@ class WatchiumService extends GetxController {
       if (watchium.inRoom.value) {
         final result = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: AnymeXText(Get.context!.l10n.leaveWatchTogether),
-            content: AnymeXText(Get.context!.l10n.youWillLeaveTheRoom),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: AnymeXText(Get.context!.l10n.actionCancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(ctx, true),
-                child: AnymeXText(Get.context!.l10n.leave),
-              ),
-            ],
+          builder: (ctx) => AnymeXDialog(
+            title: ctx.l10n.leaveWatchTogether,
+            message: ctx.l10n.youWillLeaveTheRoom,
+            cancelText: ctx.l10n.actionCancel,
+            confirmText: ctx.l10n.leave,
+            cancelResultGetter: () => false,
+            confirmResultGetter: () => true,
+            onConfirm: () {},
           ),
         );
         if (result == true) {
@@ -121,9 +139,7 @@ class WatchiumService extends GetxController {
       final activeService = serviceHandler.activeOrLoggedInOnlineService;
 
       if (activeService == null || !activeService.isLoggedIn.value) {
-        error.value = Get.context!.l10n.mustBeLoggedInWatchTogether;
-        Logger.w('Login failed: user not logged in', 'WATCHIUM');
-        return false;
+        return _loginAsGuest();
       }
 
       String provider = 'anilist';
@@ -169,11 +185,58 @@ class WatchiumService extends GetxController {
     }
   }
 
+  String _getOrCreateGuestUsername() {
+    final saved = WatchiumKeys.guestUsername.get<String>('').trim();
+    if (saved.isNotEmpty) return saved;
+    final num = 1000 + Random().nextInt(9000);
+    final generated = 'AnymeX-$num';
+    WatchiumKeys.guestUsername.set(generated);
+    return generated;
+  }
+
+  Future<bool> _loginAsGuest() async {
+    try {
+      final username = _getOrCreateGuestUsername();
+      Logger.i('Logging in as guest username=$username', 'WATCHIUM');
+
+      final response = await http.post(
+        Uri.parse('$serverUrl/api/auth/guest'),
+        headers: {
+          'Content-Type': 'application/json',
+          if (_apiToken.isNotEmpty) 'X-API-Token': _apiToken,
+        },
+        body: jsonEncode({'username': username}),
+      );
+
+      if (response.statusCode != 200) {
+        error.value =
+            Get.context!.l10n.loginFailedDetail(response.statusCode.toString());
+        Logger.w('Guest login failed: HTTP ${response.statusCode}', 'WATCHIUM');
+        return false;
+      }
+
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      _token = data['token'] as String;
+      _userId = (data['user'] as Map<String, dynamic>)['id'] as String;
+      error.value = '';
+      Logger.i('Guest login successful, userId=$_userId', 'WATCHIUM');
+      return true;
+    } catch (e) {
+      error.value = Get.context!.l10n.loginFailedDetail(e.toString());
+      Logger.e('Guest login failed with exception',
+          error: e, loggerName: 'WATCHIUM');
+      return false;
+    }
+  }
+
   void _connectSocket() {
     if (_socket?.connected == true) {
       Logger.d('Socket already connected, skipping', 'WATCHIUM');
       return;
     }
+
+    _socket?.dispose();
+    _socket = null;
 
     isConnecting.value = true;
     Logger.i('Connecting socket to $serverUrl/watch', 'WATCHIUM');
@@ -193,6 +256,7 @@ class WatchiumService extends GetxController {
     _socket!.on('connect', (_) {
       isConnected.value = true;
       isConnecting.value = false;
+      isReconnecting.value = false;
       error.value = '';
       Logger.i('Socket connected (id=${_socket?.id})', 'WATCHIUM');
 
@@ -206,12 +270,17 @@ class WatchiumService extends GetxController {
         });
       }
 
+      _startPingLoop();
       _updateInRoom();
     });
 
     _socket!.on('disconnect', (_) {
       isConnected.value = false;
       _stopHeartbeat();
+      _stopPingLoop();
+      if (_currentRoomCode != null) {
+        isReconnecting.value = true;
+      }
       _updateInRoom();
       Logger.w('Socket disconnected', 'WATCHIUM');
     });
@@ -232,6 +301,7 @@ class WatchiumService extends GetxController {
       hasPassword.value = data['hasPassword'] as bool? ?? false;
       _isHost = state.hostUserId == _userId;
       isHost.value = _isHost;
+      _syncLocalReady(state.members);
       _currentRoomCode = state.code;
       _updateInRoom();
       Logger.d(
@@ -248,18 +318,8 @@ class WatchiumService extends GetxController {
       final pb = playback['playback'] as Map<String, dynamic>;
       final current = roomState.value;
       if (current == null) return;
-      roomState.value = WatchiumRoomState(
-        code: current.code,
-        hostUserId: current.hostUserId,
-        members: current.members,
-        content: current.content,
+      roomState.value = current.copyWith(
         playback: WatchiumPlayback.fromJson(pb),
-        onlyHostControls: current.onlyHostControls,
-        chatDisabled: current.chatDisabled,
-        announcementMode: current.announcementMode,
-        maxMembers: current.maxMembers,
-        createdAt: current.createdAt,
-        hasPassword: current.hasPassword,
       );
       Logger.d(
           'party:sync received, positionSec=${pb['positionSec']}, isPlaying=${pb['isPlaying']}',
@@ -274,18 +334,9 @@ class WatchiumService extends GetxController {
           contentData['playback'] as Map<String, dynamic>);
       final current = roomState.value;
       if (current == null) return;
-      roomState.value = WatchiumRoomState(
-        code: current.code,
-        hostUserId: current.hostUserId,
-        members: current.members,
+      roomState.value = current.copyWith(
         content: content,
         playback: playback,
-        onlyHostControls: current.onlyHostControls,
-        chatDisabled: current.chatDisabled,
-        announcementMode: current.announcementMode,
-        maxMembers: current.maxMembers,
-        createdAt: current.createdAt,
-        hasPassword: current.hasPassword,
       );
       Logger.d(
           'party:content received, anime=${content.animeTitle}, episode=${content.episodeNumber}',
@@ -301,18 +352,9 @@ class WatchiumService extends GetxController {
           .toList();
       final newHostUserId =
           memberData['hostUserId'] as String? ?? current.hostUserId;
-      roomState.value = WatchiumRoomState(
-        code: current.code,
+      roomState.value = current.copyWith(
         hostUserId: newHostUserId,
         members: members,
-        content: current.content,
-        playback: current.playback,
-        onlyHostControls: current.onlyHostControls,
-        chatDisabled: current.chatDisabled,
-        announcementMode: current.announcementMode,
-        maxMembers: current.maxMembers,
-        createdAt: current.createdAt,
-        hasPassword: current.hasPassword,
       );
 
       final nowHost = newHostUserId == _userId;
@@ -321,6 +363,7 @@ class WatchiumService extends GetxController {
         isHost.value = nowHost;
         Logger.i('Host role changed: isHost=$nowHost', 'WATCHIUM');
       }
+      _syncLocalReady(members);
       _handleMemberChanges(current.members, members);
       Logger.d('party:member received, ${members.length} members', 'WATCHIUM');
     });
@@ -328,15 +371,20 @@ class WatchiumService extends GetxController {
     _socket!.on('party:history', (data) {
       final messages = (data as Map<String, dynamic>)['messages'] as List;
       if (messages.isNotEmpty) {
-        chatMessages.clear();
-        for (final m in messages) {
-          chatMessages
-              .add(WatchiumChatMessage.fromJson(m as Map<String, dynamic>));
+        final existingByClientId = <String, WatchiumChatMessage>{
+          for (final m in chatMessages) m.clientId: m,
+        };
+        for (final raw in messages) {
+          final parsed =
+              WatchiumChatMessage.fromJson(raw as Map<String, dynamic>);
+          existingByClientId.putIfAbsent(parsed.clientId, () => parsed);
         }
-
-        while (chatMessages.length > 100) {
-          chatMessages.removeAt(0);
+        final merged = existingByClientId.values.toList()
+          ..sort((a, b) => a.ts.compareTo(b.ts));
+        if (merged.length > 100) {
+          merged.removeRange(0, merged.length - 100);
         }
+        chatMessages.assignAll(merged);
         Logger.i(
             'party:history: loaded ${messages.length} messages', 'WATCHIUM');
       }
@@ -344,8 +392,14 @@ class WatchiumService extends GetxController {
 
     _socket!.on('party:chat', (data) {
       final msg = WatchiumChatMessage.fromJson(data as Map<String, dynamic>);
+      if (chatMessages.any((m) => m.clientId == msg.clientId)) {
+        return;
+      }
       chatMessages.add(msg);
       if (chatMessages.length > 100) chatMessages.removeAt(0);
+      if (!isPartyPaneOpened.value && msg.userId != _userId) {
+        unreadChatCount.value++;
+      }
       Logger.d('party:chat from ${msg.username}: "${msg.text}"', 'WATCHIUM');
     });
 
@@ -396,19 +450,11 @@ class WatchiumService extends GetxController {
           settings['chatDisabled'] as bool? ?? current.chatDisabled;
       final newAnnouncementMode =
           settings['announcementMode'] as bool? ?? current.announcementMode;
-      roomState.value = WatchiumRoomState(
-        code: current.code,
-        hostUserId: current.hostUserId,
-        members: current.members,
-        content: current.content,
-        playback: current.playback,
+      roomState.value = current.copyWith(
         onlyHostControls:
             settings['onlyHostControls'] as bool? ?? current.onlyHostControls,
         chatDisabled: newChatDisabled,
         announcementMode: newAnnouncementMode,
-        maxMembers: current.maxMembers,
-        createdAt: current.createdAt,
-        hasPassword: current.hasPassword,
       );
       Logger.i(
           'party:settings: chatDisabled=$newChatDisabled, announcementMode=$newAnnouncementMode (changedBy=$changedBy, key=$changedByKey)',
@@ -489,12 +535,11 @@ class WatchiumService extends GetxController {
         availableServers.every((s) =>
             (s.url?.contains('127.0.0.1') ?? false) ||
             (s.url?.contains('localhost') ?? false));
+    final serversToSend = hasOnlyLocalServers
+        ? <WatchiumAnimeServer>[]
+        : (availableServers ?? const <WatchiumAnimeServer>[]);
     if (hasOnlyLocalServers) {
-      final msg =
-          Get.context!.l10n.extensionLocalProxyCannotShare;
-      Logger.w(msg, 'WATCHIUM');
-      error.value = msg;
-      return null;
+      Logger.i('Creating sync-only room for local/proxy stream', 'WATCHIUM');
     }
 
     Logger.i('Creating room: anime="$animeTitle", episode=$episodeNumber',
@@ -522,8 +567,7 @@ class WatchiumService extends GetxController {
             'animePosterImage': animePosterImage,
             'seasonNumber': seasonNumber,
             'totalEpisodes': totalEpisodes,
-            'availableServers':
-                availableServers?.map((e) => e.toJson()).toList() ?? [],
+            'availableServers': serversToSend.map((e) => e.toJson()).toList(),
           },
           'maxMembers': maxMembers,
           if (password != null && password.isNotEmpty) 'password': password,
@@ -691,13 +735,18 @@ class WatchiumService extends GetxController {
 
   void _leaveRoomInternal() {
     _stopHeartbeat();
+    _stopPingLoop();
     _currentRoomCode = null;
     _roomPassword = null;
     _isHost = false;
     isHost.value = false;
     inRoom.value = false;
     isJoining.value = false;
+    isReconnecting.value = false;
     isPartyPaneOpened.value = false;
+    unreadChatCount.value = 0;
+    rttMs.value = 0;
+    isReady.value = false;
     roomCode.value = '';
     roomState.value = null;
     chatMessages.clear();
@@ -718,8 +767,9 @@ class WatchiumService extends GetxController {
   }
 
   void sendControl(String action, {double? positionSec, double? rate}) {
-    if (_currentRoomCode == null || !_isHost) {
-      Logger.w('sendControl skipped: not in room or not host (action=$action)',
+    if (!canControlPlayback) {
+      Logger.w(
+          'sendControl skipped: not allowed to control (action=$action)',
           'WATCHIUM');
       return;
     }
@@ -755,8 +805,8 @@ class WatchiumService extends GetxController {
   }
 
   void sendHeartbeat(double positionSec, bool isPlaying) {
-    if (_currentRoomCode == null || !_isHost) {
-      Logger.w('sendHeartbeat skipped: not in room or not host', 'WATCHIUM');
+    if (!canControlPlayback) {
+      Logger.w('sendHeartbeat skipped: not allowed to control', 'WATCHIUM');
       return;
     }
     _socket?.emit('party:heartbeat', {
@@ -764,6 +814,45 @@ class WatchiumService extends GetxController {
       'positionSec': positionSec,
       'isPlaying': isPlaying,
     });
+  }
+
+  void setReady(bool ready) {
+    if (_currentRoomCode == null) return;
+    isReady.value = ready;
+    _socket?.emit('party:ready', {
+      'code': _currentRoomCode,
+      'ready': ready,
+    });
+  }
+
+  void _syncLocalReady(List<WatchiumMember> members) {
+    if (_userId == null) return;
+    final me = members.where((m) => m.userId == _userId);
+    if (me.isNotEmpty && me.first.ready != null) {
+      isReady.value = me.first.ready!;
+    }
+  }
+
+  void _startPingLoop() {
+    _stopPingLoop();
+    _pingTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_currentRoomCode == null || _socket?.connected != true) return;
+      final sentAt = DateTime.now().millisecondsSinceEpoch;
+      _socket?.emitWithAck(
+        'party:ping',
+        {'code': _currentRoomCode, 'clientTimeMs': sentAt},
+        ack: (data) {
+          final now = DateTime.now().millisecondsSinceEpoch;
+          final rtt = (now - sentAt).clamp(0, 10000);
+          rttMs.value = rtt;
+        },
+      );
+    });
+  }
+
+  void _stopPingLoop() {
+    _pingTimer?.cancel();
+    _pingTimer = null;
   }
 
   void _stopHeartbeat() {
@@ -1008,6 +1097,8 @@ class WatchiumService extends GetxController {
   @override
   void onClose() {
     Logger.d('WatchiumService onClose', 'WATCHIUM');
+    _paneUnreadWorker?.dispose();
+    _stopPingLoop();
     disconnect();
     super.onClose();
   }

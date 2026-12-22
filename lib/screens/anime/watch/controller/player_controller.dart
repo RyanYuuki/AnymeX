@@ -571,7 +571,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           'speed',
           'orientation',
           'aspect_ratio',
-          'external_player'
+          'external_player',
+          'watch_together'
         ],
         'hiddenButtonIds': [],
         'buttonConfigs': {
@@ -587,6 +588,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           'orientation': {'visible': true},
           'aspect_ratio': {'visible': true},
           'external_player': {'visible': true},
+          'watch_together': {'visible': true},
         },
       };
       PlayerUiKeys.bottomControlsSettings.set(json.encode(defaultConfig));
@@ -647,6 +649,20 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
       if (!buttonConfigs.containsKey('torrent')) {
         buttonConfigs['torrent'] = {'visible': true};
+        decodedConfig['buttonConfigs'] = buttonConfigs;
+        updated = true;
+      }
+
+      if (!rightIds.contains('watch_together') &&
+          !hiddenIds.contains('watch_together') &&
+          !leftIds.contains('watch_together')) {
+        rightIds.add('watch_together');
+        decodedConfig['rightButtonIds'] = rightIds;
+        updated = true;
+      }
+
+      if (!buttonConfigs.containsKey('watch_together')) {
+        buttonConfigs['watch_together'] = {'visible': true};
         decodedConfig['buttonConfigs'] = buttonConfigs;
         updated = true;
       }

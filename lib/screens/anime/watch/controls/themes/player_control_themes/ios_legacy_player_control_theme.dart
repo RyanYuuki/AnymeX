@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
@@ -475,6 +476,80 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         tooltip: context.l10n.castToDevice,
         compact: true,
       ),
+      'watch_together': Obx(() {
+        if (!Get.isRegistered<WatchiumService>()) {
+          return ControlButton(
+            icon: Icons.people_outline_rounded,
+            onPressed: () {},
+            tooltip: context.l10n.watchTogether,
+            compact: true,
+          );
+        }
+        final watchium = Get.find<WatchiumService>();
+        final inRoom = watchium.inRoom.value;
+        final unread = watchium.unreadChatCount.value;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ControlButton(
+              icon: inRoom
+                  ? Icons.people_rounded
+                  : Icons.people_outline_rounded,
+              onPressed: () {
+                if (inRoom) {
+                  watchium.isPartyPaneOpened.value =
+                      !watchium.isPartyPaneOpened.value;
+                } else {
+                  controller.isWatchTogetherPaneOpened.value =
+                      !controller.isWatchTogetherPaneOpened.value;
+                }
+              },
+              tooltip: inRoom
+                  ? context.l10n.watchTogetherInRoom
+                  : context.l10n.watchTogether,
+              compact: true,
+            ),
+            if (inRoom)
+              Positioned(
+                right: unread > 0 ? -3 : 1,
+                top: unread > 0 ? -3 : 1,
+                child: IgnorePointer(
+                  child: unread > 0
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1),
+                          constraints:
+                              const BoxConstraints(minWidth: 16, minHeight: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white, width: 1.2),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            unread > 99 ? '99+' : '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              height: 1.0,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                ),
+              ),
+          ],
+        );
+      }),
     };
 
     final leftWidgets = leftButtonIds
@@ -499,6 +574,19 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         } else {
           leftWidgets.add(torrentBtn);
         }
+      }
+    }
+
+    final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
+        Get.find<WatchiumService>().inRoom.value;
+    final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        (rightButtonIds.contains('watch_together') &&
+            isVisible('watch_together'));
+    if (inWatchTogetherRoom && !watchTogetherPresent) {
+      final watchTogetherBtn = buttonWidgets['watch_together'];
+      if (watchTogetherBtn != null) {
+        rightWidgets.add(watchTogetherBtn);
       }
     }
 

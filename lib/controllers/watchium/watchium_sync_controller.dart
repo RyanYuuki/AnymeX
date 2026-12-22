@@ -9,7 +9,11 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 
-const _syncDriftThreshold = 5.0;
+const _syncDriftThresholdSec = 5.0;
+const _hardSeekThresholdSec = 2.5;
+const _softCatchupMinSec = 0.5;
+const _heartbeatInterval = Duration(milliseconds: 1500);
+const _suppressOutgoingMs = 1200;
 
 class WatchiumSyncController extends GetxController {
   final PlayerController playerController;
@@ -18,24 +22,38 @@ class WatchiumSyncController extends GetxController {
 
   late final WatchiumService _watchium;
   Timer? _heartbeatTimer;
-  bool _applyingSync = false;
+  int _suppressOutgoingUntilMs = 0;
+  bool _speedSlowedForSync = false;
+  double _targetRate = 1.0;
+
   Worker? _playbackWorker;
   Worker? _episodeWorker;
   Worker? _seekWorker;
+  Worker? _rateWorker;
+  Worker? _serverWorker;
   Worker? _roomStateWorker;
   Worker? _isHostWorker;
   Worker? _followModeWorker;
 
   String _lastSyncedEpisodeNumber = '';
-  double _lastHostPositionSec = 0.0;
+  double _lastSentPositionSec = 0.0;
   bool _listenersSetupForHost = false;
 
   final RxBool isOutOfSync = false.obs;
+
+  bool get _isSuppressed =>
+      DateTime.now().millisecondsSinceEpoch < _suppressOutgoingUntilMs;
+
+  void _suppressOutgoing() {
+    _suppressOutgoingUntilMs =
+        DateTime.now().millisecondsSinceEpoch + _suppressOutgoingMs;
+  }
 
   @override
   void onInit() {
     super.onInit();
     _watchium = Get.find<WatchiumService>();
+    _targetRate = playerController.playbackSpeed.value;
     _setupListeners();
   }
 
@@ -67,17 +85,9 @@ class WatchiumSyncController extends GetxController {
     }
   }
 
-  void _setupHostListeners() {
-    Logger.i('WatchiumSync: Setting up HOST listeners', 'WATCHIUM_SYNC');
-
-    _heartbeatTimer = Timer.periodic(const Duration(seconds: 3), (_) {
-      final pos = playerController.currentPosition.value.inSeconds;
-      final playing = playerController.isPlaying.value;
-      _watchium.sendHeartbeat(pos.toDouble(), playing);
-    });
-
+  void _setupControlSenders() {
     _playbackWorker = ever(playerController.isPlaying, (playing) {
-      if (_applyingSync) return;
+      if (_isSuppressed || !_watchium.canControlPlayback) return;
       if (playing) {
         _watchium.sendPlay();
       } else {
@@ -86,23 +96,56 @@ class WatchiumSyncController extends GetxController {
     });
 
     _seekWorker = ever(playerController.currentPosition, (pos) {
-      if (_applyingSync) return;
-      final newSec = pos.inSeconds.toDouble();
-      final diff = (newSec - _lastHostPositionSec).abs();
-      if (diff > 2 && _lastHostPositionSec > 0) {
+      final newSec = pos.inMilliseconds / 1000.0;
+      if (_isSuppressed || !_watchium.canControlPlayback) {
+        _lastSentPositionSec = newSec;
+        return;
+      }
+      final diff = (newSec - _lastSentPositionSec).abs();
+      if (diff > 2.0 && _lastSentPositionSec > 0) {
         Logger.d(
-            'WatchiumSync: Seek detected (${_lastHostPositionSec.toStringAsFixed(1)}s → ${newSec.toStringAsFixed(1)}s)',
+            'WatchiumSync: Seek detected (${_lastSentPositionSec.toStringAsFixed(2)}s -> ${newSec.toStringAsFixed(2)}s)',
             'WATCHIUM_SYNC');
         _watchium.sendSeek(newSec);
       }
-      _lastHostPositionSec = newSec;
+      _lastSentPositionSec = newSec;
     });
 
+    _rateWorker = ever(playerController.playbackSpeed, (rate) {
+      if (_isSuppressed || _speedSlowedForSync || !_watchium.canControlPlayback) {
+        return;
+      }
+      _targetRate = rate;
+      _watchium.sendRate(rate);
+    });
+  }
+
+  void _setupHostListeners() {
+    Logger.i('WatchiumSync: Setting up HOST listeners', 'WATCHIUM_SYNC');
+
+    _heartbeatTimer = Timer.periodic(_heartbeatInterval, (_) {
+      final posSec = playerController.currentPosition.value.inMilliseconds / 1000.0;
+      final playing = playerController.isPlaying.value;
+      _watchium.sendHeartbeat(posSec, playing);
+    });
+
+    _setupControlSenders();
+
     _episodeWorker = ever(playerController.currentEpisode, (episode) {
-      if (_applyingSync) return;
+      if (_isSuppressed) return;
       Logger.i('WatchiumSync: Episode changed to ${episode.number}',
           'WATCHIUM_SYNC');
       _sendContentForCurrentEpisode();
+    });
+
+    _serverWorker = ever(playerController.selectedVideo, (video) {
+      if (_isSuppressed || video == null) return;
+      final idx = playerController.episodeTracks.indexWhere((t) =>
+          t.url == video.url ||
+          (video.originalUrl != null && t.originalUrl == video.originalUrl));
+      if (idx >= 0) {
+        _watchium.selectServer(idx.toString());
+      }
     });
   }
 
@@ -113,6 +156,8 @@ class WatchiumSyncController extends GetxController {
 
   void _setupJoinerListeners() {
     Logger.i('WatchiumSync: Setting up JOINER listeners', 'WATCHIUM_SYNC');
+
+    _setupControlSenders();
 
     _roomStateWorker = ever(_watchium.roomState, (state) {
       if (state == null) return;
@@ -154,6 +199,7 @@ class WatchiumSyncController extends GetxController {
           }
         }
       } else {
+        _resetSyncSpeed();
         isOutOfSync.value = false;
       }
     });
@@ -170,27 +216,23 @@ class WatchiumSyncController extends GetxController {
   }
 
   void _applyHostEpisodeChange(WatchiumAnimeContent content) {
-    _applyingSync = true;
-    try {
-      final videos = content.availableServers.map((s) => s.toVideo()).toList();
-      playerController.episodeTracks.value = videos;
+    _suppressOutgoing();
+    final videos = content.availableServers.map((s) => s.toVideo()).toList();
+    playerController.episodeTracks.value = videos;
 
-      final previousTrack = playerController.selectedVideo.value;
-      final matched = _findBestMatchingTrack(videos, previousTrack);
+    final previousTrack = playerController.selectedVideo.value;
+    final matched = _findBestMatchingTrack(videos, previousTrack);
 
-      if (matched != null) {
-        Logger.i(
-            'WatchiumSync: Auto-switching to ep ${content.episodeNumber}, server: ${matched.quality ?? matched.originalUrl}',
-            'WATCHIUM_SYNC');
-        playerController.setServerTrack(matched);
-      } else {
-        Logger.i(
-            'WatchiumSync: No servers for ep ${content.episodeNumber}, opening source selector',
-            'WATCHIUM_SYNC');
-        playerController.isSourcePaneOpened.value = true;
-      }
-    } finally {
-      Future.microtask(() => _applyingSync = false);
+    if (matched != null) {
+      Logger.i(
+          'WatchiumSync: Auto-switching to ep ${content.episodeNumber}, server: ${matched.quality ?? matched.originalUrl}',
+          'WATCHIUM_SYNC');
+      playerController.setServerTrack(matched);
+    } else {
+      Logger.i(
+          'WatchiumSync: No servers for ep ${content.episodeNumber}, opening source selector',
+          'WATCHIUM_SYNC');
+      playerController.isSourcePaneOpened.value = true;
     }
   }
 
@@ -212,51 +254,86 @@ class WatchiumSyncController extends GetxController {
   }
 
   void _showHostEpisodeSnackbar(WatchiumAnimeContent content) {
-    final title =
-        content.animeTitle.isNotEmpty ? content.animeTitle : Get.context!.l10n.theAnimeFallback;
-    snackBar(Get.context!.l10n.hostSwitchedToEpisodeOf(content.episodeNumber.toString(), title.toString()));
+    final title = content.animeTitle.isNotEmpty
+        ? content.animeTitle
+        : Get.context!.l10n.theAnimeFallback;
+    snackBar(Get.context!.l10n
+        .hostSwitchedToEpisodeOf(content.episodeNumber.toString(), title));
     isOutOfSync.value = true;
   }
 
   void _checkSyncStatus(WatchiumPlayback playback) {
-    if (_applyingSync) return;
-    final hostPos = playback.positionSec;
-    final localPos = playerController.currentPosition.value.inSeconds;
-    final diff = (hostPos - localPos).abs();
+    if (_isSuppressed) return;
+    final targetSec = _compensatedPositionSec(playback);
+    final localSec =
+        playerController.currentPosition.value.inMilliseconds / 1000.0;
+    final diff = (targetSec - localSec).abs();
     final wasOutOfSync = isOutOfSync.value;
-    isOutOfSync.value = diff > _syncDriftThreshold;
+    isOutOfSync.value = diff > _syncDriftThresholdSec;
     if (isOutOfSync.value && !wasOutOfSync) {
-      Logger.d('WatchiumSync: Out of sync (diff=${diff.toStringAsFixed(1)}s)',
+      Logger.d('WatchiumSync: Out of sync (diff=${diff.toStringAsFixed(2)}s)',
           'WATCHIUM_SYNC');
     }
   }
 
-  void _applyHostSync(WatchiumPlayback playback) {
-    if (_applyingSync) return;
-    final hostPos = playback.positionSec;
-    final localPos = playerController.currentPosition.value.inSeconds;
-    final diff = (hostPos - localPos).abs();
+  double _compensatedPositionSec(WatchiumPlayback playback) {
+    if (!playback.isPlaying) return playback.positionSec;
+    final rttCompensation = _watchium.rttMs.value / 2000.0;
+    return playback.positionSec + rttCompensation;
+  }
 
-    if (diff > 1.5) {
-      _applyingSync = true;
-      try {
-        Logger.d(
-            'WatchiumSync: Auto-sync to host (${localPos}s → ${hostPos.toStringAsFixed(1)}s)',
-            'WATCHIUM_SYNC');
-        playerController
-            .seekTo(Duration(milliseconds: (hostPos * 1000).round()));
-      } finally {
-        Future.microtask(() => _applyingSync = false);
+  void _applyHostSync(WatchiumPlayback playback) {
+    if (_isSuppressed) return;
+    final targetSec = _compensatedPositionSec(playback);
+    final localSec =
+        playerController.currentPosition.value.inMilliseconds / 1000.0;
+    final diff = targetSec - localSec;
+    final absDiff = diff.abs();
+
+    if (playback.rate > 0 && (playback.rate - _targetRate).abs() > 0.01) {
+      _targetRate = playback.rate;
+      if (!_speedSlowedForSync) {
+        _suppressOutgoing();
+        playerController.setRate(_targetRate);
       }
     }
 
+    if (absDiff > _hardSeekThresholdSec) {
+      _resetSyncSpeed();
+      _suppressOutgoing();
+      Logger.d(
+          'WatchiumSync: Hard sync (${localSec.toStringAsFixed(2)}s -> ${targetSec.toStringAsFixed(2)}s)',
+          'WATCHIUM_SYNC');
+      playerController
+          .seekTo(Duration(milliseconds: (targetSec * 1000).round()));
+    } else if (playback.isPlaying &&
+        diff < -_softCatchupMinSec &&
+        absDiff <= _hardSeekThresholdSec) {
+      if (!_speedSlowedForSync) {
+        _speedSlowedForSync = true;
+        _suppressOutgoing();
+        playerController.setRate(_targetRate * 0.95, updateSession: false);
+      }
+    } else {
+      _resetSyncSpeed();
+    }
+
     if (playback.isPlaying && !playerController.isPlaying.value) {
+      _suppressOutgoing();
       playerController.play();
     } else if (!playback.isPlaying && playerController.isPlaying.value) {
+      _suppressOutgoing();
       playerController.pause();
     }
 
     isOutOfSync.value = false;
+  }
+
+  void _resetSyncSpeed() {
+    if (!_speedSlowedForSync) return;
+    _speedSlowedForSync = false;
+    _suppressOutgoing();
+    playerController.setRate(_targetRate, updateSession: false);
   }
 
   void syncToHost() {
@@ -270,33 +347,30 @@ class WatchiumSyncController extends GetxController {
       Logger.w('syncToHost: no playback data', 'WATCHIUM_SYNC');
       return;
     }
-    _applyingSync = true;
-    try {
-      final content = state.content;
-      if (content != null) {
-        final epKey = '${content.animeId}-${content.episodeNumber}';
-        if (epKey != _lastSyncedEpisodeNumber) {
-          _lastSyncedEpisodeNumber = epKey;
-          _applyHostEpisodeChange(content);
-
-          return;
-        }
+    _suppressOutgoing();
+    final content = state.content;
+    if (content != null) {
+      final epKey = '${content.animeId}-${content.episodeNumber}';
+      if (epKey != _lastSyncedEpisodeNumber) {
+        _lastSyncedEpisodeNumber = epKey;
+        _applyHostEpisodeChange(content);
+        return;
       }
-
-      final hostPos = playback.positionSec;
-      Logger.i(
-          'WatchiumSync: Manual sync to host at ${hostPos.toStringAsFixed(1)}s',
-          'WATCHIUM_SYNC');
-      playerController.seekTo(Duration(seconds: hostPos.round()));
-      if (playback.isPlaying && !playerController.isPlaying.value) {
-        playerController.play();
-      } else if (!playback.isPlaying && playerController.isPlaying.value) {
-        playerController.pause();
-      }
-      isOutOfSync.value = false;
-    } finally {
-      Future.microtask(() => _applyingSync = false);
     }
+
+    _resetSyncSpeed();
+    final targetSec = _compensatedPositionSec(playback);
+    Logger.i(
+        'WatchiumSync: Manual sync to host at ${targetSec.toStringAsFixed(2)}s',
+        'WATCHIUM_SYNC');
+    playerController
+        .seekTo(Duration(milliseconds: (targetSec * 1000).round()));
+    if (playback.isPlaying && !playerController.isPlaying.value) {
+      playerController.play();
+    } else if (!playback.isPlaying && playerController.isPlaying.value) {
+      playerController.pause();
+    }
+    isOutOfSync.value = false;
   }
 
   void _teardownRoleListeners() {
@@ -308,6 +382,10 @@ class WatchiumSyncController extends GetxController {
     _episodeWorker = null;
     _seekWorker?.dispose();
     _seekWorker = null;
+    _rateWorker?.dispose();
+    _rateWorker = null;
+    _serverWorker?.dispose();
+    _serverWorker = null;
     _roomStateWorker?.dispose();
     _roomStateWorker = null;
     _followModeWorker?.dispose();
@@ -359,6 +437,7 @@ class WatchiumSyncController extends GetxController {
 
   @override
   void onClose() {
+    _resetSyncSpeed();
     isOutOfSync.close();
     _isHostWorker?.dispose();
     _teardownRoleListeners();

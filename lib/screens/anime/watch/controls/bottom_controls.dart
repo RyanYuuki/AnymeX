@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
@@ -301,6 +302,20 @@ class BottomControls extends StatelessWidget {
         } else {
           leftButtons.add(torrentBtn);
         }
+      }
+    }
+
+    final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
+        Get.find<WatchiumService>().inRoom.value;
+    final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        (rightButtonIds.contains('watch_together') &&
+            isVisible('watch_together'));
+    if (inWatchTogetherRoom && !watchTogetherPresent) {
+      final watchTogetherBtn = buttonWidgets['watch_together'];
+      if (watchTogetherBtn != null &&
+          shouldDisplayPlayerControl('watch_together', controller)) {
+        rightButtons.add(watchTogetherBtn);
       }
     }
 
