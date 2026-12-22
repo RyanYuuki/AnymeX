@@ -86,6 +86,13 @@ class MangaBakaService extends GetxController
     );
     registry.register(
       scope: _homeScope,
+      id: 'Continue Reading (Novel)',
+      title: 'Continue Reading (Novel)',
+      builder: () => _buildContinueReadingSection(filterType: 'NOVEL'),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
       id: 'Trending Manga',
       title: 'Trending Manga',
       builder: () => _buildMediaSection('Trending Manga', trendingManga),

@@ -128,6 +128,13 @@ class MangaUpdatesService extends GetxController
     );
     registry.register(
       scope: _homeScope,
+      id: 'Continue Reading (Novel)',
+      title: 'Continue Reading (Novel)',
+      builder: () => _buildContinueReadingSection(filterType: 'NOVEL'),
+      defaultEnabled: false,
+    );
+    registry.register(
+      scope: _homeScope,
       id: 'Popular Manga',
       title: 'Popular Manga',
       builder: () => _buildMediaSection('Popular Manga', popularManga),
@@ -214,6 +221,12 @@ class MangaUpdatesService extends GetxController
       builder: () => _buildMediaSection('Newest Releases', newestManga),
     );
 
+    registry.register(
+      scope: _novelScope,
+      id: 'Continue Reading',
+      title: 'Continue Reading',
+      builder: () => _buildContinueReadingSection(filterType: 'NOVEL'),
+    );
     registry.register(
       scope: _novelScope,
       id: 'Popular Novels',

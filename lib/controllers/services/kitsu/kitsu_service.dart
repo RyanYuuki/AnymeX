@@ -144,6 +144,12 @@ class KitsuService extends GetxController
     );
     registry.register(
       scope: _homeScope,
+      id: 'Continue Reading (Novel)',
+      title: 'Continue Reading (Novel)',
+      builder: () => _buildContinueSection(type: ItemType.novel),
+    );
+    registry.register(
+      scope: _homeScope,
       id: 'Trending Anime',
       title: 'Trending Anime',
       builder: () => _buildMediaSection('Trending Anime', trendingAnime),
