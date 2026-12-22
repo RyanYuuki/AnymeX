@@ -116,6 +116,8 @@ class MediaShare {
         return 'MyAnimeList';
       case ServicesType.simkl:
         return 'Simkl';
+      case ServicesType.mangabaka:
+        return 'MangaBaka';
       case ServicesType.extensions:
       case ServicesType.offline:
         return Get.context!.l10n.trackingLabel;
@@ -152,6 +154,10 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'https://simkl.com/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'https://mangabaka.org/manga/$id';
       case ServicesType.extensions:
       case ServicesType.offline:
         return null;
@@ -188,6 +194,10 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'anymex://simkl/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'anymex://mangabaka/manga/$id';
       case ServicesType.extensions:
       case ServicesType.offline:
         return null;

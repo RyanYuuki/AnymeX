@@ -19,6 +19,7 @@ import 'package:anymex/screens/stats/controller/user_stats_controller.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
+import 'package:anymex/controllers/services/mangabaka/mangabaka_service.dart';
 import 'package:anymex/controllers/services/offline/offline_media_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
 import 'package:anymex/controllers/services/storage/storage_manager_service.dart';
@@ -322,6 +323,7 @@ void _initializeGetxController() async {
     Get.put(AnilistData());
     Get.put(SimklService());
     Get.put(MalService());
+    Get.put(MangaBakaService());
     Get.put(OfflineMediaService());
     Get.put(DiscordRPCController());
     if (!Get.isRegistered<SourceController>()) {

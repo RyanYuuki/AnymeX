@@ -907,48 +907,66 @@ class Settings extends GetxController {
         authService?.serviceType.value == ServicesType.extensions;
     final isOfflineService =
         authService?.serviceType.value == ServicesType.offline;
+    final isMangaBakaService =
+        authService?.serviceType.value == ServicesType.mangabaka;
 
     final defaultTabs = isOfflineService
         ? const ['Home', 'Anime', 'Manga', 'Novel', 'Library']
-        : (useLegacyNavbar
-            ? (isExtensionsService
-                ? [
-                    'Home',
-                    'Anime',
-                    'Manga',
-                    'Library',
-                    'Stats',
-                    if (isDesktop) 'Extensions'
-                  ]
-                : (isDesktop
-                    ? ['Home', 'Anime', 'Manga', 'Library', 'Stats', 'Extensions']
-                    : ['Home', 'Anime', 'Manga', 'Library', 'Stats']))
-            : (isExtensionsService
-                ? [
-                    'Home',
-                    'Discover',
-                    'Library',
-                    'History',
-                    'Stats',
-                    if (isDesktop) 'Extensions'
-                  ]
-                : (isDesktop
+        : isMangaBakaService
+            ? [
+                'Home',
+                'Manga',
+                'Novel',
+                'Library',
+                'Stats',
+                if (isDesktop) 'Extensions',
+              ]
+            : (useLegacyNavbar
+                ? (isExtensionsService
+                    ? [
+                        'Home',
+                        'Anime',
+                        'Manga',
+                        'Library',
+                        'Stats',
+                        if (isDesktop) 'Extensions'
+                      ]
+                    : (isDesktop
+                        ? ['Home', 'Anime', 'Manga', 'Library', 'Stats', 'Extensions']
+                        : ['Home', 'Anime', 'Manga', 'Library', 'Stats']))
+                : (isExtensionsService
                     ? [
                         'Home',
                         'Discover',
                         'Library',
                         'History',
                         'Stats',
-                        'Extensions'
+                        if (isDesktop) 'Extensions'
                       ]
-                    : ['Home', 'Discover', 'Library', 'History', 'Stats'])));
+                    : (isDesktop
+                        ? [
+                            'Home',
+                            'Discover',
+                            'Library',
+                            'History',
+                            'Stats',
+                            'Extensions'
+                          ]
+                        : ['Home', 'Discover', 'Library', 'History', 'Stats'])));
+
+    List<String> filterTabs(List<String> tabs) {
+      if (!isMangaBakaService) return tabs;
+      return tabs
+          .where((tab) => tab != 'Anime' && tab != 'Discover')
+          .toList();
+    }
 
     if (raw.isEmpty) {
       return defaultTabs;
     }
     try {
       final List<dynamic> list = jsonDecode(raw);
-      final strings = list.map((e) => e.toString()).toList();
+      final strings = filterTabs(list.map((e) => e.toString()).toList());
       if (strings.isNotEmpty) {
         return strings;
       }

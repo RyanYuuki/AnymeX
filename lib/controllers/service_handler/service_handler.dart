@@ -3,6 +3,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
+import 'package:anymex/controllers/services/mangabaka/mangabaka_service.dart';
 import 'package:anymex/controllers/services/offline/offline_media_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -21,13 +22,22 @@ enum ServicesType {
   anilist,
   mal,
   simkl,
+  mangabaka,
   extensions,
   offline;
 
   bool get isMal => this == ServicesType.mal;
   bool get isAL => this == ServicesType.anilist;
   bool get isSimkl => this == ServicesType.simkl;
+  bool get isMangaBaka => this == ServicesType.mangabaka;
   bool get isOffline => this == ServicesType.offline;
+  bool get supportsAnime => this != ServicesType.mangabaka;
+  bool get supportsManga => this != ServicesType.simkl;
+  bool get supportsNovel =>
+      this == ServicesType.extensions ||
+      this == ServicesType.offline ||
+      this == ServicesType.mangabaka ||
+      this == ServicesType.anilist;
 
   BaseService get service {
     switch (this) {
@@ -37,6 +47,8 @@ enum ServicesType {
         return Get.find<MalService>();
       case ServicesType.simkl:
         return Get.find<SimklService>();
+      case ServicesType.mangabaka:
+        return Get.find<MangaBakaService>();
       case ServicesType.extensions:
         return Get.find<SourceController>();
       case ServicesType.offline:
@@ -52,6 +64,8 @@ enum ServicesType {
         return Get.find<MalService>();
       case ServicesType.simkl:
         return Get.find<SimklService>();
+      case ServicesType.mangabaka:
+        return Get.find<MangaBakaService>();
       default:
         return Get.find<AnilistData>();
     }
@@ -65,6 +79,7 @@ class ServiceHandler extends GetxController {
   final anilistService = Get.find<AnilistData>();
   final malService = Get.find<MalService>();
   final simklService = Get.find<SimklService>();
+  final mangabakaService = Get.find<MangaBakaService>();
   final extensionService = Get.find<SourceController>();
   final offlineService = Get.find<OfflineMediaService>();
 
@@ -76,6 +91,8 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.mangabaka:
+        return mangabakaService;
       case ServicesType.extensions:
         return extensionService;
       case ServicesType.offline:
@@ -91,6 +108,8 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.mangabaka:
+        return mangabakaService;
       default:
         return anilistService;
     }

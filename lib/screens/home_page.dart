@@ -216,19 +216,22 @@ class _HomePageState extends State<HomePage> {
     required Settings settings,
   }) {
     final baseWidgets = serviceHandler.homeWidgets(context);
-    final isOffline = serviceHandler.serviceType.value == ServicesType.offline;
+    final serviceType = serviceHandler.serviceType.value;
+    final isOffline = serviceType == ServicesType.offline;
     final localSections = <Widget>[
-      if (!isOffline) _buildNewEpisodesSection(),
+      if (serviceType.supportsAnime && !isOffline) _buildNewEpisodesSection(),
       _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
     if (isOffline) {
       insertionIndex = baseWidgets.length;
-    } else if (serviceHandler.serviceType.value == ServicesType.simkl) {
+    } else if (serviceType == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
+    } else if (serviceType == ServicesType.mangabaka) {
+      insertionIndex = baseWidgets.length;
     } else if (!serviceHandler.isLoggedIn.value ||
-        serviceHandler.serviceType.value == ServicesType.extensions) {
+        serviceType == ServicesType.extensions) {
       insertionIndex = 0;
     } else {
       insertionIndex = 2;

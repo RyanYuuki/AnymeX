@@ -115,6 +115,8 @@ class CacheController extends GetxController {
           final dynamic marker = parsedMap['__isMovie'];
           final bool isMovie = marker is bool ? marker : true;
           return Media.fromSimkl(parsedMap, isMovie);
+        case ServicesType.mangabaka:
+          return Media.fromJson(parsedMap);
         case ServicesType.extensions:
           parsedMap['status'] =
               parseStatusToInt(parsedMap['status']?.toString() ?? '');
@@ -141,6 +143,8 @@ class CacheController extends GetxController {
         return cachedMalData;
       case ServicesType.simkl:
         return cachedSimklData;
+      case ServicesType.mangabaka:
+        return cachedExtensionData;
       case ServicesType.extensions:
         return cachedExtensionData;
       case ServicesType.offline:

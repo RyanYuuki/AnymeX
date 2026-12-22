@@ -46,6 +46,7 @@ VoidCallback registerGlobalShortcutHandlers() {
     switch (handler.serviceType.value) {
       case ServicesType.anilist:
       case ServicesType.mal:
+      case ServicesType.mangabaka:
         navigate(() => AnilistMangaList(
               data: handler.mangaList.toList().removeDupes(),
             ));

@@ -53,18 +53,33 @@ class NovelDetailsController extends GetxController {
 
     media.value = Media(
       id: initialMedia.id,
+      idMal: initialMedia.idMal,
       title: initialMedia.title,
       romajiTitle: initialMedia.romajiTitle,
       description: initialMedia.description,
       poster: initialMedia.poster,
       cover: initialMedia.cover,
+      rating: initialMedia.rating,
+      status: initialMedia.status,
+      format: initialMedia.format,
+      genres: initialMedia.genres,
+      studios: initialMedia.studios,
+      aired: initialMedia.aired,
+      totalChapters: initialMedia.totalChapters,
       mediaType: ItemType.novel,
-      serviceType: ServicesType.extensions,
+      serviceType: initialMedia.serviceType,
+      recommendations: initialMedia.recommendations,
       season: activeSource.value?.name ?? '',
     );
 
     getOfflineMedia();
-    _fetchChaptersOnly(url: initialMedia.id);
+    if (initialMedia.serviceType != ServicesType.extensions &&
+        initialMedia.serviceType != ServicesType.offline &&
+        activeSource.value != null) {
+      switchSource(activeSource.value!);
+    } else {
+      _fetchChaptersOnly(url: initialMedia.id);
+    }
     if (Get.isRegistered<DiscordRPCController>()) {
       DiscordRPCController.instance.updateMediaPresence(media: media.value);
     }

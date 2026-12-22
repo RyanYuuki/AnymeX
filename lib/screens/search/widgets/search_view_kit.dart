@@ -35,9 +35,9 @@ class SearchFloatingBar extends StatelessWidget {
 
   bool _isServiceAllowed(ServicesType type) {
     return switch (itemType) {
-      ItemType.anime => true,
-      ItemType.manga => type != ServicesType.simkl,
-      ItemType.novel => type == ServicesType.extensions,
+      ItemType.anime => type.supportsAnime,
+      ItemType.manga => type.supportsManga,
+      ItemType.novel => type.supportsNovel,
     };
   }
 
@@ -110,6 +110,24 @@ class SearchFloatingBar extends StatelessWidget {
                     : null,
                 color:
                     serviceType == ServicesType.simkl ? colors.primary : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.mangabaka,
+                title: 'MangaBaka',
+                enabled: _isServiceAllowed(ServicesType.mangabaka),
+                leading: _buildServiceIcon(
+                  ServicesType.mangabaka,
+                  serviceType == ServicesType.mangabaka
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.mangabaka
+                    ? Icons.check_rounded
+                    : null,
+                color: serviceType == ServicesType.mangabaka
+                    ? colors.primary
+                    : null,
               ),
               AnymeXMenuItem<ServicesType>(
                 value: ServicesType.extensions,
@@ -205,6 +223,8 @@ class SearchFloatingBar extends StatelessWidget {
         return 'MyAnimeList';
       case ServicesType.simkl:
         return 'Simkl';
+      case ServicesType.mangabaka:
+        return 'MangaBaka';
       case ServicesType.extensions:
         return 'Extensions';
       case ServicesType.offline:
@@ -221,6 +241,7 @@ class SearchFloatingBar extends StatelessWidget {
       ServicesType.anilist => 'assets/images/anilist-icon.png',
       ServicesType.mal => 'assets/images/mal-icon.png',
       ServicesType.simkl => 'assets/images/simkl-icon.png',
+      ServicesType.mangabaka => 'assets/images/mangabaka-icon.png',
       ServicesType.extensions => null,
       ServicesType.offline => null,
     };
@@ -233,7 +254,12 @@ class SearchFloatingBar extends StatelessWidget {
         color: color,
       );
     }
-    return Image.asset(asset, width: size, height: size, color: color);
+    return Image.asset(
+      asset,
+      width: size,
+      height: size,
+      color: type == ServicesType.mangabaka ? null : color,
+    );
   }
 }
 

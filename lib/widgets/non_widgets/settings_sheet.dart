@@ -67,6 +67,12 @@ class SettingsSheet extends StatelessWidget {
         'desc': 'Track movies, series & anime'
       },
       {
+        'type': ServicesType.mangabaka,
+        'name': "MangaBaka",
+        'icon': 'mangabaka-icon.png',
+        'desc': 'Track manga, manhwa, manhua & novels'
+      },
+      {
         'type': ServicesType.extensions,
         'name': "Extensions",
         'icon': null,
@@ -129,7 +135,9 @@ class SettingsSheet extends StatelessWidget {
                       'assets/images/${service['icon']}',
                       width: 22,
                       height: 22,
-                      color: Colors.white,
+                      color: service['type'] == ServicesType.mangabaka
+                          ? null
+                          : Colors.white,
                     )
                   : Icon(
                       service['type'] == ServicesType.offline
@@ -161,6 +169,8 @@ class SettingsSheet extends StatelessWidget {
                           navigate(() => const SettingsServices(initialTab: 2));
                         case ServicesType.simkl:
                           navigate(() => const SettingsServices(initialTab: 3));
+                        case ServicesType.mangabaka:
+                          navigate(() => const SettingsServices(initialTab: 0));
                         case ServicesType.extensions:
                           navigate(() => const SettingsExtensions());
                         case ServicesType.offline:

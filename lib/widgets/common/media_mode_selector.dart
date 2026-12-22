@@ -218,8 +218,9 @@ class MediaModeSelector extends StatelessWidget {
     }
 
     final controller = Get.put(MediaModeController());
-    final isSimkl =
-        Get.find<ServiceHandler>().serviceType.value == ServicesType.simkl;
+    final currentService = Get.find<ServiceHandler>().serviceType.value;
+    final isSimkl = currentService == ServicesType.simkl;
+    final isMangaBaka = currentService == ServicesType.mangabaka;
 
     if (isSimkl && isLibraryOrHistory) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -228,6 +229,14 @@ class MediaModeSelector extends StatelessWidget {
         }
       });
       return const SizedBox.shrink();
+    }
+
+    if (isMangaBaka && controller.mode == ItemType.anime) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (controller.mode == ItemType.anime) {
+          controller.mode = ItemType.manga;
+        }
+      });
     }
 
     return Obx(() {
