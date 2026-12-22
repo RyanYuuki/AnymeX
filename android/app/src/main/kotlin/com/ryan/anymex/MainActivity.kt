@@ -336,6 +336,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        logcatExecutor.shutdownNow()
         super.onDestroy()
         try {
             unregisterReceiver(pipReceiver)

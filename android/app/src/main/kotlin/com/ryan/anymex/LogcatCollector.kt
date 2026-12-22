@@ -158,6 +158,10 @@ object LogcatCollector {
             val finished = process.waitFor(5, TimeUnit.SECONDS)
             if (!finished) {
                 process.destroyForcibly()
+                return mapOf<String, Any>(
+                    "success" to false,
+                    "error" to (errorOutput.trim().ifEmpty { "Timed out clearing logcat." })
+                )
             }
             mapOf<String, Any>(
                 "success" to (process.exitValue() == 0),

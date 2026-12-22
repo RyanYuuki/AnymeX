@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:anymex/utils/app_directories.dart';
 
@@ -30,9 +31,15 @@ class LogcatRecorder {
     }
 
     if (await file.exists() && await file.length() > 0) {
-      final content = await file.readAsString();
-      final lines =
-          content.split('\n').where((line) => line.isNotEmpty).toList();
+      final length = await file.length();
+      const tailBytes = 4096;
+      final startOffset = length > tailBytes ? length - tailBytes : 0;
+      final bytes = await file.openRead(startOffset).fold<List<int>>(
+            <int>[],
+            (acc, chunk) => acc..addAll(chunk),
+          );
+      final tail = utf8.decode(bytes, allowMalformed: true);
+      final lines = tail.split('\n').where((line) => line.isNotEmpty).toList();
       if (lines.isNotEmpty) {
         _lastLine = lines.last;
         _lastTimestamp = _timestampOf(lines.last);

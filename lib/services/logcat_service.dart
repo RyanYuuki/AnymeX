@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 class LogcatStatus {
@@ -157,13 +158,9 @@ class LogcatService {
       }
 
       final raw = (result['output'] as String?) ?? '';
-      final entries = <LogcatEntry>[];
-      for (final line in raw.split('\n')) {
-        final trimmed = line.endsWith('\r') ? line.substring(0, line.length - 1) : line;
-        if (trimmed.trim().isEmpty) continue;
-        final parsed = LogcatEntry.tryParse(trimmed);
-        if (parsed != null) entries.add(parsed);
-      }
+      final entries = raw.length > 64 * 1024
+          ? await compute(_parseLogcatEntries, raw)
+          : _parseLogcatEntries(raw);
 
       return LogcatResult(
         entries: entries,
@@ -217,4 +214,15 @@ class LogcatService {
             RegExp(r'((?:access_token|refresh_token|token|api_key|authorization|cookie)\s*[=:]\s*)[^\s&]+', caseSensitive: false),
             (m) => '${m.group(1)}[REDACTED]');
   }
+}
+
+List<LogcatEntry> _parseLogcatEntries(String raw) {
+  final entries = <LogcatEntry>[];
+  for (final line in raw.split('\n')) {
+    final trimmed = line.endsWith('\r') ? line.substring(0, line.length - 1) : line;
+    if (trimmed.trim().isEmpty) continue;
+    final parsed = LogcatEntry.tryParse(trimmed);
+    if (parsed != null) entries.add(parsed);
+  }
+  return entries;
 }
