@@ -1,0 +1,376 @@
+import 'package:anymex/controllers/service_handler/params.dart';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
+import 'package:anymex/controllers/services/trakt/trakt_api.dart';
+import 'package:anymex/controllers/services/trakt/trakt_auth.dart';
+import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
+import 'package:anymex/models/Anilist/anilist_media_user.dart';
+import 'package:anymex/models/Anilist/anilist_profile.dart';
+import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/Service/base_service.dart';
+import 'package:anymex/models/Service/online_service.dart';
+import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/common/reusable_carousel.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class TraktService extends GetxController
+    implements BaseService, OnlineService {
+  final auth = TraktAuth();
+  late final TraktApi api = TraktApi(auth);
+
+  @override
+  final RxList<TrackedMedia> animeList = <TrackedMedia>[].obs;
+
+  @override
+  final RxList<TrackedMedia> mangaList = <TrackedMedia>[].obs;
+
+  @override
+  final Rx<TrackedMedia> currentMedia =
+      TrackedMedia(servicesType: ServicesType.trakt).obs;
+
+  @override
+  final RxBool isLoggedIn = false.obs;
+
+  @override
+  final Rx<Profile> profileData = Profile().obs;
+
+  final RxList<Media> trendingMovies = <Media>[].obs;
+  final RxList<Media> popularMovies = <Media>[].obs;
+  final RxList<Media> trendingShows = <Media>[].obs;
+  final RxList<Media> popularShows = <Media>[].obs;
+
+  bool _loaded = false;
+  bool _fetching = false;
+
+  @override
+  bool get isDataLoaded => _loaded;
+
+  static const _homeScope = SectionScope(
+    service: ServicesType.trakt,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _moviesScope = SectionScope(
+    service: ServicesType.trakt,
+    page: 'movies',
+    label: 'Movies',
+  );
+  static const _seriesScope = SectionScope(
+    service: ServicesType.trakt,
+    page: 'series',
+    label: 'Series',
+  );
+
+  @override
+  void onInit() {
+    super.onInit();
+    _registerSections();
+    autoLogin();
+  }
+
+  Widget _buildMediaSection(String title, RxList<Media> list) {
+    return Obx(() {
+      if (list.isEmpty) return const SizedBox.shrink();
+      return buildSection(title, list, variant: DataVariant.regular);
+    });
+  }
+
+  Widget _buildWatchlistSection({required bool isMovie}) {
+    return Obx(() {
+      if (!isLoggedIn.value) return const SizedBox.shrink();
+      final source = isMovie ? animeList : mangaList;
+      if (source.isEmpty) return const SizedBox.shrink();
+      return ReusableCarousel(
+        data: source.toList(),
+        title: isMovie ? 'Your Movies' : 'Your Shows',
+        variant: DataVariant.anilist,
+      );
+    });
+  }
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
+
+    registry.register(
+      scope: _homeScope,
+      id: 'Your Movies',
+      title: 'Your Movies',
+      builder: () => _buildWatchlistSection(isMovie: true),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Your Shows',
+      title: 'Your Shows',
+      builder: () => _buildWatchlistSection(isMovie: false),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Trending Movies',
+      title: 'Trending Movies',
+      builder: () => _buildMediaSection('Trending Movies', trendingMovies),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Trending Shows',
+      title: 'Trending Shows',
+      builder: () => _buildMediaSection('Trending Shows', trendingShows),
+    );
+
+    registry.register(
+      scope: _moviesScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingMovies.isNotEmpty
+          ? buildBigCarousel(trendingMovies.take(10).toList(), false)
+          : null,
+    );
+    registry.register(
+      scope: _moviesScope,
+      id: 'Trending Movies',
+      title: 'Trending Movies',
+      builder: () => _buildMediaSection('Trending Movies', trendingMovies),
+    );
+    registry.register(
+      scope: _moviesScope,
+      id: 'Popular Movies',
+      title: 'Popular Movies',
+      builder: () => _buildMediaSection('Popular Movies', popularMovies),
+    );
+
+    registry.register(
+      scope: _seriesScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingShows.isNotEmpty
+          ? buildBigCarousel(trendingShows.take(10).toList(), false)
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Trending Shows',
+      title: 'Trending Shows',
+      builder: () => _buildMediaSection('Trending Shows', trendingShows),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Popular Shows',
+      title: 'Popular Shows',
+      builder: () => _buildMediaSection('Popular Shows', popularShows),
+    );
+  }
+
+  @override
+  RxList<Widget> homeWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingMovies.isEmpty && trendingShows.isEmpty) {
+          return const Center(child: AnymeXProgressIndicator());
+        }
+        return Column(children: SectionRegistry.to.buildScope(_homeScope));
+      }),
+    ].obs;
+  }
+
+  @override
+  RxList<Widget> animeWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingMovies.isEmpty && popularMovies.isEmpty) {
+          return const Center(child: AnymeXProgressIndicator());
+        }
+        return Column(children: SectionRegistry.to.buildScope(_moviesScope));
+      }),
+    ].obs;
+  }
+
+  @override
+  RxList<Widget> mangaWidgets(BuildContext context) {
+    return [
+      Obx(() {
+        if (trendingShows.isEmpty && popularShows.isEmpty) {
+          return const Center(child: AnymeXProgressIndicator());
+        }
+        return Column(children: SectionRegistry.to.buildScope(_seriesScope));
+      }),
+    ].obs;
+  }
+
+  @override
+  RxList<Widget> novelWidgets(BuildContext context) => <Widget>[].obs;
+
+  @override
+  Future<void> fetchHomePage() async {
+    if (_fetching) return;
+    _fetching = true;
+    try {
+      final results = await Future.wait([
+        api.fetchList('/movies/trending', isMovie: true, limit: 18),
+        api.fetchList('/movies/popular', isMovie: true, limit: 18),
+        api.fetchList('/shows/trending', isMovie: false, limit: 18),
+        api.fetchList('/shows/popular', isMovie: false, limit: 18),
+      ]);
+      trendingMovies.assignAll(results[0]);
+      popularMovies.assignAll(results[1]);
+      trendingShows.assignAll(results[2]);
+      popularShows.assignAll(results[3]);
+      _loaded = true;
+    } catch (_) {
+      errorSnackBar('Failed to load Trakt feed');
+    } finally {
+      _fetching = false;
+    }
+  }
+
+  @override
+  Future<Media> fetchDetails(FetchDetailsParams params) async {
+    final movie = await api.fetchDetails(params.id, isMovie: true);
+    if (movie != null) return movie;
+    final show = await api.fetchDetails(params.id, isMovie: false);
+    if (show != null) return show;
+    throw Exception('Failed to load Trakt details');
+  }
+
+  @override
+  Future<List<Media>> search(SearchParams params) {
+    return api.search(params.query, page: params.page, limit: 20);
+  }
+
+  @override
+  void clearState() {
+    trendingMovies.clear();
+    popularMovies.clear();
+    trendingShows.clear();
+    popularShows.clear();
+    api.clearCache();
+    _loaded = false;
+  }
+
+  @override
+  Future<void> autoLogin() async {
+    if (!auth.hasToken) {
+      isLoggedIn.value = false;
+      return;
+    }
+    final profile = await api.fetchMyProfile();
+    if (profile != null) {
+      profileData.value = profile;
+      isLoggedIn.value = true;
+      await _fetchUserLibraries();
+    } else {
+      isLoggedIn.value = false;
+    }
+  }
+
+  @override
+  Future<void> login(BuildContext context) async {
+    final ok = await auth.login(context);
+    if (!ok) {
+      errorSnackBar('Trakt login failed or was cancelled');
+      return;
+    }
+    await autoLogin();
+    if (isLoggedIn.value) {
+      snackBar('Logged in to Trakt');
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    await auth.revokeAndClear();
+    isLoggedIn.value = false;
+    profileData.value = Profile();
+    animeList.clear();
+    mangaList.clear();
+    currentMedia.value = TrackedMedia(servicesType: ServicesType.trakt);
+    snackBar('Logged out of Trakt');
+  }
+
+  @override
+  Future<void> refresh() async {
+    api.clearCache();
+    await fetchHomePage();
+    if (isLoggedIn.value) {
+      final profile = await api.fetchMyProfile();
+      if (profile != null) profileData.value = profile;
+      await _fetchUserLibraries();
+    }
+  }
+
+  Future<void> _fetchUserLibraries() async {
+    final name = profileData.value.name;
+    final avatar = profileData.value.avatar;
+    final results = await Future.wait([
+      api.fetchWatchlist(isMovie: true, userName: name, userAvatar: avatar),
+      api.fetchWatched(isMovie: true, userName: name, userAvatar: avatar),
+      api.fetchWatchlist(isMovie: false, userName: name, userAvatar: avatar),
+      api.fetchWatched(isMovie: false, userName: name, userAvatar: avatar),
+    ]);
+    final movieMap = <String, TrackedMedia>{};
+    for (final item in [...results[0], ...results[1]]) {
+      if (item.id != null) movieMap[item.id!] = item;
+    }
+    final showMap = <String, TrackedMedia>{};
+    for (final item in [...results[2], ...results[3]]) {
+      if (item.id != null) showMap[item.id!] = item;
+    }
+    animeList.assignAll(movieMap.values.toList());
+    mangaList.assignAll(showMap.values.toList());
+  }
+
+  @override
+  void setCurrentMedia(String id, {bool isManga = false}) {
+    final list = isManga ? mangaList : animeList;
+    final found = list.firstWhereOrNull((e) => e.id == id);
+    if (found != null) {
+      currentMedia.value = found;
+    } else {
+      currentMedia.value = TrackedMedia(
+        id: id,
+        servicesType: ServicesType.trakt,
+        type: isManga ? 'SERIES' : 'MOVIE',
+      );
+    }
+  }
+
+  @override
+  Future<void> updateListEntry(UpdateListEntryParams params) async {
+    if (!isLoggedIn.value) return;
+    final isMovie = params.isAnime;
+    final isCompleted = (params.status ?? '').toUpperCase() == 'COMPLETED';
+    final ok = isCompleted
+        ? await api.syncHistory(traktId: params.listId, isMovie: isMovie, add: true)
+        : await api.syncWatchlist(traktId: params.listId, isMovie: isMovie, add: true);
+    if (ok) {
+      await _fetchUserLibraries();
+      setCurrentMedia(params.listId, isManga: !isMovie);
+    } else {
+      errorSnackBar('Failed to update Trakt entry');
+    }
+  }
+
+  @override
+  Future<void> deleteListEntry(String listId, {bool isAnime = true}) async {
+    if (!isLoggedIn.value) return;
+    final ok = await api.syncWatchlist(
+      traktId: listId,
+      isMovie: isAnime,
+      add: false,
+    );
+    if (ok) {
+      final list = isAnime ? animeList : mangaList;
+      list.removeWhere((e) => e.id == listId);
+      if (currentMedia.value.id == listId) {
+        currentMedia.value = TrackedMedia(
+          id: listId,
+          servicesType: ServicesType.trakt,
+        );
+      }
+      snackBar('Removed from Trakt watchlist');
+    } else {
+      errorSnackBar('Failed to remove Trakt entry');
+    }
+  }
+}
