@@ -33,7 +33,7 @@ class ChaptersBottomSheet extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 AnymeXText(
-                  context.l10n.chaptersTimestamps,
+                  context.l10n.chapters,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),

@@ -4,7 +4,8 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 
 import 'package:anymex/database/data_keys/keys.dart';
-import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/default_player_control_theme.dart';
+import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/classic_player_control_theme.dart';
+import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/single_dock_player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/ios26_player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/ios_legacy_player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/netflix_desktop_player_theme.dart.dart';
@@ -44,7 +45,8 @@ class PlayerControlThemeRegistry {
   static const Duration _importTimeout = Duration(seconds: 15);
 
   static final List<PlayerControlTheme> _builtInThemes = [
-    DefaultPlayerControlTheme(),
+    SingleDockPlayerControlTheme(),
+    ClassicPlayerControlTheme(),
     Ios26PlayerControlTheme(),
     IosLegacyPlayerControlTheme(),
     NetflixDesktopPlayerControlTheme(),
