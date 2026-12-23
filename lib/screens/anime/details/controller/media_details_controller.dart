@@ -1157,19 +1157,31 @@ class MediaDetailsController extends GetxController {
           final epNum = ep.number.toString();
           final meta = metaMap[epNum];
           if (meta != null) {
-            if (meta.title != null && meta.title!.isNotEmpty) {
+            if ((ep.title?.trim().isEmpty ?? true) &&
+                meta.title != null &&
+                meta.title!.isNotEmpty) {
               ep.title = meta.title!;
             }
-            if (meta.thumbnail != null && meta.thumbnail!.isNotEmpty) {
+            if ((ep.thumbnail?.trim().isEmpty ?? true) &&
+                meta.thumbnail != null &&
+                meta.thumbnail!.isNotEmpty) {
               ep.thumbnail = meta.thumbnail!;
             }
-            if (meta.description != null && meta.description!.isNotEmpty) {
+            if ((ep.desc?.trim().isEmpty ?? true) &&
+                meta.description != null &&
+                meta.description!.isNotEmpty) {
               ep.desc = meta.description!;
             }
-            if (meta.isFiller != null) {
+            if (ep.filler != true && meta.isFiller != null) {
               ep.filler = meta.isFiller!;
             }
-            if (meta.airDate != null && meta.airDate!.isNotEmpty) {
+            final existingDate = ep.dateUpload?.trim() ?? '';
+            final hasExtensionDate = existingDate.isNotEmpty &&
+                existingDate != '0' &&
+                existingDate != '0.0';
+            if (!hasExtensionDate &&
+                meta.airDate != null &&
+                meta.airDate!.isNotEmpty) {
               ep.dateUpload = meta.airDate!;
             }
             if (meta.runtimeMinutes != null && meta.runtimeMinutes! > 0) {

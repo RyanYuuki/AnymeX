@@ -1180,14 +1180,11 @@ averageScore
 
   static Future<List<Episode>> fetchEpisodesFromAnify(
       String animeId, List<Episode> episodeList) async {
-    Logger.i("Fetching Anify metadata for animeId: $animeId");
-
     try {
       final resp = await NetworkManager.instance.compatibleClient.get(Uri.parse(
           "https://api.ani.zip/mappings?${serviceHandler.serviceType.value == ServicesType.anilist ? 'anilist_id' : 'mal_id'}=$animeId"));
 
       if (resp.statusCode != 200 || resp.body.isEmpty) {
-        Logger.i("Failed to fetch Anify data, trying Kitsu...");
         return await Kitsu.fetchKitsuEpisodes(animeId, episodeList)
             .catchError((_) => episodeList);
       }
@@ -1195,26 +1192,28 @@ averageScore
       final Map<String, dynamic> data = await compute(_parseJson, resp.body);
 
       if (data['episodes'].isEmpty) {
-        Logger.i("No valid data found.");
         return episodeList;
       }
 
       final Map<String, dynamic> episodesData = data['episodes'];
 
       if (episodesData.isEmpty) {
-        Logger.i("No episodes found for animeId: $animeId");
         return episodeList;
       }
 
-      for (int i = 0; i < min(episodeList.length, episodesData.length); i++) {
-        final episodeData = episodesData.entries.toList()[i];
-        episodeList[i]
-          ..title = episodeData.value?['title']['en']?.toString() ??
-              episodeList[i].title
-          ..thumbnail = episodeData.value?['image']?.toString() ??
-              episodeList[i].thumbnail
-          ..desc =
-              episodeData.value?['overview']?.toString() ?? episodeList[i].desc;
+      final entries = episodesData.entries.toList();
+      for (int i = 0; i < min(episodeList.length, entries.length); i++) {
+        final episodeData = entries[i];
+        final ep = episodeList[i];
+        if (ep.title?.trim().isEmpty ?? true) {
+          ep.title = episodeData.value?['title']?['en']?.toString() ?? ep.title;
+        }
+        if (ep.thumbnail?.trim().isEmpty ?? true) {
+          ep.thumbnail = episodeData.value?['image']?.toString() ?? ep.thumbnail;
+        }
+        if (ep.desc?.trim().isEmpty ?? true) {
+          ep.desc = episodeData.value?['overview']?.toString() ?? ep.desc;
+        }
       }
 
       return episodeList;
@@ -1463,8 +1462,6 @@ averageScore
           ttl: const Duration(hours: 12),
           persist: true,
         );
-        Logger.i('Primary Data Loaded for id: ${params.id}');
-        print('Fetched details for id: ${params.id}, media: $media');
         return Media.fromJson(media);
       } else {
         AnilistErrorHandler.handleResponse(response);
@@ -1542,7 +1539,6 @@ averageScore
           );
           cacheController.addCache(cached, ServicesType.anilist);
         }
-        Logger.i('Secondary Data Loaded for id: $id');
       } else {
         AnilistErrorHandler.handleResponse(response);
         Logger.i('Secondary fetch failed: ${response.statusCode}');
