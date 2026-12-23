@@ -6,6 +6,7 @@ import 'package:anymex/controllers/network/network_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/oauth_helper.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -78,6 +79,15 @@ class MangaBakaAuth {
   }
 
   Future<bool> login(BuildContext context) async {
+    final selectedMethod = await showLoginMethodSheet(
+      context: context,
+      title: 'Login to MangaBaka',
+      serviceName: 'MangaBaka',
+      showTokenOption: false,
+    );
+    if (selectedMethod == null || !context.mounted) return false;
+    final forceWebAuth = selectedMethod == 'browser_external';
+
     final state = _generateRandomUrlSafe(24);
     final codeVerifier = _generateRandomUrlSafe(48);
     final codeChallenge = _generateCodeChallenge(codeVerifier);
@@ -96,6 +106,7 @@ class MangaBakaAuth {
       context: context,
       url: authUri.toString(),
       callbackUrlScheme: callbackScheme,
+      forceWebAuth: forceWebAuth,
     );
 
     if (resultUrl == null || resultUrl.isEmpty) return false;

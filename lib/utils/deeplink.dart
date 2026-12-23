@@ -12,6 +12,7 @@ import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/profile/compatibility/compatibility_result_page.dart';
 import 'package:anymex/screens/watchium/watchium_page.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/widgets/watchium/watchium_server_sheet.dart';
@@ -82,6 +83,7 @@ class Deeplink {
     if (uri.host == 'callback' ||
         uri.path.contains('callback') ||
         uri.queryParameters.containsKey('code')) {
+      OauthHelper.tryCompleteCallback(uri);
       return;
     }
 
