@@ -215,6 +215,12 @@ class ChapterSection extends StatelessWidget {
         anilistData: anilistData is Media ? anilistData : null,
         selectedScanlatorIndex: controller.selectedScanlatorIndex,
         onSettingsTap: () => _showChapterSettingsDialog(context),
+        onChapterOpened: (chapter) {
+          if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
+            Get.find<MediaDetailsController>(tag: tag)
+                .bumpCurrentContentProgress(chapter.number?.toInt() ?? 0);
+          }
+        },
       );
     });
   }
