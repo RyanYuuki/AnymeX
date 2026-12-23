@@ -215,13 +215,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   BasePlayer get basePlayer => _basePlayer;
 
   late BasePlayer _basePlayer;
+  bool _hasBasePlayer = false;
   final RxBool _isPlayerInitialized = false.obs;
   final RxBool isPipMode = false.obs;
   final RxBool isAirplayAvailable = false.obs;
   final RxBool isAirplayConnected = false.obs;
   final RxnString airPlayDeviceName = RxnString();
 
-  bool get isNativePlayer => _basePlayer is NativePlayer;
+  bool get isNativePlayer =>
+      !isPreview && _hasBasePlayer && _basePlayer is NativePlayer;
 
   Widget get videoWidget {
     if (!_isPlayerInitialized.value ||
@@ -1195,6 +1197,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       );
     }
 
+    _hasBasePlayer = true;
     await _basePlayer.initialize();
     _isPlayerInitialized.value = true;
     _bindPlayerStreams();

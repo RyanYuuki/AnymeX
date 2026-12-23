@@ -235,6 +235,9 @@ class BottomControls extends StatelessWidget {
         List<String>.from(decodedConfig['leftButtonIds'] ?? []);
     final List<String> rightButtonIds =
         List<String>.from(decodedConfig['rightButtonIds'] ?? []);
+    final List<String> popupIds = resolvePlayerPopupButtonIds(decodedConfig)
+        .where((id) => shouldDisplayPlayerControl(id, controller))
+        .toList();
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
     bool isVisible(String id) =>
@@ -294,7 +297,8 @@ class BottomControls extends StatelessWidget {
 
     if (controller.isTorrentStream.value &&
         !leftButtonIds.contains('torrent') &&
-        !rightButtonIds.contains('torrent')) {
+        !rightButtonIds.contains('torrent') &&
+        !popupIds.contains('torrent')) {
       final torrentBtn = buttonWidgets['torrent'];
       if (torrentBtn != null) {
         if (leftButtons.isNotEmpty) {
@@ -310,13 +314,35 @@ class BottomControls extends StatelessWidget {
     final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
             isVisible('watch_together')) ||
         (rightButtonIds.contains('watch_together') &&
-            isVisible('watch_together'));
+            isVisible('watch_together')) ||
+        popupIds.contains('watch_together');
     if (inWatchTogetherRoom && !watchTogetherPresent) {
       final watchTogetherBtn = buttonWidgets['watch_together'];
       if (watchTogetherBtn != null &&
           shouldDisplayPlayerControl('watch_together', controller)) {
         rightButtons.add(watchTogetherBtn);
       }
+    }
+
+    if (popupIds.isNotEmpty) {
+      rightButtons.add(
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+          decoration: BoxDecoration(
+            color: isDark
+                ? theme.colorScheme.surfaceVariant.opaque(0.2)
+                : theme.colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: isDark
+                  ? theme.colorScheme.outline.opaque(0.15)
+                  : theme.colorScheme.outline.opaque(0.3),
+              width: 0.5,
+            ),
+          ),
+          child: buildPlayerPopupMenuButton(context, controller, popupIds),
+        ),
+      );
     }
 
     final isPortrait =
