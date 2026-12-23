@@ -478,6 +478,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final Rx<DeviceOrientation> physicalOrientation =
       DeviceOrientation.portraitUp.obs;
   final RxBool isOrientationLocked = false.obs;
+  bool _hasPhysicalOrientation = false;
   StreamSubscription? _accelerometerSub;
 
   final Rx<BoxFit> videoFit = Rx<BoxFit>(BoxFit.contain);
@@ -556,46 +557,64 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   static void initializePlayerControlsIfNeeded(Settings settings) {
     final String jsonString =
         PlayerUiKeys.bottomControlsSettings.get<String>('{}');
-    final Map<String, dynamic> decodedConfig = json.decode(jsonString);
+    Map<String, dynamic> decodedConfig = {};
+    try {
+      decodedConfig = Map<String, dynamic>.from(json.decode(jsonString) as Map);
+    } catch (_) {
+      decodedConfig = {};
+    }
 
-    if (decodedConfig.isEmpty) {
+    if (decodedConfig.isEmpty || !decodedConfig.containsKey('popupButtonIds')) {
       final Map<String, dynamic> defaultConfig = {
-        'leftButtonIds': ['playlist', 'torrent'],
+        'topButtonIds': ['lock', 'pip', 'settings'],
+        'leftButtonIds': ['chapters', 'playlist', 'torrent'],
         'rightButtonIds': [
           'shaders',
           'source',
           'tracks',
           'audio',
-          'cast',
-          'sync_subs',
           'speed',
-          'orientation',
           'aspect_ratio',
+        ],
+        'popupButtonIds': [
+          'sync_subs',
+          'orientation',
           'external_player',
-          'watch_together'
+          'watch_together',
+          'cast',
         ],
         'hiddenButtonIds': [],
         'buttonConfigs': {
+          'lock': {'visible': true},
+          'pip': {'visible': true},
+          'settings': {'visible': true},
+          'chapters': {'visible': true},
           'playlist': {'visible': true},
           'torrent': {'visible': true},
           'shaders': {'visible': true},
           'source': {'visible': true},
           'tracks': {'visible': true},
           'audio': {'visible': true},
-          'cast': {'visible': true},
-          'sync_subs': {'visible': true},
           'speed': {'visible': true},
-          'orientation': {'visible': true},
           'aspect_ratio': {'visible': true},
+          'sync_subs': {'visible': true},
+          'orientation': {'visible': true},
           'external_player': {'visible': true},
           'watch_together': {'visible': true},
+          'cast': {'visible': true},
         },
       };
       PlayerUiKeys.bottomControlsSettings.set(json.encode(defaultConfig));
     } else {
       bool updated = false;
+      final topIds =
+          (decodedConfig['topButtonIds'] as List<dynamic>?)?.cast<String>() ??
+              [];
       final rightIds =
           (decodedConfig['rightButtonIds'] as List<dynamic>?)?.cast<String>() ??
+              [];
+      final popupIds =
+          (decodedConfig['popupButtonIds'] as List<dynamic>?)?.cast<String>() ??
               [];
       final hiddenIds = (decodedConfig['hiddenButtonIds'] as List<dynamic>?)
               ?.cast<String>() ??
@@ -604,17 +623,20 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           (decodedConfig['leftButtonIds'] as List<dynamic>?)?.cast<String>() ??
               [];
 
-      if (!rightIds.contains('cast') &&
-          !hiddenIds.contains('cast') &&
-          !leftIds.contains('cast')) {
-        rightIds.add('cast');
-        decodedConfig['rightButtonIds'] = rightIds;
+      bool containsAnywhere(String id) =>
+          topIds.contains(id) ||
+          leftIds.contains(id) ||
+          rightIds.contains(id) ||
+          popupIds.contains(id) ||
+          hiddenIds.contains(id);
+
+      if (!containsAnywhere('cast')) {
+        popupIds.add('cast');
+        decodedConfig['popupButtonIds'] = popupIds;
         updated = true;
       }
 
-      if (!rightIds.contains('audio') &&
-          !hiddenIds.contains('audio') &&
-          !leftIds.contains('audio')) {
+      if (!containsAnywhere('audio')) {
         final tracksIdx = rightIds.indexOf('tracks');
         if (tracksIdx != -1) {
           rightIds.insert(tracksIdx + 1, 'audio');
@@ -639,9 +661,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         updated = true;
       }
 
-      if (!rightIds.contains('torrent') &&
-          !hiddenIds.contains('torrent') &&
-          !leftIds.contains('torrent')) {
+      if (!containsAnywhere('torrent')) {
         leftIds.add('torrent');
         decodedConfig['leftButtonIds'] = leftIds;
         updated = true;
@@ -653,11 +673,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         updated = true;
       }
 
-      if (!rightIds.contains('watch_together') &&
-          !hiddenIds.contains('watch_together') &&
-          !leftIds.contains('watch_together')) {
-        rightIds.add('watch_together');
-        decodedConfig['rightButtonIds'] = rightIds;
+      if (!containsAnywhere('watch_together')) {
+        popupIds.add('watch_together');
+        decodedConfig['popupButtonIds'] = popupIds;
         updated = true;
       }
 
@@ -873,26 +891,28 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   Future<void> _initOrientations() async {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _initPhysicalOrientationListener();
+    applyDefaultOrientation();
+  }
 
-    if (Platform.isAndroid || Platform.isIOS) {
-      final defaultMode = playerSettings.defaultOrientation;
-      if (defaultMode == 'portrait' ||
-          (defaultMode.isEmpty && playerSettings.defaultPortraitMode)) {
-        isOrientationLocked.value = true;
-        _applyOrientation(DeviceOrientation.portraitUp);
-      } else if (defaultMode == 'landscape_left') {
-        isOrientationLocked.value = true;
-        _applyOrientation(DeviceOrientation.landscapeLeft);
-      } else if (defaultMode == 'landscape_right') {
-        isOrientationLocked.value = true;
-        _applyOrientation(DeviceOrientation.landscapeRight);
-      } else if (defaultMode == 'auto_full') {
-        isOrientationLocked.value = false;
-        _applyAutoOrientations(allowPortrait: true);
-      } else {
-        isOrientationLocked.value = false;
-        _applyAutoOrientations(allowPortrait: false);
-      }
+  void applyDefaultOrientation() {
+    if (!Platform.isAndroid && !Platform.isIOS) return;
+    final defaultMode = playerSettings.defaultOrientation;
+    if (defaultMode == 'portrait' ||
+        (defaultMode.isEmpty && playerSettings.defaultPortraitMode)) {
+      isOrientationLocked.value = true;
+      _applyOrientation(DeviceOrientation.portraitUp);
+    } else if (defaultMode == 'landscape_left') {
+      isOrientationLocked.value = true;
+      _applyOrientation(DeviceOrientation.landscapeLeft);
+    } else if (defaultMode == 'landscape_right') {
+      isOrientationLocked.value = true;
+      _applyOrientation(DeviceOrientation.landscapeRight);
+    } else if (defaultMode == 'auto_full') {
+      isOrientationLocked.value = false;
+      _applyAutoOrientations(allowPortrait: true);
+    } else {
+      isOrientationLocked.value = false;
+      _applyAutoOrientations(allowPortrait: false);
     }
   }
 
@@ -930,7 +950,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         }
 
         if (targetOrientation != null) {
+          _hasPhysicalOrientation = true;
           physicalOrientation.value = targetOrientation;
+          if (!isOrientationLocked.value) {
+            currentOrientation.value = targetOrientation;
+            isLeftLandscaped =
+                targetOrientation != DeviceOrientation.landscapeRight;
+          }
         }
       });
     } catch (_) {}
@@ -975,7 +1001,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       );
       snackBar(Get.context!.l10n.orientationUnlocked);
     } else {
-      _applyOrientation(currentOrientation.value);
+      final lockTarget = _hasPhysicalOrientation
+          ? physicalOrientation.value
+          : currentOrientation.value;
+      _applyOrientation(lockTarget);
       snackBar(Get.context!.l10n.orientationLocked);
     }
   }
@@ -2680,9 +2709,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       final bright = brightness.value - delta / sensitivity;
       setBrightness(bright.clamp(0.0, 1.0), isDragging: true);
     } else if (position.dx >= size.width * (1.0 - volumeWidth)) {
-      final vol = (volume.value - delta / sensitivity).toPrecision(2);
-      if (volume.value != vol) {
-        final newVol = vol.clamp(0.0, 2.0);
+      final newVol = (volume.value - delta / sensitivity).clamp(0.0, 2.0);
+      if (volume.value != newVol) {
         setVolume(newVol, isDragging: true);
       }
     }
@@ -2699,26 +2727,47 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  double? _lastSystemVolumeSent;
+  double? _lastPlayerVolumeSent;
+
   Future<void> setVolume(double value, {bool isDragging = false}) async {
-    try {
-      if (Platform.isAndroid || Platform.isIOS) {
-        if (value <= 1.0) {
-          VolumeController.instance.setVolume(value);
-          _basePlayer.setVolume(1.0);
-        } else {
-          VolumeController.instance.setVolume(1.0);
-          _basePlayer.setVolume(value);
-        }
-      } else {
-        _basePlayer.setVolume(value);
-      }
-    } catch (_) {}
     volume.value = value;
     volumeIndicator.value = true;
     _volumeTimer?.cancel();
 
     brightnessIndicator.value = false;
     _brightnessTimer?.cancel();
+
+    try {
+      if (Platform.isAndroid || Platform.isIOS) {
+        final targetSysVol = (value <= 1.0 ? value : 1.0).clamp(0.0, 1.0);
+        final targetPlayerVol = value <= 1.0 ? 1.0 : value;
+
+        if (_lastSystemVolumeSent == null ||
+            (targetSysVol - _lastSystemVolumeSent!).abs() >= 0.01 ||
+            targetSysVol == 0.0 ||
+            targetSysVol == 1.0) {
+          if (_lastSystemVolumeSent != targetSysVol) {
+            _lastSystemVolumeSent = targetSysVol;
+            unawaited(VolumeController.instance.setVolume(targetSysVol));
+          }
+        }
+
+        if (_lastPlayerVolumeSent == null ||
+            (targetPlayerVol - _lastPlayerVolumeSent!).abs() >= 0.01 ||
+            targetPlayerVol == 1.0) {
+          if (_lastPlayerVolumeSent != targetPlayerVol) {
+            _lastPlayerVolumeSent = targetPlayerVol;
+            unawaited(_basePlayer.setVolume(targetPlayerVol));
+          }
+        }
+      } else {
+        if (_lastPlayerVolumeSent != value) {
+          _lastPlayerVolumeSent = value;
+          unawaited(_basePlayer.setVolume(value));
+        }
+      }
+    } catch (_) {}
 
     if (!isDragging) {
       _hideVolumeIndicatorAfterDelay();

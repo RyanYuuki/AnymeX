@@ -58,6 +58,9 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
       onItemSelected: (value) {
         settings.defaultOrientation = value;
         settings.defaultPortraitMode = value == 'portrait';
+        if (Get.isRegistered<PlayerController>()) {
+          Get.find<PlayerController>().applyDefaultOrientation();
+        }
         setState(() {});
       },
       leadingIcon: Icons.screen_rotation_rounded,
