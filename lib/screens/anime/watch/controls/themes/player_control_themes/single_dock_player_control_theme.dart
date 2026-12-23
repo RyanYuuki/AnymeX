@@ -413,7 +413,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                                     controller,
                                     leftIds: leftIds,
                                     rightIds: rightIds,
-                                    isDesktop: isDesktop,
                                   ),
                                 ),
                                 if (popupIds.isNotEmpty) ...[
@@ -444,7 +443,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     PlayerController controller, {
     required List<String> leftIds,
     required List<String> rightIds,
-    required bool isDesktop,
   }) {
     bool showLeftFade = false;
     bool showRightFade = false;
@@ -486,11 +484,11 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                           children: [
                             for (var i = 0; i < leftIds.length; i++) ...[
                               if (i > 0) const SizedBox(width: 4),
-                              _buildFlatPillButton(
+                              _buildFilledPillButton(
                                 context,
                                 controller,
                                 leftIds[i],
-                                showLabel: isDesktop,
+                                showLabel: false,
                               ),
                             ],
                           ],
@@ -572,48 +570,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
           Icons.more_horiz_rounded,
           color: colors.onPrimary,
           size: 24,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFlatPillButton(
-    BuildContext context,
-    PlayerController controller,
-    String id, {
-    required bool showLabel,
-  }) {
-    final colors = Theme.of(context).colorScheme;
-    final icon = _iconForControl(id, controller);
-    final label = _labelForControl(context, id, controller);
-    return Material(
-      color: Colors.transparent,
-      borderRadius: BorderRadius.circular(24),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => triggerPlayerControlAction(context, controller, id),
-        child: Container(
-          height: 48,
-          padding: EdgeInsets.symmetric(horizontal: showLabel ? 18 : 12),
-          alignment: Alignment.center,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 22, color: colors.onSurface),
-              if (showLabel) ...[
-                const SizedBox(width: 8),
-                AnymeXText(
-                  label,
-                  style: TextStyle(
-                    fontFamily: 'Linotte',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurface,
-                  ),
-                ),
-              ],
-            ],
-          ),
         ),
       ),
     );
