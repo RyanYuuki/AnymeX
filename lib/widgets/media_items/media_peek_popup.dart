@@ -484,12 +484,12 @@ class _MediaPeekPopupState extends State<MediaPeekPopup> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         ClipRRect(
-          borderRadius: BorderRadius.circular(12.multiplyRadius()),
+          borderRadius: BorderRadius.circular(16.multiplyRadius()),
           child: AnymeXImage(
             imageUrl: widget.media.poster,
-            width: 90,
-            height: 130,
-            radius: 12,
+            width: 96,
+            height: 138,
+            radius: 16,
           ),
         ),
         const SizedBox(width: 14),
@@ -549,8 +549,10 @@ class _MediaPeekPopupState extends State<MediaPeekPopup> {
     final rawStatus = (_data?.status.isNotEmpty == true)
         ? _data!.status
         : widget.media.status;
-    final status = rawStatus;
-    if (status.isNotEmpty && status != '?') {
+    final status = rawStatus.trim();
+    if (status.isNotEmpty &&
+        status != '?' &&
+        status.toLowerCase() != 'unknown') {
       final upper = status.toUpperCase().replaceAll(' ', '_');
       final isAiring = upper.contains('RELEASING') ||
           upper.contains('ONGOING') ||
@@ -559,7 +561,7 @@ class _MediaPeekPopupState extends State<MediaPeekPopup> {
       items.add(_buildMetaBadge(
           icon: Icons.circle,
           label: label,
-          color: isAiring ? Colors.green : colors.secondary));
+          color: isAiring ? colors.primary : colors.secondary));
     }
 
     if (items.isEmpty) return const SizedBox.shrink();
@@ -589,20 +591,25 @@ class _MediaPeekPopupState extends State<MediaPeekPopup> {
 
   Widget _buildMetaBadge(
       {required IconData icon, required String label, required Color color}) {
+    final colors = context.colors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.15),
+        color: colors.surfaceContainerHighest.opaque(0.55, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
+          width: 0.8,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(icon, size: 11, color: color),
-          const SizedBox(width: 4),
+          const SizedBox(width: 5),
           AnymeXText(label,
-              size: 11,
-              color: color,
+              size: 11.5,
+              color: colors.onSurface,
               variant: TextVariant.semiBold),
         ],
       ),

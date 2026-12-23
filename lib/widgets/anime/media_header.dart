@@ -361,12 +361,16 @@ class MediaHeader extends StatelessWidget {
                                 creator = authorStaff?.name;
                               }
 
-                              final studioName = creator;
-                              final canOpenStudio = isAnime &&
-                                  studioName != null &&
-                                  studioName != 'Unknown';
+                              final studioName = creator?.trim();
+                              final hasStudio = studioName != null &&
+                                  studioName.isNotEmpty &&
+                                  studioName.toLowerCase() != 'unknown';
+                              final canOpenStudio = isAnime && hasStudio;
 
-                              final statusLower = status.toLowerCase();
+                              final trimmedStatus = status.trim();
+                              final hasStatus = trimmedStatus.isNotEmpty &&
+                                  trimmedStatus.toLowerCase() != 'unknown';
+                              final statusLower = trimmedStatus.toLowerCase();
                               final Color statusDotColor;
                               if (statusLower.contains('cancel') ||
                                   statusLower.contains('hiatus')) {
@@ -377,38 +381,41 @@ class MediaHeader extends StatelessWidget {
                               } else {
                                 statusDotColor = colors.secondary;
                               }
-                              final statusLabel = status.isNotEmpty
-                                  ? (status[0].toUpperCase() +
-                                      status.substring(1).toLowerCase())
-                                  : 'Unknown';
+                              final statusLabel = hasStatus
+                                  ? (trimmedStatus[0].toUpperCase() +
+                                      trimmedStatus.substring(1).toLowerCase())
+                                  : '';
 
                               final pills = <Widget>[
-                                _buildMetaPill(
-                                  context,
-                                  studioName ?? 'Unknown',
-                                  icon: isAnime
-                                      ? Icons.movie_creation_outlined
-                                      : Icons.brush_outlined,
-                                  onTap: canOpenStudio
-                                      ? () async {
-                                          final studioId = await AnilistData
-                                              .fetchStudioIdByName(studioName);
-                                          if (studioId != null &&
-                                              context.mounted) {
-                                            showStudioDetailsSheet(
-                                              context,
-                                              studioId,
-                                              studioName,
-                                            );
+                                if (hasStudio)
+                                  _buildMetaPill(
+                                    context,
+                                    studioName,
+                                    icon: isAnime
+                                        ? Icons.movie_creation_outlined
+                                        : Icons.brush_outlined,
+                                    onTap: canOpenStudio
+                                        ? () async {
+                                            final studioId = await AnilistData
+                                                .fetchStudioIdByName(
+                                                    studioName);
+                                            if (studioId != null &&
+                                                context.mounted) {
+                                              showStudioDetailsSheet(
+                                                context,
+                                                studioId,
+                                                studioName,
+                                              );
+                                            }
                                           }
-                                        }
-                                      : null,
-                                ),
-                                _buildMetaPill(
-                                  context,
-                                  statusLabel,
-                                  dotColor: statusDotColor,
-                                ),
+                                        : null,
+                                  ),
+                                if (hasStatus)
+                                  _buildMetaPill(
+                                    context,
+                                    statusLabel,
+                                    dotColor: statusDotColor,
+                                  ),
                               ];
 
                               if (isDesktop) {

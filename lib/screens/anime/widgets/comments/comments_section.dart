@@ -8,7 +8,7 @@ import 'package:anymex/screens/anime/widgets/comments/controller/comment_preload
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/anime/widgets/comments/mention_autocomplete.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/moderation_action_sheet.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/function.dart' hide StringExtensions;
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/policy_sheet.dart';
@@ -407,19 +407,18 @@ class _CommentSectionState extends State<CommentSection>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final formatName = widget.media.mediaType.name.capitalize();
+    final formatName =
+        StringExtensions(widget.media.mediaType.name).capitalize();
 
     return Obx(() => Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           decoration: BoxDecoration(
             color: colorScheme.surfaceContainerHighest
                 .opaque(0.2, iReallyMeanIt: true),
-            borderRadius:
-                const BorderRadius.vertical(top: Radius.circular(16)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
             border: Border(
               bottom: BorderSide(
-                color: colorScheme.onSurface
-                    .opaque(0.06, iReallyMeanIt: true),
+                color: colorScheme.onSurface.opaque(0.06, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -1296,8 +1295,8 @@ class _CommentSectionState extends State<CommentSection>
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   AnymeXText(
-                                    context.l10n
-                                        .showMoreRepliesCount('$remainingCount'),
+                                    context.l10n.showMoreRepliesCount(
+                                        '$remainingCount'),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: colorScheme.primary,
                                       fontWeight: FontWeight.w600,
@@ -1439,9 +1438,9 @@ class _CommentSectionState extends State<CommentSection>
                           ),
                         ),
                         if ((reply.badges != null &&
-                            reply.badges!.isNotEmpty) ||
+                                reply.badges!.isNotEmpty) ||
                             (reply.userRole != null &&
-                            reply.userRole != 'user')) ...[
+                                reply.userRole != 'user')) ...[
                           const SizedBox(width: 4),
                           DiscordBadgesRow(
                             badges: reply.badges,
@@ -1698,7 +1697,8 @@ class _CommentSectionState extends State<CommentSection>
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child:
+                                      CircularProgressIndicator(strokeWidth: 2),
                                 )
                               : const Icon(Icons.add_photo_alternate_rounded),
                           onPressed: _uploadingReplies.contains(comment.id)
@@ -1708,8 +1708,8 @@ class _CommentSectionState extends State<CommentSection>
                                   _uploadingReplies.add(comment.id);
                                   setReplyState(() {});
                                   try {
-                                    final outcome =
-                                        await ImageAttachmentHelper.pickAndUpload(
+                                    final outcome = await ImageAttachmentHelper
+                                        .pickAndUpload(
                                       onPicked: () =>
                                           snackBar(l10n.uploadingImage),
                                     );
@@ -1723,7 +1723,8 @@ class _CommentSectionState extends State<CommentSection>
                                       setReplyState(() {});
                                     }
                                   } catch (e) {
-                                    snackBar(ImageAttachmentHelper.message(e, l10n));
+                                    snackBar(
+                                        ImageAttachmentHelper.message(e, l10n));
                                   } finally {
                                     _uploadingReplies.remove(comment.id);
                                     if (mounted) setReplyState(() {});
@@ -1826,9 +1827,9 @@ class _CommentSectionState extends State<CommentSection>
                           ),
                         ),
                         if ((comment.badges != null &&
-                            comment.badges!.isNotEmpty) ||
+                                comment.badges!.isNotEmpty) ||
                             (comment.userRole != null &&
-                            comment.userRole != 'user')) ...[
+                                comment.userRole != 'user')) ...[
                           const SizedBox(width: 4),
                           DiscordBadgesRow(
                             badges: comment.badges,
@@ -1877,8 +1878,7 @@ class _CommentSectionState extends State<CommentSection>
                     if (comment.commentText.trim().isNotEmpty)
                       TranslatableSynopsis(
                         text: comment.commentText,
-                        autoTranslate:
-                            TranslationService.autoTranslateComments,
+                        autoTranslate: TranslationService.autoTranslateComments,
                         contentBuilder: (ctx, text) => _buildSpoilerText(
                           text: text,
                           isSpoiler: isSpoiler,
@@ -2172,7 +2172,8 @@ class _CommentSectionState extends State<CommentSection>
                         margin: const EdgeInsets.only(bottom: 8),
                         width: 36,
                         height: 4,
-                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+                        color:
+                            colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -2281,7 +2282,8 @@ class _CommentSectionState extends State<CommentSection>
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         child: Divider(
-                          color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                          color:
+                              colorScheme.outlineVariant.withValues(alpha: 0.2),
                           height: 1,
                         ),
                       ),
@@ -2436,8 +2438,7 @@ class _CommentSectionState extends State<CommentSection>
     bool isDestructive = false,
   }) {
     final colorScheme = Theme.of(context).colorScheme;
-    final itemColor =
-        isDestructive ? colorScheme.error : colorScheme.onSurface;
+    final itemColor = isDestructive ? colorScheme.error : colorScheme.onSurface;
 
     return Material(
       color: Colors.transparent,
@@ -2626,7 +2627,8 @@ class _CommentSectionState extends State<CommentSection>
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: AnymeXText(context.l10n.actionDelete, maxLines: null),
+                    child:
+                        AnymeXText(context.l10n.actionDelete, maxLines: null),
                   ),
                 ],
               ),
@@ -2702,13 +2704,16 @@ class _CommentSectionState extends State<CommentSection>
                 ),
                 items: [
                   DropdownMenuItem(
-                      value: 'spam', child: AnymeXText(context.l10n.spam, maxLines: null)),
+                      value: 'spam',
+                      child: AnymeXText(context.l10n.spam, maxLines: null)),
                   DropdownMenuItem(
                       value: 'offensive',
-                      child: AnymeXText(context.l10n.offensive, maxLines: null)),
+                      child:
+                          AnymeXText(context.l10n.offensive, maxLines: null)),
                   DropdownMenuItem(
                       value: 'harassment',
-                      child: AnymeXText(context.l10n.harassment, maxLines: null)),
+                      child:
+                          AnymeXText(context.l10n.harassment, maxLines: null)),
                   DropdownMenuItem(
                       value: 'spoiler',
                       child: AnymeXText(context.l10n.spoiler, maxLines: null)),
@@ -2987,7 +2992,10 @@ class _CommentSectionState extends State<CommentSection>
                     foregroundColor: context.colors.onError,
                   )
                 : null,
-            child: AnymeXText(isDestructive ? context.l10n.actionDelete : context.l10n.actionConfirm,
+            child: AnymeXText(
+                isDestructive
+                    ? context.l10n.actionDelete
+                    : context.l10n.actionConfirm,
                 maxLines: null),
           ),
         ],
@@ -3368,7 +3376,8 @@ class _CommentSectionState extends State<CommentSection>
                         _showUserHistoryDialog(context, userId, controller);
                       },
                       icon: const Icon(Icons.history, size: 18),
-                      label: AnymeXText(context.l10n.viewHistory, maxLines: null),
+                      label:
+                          AnymeXText(context.l10n.viewHistory, maxLines: null),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Theme.of(context).colorScheme.primary,
                         padding: const EdgeInsets.symmetric(vertical: 10),
@@ -3488,8 +3497,8 @@ class _CommentSectionState extends State<CommentSection>
                                     size: 40, color: Colors.grey),
                                 const SizedBox(height: 8),
                                 AnymeXText(context.l10n.noCommentsFound,
-                                    style:
-                                        const TextStyle(fontWeight: FontWeight.w500),
+                                    style: const TextStyle(
+                                        fontWeight: FontWeight.w500),
                                     maxLines: null),
                               ],
                             ),
@@ -3528,7 +3537,8 @@ class _CommentSectionState extends State<CommentSection>
                                               .withOpacity(0.1),
                                           borderRadius:
                                               BorderRadius.circular(4),
-                                          child: AnymeXText(context.l10n.deleted2,
+                                          child: AnymeXText(
+                                              context.l10n.deleted2,
                                               color: colorScheme.error,
                                               size: 10,
                                               variant: TextVariant.bold,
@@ -3542,7 +3552,8 @@ class _CommentSectionState extends State<CommentSection>
                                               .withOpacity(0.1),
                                           borderRadius:
                                               BorderRadius.circular(4),
-                                          child: AnymeXText(context.l10n.comment,
+                                          child: AnymeXText(
+                                              context.l10n.comment,
                                               color: colorScheme.primary,
                                               size: 10,
                                               variant: TextVariant.bold,
@@ -3732,7 +3743,7 @@ class _CommentSectionState extends State<CommentSection>
                     final actionLabel = switch (action) {
                       'moderated' => 'MODERATED',
                       'comment' =>
-                          deleted ? context.l10n.deletedCommentCaps : 'COMMENT',
+                        deleted ? context.l10n.deletedCommentCaps : 'COMMENT',
                       _ => action.toUpperCase(),
                     };
 

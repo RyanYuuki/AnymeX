@@ -1367,6 +1367,10 @@ Widget buildThemesSection(
     BuildContext context, MediaDetailsController controller) {
   final colors = context.colors;
   final media = controller.media.value;
+  final isStandardAnime = media.mediaType == ItemType.anime &&
+      media.serviceType != ServicesType.simkl &&
+      media.serviceType != ServicesType.trakt;
+  if (!isStandardAnime) return const SizedBox.shrink();
 
   return Obx(() {
     if (controller.isThemesLoading.value) {
@@ -1920,7 +1924,9 @@ Widget buildTrailerSection(BuildContext context, Media mediaData) {
 
 Widget buildExtrasSection(
     BuildContext context, Media mediaData, MediaDetailsController controller) {
-  final isAnime = mediaData.mediaType == ItemType.anime;
+  final isAnime = mediaData.mediaType == ItemType.anime &&
+      mediaData.serviceType != ServicesType.simkl &&
+      mediaData.serviceType != ServicesType.trakt;
 
   return _buildSection(
       uiLabel(Get.context!.l10n, 'Extras'),
@@ -2272,11 +2278,15 @@ Widget? buildExternalLinksCard(BuildContext context, Media media) {
                       color: colors.primary,
                     ),
                     const SizedBox(width: 6),
-                    AnymeXText(
-                      link.site,
-                      size: 12,
-                      variant: TextVariant.semiBold,
-                      color: colors.onSurface,
+                    Flexible(
+                      child: AnymeXText(
+                        link.site,
+                        size: 12,
+                        variant: TextVariant.semiBold,
+                        color: colors.onSurface,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
                 ),

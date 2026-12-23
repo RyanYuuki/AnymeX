@@ -19,7 +19,7 @@ import 'package:anymex/screens/anime/widgets/episode_section.dart';
 import 'package:anymex/screens/manga/widgets/chapter_section.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/function.dart' hide StringExtensions;
 import 'package:anymex/utils/ui_extensions/sizing.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
@@ -1104,7 +1104,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     final colorScheme = Theme.of(context).colorScheme;
     final media = controller.media.value;
 
-    final formatName = media.mediaType.name.capitalize();
+    final formatName = StringExtensions(media.mediaType.name).capitalize();
 
     return SliverMainAxisGroup(
       slivers: [
@@ -1392,7 +1392,8 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
         final hasSpecificTitle = rawEpTitle.isNotEmpty &&
             !rawEpTitle.toLowerCase().startsWith('episode');
         titleText = hasSpecificTitle
-            ? context.l10n.epShortWithTitle(episodeNumber.toString(), rawEpTitle)
+            ? context.l10n
+                .epShortWithTitle(episodeNumber.toString(), rawEpTitle)
             : 'Episode $episodeNumber';
         imageUrl = ep.thumbnail?.isNotEmpty == true
             ? ep.thumbnail!

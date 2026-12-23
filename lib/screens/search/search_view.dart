@@ -1274,8 +1274,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: AnymeXTabBar(
-              selectTabs:
-                  types.map((t) => t.name.capitalizeFirst ?? t.name).toList(),
+              selectTabs: types
+                  .map((t) => (t == ItemType.anime &&
+                          (_searchServiceType == ServicesType.simkl ||
+                              _searchServiceType == ServicesType.trakt))
+                      ? context.l10n.moviesAndSeries
+                      : (t.name.capitalizeFirst ?? t.name))
+                  .toList(),
               icons: tabIcons,
               selectedIndex: selectedIndex,
               onTabSelected: (index) => _switchMediaType(types[index]),
