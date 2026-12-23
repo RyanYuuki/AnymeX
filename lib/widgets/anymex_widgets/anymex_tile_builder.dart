@@ -416,6 +416,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
               title: getTitle(item),
               subtitle: getSubtitle?.call(item),
               icon: getIcon?.call(item),
+              leading: getLeading?.call(item),
               value: checked,
               onChanged: (_) => onItemPressed(item),
               titleStyle: getTitleStyle?.call(item),
@@ -431,20 +432,17 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
         return listView;
       }
 
-      return Container(
-        margin: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      return Material(
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18.0),
-          border: Border.all(
+          side: BorderSide(
             color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
             width: 0.8,
           ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18.0),
-          child: listView,
-        ),
+        clipBehavior: Clip.antiAlias,
+        child: listView,
       );
     }
 

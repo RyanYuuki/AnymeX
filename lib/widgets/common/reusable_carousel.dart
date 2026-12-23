@@ -32,6 +32,7 @@ class ReusableCarousel extends StatefulWidget {
   final DataVariant variant;
   final bool isLoading;
   final Source? source;
+  final void Function(dynamic item)? onItemTap;
 
   const ReusableCarousel({
     super.key,
@@ -41,6 +42,7 @@ class ReusableCarousel extends StatefulWidget {
     this.variant = DataVariant.regular,
     this.isLoading = false,
     this.source,
+    this.onItemTap,
   });
 
   @override
@@ -158,7 +160,13 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
         : _buildCard(itemData, tag);
 
     final child = AnymexOnTap(
-      onTap: () => _navigateToDetailsPage(itemData, tag),
+      onTap: () {
+        if (widget.onItemTap != null) {
+          widget.onItemTap!(widget.data[index]);
+          return;
+        }
+        _navigateToDetailsPage(itemData, tag);
+      },
       child: GestureDetector(
         onLongPress: () => widget.type == ItemType.novel ? {} : _showPeekPopup(context, itemData, tag),
         child: card,

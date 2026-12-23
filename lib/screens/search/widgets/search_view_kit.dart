@@ -417,6 +417,7 @@ class SourceSearchCarousel extends StatefulWidget {
   final List<dynamic>? initialData;
   final Object? initialError;
   final void Function(List<dynamic>? data, Object? error)? onResolved;
+  final void Function(dynamic item)? onItemTap;
 
   const SourceSearchCarousel({
     super.key,
@@ -428,6 +429,7 @@ class SourceSearchCarousel extends StatefulWidget {
     this.initialData,
     this.initialError,
     this.onResolved,
+    this.onItemTap,
   });
 
   @override
@@ -478,7 +480,10 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
   @override
   void didUpdateWidget(covariant SourceSearchCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.future != widget.future) {
+    if (oldWidget.future != widget.future ||
+        oldWidget.isInitiallyResolved != widget.isInitiallyResolved ||
+        oldWidget.initialData != widget.initialData ||
+        oldWidget.initialError != widget.initialError) {
       if (widget.isInitiallyResolved) {
         _future = widget.future;
         _resolved = true;
@@ -696,6 +701,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                 variant: DataVariant.extension,
                 isLoading: false,
                 source: widget.source,
+                onItemTap: widget.onItemTap,
               ),
           ],
         );

@@ -1,6 +1,8 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
+import 'dart:ui';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -13,6 +15,7 @@ import 'package:anymex/screens/downloads/widgets/video_thumbnail_widget.dart';
 import 'package:anymex/screens/manga/reading_page.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
@@ -49,6 +52,27 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
       widget.summary;
 
   bool get _isManga => _currentSummary.mediaType == 'Manga';
+
+  String get _displaySourceName {
+    final summaryExt = _currentSummary.extensionName.trim();
+    if (summaryExt.isNotEmpty && summaryExt.toLowerCase() != 'anymex') {
+      return summaryExt;
+    }
+    if (_isManga) {
+      final fromChapter = _mangaMeta?.chapters
+          .map((c) => c.chapter.sourceName?.trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .firstOrNull;
+      if (fromChapter != null) return fromChapter;
+    } else {
+      final fromEpisode = _meta?.episodes
+          .map((e) => e.episode.source?.trim() ?? '')
+          .where((s) => s.isNotEmpty)
+          .firstOrNull;
+      if (fromEpisode != null) return fromEpisode;
+    }
+    return summaryExt;
+  }
 
   @override
   void initState() {
@@ -211,44 +235,134 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
   @override
   Widget build(BuildContext context) {
     final theme = context.colors;
+    final summary = _currentSummary;
+    final hasPoster = summary.poster != null && summary.poster!.isNotEmpty;
+    final isDesktop = MediaQuery.sizeOf(context).width > 700;
     final isLoading = _isManga ? _mangaMeta == null : _meta == null;
     final isEmpty = _isManga
         ? (_mangaMeta?.chapters.isEmpty ?? true)
         : (_meta?.episodes.isEmpty ?? true);
+    final itemCount =
+        _isManga ? _mangaMeta?.chapters.length ?? 0 : _meta?.episodes.length ?? 0;
 
     return AnymeXScaffold(
-        floatingActionButton: _buildContinueFab(),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHero(context, theme),
-                _buildSectionHeader(theme),
-                if (isLoading)
-                  const SizedBox(
-                    height: 200,
-                    child: Center(child: CircularProgressIndicator()),
-                  )
-                else if (isEmpty)
-                  _buildEmptyState(theme)
-                else
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 100),
-                    child: Column(
-                      children: _isManga
-                          ? _buildChapterList(theme)
-                          : _buildEpisodeList(theme),
-                    ),
+      disabled: true,
+      extendBehindTitleBar: true,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: ColoredBox(color: theme.surface),
+          ),
+          if (hasPoster)
+            Positioned.fill(
+              child: RepaintBoundary(
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(sigmaX: 40, sigmaY: 40),
+                  child: AnymeXImage(
+                    imageUrl: summary.poster!,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    radius: 0,
                   ),
-              ],
+                ),
+              ),
+            ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.4, 0.85, 1.0],
+                  colors: [
+                    theme.surface.withValues(alpha: 0.62),
+                    theme.surface.withValues(alpha: 0.78),
+                    theme.surface.withValues(alpha: 0.94),
+                    theme.surface,
+                  ],
+                ),
+              ),
             ),
           ),
-        ));
+          CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: _buildHero(context, theme),
+              ),
+              SliverToBoxAdapter(
+                child: _buildSectionHeader(theme),
+              ),
+              if (isLoading)
+                const SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 200,
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                )
+              else if (isEmpty)
+                SliverToBoxAdapter(
+                  child: _buildEmptyState(theme),
+                )
+              else if (isDesktop)
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
+                  sliver: SliverGrid(
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 480,
+                      mainAxisExtent: 106,
+                      mainAxisSpacing: 12,
+                      crossAxisSpacing: 12,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _buildItemTile(context, theme, index),
+                      childCount: itemCount,
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 40),
+                  sliver: SliverList.separated(
+                    itemCount: itemCount,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) =>
+                        _buildItemTile(context, theme, index),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
-  Widget? _buildContinueFab() {
+  Widget _buildItemTile(BuildContext context, ColorScheme theme, int index) {
+    if (_isManga) {
+      final ch = _mangaMeta!.chapters[index];
+      return _buildChapterTile(
+        context: context,
+        theme: theme,
+        chapter: ch,
+        relativeTime: _relativeTime(ch.downloadedAt),
+        onPlay: () => _playChapter(ch),
+        onDelete: () => _showDeleteChapterDialog(context, ch),
+      );
+    }
+    final ep = _meta!.episodes[index];
+    return _buildEpisodeTile(
+      context: context,
+      theme: theme,
+      episode: ep,
+      relativeTime: _relativeTime(ep.downloadedAt),
+      onPlay: () => _playEpisode(ep),
+      onDelete: () => _showDeleteEpisodeDialog(context, ep),
+    );
+  }
+
+  ({String label, String subtitle, IconData icon, VoidCallback onTap})?
+      _resolveContinueAction() {
     if (_isManga) {
       if (_mangaMeta == null || _mangaMeta!.chapters.isEmpty) return null;
       final chapters = _mangaMeta!.chapters;
@@ -303,7 +417,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
 
       target ??= chapters.first;
 
-      return continueFab(
+      return (
         label: context.l10n.continueReading,
         subtitle: target.displayTitle,
         icon: HugeIcons.strokeRoundedBookOpen01,
@@ -336,7 +450,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
       if (unwatched.isNotEmpty) target = unwatched.first;
     }
 
-    if (target == null) return null;
+    target ??= _meta!.episodes.first;
 
     final ts = target.episode.timeStampInMilliseconds;
     final dur = target.episode.durationInMilliseconds;
@@ -349,7 +463,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
       }
     }
 
-    return continueFab(
+    return (
       label: context.l10n.continueWatching,
       subtitle: subtitle,
       icon: Icons.play_arrow_rounded,
@@ -460,213 +574,369 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
     }
   }
 
-  List<Widget> _buildEpisodeList(ColorScheme theme) {
-    return List.generate(_meta!.episodes.length, (index) {
-      final ep = _meta!.episodes[index];
-      return Column(
-        children: [
-          _buildEpisodeTile(
-            context: context,
-            theme: theme,
-            episode: ep,
-            relativeTime: _relativeTime(ep.downloadedAt),
-            onPlay: () => _playEpisode(ep),
-            onDelete: () => _showDeleteEpisodeDialog(context, ep),
-          ),
-          if (index < _meta!.episodes.length - 1)
-            Divider(
-              height: 3,
-              indent: 108,
-              color: theme.outlineVariant.withOpacity(0.2),
-            ),
-        ],
-      );
-    });
-  }
-
-  List<Widget> _buildChapterList(ColorScheme theme) {
-    return List.generate(_mangaMeta!.chapters.length, (index) {
-      final ch = _mangaMeta!.chapters[index];
-      return Column(
-        children: [
-          _buildChapterTile(
-            context: context,
-            theme: theme,
-            chapter: ch,
-            relativeTime: _relativeTime(ch.downloadedAt),
-            onPlay: () => _playChapter(ch),
-            onDelete: () => _showDeleteChapterDialog(context, ch),
-          ),
-          if (index < _mangaMeta!.chapters.length - 1)
-            Divider(
-              height: 3,
-              indent: 108,
-              color: theme.outlineVariant.withOpacity(0.2),
-            ),
-        ],
-      );
-    });
-  }
-
   Widget _buildHero(BuildContext context, ColorScheme theme) {
     final summary = _currentSummary;
     final hasPoster = summary.poster != null && summary.poster!.isNotEmpty;
+    final isDesktop = MediaQuery.sizeOf(context).width > 700;
     final count = _isManga
-        ? (_mangaMeta?.chapters.length ?? '-')
-        : (_meta?.episodes.length ?? '-');
+        ? (_mangaMeta?.chapters.length ?? 0)
+        : (_meta?.episodes.length ?? 0);
+    final countLabel = _isManga
+        ? '$count ${count == 1 ? 'Chapter' : 'Chapters'}'
+        : '$count ${count == 1 ? 'Episode' : 'Episodes'}';
+    final topPad = MediaQuery.paddingOf(context).top;
+    final headerHeight = isDesktop ? (320.0 + topPad) : (topPad + 320.0);
+    final posterWidth = isDesktop ? 158.0 : 122.0;
+    final posterHeight = isDesktop ? 236.0 : 182.0;
+    final posterRadius =
+        isDesktop ? 24.multiplyRoundness() : 18.multiplyRoundness();
+    final quickActions = _buildQuickActions(context, theme);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.25),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      margin: const EdgeInsets.all(10),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      child: Column(
+    return SizedBox(
+      height: headerHeight,
+      width: double.infinity,
+      child: Stack(
+        alignment: Alignment.bottomCenter,
         children: [
-          Row(
-            children: [
-              _buildNavBtn(
-                context: context,
-                theme: theme,
-                icon: Icons.arrow_back_ios_new_rounded,
-                onTap: () => Navigator.pop(context),
-              ),
-              const Spacer(),
-              _buildTrackBtn(context: context, theme: theme),
-              const SizedBox(width: 8),
-              _buildNavBtn(
-                context: context,
-                theme: theme,
-                icon: Icons.refresh_rounded,
-                onTap: _refresh,
-              ),
-              const SizedBox(width: 8),
-              _buildNavBtn(
-                context: context,
-                theme: theme,
-                icon: Icons.delete_sweep_rounded,
-                onTap: () => _showDeleteAllDialog(context),
-                danger: true,
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: hasPoster
-                    ? AnymeXImage(
-                        imageUrl: summary.poster!,
-                        width: 88,
-                        height: 124,
-                        fit: BoxFit.cover,
-                        radius: 14,
-                      )
-                    : Container(
-                        width: 88,
-                        height: 124,
-                        color: theme.surfaceContainer.withOpacity(0.4),
-                        child: Icon(
-                          _isManga
-                              ? HugeIcons.strokeRoundedBook02
-                              : HugeIcons.strokeRoundedPlay,
-                          color: theme.onSurface.withOpacity(0.2),
-                          size: 24,
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, isDesktop ? 20 : 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
+                      width: posterWidth,
+                      height: posterHeight,
                       decoration: BoxDecoration(
-                        color: theme.primaryContainer.withOpacity(0.4),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(posterRadius),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            blurRadius: 16,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
                       ),
-                      child: AnymeXText(
-                        summary.extensionName.toUpperCase(),
-                        style: TextStyle(
-                          color: theme.primary,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
-                        ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(posterRadius),
+                        child: hasPoster
+                            ? AnymeXImage(
+                                imageUrl: summary.poster!,
+                                width: posterWidth,
+                                height: posterHeight,
+                                fit: BoxFit.cover,
+                                radius: posterRadius,
+                              )
+                            : Container(
+                                width: posterWidth,
+                                height: posterHeight,
+                                color: theme.surfaceContainerHighest
+                                    .opaque(0.6, iReallyMeanIt: true),
+                                child: Icon(
+                                  _isManga
+                                      ? HugeIcons.strokeRoundedBook02
+                                      : HugeIcons.strokeRoundedPlay,
+                                  color: theme.onSurfaceVariant,
+                                  size: 36,
+                                ),
+                              ),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    AnymeXText(
-                      summary.title,
-                      style: TextStyle(
-                        color: theme.onSurface,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        height: 1.15,
-                        letterSpacing: -0.5,
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (_displaySourceName.isNotEmpty)
+                                _buildHeroMetaPill(
+                                  theme,
+                                  _displaySourceName,
+                                  icon: Icons.extension_rounded,
+                                ),
+                              _buildHeroMetaPill(
+                                theme,
+                                context.l10n.downloaded,
+                                dotColor: theme.primary,
+                              ),
+                              _buildHeroMetaPill(
+                                theme,
+                                countLabel,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          AnymeXText(
+                            summary.title,
+                            variant: TextVariant.bold,
+                            size: isDesktop ? 30 : 21,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          if (isDesktop) ...[
+                            const SizedBox(height: 12),
+                            quickActions,
+                          ],
+                        ],
                       ),
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 2,
-                      runSpacing: 2,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: theme.secondary,
-                            borderRadius: const BorderRadius.horizontal(
-                              left: Radius.circular(8),
-                              right: Radius.circular(5),
-                            ),
-                          ),
-                          child: AnymeXText(
-                            '$count ${_isManga ? 'CH' : 'EPS'}',
-                            style: TextStyle(
-                              fontFamily: 'Linotte',
-                              fontSize: 10.0,
-                              color: theme.secondary.computeLuminance() > 0.5
-                                  ? Colors.black
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: theme.tertiary,
-                            borderRadius: const BorderRadius.horizontal(
-                              left: Radius.circular(5),
-                              right: Radius.circular(8),
-                            ),
-                          ),
-                          child: AnymeXText(
-                            context.l10n.downloaded,
-                            style: TextStyle(
-                              fontFamily: 'Linotte',
-                              fontSize: 10.0,
-                              color: theme.tertiary.computeLuminance() > 0.5
-                                  ? Colors.black
-                                  : Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),
+                if (!isDesktop) ...[
+                  const SizedBox(height: 12),
+                  quickActions,
+                ],
+              ],
+            ),
+          ),
+          Positioned(
+            top: topPad + 12,
+            left: 16,
+            right: 16,
+            child: _buildTopBar(context, theme),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFrostedPill(
+    BuildContext context, {
+    required BorderRadius borderRadius,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    double? width,
+    double? height,
+  }) {
+    final colors = context.colors;
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          width: width,
+          height: height,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest
+                .opaque(0.45, iReallyMeanIt: true),
+            borderRadius: borderRadius,
+            border: AnymeXBorder.boxBorder(context),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTopBar(BuildContext context, ColorScheme theme) {
+    return Row(
+      children: [
+        _buildFrostedPill(
+          context,
+          width: 40,
+          height: 40,
+          borderRadius: BorderRadius.circular(20),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () => Navigator.pop(context),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 16,
+              color: theme.onSurface,
+            ),
+          ),
+        ),
+        const Spacer(),
+        _buildFrostedPill(
+          context,
+          height: 40,
+          borderRadius: BorderRadius.circular(20),
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: _refresh,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.refresh_rounded,
+                    size: 18,
+                    color: theme.onSurface,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _showDeleteAllDialog(context),
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Icon(
+                    Icons.delete_sweep_rounded,
+                    size: 18,
+                    color: theme.error,
+                  ),
+                ),
               ),
             ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildQuickActions(BuildContext context, ColorScheme theme) {
+    final continueAction = _resolveContinueAction();
+    final trackCtrl = Get.find<TrackBindingController>();
+    final mediaId = _currentSummary.folderName;
+
+    return Row(
+      children: [
+        if (continueAction != null) ...[
+          Expanded(
+            child: _buildActionPill(
+              context,
+              theme,
+              icon: continueAction.icon,
+              label: continueAction.label,
+              highlighted: true,
+              onTap: continueAction.onTap,
+            ),
+          ),
+          const SizedBox(width: 10),
+        ],
+        Expanded(
+          child: Obx(() {
+            trackCtrl.bindingsVersion.value;
+            trackCtrl.loggedInTrackers();
+            final bound = trackCtrl.bindingCount(mediaId);
+            final total = trackCtrl.loggedInTrackers().length;
+            final label = total == 0
+                ? context.l10n.track
+                : '${context.l10n.track} ($bound/$total)';
+            return _buildActionPill(
+              context,
+              theme,
+              icon: Icons.track_changes_rounded,
+              label: label,
+              highlighted: false,
+              onTap: () async {
+                await showTrackSheet(context, summary: _currentSummary);
+                if (mounted) setState(() {});
+              },
+            );
+          }),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionPill(
+    BuildContext context,
+    ColorScheme theme, {
+    required IconData icon,
+    required String label,
+    required bool highlighted,
+    required VoidCallback onTap,
+  }) {
+    final bg = highlighted
+        ? theme.primary.opaque(0.14, iReallyMeanIt: true)
+        : theme.onSurface.opaque(0.06, iReallyMeanIt: true);
+    final borderColor = highlighted
+        ? theme.primary.opaque(0.32, iReallyMeanIt: true)
+        : theme.onSurface.opaque(0.14, iReallyMeanIt: true);
+    final fg = highlighted ? theme.primary : theme.onSurface;
+
+    return Material(
+      color: bg,
+      shape: StadiumBorder(
+        side: BorderSide(color: borderColor, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          height: 40,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: AnymeXText(
+                    label,
+                    variant: TextVariant.semiBold,
+                    size: 13.5,
+                    color: fg,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeroMetaPill(
+    ColorScheme theme,
+    String label, {
+    IconData? icon,
+    Color? dotColor,
+  }) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 700;
+    final height = isDesktop ? 36.0 : 32.0;
+    return Container(
+      height: height,
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 16 : 13),
+      decoration: BoxDecoration(
+        color: theme.onSurface.opaque(0.08, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (dotColor != null) ...[
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(
+                color: dotColor,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+          ] else if (icon != null) ...[
+            Icon(
+              icon,
+              size: isDesktop ? 16 : 14,
+              color: theme.primary,
+            ),
+            const SizedBox(width: 6),
+          ],
+          Flexible(
+            child: AnymeXText(
+              label,
+              variant: TextVariant.semiBold,
+              size: isDesktop ? 14 : 12.5,
+              color: theme.onSurface,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ],
       ),
@@ -674,146 +944,37 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
   }
 
   Widget _buildSectionHeader(ColorScheme theme) {
+    final isDesktop = MediaQuery.sizeOf(context).width > 700;
     final count =
         _isManga ? (_mangaMeta?.chapters.length) : (_meta?.episodes.length);
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.2),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.outlineVariant.withOpacity(0.15)),
-      ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(isDesktop ? 20 : 16, 12, isDesktop ? 20 : 16, 12),
       child: Row(
         children: [
-          Icon(
-            HugeIcons.strokeRoundedDownload04,
-            size: 14,
-            color: theme.primary.withOpacity(0.7),
-          ),
-          const SizedBox(width: 8),
           AnymeXText(
             _isManga
                 ? context.l10n.downloadedChapters
                 : context.l10n.downloadedEpisodes,
-            style: TextStyle(
-              color: theme.onSurface.withOpacity(0.7),
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
-            ),
+            variant: TextVariant.bold,
+            size: 16,
+            color: theme.onSurface,
           ),
           const Spacer(),
           if (count != null)
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
               decoration: BoxDecoration(
-                color: theme.primary.withOpacity(0.1),
+                color: theme.onSurface.opaque(0.08, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: AnymeXText(
                 '$count',
-                style: TextStyle(
-                  color: theme.primary.withOpacity(0.8),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                ),
+                size: 12,
+                variant: TextVariant.bold,
+                color: theme.primary,
               ),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNavBtn({
-    required BuildContext context,
-    required ColorScheme theme,
-    required IconData icon,
-    required VoidCallback onTap,
-    bool danger = false,
-  }) {
-    return AnymexOnTap(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(9),
-        decoration: BoxDecoration(
-          color: theme.surfaceContainer.withOpacity(0.35),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: danger
-                ? theme.error.withOpacity(0.3)
-                : theme.outlineVariant.withOpacity(0.2),
-          ),
-        ),
-        child: Icon(
-          icon,
-          size: 17,
-          color: danger ? theme.error : theme.onSurface.withOpacity(0.7),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTrackBtn({
-    required BuildContext context,
-    required ColorScheme theme,
-  }) {
-    final trackCtrl = Get.find<TrackBindingController>();
-    final mediaId = _currentSummary.folderName;
-
-    return AnymexOnTap(
-      onTap: () async {
-        await showTrackSheet(context, summary: _currentSummary);
-        if (mounted) setState(() {});
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        decoration: BoxDecoration(
-          color: theme.primary.withOpacity(0.12),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.primary.withOpacity(0.3)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.track_changes_rounded, size: 15, color: theme.primary),
-            const SizedBox(width: 6),
-            AnymeXText(
-              context.l10n.track,
-              style: TextStyle(
-                color: theme.primary,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Obx(() {
-              trackCtrl.bindingsVersion.value;
-              trackCtrl.loggedInTrackers();
-              final bound = trackCtrl.bindingCount(mediaId);
-              final total = trackCtrl.loggedInTrackers().length;
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: bound > 0
-                      ? theme.primary.withOpacity(0.25)
-                      : theme.surfaceContainer.withOpacity(0.5),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: AnymeXText(
-                  total == 0 ? '0' : '$bound/$total',
-                  style: TextStyle(
-                    color: bound > 0
-                        ? theme.primary
-                        : theme.onSurface.withOpacity(0.5),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              );
-            }),
-          ],
-        ),
       ),
     );
   }
@@ -857,13 +1018,19 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
         (ts != null && dur != null && dur > 0) && ts >= (dur * 0.9);
     final hasProgress = progress > 0 && !isWatched;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.4),
-        borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: theme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: theme.outlineVariant.opaque(0.22, iReallyMeanIt: true),
+          width: 0.8,
+        ),
       ),
-      padding: const EdgeInsets.all(10),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1121,6 +1288,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
           ],
         ],
       ),
+      ),
     );
   }
 
@@ -1154,13 +1322,19 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
       } catch (_) {}
     }
 
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.4),
-        borderRadius: BorderRadius.circular(12),
+    return Material(
+      color: theme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(
+          color: theme.outlineVariant.opaque(0.22, iReallyMeanIt: true),
+          width: 0.8,
+        ),
       ),
-      padding: const EdgeInsets.all(10),
-      child: Column(
+      clipBehavior: Clip.antiAlias,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1295,6 +1469,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -1327,62 +1502,6 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                 color: theme.onSurface.withOpacity(0.28),
                 fontSize: 13,
               ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget continueFab({
-    required label,
-    required subtitle,
-    required icon,
-    required onTap,
-  }) {
-    final theme = context.colors;
-    return AnymexOnTap(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: theme.primary,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: [
-            BoxShadow(
-              color: theme.primary.withOpacity(0.35),
-              blurRadius: 16,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 20, color: theme.onPrimary),
-            const SizedBox(width: 10),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnymeXText(
-                  label,
-                  style: TextStyle(
-                    color: theme.onPrimary,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.2,
-                  ),
-                ),
-                AnymeXText(
-                  subtitle,
-                  style: TextStyle(
-                    color: theme.onPrimary.withOpacity(0.7),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
             ),
           ],
         ),
