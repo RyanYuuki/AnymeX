@@ -195,8 +195,10 @@ class MangaUpdatesAuth {
       ),
     ).show<bool>(context);
 
-    usernameController.dispose();
-    passwordController.dispose();
+    Future.delayed(const Duration(milliseconds: 500), () {
+      usernameController.dispose();
+      passwordController.dispose();
+    });
     return result == true;
   }
 

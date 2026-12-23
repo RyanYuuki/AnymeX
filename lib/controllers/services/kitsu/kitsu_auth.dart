@@ -87,7 +87,7 @@ class KitsuAuth {
     final result = await AnymeXSheet(
       showDragHandle: true,
       heroTitle: 'Sign in to Kitsu',
-      heroSubtitle: 'Use your Kitsu email or username and password',
+      heroSubtitle: 'Use your Kitsu email and password',
       customWidget: StatefulBuilder(
         builder: (sheetCtx, setSheetState) {
           final colors = sheetCtx.colors;
@@ -100,8 +100,8 @@ class KitsuAuth {
                 keyboardType: TextInputType.emailAddress,
                 textInputAction: TextInputAction.next,
                 decoration: InputDecoration(
-                  hintText: 'Email or username',
-                  prefixIcon: const Icon(Icons.person_outline_rounded),
+                  hintText: 'Email',
+                  prefixIcon: const Icon(Icons.email_outlined),
                   filled: true,
                   fillColor: colors.surfaceContainer.opaque(0.5),
                   border: OutlineInputBorder(
@@ -153,7 +153,7 @@ class KitsuAuth {
                           final pass = passwordController.text;
                           if (user.isEmpty || pass.isEmpty) {
                             setSheetState(() {
-                              errorText = 'Enter both email/username and password';
+                              errorText = 'Enter both email and password';
                             });
                             return;
                           }
@@ -201,8 +201,10 @@ class KitsuAuth {
       ),
     ).show<bool>(context);
 
-    usernameController.dispose();
-    passwordController.dispose();
+    Future.delayed(const Duration(milliseconds: 500), () {
+      usernameController.dispose();
+      passwordController.dispose();
+    });
     return result == true;
   }
 
