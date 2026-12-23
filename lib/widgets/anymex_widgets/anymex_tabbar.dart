@@ -23,6 +23,8 @@ class AnymeXTabBar extends StatelessWidget {
   final AnymeXTabBarTheme theme;
   final AnymeXTabBarSize size;
   final double? height;
+  final double? width;
+  final Axis direction;
   final Color? activeColor;
   final Color? inactiveColor;
   final Color? activeTextColor;
@@ -39,6 +41,8 @@ class AnymeXTabBar extends StatelessWidget {
     this.theme = AnymeXTabBarTheme.expandingCapsule,
     this.size = AnymeXTabBarSize.m,
     this.height,
+    this.width,
+    this.direction = Axis.horizontal,
     this.activeColor,
     this.inactiveColor,
     this.activeTextColor,
@@ -73,6 +77,10 @@ class AnymeXTabBar extends StatelessWidget {
           inactiveColor ?? colors.surfaceContainerHighest.withOpacity(0.4),
       onInactive: inactiveTextColor ?? colors.onSurfaceVariant,
     );
+
+    if (direction == Axis.vertical) {
+      return _buildVerticalBar(context, palette);
+    }
 
     Widget buildBar(double width) {
       final gap = (_isMorph ? 5.0 : 6.0) * _scale;
@@ -154,6 +162,123 @@ class AnymeXTabBar extends StatelessWidget {
     }
 
     return buildBar(double.infinity);
+  }
+
+  Widget _buildVerticalBar(BuildContext context, _TabPalette palette) {
+    final total = selectTabs.length;
+    final railWidth = width ?? 76.0;
+    final gap = 6.0 * _scale;
+    return SizedBox(
+      width: railWidth,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (var i = 0; i < total; i++) ...[
+              if (i > 0) SizedBox(height: gap),
+              _buildVerticalTab(context, i, palette),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildVerticalTab(
+    BuildContext context,
+    int index,
+    _TabPalette palette,
+  ) {
+    final selected = selectedIndex == index;
+    final label = selectTabs[index];
+    final icon = icons != null && index < icons!.length ? icons![index] : null;
+    final iconBuilder = iconBuilders != null && index < iconBuilders!.length
+        ? iconBuilders![index]
+        : null;
+    final reduceMotion = MediaQuery.of(context).disableAnimations;
+    final animDuration =
+        reduceMotion ? Duration.zero : const Duration(milliseconds: 280);
+
+    return Builder(
+      builder: (tabContext) {
+        void select() {
+          if (selected) return;
+          HapticFeedback.lightImpact();
+          onTabSelected(index);
+          Scrollable.ensureVisible(
+            tabContext,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeInOut,
+            alignment: 0.5,
+          );
+        }
+
+        final fg = selected ? palette.onActive : palette.onInactive;
+        final bg = selected ? palette.active : palette.inactive;
+        final radius = BorderRadius.circular(selected ? 22 : 14);
+
+        return Semantics(
+          button: true,
+          selected: selected,
+          label: label,
+          onTap: select,
+          excludeSemantics: true,
+          child: _buildPressable(
+            onTap: select,
+            enabled: true,
+            child: AnimatedContainer(
+              duration: animDuration,
+              curve: const Cubic(0.3, 1.4, 0.5, 1),
+              padding: EdgeInsets.symmetric(
+                horizontal: 6,
+                vertical: selected ? 14 : 10,
+              ),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: radius,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (iconBuilder != null)
+                    iconBuilder(fg, 18)
+                  else if (icon != null)
+                    Icon(icon, size: 18, color: fg),
+                  AnimatedSize(
+                    duration: animDuration,
+                    curve: const Cubic(0.3, 1.4, 0.5, 1),
+                    alignment: Alignment.topCenter,
+                    child: selected
+                        ? Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: AnimatedOpacity(
+                              opacity: selected ? 1.0 : 0.0,
+                              duration: animDuration,
+                              curve: Curves.easeOut,
+                              child: AnymeXText(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: fg,
+                                ),
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _animatedValue(

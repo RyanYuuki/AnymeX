@@ -23,6 +23,7 @@ import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/non_widgets/reusable_checkmark.dart';
 import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -111,19 +112,25 @@ class ColorProfileManager {
     required ValueChanged<String> onProfileSelected,
     required ValueChanged<Map<String, int>> onCustomSettingsChanged,
   }) {
+    final themes = InheritedTheme.capture(
+      from: context,
+      to: Navigator.of(context, rootNavigator: true).context,
+    );
     return showGeneralDialog(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'ColorProfiler',
       barrierColor: Colors.transparent,
       transitionDuration: const Duration(milliseconds: 240),
-      pageBuilder: (ctx, anim1, anim2) => _ColorProfilerContent(
-        animation: anim1,
-        player: player,
-        currentProfile: currentProfile,
-        activeSettings: activeSettings,
-        onProfileSelected: onProfileSelected,
-        onCustomSettingsChanged: onCustomSettingsChanged,
+      pageBuilder: (ctx, anim1, anim2) => themes.wrap(
+        _ColorProfilerContent(
+          animation: anim1,
+          player: player,
+          currentProfile: currentProfile,
+          activeSettings: activeSettings,
+          onProfileSelected: onProfileSelected,
+          onCustomSettingsChanged: onCustomSettingsChanged,
+        ),
       ),
       transitionBuilder: (ctx, anim1, anim2, child) => Material(
         type: MaterialType.transparency,
@@ -235,6 +242,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   late bool _experimentalEnabled;
   bool _isComparing = false;
   bool _isFullFramePreview = false;
+  bool? _debugForceDesktop;
   final ValueNotifier<bool> _isDraggingDivider = ValueNotifier<bool>(false);
   bool _isCapturingBaseline = false;
   final ValueNotifier<double> _dividerRatio = ValueNotifier<double>(0.5);
@@ -658,12 +666,17 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     });
   }
 
+  bool get _isDesktopLayout =>
+      _debugForceDesktop ?? (!Platform.isAndroid && !Platform.isIOS);
+
   Widget _buildPaneHeader() {
     final theme = context.theme;
     final colors = theme.colorScheme;
-    final isDesktop = !Platform.isAndroid && !Platform.isIOS;
-    final topPadding =
-        (MediaQuery.paddingOf(context).top + (isDesktop ? 12.0 : 10.0))
+    final isDesktop = _isDesktopLayout;
+    final isRealDesktop = !Platform.isAndroid && !Platform.isIOS;
+    final topPadding = isRealDesktop
+        ? 14.0
+        : (MediaQuery.paddingOf(context).top + (isDesktop ? 10.0 : 8.0))
             .clamp(12.0, 80.0);
 
     return Padding(
@@ -697,6 +710,27 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
               ],
             ),
           ),
+          if (kDebugMode) ...[
+            IconButton(
+              onPressed: () {
+                setState(() => _debugForceDesktop = !isDesktop);
+              },
+              style: IconButton.styleFrom(
+                backgroundColor: colors.surfaceContainerHigh,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+              icon: Icon(
+                isDesktop
+                    ? Icons.smartphone_rounded
+                    : Icons.desktop_windows_rounded,
+                color: colors.primary,
+              ),
+              tooltip: isDesktop ? 'Preview Mobile UI' : 'Preview Desktop UI',
+            ),
+            const SizedBox(width: 8),
+          ],
           IconButton(
             onPressed: () {
               if (Get.isRegistered<PlayerController>()) {
@@ -743,7 +777,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
 
     final colors = context.theme.colorScheme;
     final size = MediaQuery.sizeOf(context);
-    final isDesktop = !Platform.isAndroid && !Platform.isIOS;
+    final isDesktop = _isDesktopLayout;
     final panelWidth = size.width * (isDesktop ? 0.4 : 0.6);
     final topSafe = MediaQuery.paddingOf(context).top;
 
@@ -798,8 +832,18 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                 ),
               ),
             ),
-          Align(
-            alignment: Alignment.centerRight,
+          ValueListenableBuilder<bool>(
+            valueListenable: AnymeXTitleBar.isFullScreen,
+            builder: (context, isFullScreen, child) {
+              final isRealDesktop = !Platform.isAndroid && !Platform.isIOS;
+              final topInset = (isRealDesktop && !isFullScreen) ? 44.0 : 0.0;
+              return Positioned(
+                right: 0,
+                top: topInset,
+                bottom: 0,
+                child: child!,
+              );
+            },
             child: SlideTransition(
               position: Tween<Offset>(
                 begin: const Offset(1, 0),
@@ -816,14 +860,34 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   height: double.infinity,
                   decoration: BoxDecoration(
                     color: colors.surfaceContainer.withValues(alpha: 0.82),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(24),
+                      bottomLeft: Radius.circular(24),
+                    ),
                     border: Border(
                       left: BorderSide(
                         color: colors.outlineVariant.withValues(alpha: 0.2),
                         width: 1,
                       ),
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: colors.shadow.withValues(alpha: 0.3),
+                        blurRadius: 20,
+                        offset: const Offset(-4, 0),
+                      ),
+                      BoxShadow(
+                        color: colors.primary.withValues(alpha: 0.1),
+                        blurRadius: 30,
+                        offset: const Offset(-8, 0),
+                      ),
+                    ],
                   ),
-                  child: ClipRect(
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(24),
+                      bottomLeft: Radius.circular(24),
+                    ),
                     child: AnimatedBuilder(
                       animation: widget.animation,
                       builder: (context, childWidget) {
@@ -1041,68 +1105,61 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
 
   Widget _buildMobileLandscapeLayout() {
     final colors = context.theme.colorScheme;
+    const tabIds = ['shaders', 'presets', 'custom', 'visual'];
     return Column(
       children: [
         _buildPaneHeader(),
         Expanded(
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Container(
-                width: 76,
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerLowest.withValues(alpha: 0.25),
                   border: Border(
                     right: BorderSide(
                       color: colors.outlineVariant.withValues(alpha: 0.2),
                       width: 1,
                     ),
                   ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: colors.shadow.withValues(alpha: 0.12),
-                      blurRadius: 10,
-                      offset: const Offset(3, 0),
-                    ),
-                  ],
                 ),
-                padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
-                child: Column(
-                  children: [
-                    _buildMobileTabButton('shaders', Get.context!.l10n.shadersLabel, Iconsax.eye),
-                    const SizedBox(height: 6),
-                    _buildMobileTabButton('presets', Get.context!.l10n.presetsLabel,
-                        Icons.dashboard_customize_rounded),
-                    const SizedBox(height: 6),
-                    _buildMobileTabButton(
-                        'custom', 'Custom', Icons.tune_rounded),
-                    const SizedBox(height: 6),
-                    _buildMobileTabButton(
-                        'visual', Get.context!.l10n.visualLabel, Icons.movie_filter_rounded),
+                child: AnymeXTabBar(
+                  direction: Axis.vertical,
+                  width: 78,
+                  selectTabs: [
+                    Get.context!.l10n.shadersLabel,
+                    Get.context!.l10n.presetsLabel,
+                    'Custom',
+                    Get.context!.l10n.visualLabel,
                   ],
+                  icons: const [
+                    Iconsax.eye,
+                    Icons.dashboard_customize_rounded,
+                    Icons.tune_rounded,
+                    Icons.movie_filter_rounded,
+                  ],
+                  selectedIndex: tabIds.indexOf(_selectedTab).clamp(0, 3),
+                  onTabSelected: (index) {
+                    final tabId = tabIds[index];
+                    setState(() => _selectedTab = tabId);
+                    if (tabId == 'presets' && _capturedFrame == null) {
+                      _captureCurrentFrame();
+                    }
+                  },
                 ),
               ),
               Expanded(
-                child: Column(
+                child: Stack(
                   children: [
-                    Expanded(
+                    Positioned.fill(
                       child: SingleChildScrollView(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 20, 12),
+                        padding: const EdgeInsets.fromLTRB(8, 4, 20, 84),
                         child: _buildTabContent(false),
                       ),
                     ),
-                    Container(
-                      height: 64,
-                      padding: const EdgeInsets.fromLTRB(8, 8, 20, 8),
-                      decoration: BoxDecoration(
-                        color:
-                            colors.surfaceContainerLow.withValues(alpha: 0.35),
-                        border: Border(
-                          top: BorderSide(
-                            color: colors.outlineVariant.withValues(alpha: 0.2),
-                            width: 1,
-                          ),
-                        ),
-                      ),
+                    Positioned(
+                      left: 8,
+                      right: 20,
+                      bottom: 12,
                       child: Row(
                         children: [
                           Expanded(
@@ -1112,14 +1169,22 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                               child: Container(
                                 height: 48,
                                 decoration: BoxDecoration(
-                                  color: colors.surfaceContainerHighest
-                                      .withValues(alpha: 0.45),
+                                  color: colors.surfaceContainerHigh
+                                      .withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(24),
                                   border: Border.all(
                                     color: colors.outlineVariant
-                                        .withValues(alpha: 0.2),
+                                        .withValues(alpha: 0.25),
                                     width: 1,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          colors.shadow.withValues(alpha: 0.22),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
                                 ),
                                 alignment: Alignment.center,
                                 child: Row(
@@ -1161,13 +1226,22 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                                 decoration: BoxDecoration(
                                   color: _isComparing
                                       ? colors.primary
-                                      : colors.primary.withValues(alpha: 0.12),
+                                      : colors.surfaceContainerHigh
+                                          .withValues(alpha: 0.92),
                                   borderRadius: BorderRadius.circular(24),
                                   border: Border.all(
                                     color:
                                         colors.primary.withValues(alpha: 0.5),
                                     width: 1.5,
                                   ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          colors.shadow.withValues(alpha: 0.22),
+                                      blurRadius: 12,
+                                      offset: const Offset(0, 4),
+                                    ),
+                                  ],
                                 ),
                                 alignment: Alignment.center,
                                 child: Row(
@@ -1428,9 +1502,6 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       );
     }
 
-    final isDefault =
-        !_shadersOn || _selectedShader == 'Default' || _selectedShader.isEmpty;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1476,77 +1547,8 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         AnymeXSectionBuilder(
           title: 'Shader Mode',
           children: [
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _shadersOn = false;
-                  _selectedMode = 'Default';
-                });
-                _setShader('Default');
-              },
-              borderRadius: BorderRadius.circular(isDefault ? 28 : 20),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                height: 72,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                decoration: BoxDecoration(
-                  color: isDefault ? colors.primaryContainer : cardBg,
-                  borderRadius: BorderRadius.circular(isDefault ? 28 : 20),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: isDefault
-                            ? colors.primary
-                            : colors.surfaceContainerHighest,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.block_rounded,
-                        size: 18,
-                        color: isDefault ? colors.onPrimary : colors.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnymeXText.semiBold(
-                            Get.context!.l10n.defaultNoShader,
-                            style: TextStyle(
-                              fontSize: 15,
-                              color: isDefault
-                                  ? colors.onPrimaryContainer
-                                  : colors.onSurface,
-                            ),
-                          ),
-                          AnymeXText(
-                            'Native source without upscaling',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: isDefault
-                                  ? colors.onPrimaryContainer
-                                      .withValues(alpha: 0.8)
-                                  : colors.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (isDefault)
-                      Icon(Icons.check_circle_rounded,
-                          size: 20, color: colors.primary),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 8),
             GridView.builder(
+              padding: EdgeInsets.zero,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -1838,6 +1840,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           title: 'Color Presets',
           children: [
             GridView.builder(
+              padding: EdgeInsets.zero,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -2384,13 +2387,12 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final theme = context.theme;
     final colors = theme.colorScheme;
     final padding = MediaQuery.paddingOf(context);
-    final isDesktop = !Platform.isAndroid && !Platform.isIOS;
+    final isDesktop = _isDesktopLayout;
     final safeTop = (padding.top + (isDesktop ? 12.0 : 10.0)).clamp(12.0, 80.0);
     final safeBottom = math.max(padding.bottom, 16.0);
     final summaryText = _summaryText;
 
     const shaderModes = [
-      'Default',
       'Mode A',
       'Mode B',
       'Mode C',

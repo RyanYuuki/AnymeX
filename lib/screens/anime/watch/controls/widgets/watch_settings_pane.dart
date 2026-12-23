@@ -25,9 +25,9 @@ class WatchSettingsPane extends StatelessWidget {
     final theme = Theme.of(context);
     final cs = theme.colorScheme;
     final isDesktop = !Platform.isAndroid && !Platform.isIOS;
-    final topPadding =
-        (MediaQuery.paddingOf(context).top + (isDesktop ? 12.0 : 10.0))
-            .clamp(12.0, 80.0);
+    final topPadding = isDesktop
+        ? 14.0
+        : (MediaQuery.paddingOf(context).top + 8.0).clamp(12.0, 80.0);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
