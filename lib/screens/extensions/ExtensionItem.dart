@@ -7,6 +7,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/screens/extensions/ExtensionList.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
+import 'package:anymex/screens/extensions/widgets/plugin_manager.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/logger.dart';
@@ -51,46 +52,137 @@ class ExtensionListTileWidget extends StatefulWidget {
 class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
   bool _isLoading = false;
 
+  String get _sourceName => widget.source.name?.trim().isNotEmpty == true
+      ? widget.source.name!.trim()
+      : (widget.source.id ?? 'extension');
+
+  /// Resolves the manager that owns this extension. The manager only exists
+  /// once its runtime is available (e.g. Aniyomi/CloudStream need the runtime
+  /// host APK), so a missing manager used to make installs fail silently.
+  Future<bool> _ensureManagerAvailable() async {
+    try {
+      getSourceManager(widget.source);
+      return true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'No extension manager available for $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return false;
+
+      final l10n = context.l10n;
+      final runtimeLoaded = await AnymeXRuntimeBridge.isLoaded();
+      if (!mounted) return false;
+
+      if (runtimeLoaded) {
+        errorSnackBar(l10n.failedToInstall(_sourceName, e.toString()));
+        return false;
+      }
+
+      final managerName = widget.source.managerId?.trim().isNotEmpty == true
+          ? widget.source.managerId!.trim()
+          : _sourceName;
+      errorSnackBar(l10n.toUseRepositoriesAndExtensions(managerName));
+      await PluginManager().ensurePluginLoaded(context);
+      return false;
+    }
+  }
+
   Future<void> _handleInstall() async {
     if (_isLoading) return;
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var installed = false;
     try {
       await widget.source.install();
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i(e.toString());
+      installed = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to install $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(context.l10n.failedToInstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
     }
+
+    if (!installed) return;
+    await _refreshAfterChange();
   }
 
   Future<void> _handleUpdate() async {
     if (_isLoading) return;
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var updated = false;
     try {
       final manager = getSourceManager(widget.source);
       await manager.updateSource(widget.source);
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i(e.toString());
+      updated = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to update $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(context.l10n.failedToInstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
     }
+
+    if (!updated) return;
+    await _refreshAfterChange();
   }
 
   Future<void> _handleUninstall() async {
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var uninstalled = false;
     try {
       Logger.i("Uninstalling => ${widget.source.id}");
       await widget.source.uninstall();
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i("Uninstall Failed => ${e.toString()}");
+      uninstalled = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to uninstall $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(
+            context.l10n.failedToUninstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
+    }
+
+    if (!uninstalled) return;
+    await _refreshAfterChange();
+  }
+
+  /// A refresh failure must not be reported as a failed install/uninstall:
+  /// the extension change already succeeded, and the list can be refreshed
+  /// later without asking the user to install again.
+  Future<void> _refreshAfterChange() async {
+    try {
+      await sourceController.refreshSourceState(widget.source);
+      widget.onUpdate?.call();
+      if (mounted) {
+        successSnackBar(context.l10n.installedSuccessfully(_sourceName));
+      }
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Extension changed but refreshing $_sourceName failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      widget.onUpdate?.call();
     }
   }
 
@@ -182,8 +274,9 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       final repoUrl = (widget.source.repo?.trim().isNotEmpty ?? false)
           ? widget.source.repo!.trim()
           : (widget.resolvedRepoUrl ?? '');
-      final repoCreator =
-          (showRepoBadge && repoUrl.isNotEmpty) ? formatExtensionRepoCreator(repoUrl) : '';
+      final repoCreator = (showRepoBadge && repoUrl.isNotEmpty)
+          ? formatExtensionRepoCreator(repoUrl)
+          : '';
 
       final tileRadius = widget.borderRadius ??
           BorderRadius.vertical(
@@ -315,8 +408,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                             borderRadius: BorderRadius.circular(8),
                             onTap: () {
                               Clipboard.setData(ClipboardData(text: repoUrl));
-                              snackBar(
-                                  context.l10n.copiedRepoUrl(repoCreator));
+                              snackBar(context.l10n.copiedRepoUrl(repoCreator));
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(
@@ -363,7 +455,9 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
               ),
             ),
             const SizedBox(width: 16),
-            (_isLoading || sourceController.updatingSourceIds.contains(widget.source.id?.toString()))
+            (_isLoading ||
+                    sourceController.updatingSourceIds
+                        .contains(widget.source.id?.toString()))
                 ? const SizedBox(
                     height: 40,
                     width: 40,
