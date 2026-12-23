@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
@@ -166,7 +165,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
 
   @override
   Widget buildCenterControls(BuildContext context, PlayerController controller) {
-    final settings = Get.find<Settings>();
     return Obx(() {
       final showControls = controller.showControls.value;
       final isLocked = controller.isLocked.value;
@@ -174,7 +172,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
 
       final isPlaying = controller.isPlaying.value;
       final isBuffering = controller.isBuffering.value;
-      final skipSeconds = settings.seekDuration;
       final isDesktop = !Platform.isAndroid && !Platform.isIOS;
       final gap = isDesktop ? 32.0 : 20.0;
 
@@ -191,14 +188,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                 icon: Icons.skip_previous_rounded,
                 size: 28,
                 onTap: () => controller.navigator(false),
-              ),
-              SizedBox(width: gap),
-              _buildCenterLabel(
-                label: '−$skipSeconds',
-                onTap: () => controller.seekTo(
-                  controller.currentPosition.value -
-                      Duration(seconds: skipSeconds),
-                ),
               ),
               SizedBox(width: gap),
               Material(
@@ -229,14 +218,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                             ),
                     ),
                   ),
-                ),
-              ),
-              SizedBox(width: gap),
-              _buildCenterLabel(
-                label: '+$skipSeconds',
-                onTap: () => controller.seekTo(
-                  controller.currentPosition.value +
-                      Duration(seconds: skipSeconds),
                 ),
               ),
               SizedBox(width: gap),
@@ -764,35 +745,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
           width: 48,
           height: 48,
           child: Icon(icon, color: Colors.white, size: size),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCenterLabel({
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Center(
-            child: AnymeXText(
-              label,
-              style: const TextStyle(
-                fontFamily: 'Linotte',
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: Colors.white,
-              ),
-            ),
-          ),
         ),
       ),
     );
