@@ -238,6 +238,7 @@ class LogcatPanelState extends State<LogcatPanel> {
   void showGrantSheet() {
     final theme = Theme.of(context);
     final granted = _status.hasReadLogs;
+    final exitsFuture = LogcatService.readProcessExits();
     AnymeXSheet(
       title: context.l10n.logcatGrantTitle,
       showDragHandle: true,
@@ -315,6 +316,46 @@ class LogcatPanelState extends State<LogcatPanel> {
               final clearedMessage = context.l10n.savedLogcatFileCleared;
               await LogcatRecorder.clear();
               _toast(clearedMessage);
+            },
+          ),
+          const SizedBox(height: 8),
+          AnymeXText(
+            'Recent crashes',
+            style: theme.textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 4),
+          FutureBuilder<List<ProcessExitInfo>>(
+            future: exitsFuture,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState != ConnectionState.done) {
+                return const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: Center(child: AnymeXProgressIndicator()),
+                );
+              }
+              final exits = snapshot.data ?? const <ProcessExitInfo>[];
+              if (exits.isEmpty) {
+                return AnymeXText(
+                  'No crashes or process exits recorded',
+                  style: theme.textTheme.bodySmall,
+                );
+              }
+              return Column(
+                children: [
+                  for (final exit in exits.take(10))
+                    AnymeXTile(
+                      icon: HugeIcons.strokeRoundedAlert02,
+                      title: exit.reasonLabel,
+                      subtitle: exit.toText(),
+                      onTap: () async {
+                        await Clipboard.setData(
+                            ClipboardData(text: exit.toText()));
+                        _toast('Crash details copied');
+                      },
+                    ),
+                ],
+              );
             },
           ),
           const SizedBox(height: 6),

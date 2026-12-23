@@ -68,6 +68,71 @@ class LogcatEntry {
   }
 }
 
+class ProcessExitInfo {
+  final int timestamp;
+  final int reason;
+  final String description;
+  final int status;
+  final String processName;
+  final int pid;
+  final int pss;
+  final int rss;
+
+  const ProcessExitInfo({
+    required this.timestamp,
+    required this.reason,
+    required this.description,
+    required this.status,
+    required this.processName,
+    required this.pid,
+    required this.pss,
+    required this.rss,
+  });
+
+  factory ProcessExitInfo.fromMap(Map<dynamic, dynamic> map) => ProcessExitInfo(
+        timestamp: (map['timestamp'] as num?)?.toInt() ?? 0,
+        reason: (map['reason'] as num?)?.toInt() ?? 0,
+        description: (map['description'] as String?) ?? '',
+        status: (map['status'] as num?)?.toInt() ?? 0,
+        processName: (map['processName'] as String?) ?? '',
+        pid: (map['pid'] as num?)?.toInt() ?? 0,
+        pss: (map['pss'] as num?)?.toInt() ?? 0,
+        rss: (map['rss'] as num?)?.toInt() ?? 0,
+      );
+
+  String get reasonLabel => switch (reason) {
+        1 => 'Exited',
+        2 => 'Killed by signal $status',
+        3 => 'Low memory',
+        4 => 'Crash',
+        5 => 'Native crash',
+        6 => 'ANR',
+        7 => 'Initialization failure',
+        8 => 'Permission change',
+        9 => 'Excessive resource use',
+        10 => 'Stopped by user',
+        11 => 'User stopped',
+        12 => 'Dependency died',
+        14 => 'Frozen',
+        _ => 'Reason $reason',
+      };
+
+  String get timeLabel {
+    final dt = DateTime.fromMillisecondsSinceEpoch(timestamp);
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${two(dt.month)}-${two(dt.day)} ${two(dt.hour)}:${two(dt.minute)}';
+  }
+
+  String toText() => [
+        timeLabel,
+        reasonLabel,
+        if (processName.isNotEmpty) processName,
+        if (description.isNotEmpty) description,
+        if (rss > 0)
+          'pss=${(pss / 1024).toStringAsFixed(1)}MB rss=${(rss / 1024).toStringAsFixed(1)}MB',
+      ].join(' · ');
+}
+
 class LogcatResult {
   final List<LogcatEntry> entries;
   final String raw;
@@ -182,6 +247,20 @@ class LogcatService {
         truncated: false,
         error: 'Failed to read logcat: $e',
       );
+    }
+  }
+
+  static Future<List<ProcessExitInfo>> readProcessExits() async {
+    if (!isSupported) return const [];
+    try {
+      final result = await _channel.invokeListMethod<dynamic>('getProcessExits');
+      if (result == null) return const [];
+      return result
+          .whereType<Map>()
+          .map((m) => ProcessExitInfo.fromMap(m))
+          .toList(growable: false);
+    } catch (_) {
+      return const [];
     }
   }
 
