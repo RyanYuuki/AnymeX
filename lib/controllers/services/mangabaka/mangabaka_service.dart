@@ -1,15 +1,21 @@
+import 'dart:math' as math;
+
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/services/mangabaka/mangabaka_api.dart';
 import 'package:anymex/controllers/services/mangabaka/mangabaka_auth.dart';
 import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/base_service.dart';
 import 'package:anymex/models/Service/online_service.dart';
+import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -270,6 +276,71 @@ class MangaBakaService extends GetxController
   RxList<Widget> homeWidgets(BuildContext context) {
     return [
       Obx(() {
+        if (!isLoggedIn.value) return const SizedBox.shrink();
+        trendingManga.length;
+        trendingNovels.length;
+        final mangaItems =
+            mangaList.where((e) => (e.type ?? '').toUpperCase() != 'NOVEL').toList();
+        final novelItems =
+            mangaList.where((e) => (e.type ?? '').toUpperCase() == 'NOVEL').toList();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 15),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isDesktop = constraints.maxWidth > 600;
+              final buttonHeight = !isDesktop ? 70.0 : 90.0;
+              final itemWidth = isDesktop
+                  ? math.min(300.0, (constraints.maxWidth - 15) / 2)
+                  : (constraints.maxWidth / 2) - 20;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  ImageButton(
+                    width: itemWidth,
+                    height: buttonHeight,
+                    tagIcon: Icons.menu_book_outlined,
+                    subText: '${mangaItems.length} items',
+                    buttonText: context.l10n.mangaList,
+                    backgroundImage: trendingManga
+                            .firstWhereOrNull(
+                                (e) => e.cover != null && e.cover!.isNotEmpty)
+                            ?.cover ??
+                        '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () {
+                      navigate(() => AnilistMangaList(
+                            title: context.l10n.manga,
+                            data: mangaItems,
+                          ));
+                    },
+                  ),
+                  const SizedBox(width: 15),
+                  ImageButton(
+                    width: itemWidth,
+                    height: buttonHeight,
+                    tagIcon: Icons.auto_stories_outlined,
+                    subText: '${novelItems.length} items',
+                    buttonText: 'NOVEL LIST',
+                    backgroundImage: trendingNovels
+                            .firstWhereOrNull(
+                                (e) => e.cover != null && e.cover!.isNotEmpty)
+                            ?.cover ??
+                        '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () {
+                      navigate(() => AnilistMangaList(
+                            title: context.l10n.novel,
+                            data: novelItems,
+                          ));
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        );
+      }),
+      Obx(() {
         if (trendingManga.isEmpty &&
             popularManga.isEmpty &&
             trendingNovels.isEmpty) {
@@ -448,7 +519,23 @@ class MangaBakaService extends GetxController
       errorSnackBar('MangaBaka login failed or was cancelled');
       return;
     }
-    await autoLogin();
+    if (context.mounted) {
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => const PopScope(
+          canPop: false,
+          child: Center(child: AnymeXProgressIndicator()),
+        ),
+      );
+    }
+    try {
+      await autoLogin();
+    } finally {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
+    }
     if (isLoggedIn.value) {
       snackBar('Logged in to MangaBaka');
     }
