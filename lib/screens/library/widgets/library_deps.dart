@@ -6,7 +6,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/library/editor/list_editor.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
-import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/function.dart' hide StringExtensions;
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
@@ -196,7 +196,8 @@ class CustomSliderTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 10.0),
               child: Row(
                 children: [
-                  AnymeXText(sliderValue.toInt() == 0
+                  AnymeXText(
+                    sliderValue.toInt() == 0
                         ? 'Auto'
                         : (sliderValue % 1 == 0
                             ? sliderValue.toInt().toString()
@@ -218,7 +219,8 @@ class CustomSliderTile extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  AnymeXText(max % 1 == 0
+                  AnymeXText(
+                    max % 1 == 0
                         ? max.toInt().toString()
                         : max.toStringAsFixed(1),
                     variant: TextVariant.semiBold,
@@ -238,16 +240,16 @@ class ChipTabs extends StatelessWidget {
 
   const ChipTabs({super.key, required this.controller});
 
-
   Widget _buildSettingsButton(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return GestureDetector(
-      onTap: () => navigate(
-          () => CustomListsEditor(type: controller.type.value)),
+      onTap: () =>
+          navigate(() => CustomListsEditor(type: controller.type.value)),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
+          color:
+              colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
@@ -359,7 +361,7 @@ class LibrarySegmentedControl extends StatelessWidget {
     if (serviceHandler.serviceType.value == ServicesType.simkl) {
       return Get.context!.l10n.moviesAndSeries;
     }
-    return itemType.name.capitalize();
+    return StringExtensions(itemType.name).capitalize();
   }
 
   IconData _getTypeIcon(ItemType itemType) {

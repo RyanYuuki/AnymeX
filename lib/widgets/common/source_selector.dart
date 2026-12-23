@@ -36,9 +36,10 @@ String sourceTypeName(Source source) {
     final lower = extType.toLowerCase();
     if (lower == 'cloudstream') return 'CloudStream';
     if (lower == 'lnreader') return 'LNReader';
-    return extType.capitalize();
+    return StringExtensions(extType).capitalize();
   }
-  final typeName = source.runtimeType.toString().replaceAll(RegExp(r'Source$'), '');
+  final typeName =
+      source.runtimeType.toString().replaceAll(RegExp(r'Source$'), '');
   if (typeName.isNotEmpty && typeName != 'Source') {
     return typeName;
   }
