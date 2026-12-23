@@ -282,7 +282,7 @@ void main(List<String> args) async {
                     size: 36, color: Colors.redAccent),
                 const SizedBox(height: 12),
                 Text(
-                  Get.context!.l10n.errorGeneric,
+                  Get.context?.l10n.errorGeneric ?? 'Something went wrong',
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
@@ -291,7 +291,9 @@ void main(List<String> args) async {
                     Clipboard.setData(
                         ClipboardData(text: details.exceptionAsString()));
                   },
-                  child: Text(Get.context!.l10n.copyErrorDetails),
+                  child: Text(
+                    Get.context?.l10n.copyErrorDetails ?? 'Copy error details',
+                  ),
                 ),
               ],
             ),
@@ -315,49 +317,62 @@ void main(List<String> args) async {
   ));
 }
 
-void _initializeGetxController() async {
-  await safeCall(() {
-    Get.put(ThemeController(), permanent: true);
-    Get.put(Settings());
-    Get.put(LocaleController());
-    Get.put(OfflineStorageController());
-    Get.put(LocalLibraryController(), permanent: true);
-    Get.put(SectionRegistry(), permanent: true);
-    Get.put(AnilistAuth());
-    Get.put(CommunityService());
-    Get.put(AnilistData());
-    Get.put(SimklService());
-    Get.put(TraktService());
-    Get.put(MalService());
-    Get.put(MangaBakaService());
-    Get.put(MangaUpdatesService());
-    Get.put(KitsuService());
-    Get.put(OfflineMediaService());
-    Get.put(DiscordRPCController());
+void _initializeGetxController() {
+  void register(String name, dynamic Function() fn) {
+    try {
+      fn();
+    } catch (e, stack) {
+      debugPrint('Failed to register $name: $e\n$stack');
+      Logger.e('Failed to register $name: $e', stackTrace: stack);
+    }
+  }
+
+  register('ThemeController', () => Get.put(ThemeController(), permanent: true));
+  register('Settings', () => Get.put(Settings()));
+  register('LocaleController', () => Get.put(LocaleController()));
+  register('OfflineStorageController', () => Get.put(OfflineStorageController()));
+  register('LocalLibraryController', () => Get.put(LocalLibraryController(), permanent: true));
+  register('SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
+  register('AnilistAuth', () => Get.put(AnilistAuth()));
+  register('CommunityService', () => Get.put(CommunityService()));
+  register('AnilistData', () => Get.put(AnilistData()));
+  register('SimklService', () => Get.put(SimklService()));
+  register('TraktService', () => Get.put(TraktService()));
+  register('MalService', () => Get.put(MalService()));
+  register('MangaBakaService', () => Get.put(MangaBakaService()));
+  register('MangaUpdatesService', () => Get.put(MangaUpdatesService()));
+  register('KitsuService', () => Get.put(KitsuService()));
+  register('OfflineMediaService', () => Get.put(OfflineMediaService()));
+  register('DiscordRPCController', () => Get.put(DiscordRPCController()));
+  register('SourceController', () {
     if (!Get.isRegistered<SourceController>()) {
       Get.put(SourceController());
     }
-    Get.put(ServiceHandler());
-    Get.put(TrackBindingController());
-    Get.put(GreetingController());
-    Get.put(CommentumService());
-    Get.put(CommentPreloader());
-    Get.put(WatchiumService(), permanent: true);
-    Get.put(GistSyncController(), permanent: true);
-    Get.put(CloudSyncController(), permanent: true);
-    Get.put(DownloadController(), permanent: true);
-    Get.put(NotificationService(), permanent: true);
-    Get.put(AnilistNotificationService(), permanent: true);
-    Get.put(NotificationController(), permanent: true);
-    Get.put(StatsTracker());
-    Get.put(ShortcutService(), permanent: true);
-    Get.lazyPut(() => CacheController());
-    Get.lazyPut(() => MediaModeController());
-    Get.lazyPut(() => DownloadSearchController());
-  }, errorMessage: 'Failed to register GetX controllers');
+  });
+  register('ServiceHandler', () => Get.put(ServiceHandler()));
+  register('TrackBindingController', () => Get.put(TrackBindingController()));
+  register('GreetingController', () => Get.put(GreetingController()));
+  register('CommentumService', () => Get.put(CommentumService()));
+  register('CommentPreloader', () => Get.put(CommentPreloader()));
+  register('WatchiumService', () => Get.put(WatchiumService(), permanent: true));
+  register('GistSyncController', () => Get.put(GistSyncController(), permanent: true));
+  register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
+  register('DownloadController', () => Get.put(DownloadController(), permanent: true));
+  register('NotificationService', () => Get.put(NotificationService(), permanent: true));
+  register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
+  register('NotificationController', () => Get.put(NotificationController(), permanent: true));
+  register('StatsTracker', () => Get.put(StatsTracker()));
+  register('ShortcutService', () => Get.put(ShortcutService(), permanent: true));
+  register('CacheController', () => Get.lazyPut(() => CacheController()));
+  register('MediaModeController', () => Get.lazyPut(() => MediaModeController()));
+  register('DownloadSearchController', () => Get.lazyPut(() => DownloadSearchController()));
 
-  await safeCall(() => StorageManagerService().enforceImageCacheLimit(),
-      errorMessage: 'Failed to enforce image cache limit');
+  unawaited(
+    safeCall(
+      () => StorageManagerService().enforceImageCacheLimit(),
+      errorMessage: 'Failed to enforce image cache limit',
+    ),
+  );
 }
 
 class MainApp extends StatefulWidget {
@@ -595,7 +610,10 @@ class _FilterScreenState extends State<FilterScreen> {
   void initState() {
     super.initState();
     final settings = Get.find<Settings>();
-    final tabs = _getNavTabs(Get.find<ServiceHandler>(), settings);
+    final serviceHandler = Get.isRegistered<ServiceHandler>()
+        ? Get.find<ServiceHandler>()
+        : Get.put(ServiceHandler());
+    final tabs = _getNavTabs(serviceHandler, settings);
     final defaultIdx = tabs.indexOf(settings.defaultHomeTab);
     final initialIdx = defaultIdx >= 0 ? defaultIdx : 0;
     _mobileSelectedIndex = initialIdx;
@@ -611,7 +629,7 @@ class _FilterScreenState extends State<FilterScreen> {
       'nav.history': () => _goToTab('History'),
       'nav.stats': () => _goToTab('Stats'),
       'nav.extensions': () => _goToTab('Extensions'),
-      'nav.search': () => _handleTabDoubleTap('Home'),
+      'nav.search': () => showMediaSearchPickerSheet(context, autoFocus: true),
       'library.search': _openLibrarySearch,
       'library.sortOptions': _openLibrarySortOptions,
       'library.openLocal': _openLocalLibrary,
