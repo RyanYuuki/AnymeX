@@ -7,6 +7,7 @@ import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/screens/library/editor/list_editor.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_icon_wrapper.dart';
@@ -357,16 +358,8 @@ class LibrarySegmentedControl extends StatelessWidget {
   String _getTypeLabel(ItemType itemType) {
     if (serviceHandler.serviceType.value == ServicesType.simkl) {
       return Get.context!.l10n.moviesAndSeries;
-    } else {
-      switch (itemType) {
-        case ItemType.anime:
-          return 'Anime';
-        case ItemType.manga:
-          return 'Manga';
-        case ItemType.novel:
-          return 'Novel';
-      }
     }
+    return itemType.name.capitalize();
   }
 
   IconData _getTypeIcon(ItemType itemType) {

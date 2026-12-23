@@ -17,6 +17,7 @@ import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.
 import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/screens/anime/widgets/episode_section.dart';
 import 'package:anymex/screens/manga/widgets/chapter_section.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/ui_extensions/sizing.dart';
@@ -1103,18 +1104,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     final colorScheme = Theme.of(context).colorScheme;
     final media = controller.media.value;
 
-    final String formatName;
-    switch (media.mediaType) {
-      case ItemType.anime:
-        formatName = 'Anime';
-        break;
-      case ItemType.novel:
-        formatName = 'Novel';
-        break;
-      default:
-        formatName = 'Manga';
-        break;
-    }
+    final formatName = media.mediaType.name.capitalize();
 
     return SliverMainAxisGroup(
       slivers: [

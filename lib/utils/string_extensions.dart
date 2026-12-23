@@ -55,6 +55,11 @@ extension StringExtensions on String {
     return substring(leftIndex, rightIndex);
   }
 
+  String capitalize() {
+    if (isEmpty) return this;
+    return '${this[0].toUpperCase()}${substring(1)}';
+  }
+
   String replaceForbiddenCharacters(String source) {
     return replaceAll(
         RegExp(

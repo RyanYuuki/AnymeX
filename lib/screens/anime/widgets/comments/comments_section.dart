@@ -9,6 +9,7 @@ import 'package:anymex/screens/anime/widgets/comments/controller/comments_contro
 import 'package:anymex/screens/anime/widgets/comments/mention_autocomplete.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/moderation_action_sheet.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
@@ -406,18 +407,7 @@ class _CommentSectionState extends State<CommentSection>
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
 
-    final String formatName;
-    switch (widget.media.mediaType) {
-      case ItemType.anime:
-        formatName = 'Anime';
-        break;
-      case ItemType.novel:
-        formatName = 'Novel';
-        break;
-      default:
-        formatName = 'Manga';
-        break;
-    }
+    final formatName = widget.media.mediaType.name.capitalize();
 
     return Obx(() => Container(
           padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
