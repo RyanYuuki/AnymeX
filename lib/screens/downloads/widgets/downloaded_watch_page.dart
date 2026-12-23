@@ -71,24 +71,15 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
   List<Episode> get _episodeList => widget.allEpisodes.map((e) {
         final ep = e.episode;
         ep.link = e.filePath;
-        if (e.subtitles != null) {
-          ep.videoTracks = [
-            hive.Video(
-              url: e.filePath,
-              quality: 'Offline',
-              originalUrl: e.filePath,
-              subtitles: e.subtitles,
-            )
-          ];
-        } else {
-          ep.videoTracks = [
-            hive.Video(
-              url: e.filePath,
-              quality: 'Offline',
-              originalUrl: e.filePath,
-            )
-          ];
-        }
+        ep.videoTracks = [
+          hive.Video(
+            url: e.filePath,
+            quality: 'Offline',
+            originalUrl: e.filePath,
+            subtitles: e.subtitles,
+            audios: e.audios,
+          )
+        ];
         return ep;
       }).toList();
 
