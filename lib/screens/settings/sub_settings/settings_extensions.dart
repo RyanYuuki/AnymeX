@@ -198,15 +198,37 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     );
   }
 
-  Future<int> _addRepos(
+  Future<({int added, int duplicates})> _addRepos(
       ItemType type, List<String> urls, Extension activeManager) async {
+    final existingUrls = activeManager
+        .getReposRx(type)
+        .value
+        .map((r) => r.url.trim())
+        .toSet();
+    final trimmed =
+        urls.map((u) => u.trim()).where((u) => u.isNotEmpty).toList();
+    final duplicates = trimmed
+        .where((u) => existingUrls.any((e) => Extension.isMatchingRepoUrl(e, u)))
+        .length;
+    final toAdd = trimmed
+        .where(
+            (u) => !existingUrls.any((e) => Extension.isMatchingRepoUrl(e, u)))
+        .toList();
+
+    if (toAdd.isEmpty) {
+      return (added: 0, duplicates: duplicates);
+    }
+
     final before = activeManager.getReposRx(type).value.length;
-    await em.addRepos(urls, type, activeManager.id);
+    await em.addRepos(toAdd, type, activeManager.id);
     activeManager.getReposRx(type).refresh();
     widget.onSave?.call();
     if (mounted) setState(() {});
     final after = activeManager.getReposRx(type).value.length;
-    return (after - before).clamp(0, urls.length);
+    return (
+      added: (after - before).clamp(0, toAdd.length),
+      duplicates: duplicates,
+    );
   }
 
   void _confirmRemoveRepo(Repo repo, ItemType type) {
@@ -243,10 +265,14 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
         colors: context.colors,
         onAdd: (urls) async {
           try {
-            final added = await _addRepos(_tab, urls, targetManager);
+            final result = await _addRepos(_tab, urls, targetManager);
             if (!mounted) return;
-            if (added > 0) {
-              snackBar(context.l10n.reposAddedCount(added));
+            if (result.added > 0) {
+              snackBar(context.l10n.reposAddedCount(result.added));
+            } else if (result.duplicates > 0) {
+              snackBar(result.duplicates == 1
+                  ? 'Repository already added.'
+                  : 'Repositories already added.');
             } else {
               snackBar('Could not save repository. Check the URL and try again.');
             }

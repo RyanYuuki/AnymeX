@@ -838,8 +838,7 @@ class SimklService extends GetxController
           },
           body: jsonEncode(body),
         );
-        Logger.i(response.body);
-        if (response.statusCode < 200 || response.statusCode >= 300) {
+            if (response.statusCode < 200 || response.statusCode >= 300) {
           throw Exception(
               'Simkl add-to-list failed (${response.statusCode})');
         }
@@ -1091,7 +1090,6 @@ class SimklService extends GetxController
                   }
                 ]
               }));
-    Logger.i(response.body);
 
     snackBar(Get.context!.l10n.deletedSuccessfully((isMovie ? "Movie" : "Series").toString()));
     currentMedia.value = TrackedMedia();
@@ -1113,7 +1111,6 @@ class SimklService extends GetxController
           mangaList.firstWhere((e) => e.id == id, orElse: () => TrackedMedia());
     } else {
       currentMedia.value = animeList.firstWhere((e) {
-        Logger.i('Searching: $id ${e.id}');
         return e.id == id;
       }, orElse: () => TrackedMedia());
     }
@@ -1272,8 +1269,7 @@ class SimklService extends GetxController
           .where((e) => e.watchingStatus != "COMPLETED")
           .toList();
     } else {
-      Logger.i(response.body);
-    }
+      }
   }
 
   Future<void> fetchUserSeriesList() async {
@@ -1293,8 +1289,7 @@ class SimklService extends GetxController
       continueWatchingSeries.value =
           mangaList.where((e) => e.watchingStatus == "CURRENT").toList();
     } else {
-      Logger.i(response.body);
-    }
+      }
   }
 
   @override

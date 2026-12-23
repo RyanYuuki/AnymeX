@@ -311,11 +311,9 @@ class CommentumService extends GetxController {
       );
 
       Logger.i('Comment creation response status: ${response.statusCode}');
-      Logger.i('Comment creation response status: ${response.body}');
 
       if (response.statusCode == 201) {
         final data = json.decode(response.body);
-        Logger.i('Comment creation response data: ${json.encode(data)}');
         final commentData = data['comment'];
         return _mapCommentumToAnymeXComment(commentData);
       } else {

@@ -2556,7 +2556,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Failed to delete media with list ID $listId (entryId: $entryId)');
-        Logger.i('${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to delete media: $e');
@@ -2748,7 +2747,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Update failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to update media: $e');
@@ -2894,7 +2892,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Fetch failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to load manga list: $e');
@@ -2948,14 +2945,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Anime status updated successfully: ${response.body}');
+        Logger.i('Anime status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update anime status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating anime status: $e');
@@ -3009,14 +3005,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Manga status updated successfully: ${response.body}');
+        Logger.i('Manga status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update manga status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating manga status: $e');

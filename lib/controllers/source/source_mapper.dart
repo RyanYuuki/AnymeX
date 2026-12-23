@@ -125,7 +125,6 @@ class SourceMapper {
         : sourceController.activeSource.value;
 
     if (activeSource == null) {
-      Logger.i("No active source found!");
       searchedTitle.value = "No active source";
       onSearchError?.call("No active source found.");
       return null;
@@ -246,8 +245,6 @@ class SourceMapper {
     }
 
     if (!hasError && bestScore < 0.96 && synonyms.isNotEmpty) {
-      Logger.i(
-          "Confidence low (${bestScore.toStringAsFixed(2)}). Trying synonyms...");
       final limitedSynonyms = synonyms.take(3);
       for (final synonym in limitedSynonyms) {
         if (hasError || isInterrupted() || bestScore >= 0.96) break;
@@ -262,7 +259,6 @@ class SourceMapper {
     }
 
     if (!hasError && bestScore < 0.7) {
-      Logger.i("No good match. Trying heavy normalization...");
       if (englishTitle.isNotEmpty) {
         await search(_normalizeHeavy(englishTitle), englishTitle, true);
       }
