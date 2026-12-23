@@ -326,22 +326,7 @@ class BottomControls extends StatelessWidget {
 
     if (popupIds.isNotEmpty) {
       rightButtons.add(
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-          decoration: BoxDecoration(
-            color: isDark
-                ? theme.colorScheme.surfaceVariant.opaque(0.2)
-                : theme.colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: isDark
-                  ? theme.colorScheme.outline.opaque(0.15)
-                  : theme.colorScheme.outline.opaque(0.3),
-              width: 0.5,
-            ),
-          ),
-          child: buildPlayerPopupMenuButton(context, controller, popupIds),
-        ),
+        buildPlayerPopupMenuButton(context, controller, popupIds),
       );
     }
 

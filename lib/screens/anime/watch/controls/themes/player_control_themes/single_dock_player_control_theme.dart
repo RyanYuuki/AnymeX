@@ -6,6 +6,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
@@ -44,11 +45,13 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
             curve: Curves.easeOut,
             child: SafeArea(
               bottom: false,
+              left: false,
+              right: false,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
-                  isDesktop ? 24 : 14,
-                  isDesktop ? 24 : 12,
-                  isDesktop ? 24 : 14,
+                  isDesktop ? 24 : 20,
+                  isDesktop ? 14 : 8,
+                  isDesktop ? 24 : 20,
                   0,
                 ),
                 child: Row(
@@ -288,11 +291,13 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
             curve: Curves.easeOut,
             child: SafeArea(
               top: false,
+              left: false,
+              right: false,
               child: Padding(
                 padding: EdgeInsets.fromLTRB(
-                  isDesktop ? 24 : 14,
+                  isDesktop ? 24 : 20,
                   0,
-                  isDesktop ? 24 : 14,
+                  isDesktop ? 24 : 20,
                   isDesktop ? 20 : 12,
                 ),
                 child: Column(
@@ -519,38 +524,72 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     );
   }
 
+  void _cyclePlaybackSpeed(PlayerController controller) {
+    final presets = loadPlaybackSpeedPresets();
+    if (presets.isEmpty) return;
+    final current = controller.playbackSpeed.value;
+    final idx = presets.indexWhere((s) => (s - current).abs() < 0.01);
+    final next = idx >= 0
+        ? presets[(idx + 1) % presets.length]
+        : presets.firstWhere(
+            (s) => s > current,
+            orElse: () => presets.first,
+          );
+    controller.setRate(next);
+  }
+
+  Widget _wrapSpringPress(Widget Function(ValueNotifier<bool> pressed) builder) {
+    final pressed = ValueNotifier<bool>(false);
+    return ValueListenableBuilder<bool>(
+      valueListenable: pressed,
+      builder: (context, isPressed, _) => AnimatedScale(
+        scale: isPressed ? 0.90 : 1.0,
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutBack,
+        child: builder(pressed),
+      ),
+    );
+  }
+
   Widget _buildMoreButton(
     BuildContext context,
     PlayerController controller,
     List<String> popupIds,
   ) {
     final colors = Theme.of(context).colorScheme;
-    return AnymeXPopupMenuButton<String>(
-      items: [
-        for (final id in popupIds)
-          AnymeXMenuItem<String>(
-            value: id,
-            title: _labelForControl(context, id, controller),
-            leadingIcon: _iconForControl(id, controller),
+    return _wrapSpringPress(
+      (pressed) => Listener(
+        onPointerDown: (_) => pressed.value = true,
+        onPointerUp: (_) => pressed.value = false,
+        onPointerCancel: (_) => pressed.value = false,
+        child: AnymeXPopupMenuButton<String>(
+          items: [
+            for (final id in popupIds)
+              AnymeXMenuItem<String>(
+                value: id,
+                title: _labelForControl(context, id, controller),
+                leadingIcon: _iconForControl(id, controller),
+              ),
+          ],
+          onSelected: (id) {
+            if (id != null) {
+              triggerPlayerControlAction(context, controller, id);
+            }
+          },
+          child: Container(
+            width: 56,
+            height: 48,
+            decoration: BoxDecoration(
+              color: colors.primary,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.more_horiz_rounded,
+              color: colors.onPrimary,
+              size: 24,
+            ),
           ),
-      ],
-      onSelected: (id) {
-        if (id != null) {
-          triggerPlayerControlAction(context, controller, id);
-        }
-      },
-      child: Container(
-        width: 56,
-        height: 48,
-        decoration: BoxDecoration(
-          color: colors.primary,
-          borderRadius: BorderRadius.circular(16),
-        ),
-        alignment: Alignment.center,
-        child: Icon(
-          Icons.more_horiz_rounded,
-          color: colors.onPrimary,
-          size: 24,
         ),
       ),
     );
@@ -566,47 +605,61 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     final icon = _iconForControl(id, controller);
     final compactText = _compactTextForControl(id, controller);
     final label = _labelForControl(context, id, controller);
+    final isSpeed = id == 'speed';
 
-    return Material(
-      color: colors.surfaceContainerHighest,
-      borderRadius: BorderRadius.circular(16),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => triggerPlayerControlAction(context, controller, id),
-        child: Container(
-          height: 48,
-          padding: EdgeInsets.symmetric(
-            horizontal: showLabel || compactText != null ? 16 : 14,
-          ),
-          alignment: Alignment.center,
-          child: compactText != null
-              ? AnymeXText(
-                  compactText,
-                  style: TextStyle(
-                    fontFamily: 'Linotte',
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: colors.onSurface,
-                  ),
-                )
-              : Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 22, color: colors.onSurface),
-                    if (showLabel) ...[
-                      const SizedBox(width: 8),
-                      AnymeXText(
-                        label,
-                        style: TextStyle(
-                          fontFamily: 'Linotte',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: colors.onSurface,
+    return _wrapSpringPress(
+      (pressed) => Material(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (active) => pressed.value = active,
+          onTap: () {
+            if (isSpeed) {
+              _cyclePlaybackSpeed(controller);
+            } else {
+              triggerPlayerControlAction(context, controller, id);
+            }
+          },
+          onLongPress: isSpeed
+              ? () => controller.isSpeedPaneOpened.value =
+                  !controller.isSpeedPaneOpened.value
+              : null,
+          child: Container(
+            height: 48,
+            padding: EdgeInsets.symmetric(
+              horizontal: showLabel || compactText != null ? 16 : 14,
+            ),
+            alignment: Alignment.center,
+            child: compactText != null
+                ? AnymeXText(
+                    compactText,
+                    style: TextStyle(
+                      fontFamily: 'Linotte',
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: colors.onSurface,
+                    ),
+                  )
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icon, size: 22, color: colors.onSurface),
+                      if (showLabel) ...[
+                        const SizedBox(width: 8),
+                        AnymeXText(
+                          label,
+                          style: TextStyle(
+                            fontFamily: 'Linotte',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurface,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
-                  ],
-                ),
+                  ),
+          ),
         ),
       ),
     );
@@ -715,16 +768,19 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     required Color color,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: background,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Icon(icon, color: color, size: 22),
+    return _wrapSpringPress(
+      (pressed) => Material(
+        color: background,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (active) => pressed.value = active,
+          onTap: onTap,
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Icon(icon, color: color, size: 22),
+          ),
         ),
       ),
     );
@@ -735,16 +791,19 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     required double size,
     required VoidCallback onTap,
   }) {
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Icon(icon, color: Colors.white, size: size),
+    return _wrapSpringPress(
+      (pressed) => Material(
+        color: Colors.transparent,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onHighlightChanged: (active) => pressed.value = active,
+          onTap: onTap,
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Icon(icon, color: Colors.white, size: size),
+          ),
         ),
       ),
     );

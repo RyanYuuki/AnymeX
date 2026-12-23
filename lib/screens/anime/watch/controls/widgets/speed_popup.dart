@@ -50,17 +50,30 @@ class _SpeedPopupContent extends StatefulWidget {
   State<_SpeedPopupContent> createState() => _SpeedPopupContentState();
 }
 
+const List<double> defaultPlaybackSpeedPresets = [
+  0.25,
+  0.5,
+  0.75,
+  1.0,
+  1.25,
+  1.5,
+  1.75,
+  2.0,
+];
+
+List<double> loadPlaybackSpeedPresets() {
+  final saved =
+      KvHelper.get<List<dynamic>>('custom_playback_speeds', defaultVal: []);
+  if (saved.isNotEmpty) {
+    final speeds = saved.map((e) => (e as num).toDouble()).toSet().toList()
+      ..sort();
+    return speeds;
+  }
+  return List<double>.from(defaultPlaybackSpeedPresets);
+}
+
 class _SpeedPopupContentState extends State<_SpeedPopupContent> {
-  static const List<double> _defaultSpeeds = [
-    0.25,
-    0.5,
-    0.75,
-    1.0,
-    1.25,
-    1.5,
-    1.75,
-    2.0,
-  ];
+  static const List<double> _defaultSpeeds = defaultPlaybackSpeedPresets;
 
   late List<double> _speedChips;
   late double _currentSpeed;
@@ -71,13 +84,7 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
   void initState() {
     super.initState();
     _currentSpeed = widget.controller.playbackSpeed.value;
-    final saved =
-        KvHelper.get<List<dynamic>>('custom_playback_speeds', defaultVal: []);
-    if (saved.isNotEmpty) {
-      _speedChips = saved.map((e) => (e as num).toDouble()).toList();
-    } else {
-      _speedChips = List<double>.from(_defaultSpeeds);
-    }
+    _speedChips = loadPlaybackSpeedPresets();
     if (!_speedChips.contains(_currentSpeed)) {
       _speedChips.add(_currentSpeed);
       _speedChips.sort();
