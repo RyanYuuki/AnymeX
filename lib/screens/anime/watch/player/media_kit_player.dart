@@ -502,7 +502,7 @@ class MediaKitPlayer extends base.BasePlayer {
 
     return Obx(() {
       final ambient = Get.isRegistered<Settings>() &&
-          Get.find<Settings>().ambientMode;
+          Get.find<Settings>().ambientMode.value;
 
       final primaryVideo = Video(
         filterQuality: FilterQuality.low,

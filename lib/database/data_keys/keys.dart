@@ -348,8 +348,6 @@ enum PlayerSettingsKeys {
   relativeHoldSpeed,
   pauseOnPaneOpen,
   ambientMode,
-  ambientBlur,
-  ambientBrightness,
 }
 
 enum UISettingsKeys {

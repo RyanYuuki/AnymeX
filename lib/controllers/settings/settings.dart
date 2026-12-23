@@ -296,6 +296,13 @@ class Settings extends GetxController {
     UISettingsKeys.enableSeekPreview.set(enabled);
   }
 
+  final RxBool ambientMode = PlayerKeys.ambientMode.get<bool>(false).obs;
+
+  void setAmbientMode(bool enabled) {
+    ambientMode.value = enabled;
+    PlayerKeys.ambientMode.set(enabled);
+  }
+
   void toggleIncognito([bool? value]) {
     final next = value ?? !isIncognito.value;
     isIncognito.value = next;
@@ -1323,45 +1330,6 @@ class Settings extends GetxController {
   set pauseOnPaneOpen(bool value) {
     playerSettings.update((s) => s?.pauseOnPaneOpen = value);
     PlayerSettingsKeys.pauseOnPaneOpen.set(value);
-  }
-
-  bool get ambientMode {
-    try {
-      return _getPlayerSetting((s) => s.ambientMode);
-    } catch (_) {
-      return PlayerSettingsKeys.ambientMode.get<bool>(false);
-    }
-  }
-
-  set ambientMode(bool value) {
-    playerSettings.update((s) => s?.ambientMode = value);
-    PlayerSettingsKeys.ambientMode.set(value);
-  }
-
-  double get ambientBlur {
-    try {
-      return _getPlayerSetting((s) => s.ambientBlur);
-    } catch (_) {
-      return PlayerSettingsKeys.ambientBlur.get<double>(50);
-    }
-  }
-
-  set ambientBlur(double value) {
-    playerSettings.update((s) => s?.ambientBlur = value);
-    PlayerSettingsKeys.ambientBlur.set(value);
-  }
-
-  double get ambientBrightness {
-    try {
-      return _getPlayerSetting((s) => s.ambientBrightness);
-    } catch (_) {
-      return PlayerSettingsKeys.ambientBrightness.get<double>(100);
-    }
-  }
-
-  set ambientBrightness(double value) {
-    playerSettings.update((s) => s?.ambientBrightness = value);
-    PlayerSettingsKeys.ambientBrightness.set(value);
   }
 
   bool get enableSlideToSeek => _getPlayerSetting((s) => s.enableSlideToSeek);
