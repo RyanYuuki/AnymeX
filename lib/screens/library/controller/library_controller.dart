@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
@@ -98,6 +99,13 @@ class LibraryController extends GetxController {
       customLists.value = filteredLists;
       customListNames.value = filteredLists.map((l) => l.listName ?? '').toList();
       
+      final isLegacy = Get.isRegistered<Settings>()
+          ? Get.find<Settings>().useLegacyNavbar
+          : false;
+      if (!isLegacy && selectedListIndex.value == -1) {
+        selectedListIndex.value = 0;
+      }
+
       if (selectedListIndex.value != -1) {
         if (customListNames.isEmpty) {
           selectedListIndex.value = 0;
@@ -172,9 +180,13 @@ class LibraryController extends GetxController {
         LibraryKeys.libraryLastType.get<int>(ItemType.anime.index);
     type.value = ItemType.values[savedType];
 
+    final isLegacy = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().useLegacyNavbar
+        : false;
     final savedListIndex =
         DynamicKeys.libraryLastListIndex.get<int>(type.value.name, 0);
-    selectedListIndex.value = savedListIndex;
+    selectedListIndex.value =
+        (!isLegacy && savedListIndex == -1) ? 0 : savedListIndex;
 
     gridCount.value = DynamicKeys.libraryGridSize.get<int>(type.value.name, 0);
 
@@ -220,9 +232,13 @@ class LibraryController extends GetxController {
 
     type.value = typ;
 
+    final isLegacy = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().useLegacyNavbar
+        : false;
     final savedListIndex =
         DynamicKeys.libraryLastListIndex.get<int>(type.value.name, 0);
-    selectedListIndex.value = savedListIndex;
+    selectedListIndex.value =
+        (!isLegacy && savedListIndex == -1) ? 0 : savedListIndex;
     gridCount.value = DynamicKeys.libraryGridSize.get<int>(type.value.name, 0);
 
     if (searchQuery.isNotEmpty) {
