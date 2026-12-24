@@ -6,11 +6,18 @@ import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_hero_slider.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_spring_transition.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -25,8 +32,14 @@ class ListEditorModal extends StatefulWidget {
   final RxInt animeProgress;
   final Rx<dynamic> currentAnime;
   final Media media;
-  final FutureOr<void> Function(String id, double score, String status,
-      int progress, int season, DateTime? startedAt, DateTime? completedAt,
+  final FutureOr<void> Function(
+      String id,
+      double score,
+      String status,
+      int progress,
+      int season,
+      DateTime? startedAt,
+      DateTime? completedAt,
       bool? isPrivate) onUpdate;
   final Function(String) onDelete;
   final bool isManga;
@@ -65,6 +78,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
   Map<int, int> _simklSeasons = {};
   bool _isLoadingSeasons = false;
+  bool _isHydratingDates = false;
   bool _isSaving = false;
 
   late final TextEditingController _progressController;
@@ -77,15 +91,18 @@ class _ListEditorModalState extends State<ListEditorModal> {
   List<String> _availableAnilistCustomLists = [];
   List<String> _selectedAnilistCustomLists = [];
   final List<String> _createdAnilistCustomLists = [];
+  bool _showNewCustomListInput = false;
+  int _localRepeat = 0;
+  late final TextEditingController _notesController;
 
   static List<(String, String)> get _statuses => [
-    ('PLANNING', 'Planning'),
-    ('CURRENT', 'Watching'),
-    ('COMPLETED', 'Completed'),
-    ('REPEATING', Get.context!.l10n.statusRepeating),
-    ('PAUSED', 'Paused'),
-    ('DROPPED', 'Dropped'),
-  ];
+        ('PLANNING', 'Planning'),
+        ('CURRENT', 'Watching'),
+        ('COMPLETED', 'Completed'),
+        ('REPEATING', Get.context!.l10n.statusRepeating),
+        ('PAUSED', 'Paused'),
+        ('DROPPED', 'Dropped'),
+      ];
 
   bool get _isAnilist {
     final activeService = Get.find<ServiceHandler>().serviceType;
@@ -169,26 +186,6 @@ class _ListEditorModalState extends State<ListEditorModal> {
     }
   }
 
-  String _getScoreDisplayLabel(double score) {
-    switch (_scoreFormat) {
-      case 'POINT_100':
-        return '${score.round()} / 100';
-      case 'POINT_10_DECIMAL':
-        return '${score.toStringAsFixed(1)} / 10';
-      case 'POINT_10':
-        return '${score.round()} / 10';
-      case 'POINT_5':
-        return '${score.round()} / 5';
-      case 'POINT_3':
-        final val = score.round();
-        if (val == 3) return ':)';
-        if (val == 2) return ':|';
-        return ':(';
-      default:
-        return '${score.toStringAsFixed(1)} / 10';
-    }
-  }
-
   double _getNormalizedScore(double formatScore) {
     switch (_scoreFormat) {
       case 'POINT_100':
@@ -217,7 +214,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
     final scoreMin = _minScore;
     final scoreMax = _maxScore;
-    
+
     final rawVal = widget.animeScore.value;
     double initialVal;
     if (_scoreFormat == 'POINT_3') {
@@ -241,9 +238,11 @@ class _ListEditorModalState extends State<ListEditorModal> {
       _localScore = scoreMax;
     }
 
-    _progressController = TextEditingController(text: _localProgress.toString());
+    _progressController =
+        TextEditingController(text: _localProgress.toString());
     _seasonController = TextEditingController(text: _localSeason.toString());
     _tagsController = TextEditingController();
+    _notesController = TextEditingController();
     _customListController = TextEditingController();
 
     TrackedMedia? tracked = widget.currentAnime.value;
@@ -308,6 +307,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
     _progressController.dispose();
     _seasonController.dispose();
     _tagsController.dispose();
+    _notesController.dispose();
     _customListController.dispose();
     super.dispose();
   }
@@ -318,25 +318,31 @@ class _ListEditorModalState extends State<ListEditorModal> {
   }) async {
     final mediaId = int.tryParse(widget.media.id);
     if (mediaId == null || mediaId <= 0) return;
-    final dates = await Get.find<AnilistAuth>().fetchMediaListEntryDates(mediaId);
-    if (!mounted || dates == null) return;
-    final nextStart =
-        hydrateStart && !_userEditedStartedAt && dates.startedAt != null
-            ? dates.startedAt
-            : null;
-    final nextEnd =
-        hydrateEnd && !_userEditedCompletedAt && dates.completedAt != null
-            ? dates.completedAt
-            : null;
-    if (nextStart == null && nextEnd == null) return;
-    setState(() {
-      if (nextStart != null) _startedAt = nextStart;
-      if (nextEnd != null) _completedAt = nextEnd;
-    });
-    final tracked = widget.currentAnime.value;
-    if (tracked != null) {
-      if (nextStart != null) tracked.startedAt = nextStart;
-      if (nextEnd != null) tracked.completedAt = nextEnd;
+    if (mounted) setState(() => _isHydratingDates = true);
+    try {
+      final dates =
+          await Get.find<AnilistAuth>().fetchMediaListEntryDates(mediaId);
+      if (!mounted || dates == null) return;
+      final nextStart =
+          hydrateStart && !_userEditedStartedAt && dates.startedAt != null
+              ? dates.startedAt
+              : null;
+      final nextEnd =
+          hydrateEnd && !_userEditedCompletedAt && dates.completedAt != null
+              ? dates.completedAt
+              : null;
+      if (nextStart == null && nextEnd == null) return;
+      setState(() {
+        if (nextStart != null) _startedAt = nextStart;
+        if (nextEnd != null) _completedAt = nextEnd;
+      });
+      final tracked = widget.currentAnime.value;
+      if (tracked != null) {
+        if (nextStart != null) tracked.startedAt = nextStart;
+        if (nextEnd != null) tracked.completedAt = nextEnd;
+      }
+    } finally {
+      if (mounted) setState(() => _isHydratingDates = false);
     }
   }
 
@@ -393,9 +399,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
       setState(() {
         _simklSeasons = seasons;
         _isLoadingSeasons = false;
-        if (_simklSeasons.isNotEmpty && !_simklSeasons.containsKey(_localSeason)) {
-          final validSeasons =
-              _simklSeasons.keys.where((k) => k > 0).toList()..sort();
+        if (_simklSeasons.isNotEmpty &&
+            !_simklSeasons.containsKey(_localSeason)) {
+          final validSeasons = _simklSeasons.keys.where((k) => k > 0).toList()
+            ..sort();
           if (validSeasons.isNotEmpty) {
             _localSeason = validSeasons.first;
             _seasonController.text = _localSeason.toString();
@@ -444,25 +451,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
     return parsed;
   }
 
-  int? get _overallTotal {
-    if (_simklSeasons.isNotEmpty) {
-      return _simklSeasons.entries
-          .where((e) => e.key > 0)
-          .fold<int>(0, (sum, e) => sum + e.value);
-    }
-    final tracked = widget.currentAnime.value;
-    final preferredRaw = widget.isManga
-        ? widget.media.totalChapters
-        : widget.media.totalEpisodes;
-    final fallbackRaw = tracked?.totalEpisodes;
-    return _parseKnownPositiveInt(preferredRaw) ??
-        _parseKnownPositiveInt(fallbackRaw);
-  }
-
   void _setProgress(int value, {bool updateController = true}) {
     if (_simklSeasons.isNotEmpty) {
-      final validSeasons =
-          _simklSeasons.keys.where((k) => k > 0).toList()..sort();
+      final validSeasons = _simklSeasons.keys.where((k) => k > 0).toList()
+        ..sort();
       final currentSeasonMax = _simklSeasons[_localSeason];
 
       if (currentSeasonMax != null) {
@@ -504,8 +496,8 @@ class _ListEditorModalState extends State<ListEditorModal> {
     });
     if (updateController) {
       _progressController.text = _localProgress.toString();
-      _progressController.selection = TextSelection.collapsed(
-          offset: _progressController.text.length);
+      _progressController.selection =
+          TextSelection.collapsed(offset: _progressController.text.length);
     }
   }
 
@@ -525,8 +517,8 @@ class _ListEditorModalState extends State<ListEditorModal> {
     });
     if (updateController) {
       _seasonController.text = _localSeason.toString();
-      _seasonController.selection = TextSelection.collapsed(
-          offset: _seasonController.text.length);
+      _seasonController.selection =
+          TextSelection.collapsed(offset: _seasonController.text.length);
     }
   }
 
@@ -563,178 +555,948 @@ class _ListEditorModalState extends State<ListEditorModal> {
     }
   }
 
-  void _showStatusSelectionDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (context, setDialogState) => AnymeXDialog(
-          title: context.l10n.selectStatus,
-          showCancelButton: true,
-          confirmText: context.l10n.done2,
-          onConfirm: () {},
-          contentWidget: AnymeXTileBuilder<(String, String)>(
-            items: _statuses.map((s) {
-              final label = s.$1 == 'CURRENT'
-                  ? (widget.isManga ? 'Reading' : 'Watching')
-                  : s.$2;
-              return (s.$1, label);
-            }).toList(),
-            selectedItem: (_localStatus, _statuses.firstWhere((s) => s.$1 == _localStatus, orElse: () => _statuses.first).$2),
-            isSelected: (item) => item.$1 == _localStatus,
-            getTitle: (item) => item.$2,
-            onItemPressed: (item) {
-              setDialogState(() {
-                _localStatus = item.$1;
-                // A manual choice overrides any automatic completion.
-                _statusBeforeAutoComplete = null;
-                _completedAtBeforeAutoComplete = null;
-                _applyStatusSideEffects(_localStatus);
-              });
-              setState(() {});
-            },
+  ListCapabilities get _caps {
+    final handler = Get.find<ServiceHandler>();
+    final type = widget.media.serviceType != ServicesType.extensions
+        ? widget.media.serviceType
+        : handler.serviceType.value;
+    return switch (type) {
+      ServicesType.anilist => handler.anilistService.listCapabilities,
+      ServicesType.mal => handler.malService.listCapabilities,
+      ServicesType.simkl => handler.simklService.listCapabilities,
+      ServicesType.kitsu => handler.kitsuService.listCapabilities,
+      ServicesType.mangabaka => handler.mangabakaService.listCapabilities,
+      ServicesType.mangaupdates => handler.mangaupdatesService.listCapabilities,
+      ServicesType.trakt => handler.traktService.listCapabilities,
+      _ => handler.onlineService.listCapabilities,
+    };
+  }
+
+  bool get _supportsProgress => _caps.progress;
+  bool get _supportsScore => _caps.score;
+  bool get _supportsDates => _caps.dates;
+  bool get _supportsPrivate => _caps.isPrivate;
+  bool get _supportsSeason => _caps.season && !widget.isManga;
+
+  List<(String, String)> get _availableStatuses {
+    final allowed = _caps.statuses;
+    return _statuses.where((s) => allowed.contains(s.$1)).toList();
+  }
+
+  String _scoreWordLabel(double score) {
+    final pct = _maxScore > 0 ? (score / _maxScore) * 100 : 0.0;
+    if (score <= 0) return 'Not rated';
+    if (pct <= 20) return 'Appalling';
+    if (pct <= 35) return 'Very bad';
+    if (pct <= 50) return 'Bad';
+    if (pct <= 65) return 'Average';
+    if (pct <= 80) return 'Good';
+    if (pct <= 90) return 'Great';
+    return 'Masterpiece';
+  }
+
+  String _formatShortDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  Future<void> _showProgressInputDialog(BuildContext context) async {
+    final editController = TextEditingController(text: '$_localProgress');
+    final max = _maxTotal;
+    await AnymeXDialog(
+      title: widget.isManga
+          ? context.l10n.listEditorChaptersRead
+          : context.l10n.listEditorEpisodesWatched,
+      confirmText: context.l10n.done2,
+      contentWidget: TextField(
+        controller: editController,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        decoration: InputDecoration(
+          filled: true,
+          fillColor: context.colors.surfaceContainerHighest
+              .opaque(0.55, iReallyMeanIt: true),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide.none,
           ),
+          hintText: max != null ? '0 - $max' : '0',
+        ),
+      ),
+      onConfirm: () {
+        final parsed = int.tryParse(editController.text.trim());
+        if (parsed != null && parsed >= 0) {
+          _setProgress(max != null ? parsed.clamp(0, max) : parsed);
+        }
+      },
+    ).show(context);
+    Future.delayed(const Duration(milliseconds: 400), editController.dispose);
+  }
+
+  Widget _buildStatusGrid(BuildContext context) {
+    final items = _availableStatuses
+        .map(
+          (s) => AnymeXGridItem<String>(
+            value: s.$1,
+            label: s.$1 == 'CURRENT'
+                ? (widget.isManga ? 'Reading' : 'Watching')
+                : s.$2,
+          ),
+        )
+        .toList();
+
+    return AnymeXSelectableGrid<String>(
+      items: items,
+      selectedValue: _localStatus,
+      onSelected: (code) {
+        if (_localStatus == code) return;
+        setState(() {
+          _localStatus = code;
+          _statusBeforeAutoComplete = null;
+          _completedAtBeforeAutoComplete = null;
+          _applyStatusSideEffects(_localStatus);
+        });
+      },
+    );
+  }
+
+  Widget _buildExpressiveProgressCard(BuildContext context) {
+    final colors = context.colors;
+    final max = _maxTotal;
+    final pct =
+        max != null && max > 0 ? (_localProgress / max).clamp(0.0, 1.0) : 0.0;
+    final remaining = max != null ? (max - _localProgress).clamp(0, max) : null;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnymeXText(
+                      widget.isManga
+                          ? context.l10n.listEditorChaptersRead
+                          : context.l10n.listEditorEpisodesWatched,
+                      size: 12.5,
+                      variant: TextVariant.semiBold,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(height: 2),
+                    InkWell(
+                      onTap: () => _showProgressInputDialog(context),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 2, vertical: 2),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            AnimatedSwitcher(
+                              duration: const Duration(milliseconds: 240),
+                              switchInCurve:
+                                  const Cubic(0.34, 1.56, 0.64, 1.0),
+                              switchOutCurve: Curves.easeInCubic,
+                              transitionBuilder: (child, animation) =>
+                                  FadeTransition(
+                                opacity: animation,
+                                child: ScaleTransition(
+                                  scale: Tween<double>(begin: 0.78, end: 1.0)
+                                      .animate(animation),
+                                  child: child,
+                                ),
+                              ),
+                              child: AnymeXText(
+                                '$_localProgress',
+                                key: ValueKey<int>(_localProgress),
+                                style: TextStyle(
+                                  fontFamily: 'Linotte',
+                                  fontSize: 36,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.05,
+                                  color: colors.onSurface,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            AnymeXText(
+                              '/ $_displayTotal',
+                              size: 16,
+                              variant: TextVariant.semiBold,
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Material(
+                    color: colors.surfaceContainerHighest
+                        .opaque(0.65, iReallyMeanIt: true),
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(18),
+                      right: Radius.circular(8),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: _localProgress > 0
+                          ? () => _setProgress(_localProgress - 1)
+                          : null,
+                      child: SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Icon(
+                          Icons.remove_rounded,
+                          color: _localProgress > 0
+                              ? colors.onSurface
+                              : colors.onSurfaceVariant
+                                  .opaque(0.4, iReallyMeanIt: true),
+                          size: 22,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Material(
+                    color: colors.primary,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(8),
+                      right: Radius.circular(18),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: (max == null || _localProgress < max)
+                          ? () => _setProgress(_localProgress + 1)
+                          : null,
+                      child: SizedBox(
+                        width: 78,
+                        height: 48,
+                        child: Center(
+                          child: AnymeXText(
+                            '+1',
+                            size: 17,
+                            variant: TextVariant.bold,
+                            color: colors.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          if (max != null) ...[
+            const SizedBox(height: 14),
+            AnymeXLinearIndicator(
+              value: pct,
+              minHeight: 4,
+              color: colors.primary,
+              backgroundColor: colors.surfaceContainerHighest
+                  .opaque(0.6, iReallyMeanIt: true),
+              waveAmplitude: 2.5,
+              wavelength: 28,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                AnymeXText(
+                  remaining == 0
+                      ? context.l10n.listEditorAllDone
+                      : context.l10n.listEditorRemainingLeft(remaining!),
+                  size: 13,
+                  color: colors.onSurfaceVariant,
+                ),
+                Material(
+                  color: colors.surfaceContainerHighest
+                      .opaque(0.65, iReallyMeanIt: true),
+                  shape: const StadiumBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap:
+                        _localProgress < max ? () => _setProgress(max) : null,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 8),
+                      child: AnymeXText(
+                        context.l10n.listEditorMarkAll,
+                        size: 12.5,
+                        variant: TextVariant.bold,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpressiveScoreCard(BuildContext context) {
+    final badgeText = _localScore.toInt().toString();
+
+    return AnymeXHeroSlider(
+      label: context.l10n.detailsScore,
+      valueLabel: _scoreWordLabel(_localScore),
+      badgeText: badgeText,
+      value: _localScore.clamp(_minScore, _maxScore),
+      min: _minScore,
+      max: _maxScore,
+      divisions: _divisions,
+      onChanged: (v) => setState(() => _localScore = v),
+    );
+  }
+
+  Widget _buildDateCard(
+    BuildContext context, {
+    required String label,
+    required DateTime? date,
+    required VoidCallback onPick,
+    required VoidCallback onToday,
+  }) {
+    final colors = context.colors;
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color:
+              colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnymeXText(
+              label,
+              size: 12,
+              variant: TextVariant.semiBold,
+              color: colors.primary,
+            ),
+            const SizedBox(height: 4),
+            AnymeXText(
+              date != null ? _formatShortDate(date) : context.l10n.notSet,
+              size: 16,
+              variant: TextVariant.bold,
+              color: colors.onSurface,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: Material(
+                    color: colors.surfaceContainerHighest
+                        .opaque(0.65, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(14),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: onToday,
+                      child: SizedBox(
+                        height: 38,
+                        child: Center(
+                          child: AnymeXText(
+                            context.l10n.todayLabel,
+                            size: 12.5,
+                            variant: TextVariant.bold,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Material(
+                  color: colors.surfaceContainerHighest
+                      .opaque(0.65, iReallyMeanIt: true),
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: onPick,
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Icon(
+                        Icons.calendar_today_outlined,
+                        size: 16,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final statusLabel = _statuses.firstWhere((s) => s.$1 == _localStatus, orElse: () => _statuses.first).$2;
-    final displayStatus = _localStatus == 'CURRENT'
-        ? (widget.isManga ? 'Reading' : 'Watching')
-        : statusLabel;
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _buildHeader(context),
-        const SizedBox(height: 14),
-        AnymeXSectionBuilder(
-          margin: EdgeInsets.zero,
-          children: [
-            AnymeXTile(
-              icon: Icons.info_outline_rounded,
-              title: context.l10n.status,
-              subtitle: displayStatus,
-              onTap: () => _showStatusSelectionDialog(context),
-            ),
-            if (widget.media.serviceType == ServicesType.simkl &&
-                !widget.isManga) ...[
-              if (_isLoadingSeasons)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 20),
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else
-                _buildSeasonRow(context),
-            ],
-            _buildProgressRow(context),
-            AnymeXTile.slider(
-              icon: Icons.star_rounded,
-              title: context.l10n.detailsScore,
-              subtitle: _getScoreDisplayLabel(_localScore),
-              value: _localScore,
-              min: _minScore,
-              max: _maxScore,
-              divisions: _divisions,
-              onChanged: (v) => setState(() => _localScore = v),
-            ),
-            AnymeXTile(
-              icon: Icons.calendar_today_rounded,
-              title: context.l10n.startDate,
-              subtitle:
-                  _startedAt != null ? _formatDate(_startedAt!) : context.l10n.notSet,
-              onTap: () => _pickDate(context, isStart: true),
-              trailing: _startedAt != null
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () => setState(() {
-                        _startedAt = null;
-                        _userEditedStartedAt = true;
-                      }),
-                    )
-                  : null,
-              showChevron: _startedAt == null,
-            ),
-            AnymeXTile(
-              icon: Icons.event_available_rounded,
-              title: context.l10n.finishDate,
-              subtitle: _completedAt != null
-                  ? _formatDate(_completedAt!)
-                  : context.l10n.notSet,
-              onTap: () => _pickDate(context, isStart: false),
-              trailing: _completedAt != null
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, size: 18),
-                      onPressed: () => setState(() {
-                        _completedAt = null;
-                        _userEditedCompletedAt = true;
-                      }),
-                    )
-                  : null,
-              showChevron: _completedAt == null,
-            ),
-            if (widget.media.serviceType.isAL)
-              AnymeXTile.toggle(
-                icon: Icons.lock_rounded,
-                title: context.l10n.privateEntry,
-                subtitle: context.l10n.hiddenFromYourPublicProfile,
-                value: _isPrivate,
-                onChanged: (val) => setState(() => _isPrivate = val),
-              ),
-            if (_isMal) _buildMalTagsTile(context),
-            if (_isAnilistLogged) _buildAnilistCustomListsTile(context),
-          ],
-        ),
-        const SizedBox(height: 16),
-        _buildActionButtons(context),
-      ],
+  Widget _buildRepeatCard(BuildContext context) {
+    final colors = context.colors;
+    return AnymeXTile.stepper(
+      title: widget.isManga
+          ? context.l10n.listEditorTimesReread
+          : context.l10n.listEditorTimesRewatched,
+      value: _localRepeat,
+      min: 0,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      borderRadius: BorderRadius.circular(20),
+      backgroundColor:
+          colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+      onChanged: (val) => setState(() => _localRepeat = val),
     );
   }
 
+  Widget _buildNotesCard(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            context.l10n.notesLabel,
+            size: 14.5,
+            variant: TextVariant.bold,
+            color: colors.onSurface,
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: _notesController,
+            minLines: 2,
+            maxLines: 4,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurface,
+                ),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: colors.surfaceContainerHighest
+                  .opaque(0.45, iReallyMeanIt: true),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              hintText: context.l10n.listEditorNotesHint,
+              hintStyle: TextStyle(color: colors.onSurfaceVariant),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrivateCard(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AnymeXText(
+                  context.l10n.privateEntry,
+                  size: 14.5,
+                  variant: TextVariant.bold,
+                  color: colors.onSurface,
+                ),
+                const SizedBox(height: 2),
+                AnymeXText(
+                  context.l10n.hiddenFromYourPublicProfile,
+                  size: 12,
+                  color: colors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: _isPrivate,
+            onChanged: (val) => setState(() => _isPrivate = val),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExpressiveCustomListsCard(BuildContext context) {
+    final colors = context.colors;
+    const springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            context.l10n.customLists,
+            size: 14.5,
+            variant: TextVariant.bold,
+            color: colors.onSurface,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              ..._availableAnilistCustomLists.map((listName) {
+                final selected = _selectedAnilistCustomLists.contains(listName);
+                bool isPressed = false;
+                return StatefulBuilder(
+                  builder: (context, setChipState) {
+                    final duration = Duration(milliseconds: isPressed ? 100 : 400);
+                    final curve = isPressed ? Curves.easeOutCubic : springCurve;
+                    final radius = isPressed
+                        ? BorderRadius.circular(selected ? 16 : 10)
+                        : BorderRadius.circular(selected ? 999 : 14);
+                    return GestureDetector(
+                      onTapDown: (_) => setChipState(() => isPressed = true),
+                      onTapUp: (_) => setChipState(() => isPressed = false),
+                      onTapCancel: () => setChipState(() => isPressed = false),
+                      onTap: () {
+                        setState(() {
+                          if (selected) {
+                            _selectedAnilistCustomLists.remove(listName);
+                          } else {
+                            _selectedAnilistCustomLists.add(listName);
+                          }
+                        });
+                      },
+                      child: AnimatedScale(
+                        scale: isPressed ? 0.93 : 1.0,
+                        duration: duration,
+                        curve: curve,
+                        child: AnimatedContainer(
+                          duration: duration,
+                          curve: curve,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 9),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? colors.primary
+                                : colors.surfaceContainerHighest
+                                    .opaque(0.6, iReallyMeanIt: true),
+                            borderRadius: radius,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 240),
+                                curve: springCurve,
+                                child: selected
+                                    ? Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 6),
+                                        child: Icon(Icons.check_rounded,
+                                            size: 15, color: colors.onPrimary),
+                                      )
+                                    : const SizedBox.shrink(),
+                              ),
+                              AnymeXText(
+                                listName,
+                                size: 13,
+                                variant: TextVariant.semiBold,
+                                color: selected
+                                    ? colors.onPrimary
+                                    : colors.onSurface,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                );
+              }),
+              Material(
+                color: Colors.transparent,
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color:
+                        colors.outlineVariant.opaque(0.45, iReallyMeanIt: true),
+                    width: 1,
+                  ),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => setState(
+                      () => _showNewCustomListInput = !_showNewCustomListInput),
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnimatedRotation(
+                          turns: _showNewCustomListInput ? 0.125 : 0,
+                          duration: const Duration(milliseconds: 280),
+                          curve: springCurve,
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 15,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        AnymeXText(
+                          _showNewCustomListInput
+                              ? context.l10n.cancel
+                              : context.l10n.listEditorNewList,
+                          size: 13,
+                          variant: TextVariant.semiBold,
+                          color: colors.onSurface,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 300),
+            curve: springCurve,
+            alignment: Alignment.topCenter,
+            child: _showNewCustomListInput
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: _buildTagOrCustomListInputRow(
+                      context,
+                      controller: _customListController,
+                      hintText: context.l10n.addCustomListHint,
+                      onSubmit: (val) {
+                        _addCustomListFromRaw(val);
+                        if (val.trim().isNotEmpty) {
+                          setState(() => _showNewCustomListInput = false);
+                        }
+                      },
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _animateSection(int index, Widget child) {
+    return AnymeXSpringTransition(
+      duration: const Duration(milliseconds: 360),
+      delay: Duration(milliseconds: 30 * index),
+      initialOffset: 16,
+      initialScale: 0.96,
+      child: child,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.82;
+    final isLoadingDetails = _isLoadingSeasons || _isHydratingDates;
+
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildHeader(context),
+          const SizedBox(height: 16),
+          Flexible(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 300),
+              switchInCurve: const Cubic(0.34, 1.56, 0.64, 1.0),
+              switchOutCurve: Curves.easeInCubic,
+              child: isLoadingDetails
+                  ? const Padding(
+                      key: ValueKey('loading'),
+                      padding: EdgeInsets.symmetric(vertical: 64),
+                      child: Center(
+                        child: AnymeXProgressIndicator(),
+                      ),
+                    )
+                  : Stack(
+                      key: const ValueKey('content'),
+                      children: [
+                        ShaderMask(
+                          shaderCallback: (bounds) => const LinearGradient(
+                            begin: Alignment.topCenter,
+                            end: Alignment.bottomCenter,
+                            stops: [0.0, 0.82, 0.96, 1.0],
+                            colors: [
+                              Colors.white,
+                              Colors.white,
+                              Color(0x55FFFFFF),
+                              Colors.transparent,
+                            ],
+                          ).createShader(bounds),
+                          blendMode: BlendMode.dstIn,
+                          child: SingleChildScrollView(
+                            physics: const BouncingScrollPhysics(),
+                            padding: const EdgeInsets.only(bottom: 76),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _animateSection(0, _buildStatusGrid(context)),
+                                if (_supportsSeason) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                    1,
+                                    AnymeXSectionBuilder(
+                                      margin: EdgeInsets.zero,
+                                      children: [_buildSeasonRow(context)],
+                                    ),
+                                  ),
+                                ],
+                                if (_supportsProgress) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                      2, _buildExpressiveProgressCard(context)),
+                                ],
+                                if (_supportsScore) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                      3, _buildExpressiveScoreCard(context)),
+                                ],
+                                if (_supportsDates) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                    4,
+                                    Row(
+                                      children: [
+                                        _buildDateCard(
+                                          context,
+                                          label: context.l10n.listEditorStarted,
+                                          date: _startedAt,
+                                          onPick: () =>
+                                              _pickDate(context, isStart: true),
+                                          onToday: () => setState(() {
+                                            _startedAt = DateTime.now();
+                                            _userEditedStartedAt = true;
+                                          }),
+                                        ),
+                                        const SizedBox(width: 10),
+                                        _buildDateCard(
+                                          context,
+                                          label: context.l10n.finished,
+                                          date: _completedAt,
+                                          onPick: () => _pickDate(context,
+                                              isStart: false),
+                                          onToday: () => setState(() {
+                                            _completedAt = DateTime.now();
+                                            _userEditedCompletedAt = true;
+                                          }),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                if (_caps.repeat) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(5, _buildRepeatCard(context)),
+                                ],
+                                if (_supportsPrivate) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                      6, _buildPrivateCard(context)),
+                                ],
+                                if (_isMal) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(
+                                    7,
+                                    AnymeXSectionBuilder(
+                                      margin: EdgeInsets.zero,
+                                      children: [_buildMalTagsTile(context)],
+                                    ),
+                                  ),
+                                ],
+                                if (_isAnilistLogged) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(8,
+                                      _buildExpressiveCustomListsCard(context)),
+                                ],
+                                if (_caps.notes) ...[
+                                  const SizedBox(height: 12),
+                                  _animateSection(9, _buildNotesCard(context)),
+                                ],
+                                const SizedBox(height: 12),
+                              ],
+                            ),
+                          ),
+                        ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _animateSection(2, _buildActionButtons(context)),
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _buildHeader(BuildContext context) {
     final colors = context.colors;
+    final total = _maxTotal;
+    final typeLabel = widget.isManga ? 'Manga' : 'Anime';
+    final countLabel = total != null
+        ? '$total ${widget.isManga ? 'chapters' : 'episodes'}'
+        : null;
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: AnymeXImage(
+            imageUrl: widget.media.poster,
+            width: 48,
+            height: 64,
+            fit: BoxFit.cover,
+            radius: 12,
+          ),
+        ),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               AnymeXText(
-                context.l10n.editMediaEntry,
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      color: colors.onSurface,
-                    ),
-              ),
-              const SizedBox(height: 2),
-              AnymeXText(
                 widget.media.title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
+                size: 17,
+                variant: TextVariant.bold,
+                color: colors.onSurface,
+              ),
+              const SizedBox(height: 6),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+                      borderRadius: countLabel != null
+                          ? const BorderRadius.horizontal(
+                              left: Radius.circular(12),
+                              right: Radius.circular(4),
+                            )
+                          : BorderRadius.circular(12),
                     ),
+                    child: AnymeXText(
+                      typeLabel,
+                      size: 11.5,
+                      variant: TextVariant.bold,
+                      color: colors.primary,
+                    ),
+                  ),
+                  if (countLabel != null) ...[
+                    const SizedBox(width: 2),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHighest
+                            .opaque(0.7, iReallyMeanIt: true),
+                        borderRadius: const BorderRadius.horizontal(
+                          left: Radius.circular(4),
+                          right: Radius.circular(12),
+                        ),
+                      ),
+                      child: AnymeXText(
+                        countLabel,
+                        size: 11.5,
+                        variant: TextVariant.semiBold,
+                        color: colors.onSurface,
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ),
         ),
-        const SizedBox(width: 12),
-        GestureDetector(
-          onTap: () => Get.back(),
-          child: Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.surfaceContainerHighest,
+        const SizedBox(width: 10),
+        Material(
+          color:
+              colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Get.back(),
+            child: SizedBox(
+              width: 38,
+              height: 38,
+              child: Icon(
+                Icons.close_rounded,
+                size: 19,
+                color: colors.onSurface,
+              ),
             ),
-            child: Icon(Icons.close_rounded,
-                size: 16, color: colors.onSurfaceVariant),
           ),
         ),
       ],
@@ -744,8 +1506,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
   Widget _buildSeasonRow(BuildContext context) {
     final colors = context.colors;
 
-    final validSeasons =
-        _simklSeasons.keys.where((k) => k > 0).toList();
+    final validSeasons = _simklSeasons.keys.where((k) => k > 0).toList();
     final maxSeason = validSeasons.isNotEmpty
         ? validSeasons.reduce((a, b) => a > b ? a : b)
         : null;
@@ -753,7 +1514,9 @@ class _ListEditorModalState extends State<ListEditorModal> {
     return AnymeXTile(
       icon: Icons.layers_rounded,
       title: context.l10n.season,
-      subtitle: maxSeason != null ? '$_localSeason / $maxSeason' : _localSeason.toString(),
+      subtitle: maxSeason != null
+          ? '$_localSeason / $maxSeason'
+          : _localSeason.toString(),
       showChevron: false,
       trailing: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -812,147 +1575,27 @@ class _ListEditorModalState extends State<ListEditorModal> {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: colors.surfaceContainerHighest,
+          fillColor: colors.primary.opaque(0.10, iReallyMeanIt: true),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(18),
             borderSide: BorderSide(color: colors.primary, width: 1.5),
           ),
           contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           hintText: context.l10n.season,
           hintStyle: TextStyle(color: colors.onSurfaceVariant),
         ),
         onChanged: (v) {
           final n = int.tryParse(v);
           if (n != null && n >= 1) _setSeason(n, updateController: false);
-        },
-      ),
-    );
-  }
-
-  Widget _buildProgressRow(BuildContext context) {
-    final colors = context.colors;
-    final max = _maxTotal;
-    final pct = max != null ? (_localProgress / max).clamp(0.0, 1.0) : null;
-    final overall = _overallTotal;
-
-    final extraTotal = (overall != null && _simklSeasons.isNotEmpty)
-        ? context.l10n.totalCountSuffix('$overall')
-        : '';
-    final subtitleText = '$_localProgress / $_displayTotal$extraTotal';
-
-    return AnymeXTile(
-      icon: widget.isManga
-          ? Icons.menu_book_rounded
-          : Icons.play_circle_outline_rounded,
-      title: context.l10n.progress,
-      subtitle: subtitleText,
-      showChevron: false,
-      trailing: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: colors.primary.opaque(0.12, iReallyMeanIt: true),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: AnymeXText(
-          '$_localProgress',
-          size: 12,
-          variant: TextVariant.semiBold,
-          color: colors.primary,
-        ),
-      ),
-      customContent: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                _buildStepButton(
-                  context,
-                  icon: Icons.remove_rounded,
-                  onTap: _localProgress > 0
-                      ? () => _setProgress(_localProgress - 1)
-                      : null,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: pct != null
-                      ? ClipRRect(
-                          borderRadius: BorderRadius.circular(3),
-                          child: LinearProgressIndicator(
-                            value: pct,
-                            minHeight: 4,
-                            backgroundColor: colors.surfaceContainerHighest,
-                            valueColor: AlwaysStoppedAnimation(colors.primary),
-                          ),
-                        )
-                      : _buildProgressInput(context),
-                ),
-                const SizedBox(width: 10),
-                _buildStepButton(
-                  context,
-                  icon: Icons.add_rounded,
-                  onTap: (max == null || _localProgress < max)
-                      ? () => _setProgress(_localProgress + 1)
-                      : null,
-                ),
-              ],
-            ),
-            if (pct != null) ...[
-              const SizedBox(height: 8),
-              _buildProgressInput(context),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildProgressInput(BuildContext context) {
-    final colors = context.colors;
-    return SizedBox(
-      height: 40,
-      child: TextFormField(
-        controller: _progressController,
-        keyboardType: TextInputType.number,
-        inputFormatters: [
-          FilteringTextInputFormatter.digitsOnly,
-          LengthLimitingTextInputFormatter(6),
-        ],
-        style: Theme.of(context).textTheme.bodyMedium,
-        textAlign: TextAlign.center,
-        decoration: InputDecoration(
-          isDense: true,
-          filled: true,
-          fillColor: colors.surfaceContainerHighest,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(10),
-            borderSide: BorderSide(color: colors.primary, width: 1.5),
-          ),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          hintText: widget.isManga ? 'Chapters' : 'Episodes',
-          hintStyle: TextStyle(color: colors.onSurfaceVariant),
-        ),
-        onChanged: (v) {
-          final n = int.tryParse(v);
-          if (n != null && n >= 0) _setProgress(n, updateController: false);
         },
       ),
     );
@@ -965,29 +1608,32 @@ class _ListEditorModalState extends State<ListEditorModal> {
   }) {
     final colors = context.colors;
     final enabled = onTap != null;
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 36,
-        height: 36,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(
-          icon,
-          size: 18,
-          color: enabled ? colors.onSurface : colors.onSurfaceVariant,
+    return Material(
+      color: enabled
+          ? colors.primary.opaque(0.16, iReallyMeanIt: true)
+          : colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true),
+      shape: const CircleBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 36,
+          height: 36,
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled
+                ? colors.primary
+                : colors.onSurfaceVariant.opaque(0.45, iReallyMeanIt: true),
+          ),
         ),
       ),
     );
   }
 
   void _addTagsFromRaw(String raw, {bool updateState = true}) {
-    final parts = raw
-        .split(',')
-        .map((e) => e.trim())
-        .where((e) => e.isNotEmpty);
+    final parts =
+        raw.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty);
     var added = false;
     for (final tag in parts) {
       if (!_localTags.contains(tag)) {
@@ -1010,24 +1656,32 @@ class _ListEditorModalState extends State<ListEditorModal> {
   }) {
     final colors = context.colors;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: SizedBox(
-            height: 40,
+          child: Container(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest
+                  .opaque(0.65, iReallyMeanIt: true),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: colors.outlineVariant.opaque(0.28, iReallyMeanIt: true),
+                width: 0.8,
+              ),
+            ),
+            alignment: Alignment.center,
             child: TextField(
               controller: controller,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurface,
+                  ),
               textInputAction: TextInputAction.done,
               decoration: InputDecoration(
-                isDense: true,
-                filled: true,
-                fillColor: colors.surfaceContainerHighest,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(10),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                isCollapsed: true,
+                border: InputBorder.none,
+                filled: false,
                 hintText: hintText,
                 hintStyle: TextStyle(color: colors.onSurfaceVariant),
               ),
@@ -1043,10 +1697,22 @@ class _ListEditorModalState extends State<ListEditorModal> {
           ),
         ),
         const SizedBox(width: 8),
-        _buildStepButton(
-          context,
-          icon: Icons.add_rounded,
-          onTap: () => onSubmit(controller.text),
+        Material(
+          color: colors.primary,
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onSubmit(controller.text),
+            child: SizedBox(
+              width: 44,
+              height: 44,
+              child: Icon(
+                Icons.add_rounded,
+                size: 20,
+                color: colors.onPrimary,
+              ),
+            ),
+          ),
         ),
       ],
     );
@@ -1066,81 +1732,14 @@ class _ListEditorModalState extends State<ListEditorModal> {
     if (updateState) setState(() {});
   }
 
-  Widget _buildAnilistCustomListsTile(BuildContext context) {
-    final colors = context.colors;
-    return AnymeXTile(
-      icon: Icons.bookmarks_outlined,
-      title: context.l10n.customLists,
-      subtitle: _selectedAnilistCustomLists.isEmpty
-          ? context.l10n.noCustomListsSelected
-          : _selectedAnilistCustomLists.join(', '),
-      showChevron: false,
-      customContent: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (_availableAnilistCustomLists.isNotEmpty) ...[
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: _availableAnilistCustomLists.map((listName) {
-                  final selected =
-                      _selectedAnilistCustomLists.contains(listName);
-                  return FilterChip(
-                    label: AnymeXText(
-                      listName,
-                      size: 12,
-                      variant: TextVariant.semiBold,
-                    ),
-                    selected: selected,
-                    onSelected: (value) {
-                      setState(() {
-                        if (value) {
-                          if (!_selectedAnilistCustomLists.contains(listName)) {
-                            _selectedAnilistCustomLists.add(listName);
-                          }
-                        } else {
-                          _selectedAnilistCustomLists.remove(listName);
-                        }
-                      });
-                    },
-                    selectedColor:
-                        colors.primary.opaque(0.18, iReallyMeanIt: true),
-                    backgroundColor: colors.surfaceContainerHighest,
-                    side: BorderSide(
-                      color: selected
-                          ? colors.primary.opaque(0.4, iReallyMeanIt: true)
-                          : Colors.transparent,
-                    ),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 8),
-            ],
-            _buildTagOrCustomListInputRow(
-              context,
-              controller: _customListController,
-              hintText: context.l10n.addCustomListHint,
-              onSubmit: _addCustomListFromRaw,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildMalTagsTile(BuildContext context) {
     final colors = context.colors;
     final malService = Get.find<ServiceHandler>().malService;
     final existingMap = widget.isManga
         ? malService.mangaTagLists.value
         : malService.animeTagLists.value;
-    final suggestions = existingMap.keys
-        .where((t) => !_localTags.contains(t))
-        .toList();
+    final suggestions =
+        existingMap.keys.where((t) => !_localTags.contains(t)).toList();
 
     return AnymeXTile(
       icon: Icons.label_outline_rounded,
@@ -1166,8 +1765,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
                           variant: TextVariant.semiBold,
                         ),
                         deleteIcon: const Icon(Icons.close_rounded, size: 15),
-                        onDeleted: () =>
-                            setState(() => _localTags.remove(tag)),
+                        onDeleted: () => setState(() => _localTags.remove(tag)),
                         backgroundColor:
                             colors.primary.opaque(0.14, iReallyMeanIt: true),
                         side: BorderSide(
@@ -1198,8 +1796,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
                     .map(
                       (tag) => ActionChip(
                         label: AnymeXText('+ $tag', size: 11),
-                        onPressed: () =>
-                            setState(() => _localTags.add(tag)),
+                        onPressed: () => setState(() => _localTags.add(tag)),
                         backgroundColor: colors.surfaceContainerHighest,
                         side: BorderSide.none,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1217,100 +1814,107 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
   Widget _buildActionButtons(BuildContext context) {
     final colors = context.colors;
-    final actionsDisabled = _isLoadingSeasons || _isSaving;
+    final actionsDisabled = _isLoadingSeasons || _isHydratingDates || _isSaving;
     return Row(
       children: [
         Expanded(
           child: SizedBox(
-            height: 46,
+            height: 52,
             child: AnymeXContainerButton(
-              onTap: actionsDisabled ? null : () => _confirmDelete(context),
-              color: colors.surfaceContainerHighest,
-              border: BorderSide.none,
-              borderRadius: BorderRadius.circular(14),
-              child: AnymeXText(
-                context.l10n.delete,
-                style: TextStyle(
-                  color: colors.error,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: SizedBox(
-            height: 46,
-            child: AnymeXContainerButton(
-              borderRadius: BorderRadius.circular(14),
-              onTap: () async {
-                      if (actionsDisabled) return;
-                      setState(() => _isSaving = true);
-                      try {
-                        final normalizedScore = _getNormalizedScore(_localScore);
-                        if (_isMal && _tagsController.text.trim().isNotEmpty) {
-                          _addTagsFromRaw(_tagsController.text,
-                              updateState: false);
-                        }
-                        if (_isAnilistLogged &&
-                            _customListController.text.trim().isNotEmpty) {
-                          _addCustomListFromRaw(_customListController.text,
-                              updateState: false);
-                        }
-                        await widget.onUpdate(
-                          widget.media.id,
-                          normalizedScore,
-                          _localStatus,
-                          _localProgress,
-                          _localSeason,
-                          _startedAt,
-                          _completedAt,
-                          widget.media.serviceType.isAL ? _isPrivate : null,
-                        );
-                        if (_isMal && !listEquals(_localTags, _initialTags)) {
-                          await Get.find<ServiceHandler>()
-                              .malService
-                              .updateListEntry(UpdateListEntryParams(
-                                listId: _malMediaId,
-                                isAnime: !widget.isManga,
-                                listTags: _localTags,
-                                crossSync: false,
-                              ));
-                        }
-                        if (_isAnilistLogged &&
-                            !setEquals(_selectedAnilistCustomLists.toSet(),
-                                _initialAnilistCustomLists)) {
-                          final auth = Get.find<AnilistAuth>();
-                          if (_createdAnilistCustomLists.isNotEmpty) {
-                            await auth.ensureCustomListsExist(
-                              _createdAnilistCustomLists,
-                              isAnime: !widget.isManga,
-                            );
-                          }
-                          await Get.find<ServiceHandler>()
-                              .anilistService
-                              .updateListEntry(UpdateListEntryParams(
-                                listId: _anilistMediaId,
-                                isAnime: !widget.isManga,
-                                customLists: _selectedAnilistCustomLists,
-                                crossSync: false,
-                              ));
-                        }
-                        if (mounted) Get.back();
-                      } catch (e) {
-                        if (mounted) {
-                          errorSnackBar(
-                              Get.context!.l10n.failedToUpdateListEntry);
-                        }
-                      } finally {
-                        if (mounted) {
-                          setState(() => _isSaving = false);
-                        }
-                      }
-                    },
+              borderRadius: BorderRadius.circular(26),
               color: colors.primary,
+              onTap: () async {
+                if (actionsDisabled) return;
+                setState(() => _isSaving = true);
+                try {
+                  final normalizedScore = _getNormalizedScore(_localScore);
+                  if (_isMal && _tagsController.text.trim().isNotEmpty) {
+                    _addTagsFromRaw(_tagsController.text, updateState: false);
+                  }
+                  if (_isAnilistLogged &&
+                      _customListController.text.trim().isNotEmpty) {
+                    _addCustomListFromRaw(_customListController.text,
+                        updateState: false);
+                  }
+                  await widget.onUpdate(
+                    widget.media.id,
+                    normalizedScore,
+                    _localStatus,
+                    _localProgress,
+                    _localSeason,
+                    _startedAt,
+                    _completedAt,
+                    _supportsPrivate ? _isPrivate : null,
+                  );
+                  if (_isMal && !listEquals(_localTags, _initialTags)) {
+                    await Get.find<ServiceHandler>()
+                        .malService
+                        .updateListEntry(UpdateListEntryParams(
+                          listId: _malMediaId,
+                          isAnime: !widget.isManga,
+                          listTags: _localTags,
+                          crossSync: false,
+                        ));
+                  }
+                  if (_isAnilistLogged &&
+                      !setEquals(_selectedAnilistCustomLists.toSet(),
+                          _initialAnilistCustomLists)) {
+                    final auth = Get.find<AnilistAuth>();
+                    if (_createdAnilistCustomLists.isNotEmpty) {
+                      await auth.ensureCustomListsExist(
+                        _createdAnilistCustomLists,
+                        isAnime: !widget.isManga,
+                      );
+                    }
+                    await Get.find<ServiceHandler>()
+                        .anilistService
+                        .updateListEntry(UpdateListEntryParams(
+                          listId: _anilistMediaId,
+                          isAnime: !widget.isManga,
+                          customLists: _selectedAnilistCustomLists,
+                          crossSync: false,
+                        ));
+                  }
+                  if (_caps.repeat || _caps.notes) {
+                    final notesText = _notesController.text.trim();
+                    final shouldSendRepeat = _caps.repeat && _localRepeat > 0;
+                    final shouldSendNotes = _caps.notes && notesText.isNotEmpty;
+                    if (shouldSendRepeat || shouldSendNotes) {
+                      final handler = Get.find<ServiceHandler>();
+                      final targetService =
+                          widget.media.serviceType != ServicesType.extensions
+                              ? widget.media.serviceType
+                              : handler.serviceType.value;
+                      final OnlineService? target = switch (targetService) {
+                        ServicesType.anilist => handler.anilistService,
+                        ServicesType.mal => handler.malService,
+                        ServicesType.kitsu => handler.kitsuService,
+                        _ => null,
+                      };
+                      if (target != null) {
+                        await target.updateListEntry(UpdateListEntryParams(
+                          listId: targetService == ServicesType.mal
+                              ? _malMediaId
+                              : widget.media.id,
+                          isAnime: !widget.isManga,
+                          repeat: shouldSendRepeat ? _localRepeat : null,
+                          notes: shouldSendNotes ? notesText : null,
+                          crossSync: false,
+                        ));
+                      }
+                    }
+                  }
+                  if (mounted) Get.back();
+                } catch (e) {
+                  if (mounted) {
+                    errorSnackBar(Get.context!.l10n.failedToUpdateListEntry);
+                  }
+                } finally {
+                  if (mounted) {
+                    setState(() => _isSaving = false);
+                  }
+                }
+              },
               border: BorderSide.none,
               child: SizedBox(
                 width: 102,
@@ -1344,6 +1948,27 @@ class _ListEditorModalState extends State<ListEditorModal> {
             ),
           ),
         ),
+        const SizedBox(width: 10),
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: actionsDisabled ? null : () => _confirmDelete(context),
+            child: M3EShapeContainer(
+              kind: M3EShapeKind.cookie9Sided,
+              width: 52,
+              height: 52,
+              color: colors.tertiary,
+              child: Center(
+                child: Icon(
+                  Icons.delete_outline_rounded,
+                  color: colors.onTertiary,
+                  size: 22,
+                ),
+              ),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1361,11 +1986,6 @@ class _ListEditorModalState extends State<ListEditorModal> {
       },
     ).show(context);
   }
-
-  String _formatDate(DateTime date) =>
-      '${date.day.toString().padLeft(2, '0')} / '
-      '${date.month.toString().padLeft(2, '0')} / '
-      '${date.year}';
 
   Future<void> _pickDate(BuildContext context, {required bool isStart}) async {
     final initial = isStart
