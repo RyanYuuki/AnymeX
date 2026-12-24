@@ -1,13 +1,17 @@
 import 'dart:io';
 
-import 'package:anymex/constants/contants.dart';
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/l10n/locale_controller.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_backup.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_cloud_sync.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
+import 'package:anymex/services/translation_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -17,8 +21,10 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/translation_language_picker.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
-import 'package:device_info_plus/device_info_plus.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -67,12 +73,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   bool _trackNovels = false;
   bool _trackMoviesSeries = true;
 
-  bool _storageGranted = false;
+  bool _hideAdultContent = true;
+  bool _unifiedLibrary = true;
+  bool _askForTrack = true;
+  bool _autoSwitchToComplete = true;
+  bool _promptToRateOnCompletion = true;
+  String _selectedFolderPath = '';
+  bool _notificationsGranted = false;
+  bool _backgroundSyncGranted = false;
   bool _installGranted = false;
-  bool _autoComplete = true;
 
-  bool get _hasPermissionsStep => Platform.isAndroid;
-  int get _totalSteps => _hasPermissionsStep ? 4 : 3;
+  bool get _hasPermissionsStep => Platform.isAndroid || kDebugMode;
+  int get _totalSteps => _hasPermissionsStep ? 5 : 4;
 
   static const List<
       ({
@@ -142,8 +154,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     if (_selectedService == ServicesType.extensions) {
       _selectedService = ServicesType.anilist;
     }
-    _autoComplete = General.autoSwitchToComplete.get<bool>(true);
-    if (Platform.isAndroid) {
+    _hideAdultContent = General.hideAdultContent.get<bool>(true);
+    _unifiedLibrary = General.unifiedLibrary.get<bool>(true);
+    _askForTrack = General.shouldAskForTrack.get<bool>(true);
+    _autoSwitchToComplete = General.autoSwitchToComplete.get<bool>(true);
+    _promptToRateOnCompletion =
+        General.promptToRateOnCompletion.get<bool>(true);
+    _selectedFolderPath = _settings.downloadPath.value;
+    if (Platform.isAndroid || kDebugMode) {
       _refreshPermissionStatus();
     }
   }
@@ -157,74 +175,53 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   Future<void> _refreshPermissionStatus() async {
     try {
-      final install = await Permission.requestInstallPackages.isGranted;
-      final deviceInfo = DeviceInfoPlugin();
-      final sdkInt = (await deviceInfo.androidInfo).version.sdkInt;
-      bool storage = false;
-      if (sdkInt >= 30) {
-        storage = await Permission.manageExternalStorage.isGranted;
-      } else {
-        storage = await Permission.storage.isGranted;
+      final path = _settings.downloadPath.value;
+      if (!Platform.isAndroid) {
+        if (mounted) setState(() => _selectedFolderPath = path);
+        return;
       }
+      final install = await Permission.requestInstallPackages.isGranted;
+      final notifications = await Permission.notification.isGranted;
+      final backgroundSync = await Permission.scheduleExactAlarm.isGranted;
       if (mounted) {
         setState(() {
-          _storageGranted = storage;
+          _selectedFolderPath = path;
           _installGranted = install;
+          _notificationsGranted = notifications;
+          _backgroundSyncGranted = backgroundSync;
         });
       }
     } catch (_) {}
   }
 
-  Future<void> _requestStoragePermission() async {
-    if (!Platform.isAndroid) return;
+  Future<void> _pickAnymeXFolder() async {
     try {
-      final deviceInfo = DeviceInfoPlugin();
-      final sdkInt = (await deviceInfo.androidInfo).version.sdkInt;
-      bool granted = false;
-
-      if (sdkInt >= 33) {
-        final statuses = await [
-          Permission.photos,
-          Permission.videos,
-        ].request();
-        if (await Permission.manageExternalStorage.isDenied) {
-          final status = await Permission.manageExternalStorage.request();
-          if (status.isPermanentlyDenied) {
-            await openAppSettings();
-            return;
-          }
-          granted = status.isGranted;
-        } else {
-          granted = statuses.values.every(
-            (s) => s == PermissionStatus.granted || s == PermissionStatus.limited,
-          );
+      final picked = await FilePicker.platform.getDirectoryPath();
+      if (picked != null && picked.isNotEmpty) {
+        _settings.saveDownloadPath(picked);
+        if (mounted) {
+          setState(() => _selectedFolderPath = picked);
         }
-      } else if (sdkInt >= 30) {
-        final status = await Permission.manageExternalStorage.request();
-        if (status.isPermanentlyDenied) {
-          await openAppSettings();
-          return;
-        }
-        granted = status.isGranted;
-      } else {
-        final status = await Permission.storage.request();
-        if (status.isPermanentlyDenied) {
-          await openAppSettings();
-          return;
-        }
-        granted = status.isGranted;
-      }
-
-      if (mounted) setState(() => _storageGranted = granted);
-      if (!granted) {
-        snackBar(Get.context!.l10n.storagePermissionIsRequiredToDownload);
       }
     } catch (e) {
-      Logger.i('Storage permission request failed: $e');
+      Logger.i('Folder picker failed: $e');
     }
   }
 
+  Future<void> _requestNotificationPermission() async {
+    if (!Platform.isAndroid) return;
+    final status = await Permission.notification.request();
+    if (mounted) setState(() => _notificationsGranted = status.isGranted);
+  }
+
+  Future<void> _requestBackgroundSyncPermission() async {
+    if (!Platform.isAndroid) return;
+    final status = await Permission.scheduleExactAlarm.request();
+    if (mounted) setState(() => _backgroundSyncGranted = status.isGranted);
+  }
+
   Future<void> _requestInstallPermission() async {
+    if (!Platform.isAndroid) return;
     final status = await Permission.requestInstallPackages.request();
     if (mounted) setState(() => _installGranted = status.isGranted);
     if (!status.isGranted) {
@@ -244,6 +241,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     if (!opened) {
       snackBar(Get.context!.l10n.couldntOpenAppSettingsOpenIt);
     }
+  }
+
+  void _showLanguageDialog() {
+    showAppLanguageDialog(
+      context,
+      onChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
   }
 
   void _applyMediaPreferences() {
@@ -309,7 +315,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   void _completeOnboarding() {
     _serviceHandler.changeService(_selectedService);
     _applyMediaPreferences();
-    General.autoSwitchToComplete.set(_autoComplete);
+    General.hideAdultContent.set(_hideAdultContent);
+    General.unifiedLibrary.set(_unifiedLibrary);
+    General.shouldAskForTrack.set(_askForTrack);
+    General.autoSwitchToComplete.set(_autoSwitchToComplete);
+    General.promptToRateOnCompletion.set(_promptToRateOnCompletion);
     General.isFirstTime.set(false);
     if (mounted) {
       Navigator.of(context).pop();
@@ -317,6 +327,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   void _goNext() {
+    if (_currentPage == 1 &&
+        _serviceHandler.serviceType.value != _selectedService) {
+      _serviceHandler.changeService(_selectedService);
+    }
     if (_currentPage < _totalSteps - 1) {
       _pageController.nextPage(
         duration: const Duration(milliseconds: 280),
@@ -349,34 +363,87 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     );
   }
 
-  Widget _buildStepHeader({
-    required String eyebrow,
-    required String title,
-    required String subtitle,
-  }) {
+  Widget _buildPinnedHeader() {
     final colors = context.colors;
+    final (String title, String subtitle) = switch (_currentPage) {
+      0 => (context.l10n.welcomeToAnymex, context.l10n.onboardingTagline),
+      1 => (
+          context.l10n.onboardingChooseServiceTitle,
+          context.l10n.onboardingChooseServiceSubtitle,
+        ),
+      2 => (
+          context.l10n.onboardingWhatDoYouTrackTitle,
+          context.l10n.onboardingWhatDoYouTrackSubtitle,
+        ),
+      3 => (
+          'Make it yours',
+          'Customize tracking prompts, library sync, and connected extras.',
+        ),
+      _ => (
+          context.l10n.onboardingPermissionsTitle,
+          context.l10n.onboardingPermissionsSubtitle,
+        ),
+    };
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        AnymeXText(
-          eyebrow,
-          size: 12.5,
-          variant: TextVariant.bold,
-          color: colors.primary,
+        SizedBox(
+          width: 82,
+          height: 82,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              RotationTransition(
+                turns: _logoSpinController,
+                child: M3EShapeContainer(
+                  kind: M3EShapeKind.cookie9Sided,
+                  width: 82,
+                  height: 82,
+                  color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+                  child: const SizedBox.shrink(),
+                ),
+              ),
+              const AnymeXAnimatedLogo(size: 42),
+            ],
+          ),
         ),
-        const SizedBox(height: 6),
-        AnymeXText(
-          title,
-          size: 26,
-          variant: TextVariant.bold,
-          color: colors.onSurface,
-        ),
-        const SizedBox(height: 6),
-        AnymeXText(
-          subtitle,
-          size: 13.5,
-          color: colors.onSurfaceVariant,
-          maxLines: 3,
+        const SizedBox(height: 14),
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 240),
+          switchInCurve: Curves.easeOutCubic,
+          switchOutCurve: Curves.easeInCubic,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.14),
+                end: Offset.zero,
+              ).animate(animation),
+              child: child,
+            ),
+          ),
+          child: Column(
+            key: ValueKey<int>(_currentPage),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXText(
+                title,
+                size: 26,
+                variant: TextVariant.bold,
+                color: colors.onSurface,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 6),
+              AnymeXText(
+                subtitle,
+                size: 13.5,
+                color: colors.onSurfaceVariant,
+                textAlign: TextAlign.center,
+                maxLines: 2,
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -385,61 +452,34 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Widget _buildAppearanceStep() {
     final colors = context.colors;
     final themeProvider = Get.find<ThemeController>();
+    final localeController = Get.find<LocaleController>();
     final activeMode = themeProvider.isSystemMode
         ? 'system'
         : themeProvider.isLightMode
             ? 'light'
             : 'dark';
-    final swatches = colorList.take(8).toList();
+    final isDynamicTheme = themeProvider.currentThemeMode == 'material';
+    final isDefaultTheme = !isDynamicTheme;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 84),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: SizedBox(
-              width: 88,
-              height: 88,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  RotationTransition(
-                    turns: _logoSpinController,
-                    child: M3EShapeContainer(
-                      kind: M3EShapeKind.cookie9Sided,
-                      width: 88,
-                      height: 88,
-                      color: colors.primary.opaque(0.18, iReallyMeanIt: true),
-                      child: const SizedBox.shrink(),
-                    ),
-                  ),
-                  const AnymeXAnimatedLogo(size: 46),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 18),
-          Center(
-            child: AnymeXText(
-              context.l10n.welcomeToAnymex,
-              size: 28,
-              variant: TextVariant.bold,
-              color: colors.onSurface,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Center(
-            child: AnymeXText(
-              context.l10n.onboardingTagline,
-              size: 13.5,
-              color: colors.onSurfaceVariant,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-            ),
-          ),
-          const SizedBox(height: 22),
+          Obx(() {
+            return AnymeXTile(
+              icon: Icons.language_rounded,
+              title: context.l10n.labelLanguage,
+              subtitle:
+                  '${localeController.currentLanguageNativeName} (${localeController.currentLanguageName})',
+              borderRadius: BorderRadius.circular(22),
+              backgroundColor: colors.surfaceContainerHighest
+                  .opaque(0.25, iReallyMeanIt: true),
+              onTap: _showLanguageDialog,
+            );
+          }),
+          const SizedBox(height: 12),
           _buildCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -483,72 +523,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     setState(() {});
                   },
                 ),
-                const SizedBox(height: 14),
-                AnymeXText(
-                  context.l10n.onboardingColorTheme,
-                  size: 13,
-                  variant: TextVariant.bold,
-                  color: colors.primary,
-                ),
-                const SizedBox(height: 10),
-                AnymeXSelectableGrid<String>(
-                  columns: 2,
-                  itemHeight: 42,
-                  selectedValue: themeProvider.currentThemeMode == 'material'
-                      ? 'material'
-                      : 'default',
-                  items: [
-                    AnymeXGridItem(
-                      value: 'default',
-                      label: context.l10n.onboardingCustomPalette,
-                      icon: Icons.palette_outlined,
-                    ),
-                    AnymeXGridItem(
-                      value: 'material',
-                      label: context.l10n.onboardingDynamicColor,
-                      icon: Icons.auto_awesome_outlined,
-                    ),
-                  ],
-                  onSelected: (mode) {
-                    if (mode == 'material') {
-                      themeProvider.loadDynamicTheme();
-                    } else {
-                      themeProvider.setDefaultTheme();
-                    }
-                    setState(() {});
-                  },
-                ),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (var i = 0; i < swatches.length; i++)
-                      GestureDetector(
-                        onTap: () {
-                          themeProvider.setCustomSeedColor(i);
-                          setState(() {});
-                        },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: swatches[i],
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: themeProvider.currentThemeMode ==
-                                          'custom' &&
-                                      themeProvider.seedColor == swatches[i]
-                                  ? colors.onSurface
-                                  : Colors.transparent,
-                              width: 2.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -560,6 +534,34 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               getTitle: (_) => '',
               onItemPressed: (_) {},
               children: [
+                AnymeXTile.toggle(
+                  icon: HugeIcons.strokeRoundedPaintBrush01,
+                  title: context.l10n.defaultTheme,
+                  subtitle: context.l10n.playAroundWithAppTheme,
+                  value: isDefaultTheme,
+                  onChanged: (val) {
+                    if (val) {
+                      themeProvider.setDefaultTheme();
+                    } else {
+                      themeProvider.loadDynamicTheme();
+                    }
+                    setState(() {});
+                  },
+                ),
+                AnymeXTile.toggle(
+                  icon: HugeIcons.strokeRoundedImage01,
+                  title: context.l10n.materialYou,
+                  subtitle: context.l10n.takeColorFromYourWallpaperA12,
+                  value: isDynamicTheme,
+                  onChanged: (val) {
+                    if (val) {
+                      themeProvider.loadDynamicTheme();
+                    } else {
+                      themeProvider.setDefaultTheme();
+                    }
+                    setState(() {});
+                  },
+                ),
                 AnymeXTile.toggle(
                   icon: Icons.contrast_rounded,
                   title: context.l10n.oledMode,
@@ -577,6 +579,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   value: _settings.liquidMode,
                   onChanged: (val) {
                     _settings.liquidMode = val;
+                    setState(() {});
+                  },
+                ),
+                AnymeXTile.toggle(
+                  enabled: !_settings.liquidMode,
+                  icon: HugeIcons.strokeRoundedFlower,
+                  title: context.l10n.bloom,
+                  subtitle: context.l10n.enablesASoftGlowingGradientEffect,
+                  value: !_settings.disableGradient,
+                  onChanged: (val) {
+                    _settings.disableGradient = !val;
                     setState(() {});
                   },
                 ),
@@ -603,7 +616,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ],
             ),
           ),
-          const SizedBox(height: 10),
         ],
       ),
     );
@@ -615,15 +627,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 84),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStepHeader(
-            eyebrow: context.l10n.onboardingTrackerEyebrow,
-            title: context.l10n.onboardingChooseServiceTitle,
-            subtitle: context.l10n.onboardingChooseServiceSubtitle,
-          ),
-          const SizedBox(height: 20),
           _buildCard(
             child: AnymeXSelectableGrid<ServicesType>(
               columns: 2,
@@ -636,7 +643,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               selectedValue: _selectedService,
               onSelected: (type) {
                 setState(() => _selectedService = type);
-                _serviceHandler.changeService(type);
               },
               items: [
                 for (final opt in _trackerOptions)
@@ -666,6 +672,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                   child: Image.asset(
                                     opt.asset!,
                                     fit: BoxFit.contain,
+                                    color: opt.type.tintIcon
+                                        ? (selected
+                                            ? colors.onPrimary
+                                            : colors.onSurface)
+                                        : null,
                                     errorBuilder: (_, __, ___) => Icon(
                                       opt.fallbackIcon,
                                       size: 16,
@@ -705,8 +716,8 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ],
             ),
           ),
-          const SizedBox(height: 14),
-          if (canSignIn)
+          const SizedBox(height: 12),
+          if (canSignIn) ...[
             _buildCard(
               padding: const EdgeInsets.all(14),
               child: Row(
@@ -716,7 +727,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AnymeXText(
-                          _serviceHandler.isLoggedIn.value
+                          _serviceHandler.isLoggedIn.value &&
+                                  _serviceHandler.serviceType.value ==
+                                      _selectedService
                               ? context.l10n.onboardingAccountConnected
                               : context.l10n.onboardingSignInOptional,
                           size: 14,
@@ -741,6 +754,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       onTap: _isSigningIn
                           ? null
                           : () async {
+                              if (_serviceHandler.serviceType.value !=
+                                  _selectedService) {
+                                _serviceHandler.changeService(_selectedService);
+                              }
                               setState(() => _isSigningIn = true);
                               try {
                                 await _serviceHandler.login(context);
@@ -776,6 +793,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+          ],
+          AnymeXTile(
+            icon: Icons.restore_rounded,
+            title: context.l10n.onboardingRestoreBackup,
+            subtitle: context.l10n.onboardingRestoreBackupSubtitle,
+            borderRadius: BorderRadius.circular(22),
+            backgroundColor:
+                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            onTap: () => navigate(() => const BackupRestorePage()),
+          ),
         ],
       ),
     );
@@ -816,15 +844,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 84),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStepHeader(
-            eyebrow: context.l10n.onboardingPersonalizeEyebrow,
-            title: context.l10n.onboardingWhatDoYouTrackTitle,
-            subtitle: context.l10n.onboardingWhatDoYouTrackSubtitle,
-          ),
-          const SizedBox(height: 18),
           AnymeXTileBuilder<
               ({
                 String id,
@@ -867,34 +890,64 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AnymeXText(
-                  context.l10n.navigationLayout,
+                  'Title Language',
                   size: 13,
                   variant: TextVariant.bold,
                   color: colors.primary,
                 ),
                 const SizedBox(height: 10),
-                AnymeXSelectableGrid<bool>(
-                  columns: 2,
-                  itemHeight: 42,
-                  selectedValue: _settings.useLegacyNavbar,
-                  items: [
-                    AnymeXGridItem(
-                      value: false,
-                      label: context.l10n.navLayoutModern,
-                      icon: Icons.explore_outlined,
-                    ),
-                    AnymeXGridItem(
-                      value: true,
-                      label: context.l10n.navLayoutLegacy,
-                      icon: Icons.view_carousel_outlined,
-                    ),
-                  ],
-                  onSelected: (legacy) {
-                    _settings.useLegacyNavbar = legacy;
-                    setState(() {});
-                  },
+                Obx(
+                  () => AnymeXSelectableGrid<String>(
+                    columns: 2,
+                    itemHeight: 42,
+                    selectedValue: _settings.titleLanguageOverride.value,
+                    items: const [
+                      AnymeXGridItem(
+                        value: 'SERVICE_DEFAULT',
+                        label: 'Default',
+                      ),
+                      AnymeXGridItem(value: 'ROMAJI', label: 'Romaji'),
+                      AnymeXGridItem(value: 'ENGLISH', label: 'English'),
+                      AnymeXGridItem(value: 'NATIVE', label: 'Native'),
+                    ],
+                    onSelected: (val) => _settings.setTitleLanguageOverride(val),
+                  ),
                 ),
-                const SizedBox(height: 14),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          AnymeXTile.toggle(
+            icon: Icons.visibility_off_outlined,
+            title: context.l10n.hideAdultContent,
+            subtitle: null,
+            value: _hideAdultContent,
+            borderRadius: BorderRadius.circular(22),
+            backgroundColor:
+                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            onChanged: (val) => setState(() => _hideAdultContent = val),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCustomizeStep() {
+    final colors = context.colors;
+    final hasDiscordRpc = Get.isRegistered<DiscordRPCController>();
+    final isDesktop =
+        Platform.isWindows || Platform.isLinux || Platform.isMacOS || kDebugMode;
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 84),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 AnymeXText(
                   context.l10n.onboardingTileStyle,
                   size: 13,
@@ -932,21 +985,67 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             onItemPressed: (_) {},
             children: [
               AnymeXTile.toggle(
-                icon: Icons.task_alt_rounded,
+                icon: Icons.collections_bookmark_rounded,
+                title: context.l10n.unifiedLibrary,
+                subtitle: context.l10n.ifEnabledAllLibraryItemsWill,
+                value: _unifiedLibrary,
+                onChanged: (val) => setState(() => _unifiedLibrary = val),
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.touch_app_rounded,
+                title: context.l10n.askForTrackingPermission,
+                subtitle: context.l10n.askBeforeUpdatingTrackingProgress,
+                value: _askForTrack,
+                onChanged: (val) => setState(() => _askForTrack = val),
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.check_circle_outline_rounded,
                 title: context.l10n.autoSwitchToComplete,
-                subtitle: null,
-                value: _autoComplete,
-                onChanged: (val) => setState(() => _autoComplete = val),
+                subtitle: context.l10n.automaticallyMarkCompletedWhenFinished,
+                value: _autoSwitchToComplete,
+                onChanged: (val) =>
+                    setState(() => _autoSwitchToComplete = val),
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.star_rate_rounded,
+                title: context.l10n.rateAndCompletePopup,
+                subtitle: context.l10n.promptToRateAfterFinalEpisode,
+                value: _promptToRateOnCompletion,
+                onChanged: (val) =>
+                    setState(() => _promptToRateOnCompletion = val),
               ),
               AnymeXTile(
-                icon: Icons.restore_rounded,
-                title: context.l10n.onboardingRestoreBackup,
-                subtitle: context.l10n.onboardingRestoreBackupSubtitle,
-                onTap: () => navigate(() => const BackupRestorePage()),
+                icon: Icons.translate_rounded,
+                title: context.l10n.translateTo,
+                subtitle: TranslationService.targetLanguage.isEmpty
+                    ? context.l10n.offTapToChooseLanguage
+                    : TranslationService.languageName(
+                        TranslationService.targetLanguage),
+                onTap: () async {
+                  final picked = await showTranslationLanguagePicker(context);
+                  if (picked != null && mounted) setState(() {});
+                },
+              ),
+              if (hasDiscordRpc && isDesktop)
+                Obx(() {
+                  final rpc = Get.find<DiscordRPCController>();
+                  return AnymeXTile.toggle(
+                    icon: Icons.discord,
+                    title: context.l10n.enableDiscordRpc,
+                    subtitle: context.l10n.broadcastYourActivityToDiscord,
+                    value: rpc.isEnabled,
+                    onChanged: (val) => rpc.setEnabled(val),
+                  );
+                }),
+              AnymeXTile(
+                icon: Icons.cloud_sync_outlined,
+                title: 'Cloud Sync',
+                subtitle:
+                    'Keep your library and settings in sync across devices',
+                onTap: () => navigate(() => const SettingsCloudSync()),
               ),
             ],
           ),
-          const SizedBox(height: 10),
         ],
       ),
     );
@@ -957,28 +1056,49 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 84),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildStepHeader(
-            eyebrow: context.l10n.onboardingFinalStep,
-            title: context.l10n.onboardingPermissionsTitle,
-            subtitle: context.l10n.onboardingPermissionsSubtitle,
-          ),
-          const SizedBox(height: 20),
           AnymeXTileBuilder<int>(
             items: const [],
             isSelection: false,
             getTitle: (_) => '',
             onItemPressed: (_) {},
             children: [
+              AnymeXTile(
+                icon: HugeIcons.strokeRoundedFolder01,
+                title: 'AnymeX folder',
+                subtitle: _selectedFolderPath.isNotEmpty
+                    ? _selectedFolderPath
+                    : 'Choose one folder to save app data and backups',
+                trailing: Icon(
+                  _selectedFolderPath.isNotEmpty
+                      ? Icons.check_circle_rounded
+                      : Icons.chevron_right_rounded,
+                  color: _selectedFolderPath.isNotEmpty
+                      ? colors.primary
+                      : colors.onSurfaceVariant,
+                  size: 20,
+                ),
+                onTap: _pickAnymeXFolder,
+              ),
               AnymeXTile.toggle(
-                icon: HugeIcons.strokeRoundedFolderSecurity,
-                title: context.l10n.storagePermission,
-                subtitle: context.l10n.onboardingStorageSubtitle,
-                value: _storageGranted,
+                icon: HugeIcons.strokeRoundedNotification03,
+                title: 'Notifications',
+                subtitle: 'Show progress, reply, and update notifications',
+                value: _notificationsGranted,
                 onChanged: (val) {
-                  if (val) _requestStoragePermission();
+                  if (val) _requestNotificationPermission();
+                },
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.sync_rounded,
+                title: 'Background sync',
+                subtitle: 'Keep your progress and reminders up to date',
+                value: _backgroundSyncGranted,
+                onChanged: (val) {
+                  if (val) _requestBackgroundSyncPermission();
                 },
               ),
               AnymeXTile.toggle(
@@ -998,7 +1118,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -1192,6 +1312,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _buildAppearanceStep(),
       _buildTrackerStep(),
       _buildMediaStep(),
+      _buildCustomizeStep(),
       if (_hasPermissionsStep) _buildPermissionsStep(),
     ];
 
@@ -1212,23 +1333,49 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 maxWidth: isDesktop ? 560 : double.infinity,
               ),
               child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: isDesktop ? 24 : 20,
-                  vertical: 20,
+                padding: EdgeInsets.fromLTRB(
+                  isDesktop ? 24 : 20,
+                  20,
+                  isDesktop ? 24 : 20,
+                  16,
                 ),
                 child: Column(
                   children: [
+                    _buildPinnedHeader(),
+                    const SizedBox(height: 18),
                     Expanded(
-                      child: PageView(
-                        controller: _pageController,
-                        physics: const NeverScrollableScrollPhysics(),
-                        onPageChanged: (index) =>
-                            setState(() => _currentPage = index),
-                        children: pages,
+                      child: Stack(
+                        children: [
+                          ShaderMask(
+                            blendMode: BlendMode.dstIn,
+                            shaderCallback: (bounds) => const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              stops: [0.0, 0.80, 0.94, 1.0],
+                              colors: [
+                                Colors.white,
+                                Colors.white,
+                                Color(0x55FFFFFF),
+                                Colors.transparent,
+                              ],
+                            ).createShader(bounds),
+                            child: PageView(
+                              controller: _pageController,
+                              physics: const NeverScrollableScrollPhysics(),
+                              onPageChanged: (index) =>
+                                  setState(() => _currentPage = index),
+                              children: pages,
+                            ),
+                          ),
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 0,
+                            child: _buildBottomBar(),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 18),
-                    _buildBottomBar(),
                   ],
                 ),
               ),
