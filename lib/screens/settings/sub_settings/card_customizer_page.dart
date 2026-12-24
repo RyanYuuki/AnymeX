@@ -25,16 +25,29 @@ class CardCustomizerPage extends StatefulWidget {
   State<CardCustomizerPage> createState() => _CardCustomizerPageState();
 }
 
+class _CardPreviewCase {
+  final CarouselData data;
+  final DataVariant variant;
+  final ItemType type;
+
+  const _CardPreviewCase({
+    required this.data,
+    required this.variant,
+    required this.type,
+  });
+}
+
 class _CardCustomizerPageState extends State<CardCustomizerPage> {
   final settings = Get.find<Settings>();
-  late final List<CarouselData> _sampleCards;
+  late final List<_CardPreviewCase> _sampleCards;
 
   static const _styleOptions = [
-    'Default',
-    'Exotic',
-    'Minimal Exotic',
-    'Saikou',
-    'Modern',
+    'Clover',
+    'Glass',
+    'Cutout',
+    'Spotlight',
+    'Progress',
+    'Cinema',
   ];
 
   @override
@@ -42,8 +55,6 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     super.initState();
     registerBuiltInMediaCardStyles();
 
-    const sampleProgress = ['8 | 12', '24 | 28', '1050 | 1100', '5 | 12'];
-    const sampleUserScores = ['90', null, '85', null];
     final converted = convertData(trendingAnimes.take(4).toList());
     final rawSamples = converted.isNotEmpty
         ? converted
@@ -53,6 +64,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.soloLevelingSeason2AriseFrom,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx176496-zEa7w0t8V90a.jpg',
+              cover:
+                  'https://s4.anilist.co/file/anilistcdn/media/anime/banner/176496-d4F3yN7N1iE8.jpg',
               extraData: '8 | 12',
               rating: '8.6',
               source: '12',
@@ -64,6 +77,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.frierenBeyondJourneySEnd,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx154587-n2bJDnUhdwio.png',
+              cover:
+                  'https://s4.anilist.co/file/anilistcdn/media/anime/banner/154587-iv9Q138Q9d3s.jpg',
               extraData: '24 | 28',
               rating: '9.3',
               source: '28',
@@ -75,6 +90,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               title: context.l10n.bleachThousandYearBloodWar,
               poster:
                   'https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx114446-2t352pD3F95p.jpg',
+              cover:
+                  'https://s4.anilist.co/file/anilistcdn/media/anime/banner/114446-123123.jpg',
               extraData: '1050 | 1100',
               rating: '8.8',
               source: '14',
@@ -83,41 +100,94 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
             ),
           ];
 
-    _sampleCards = List<CarouselData>.generate(rawSamples.length, (i) {
-      final item = rawSamples[i];
-      return CarouselData(
-        id: item.id,
-        title: item.title,
-        romajiTitle: item.romajiTitle,
-        englishTitle: item.englishTitle,
-        poster: item.poster,
-        extraData: sampleProgress[i % sampleProgress.length],
-        userScore: sampleUserScores[i % sampleUserScores.length],
-        rating: item.rating ?? item.extraData ?? '8.5',
-        source: item.source,
-        args: item.args,
-        servicesType: item.servicesType,
-        releasing: item.releasing,
+    const sampleConfigs = [
+      (
+        variant: DataVariant.anilist,
+        type: ItemType.anime,
+        extra: '8 | 12',
+        userScore: '90',
+        releasing: false,
+      ),
+      (
+        variant: DataVariant.anilist,
+        type: ItemType.manga,
+        extra: '84 | ?',
+        userScore: '85',
+        releasing: true,
+      ),
+      (
+        variant: DataVariant.anilist,
+        type: ItemType.anime,
+        extra: '1050 | 1100',
+        userScore: null,
+        releasing: true,
+      ),
+      (
+        variant: DataVariant.regular,
+        type: ItemType.anime,
+        extra: '12',
+        userScore: null,
+        releasing: true,
+      ),
+      (
+        variant: DataVariant.regular,
+        type: ItemType.manga,
+        extra: '24',
+        userScore: null,
+        releasing: false,
+      ),
+      (
+        variant: DataVariant.relation,
+        type: ItemType.anime,
+        extra: 'SEQUEL',
+        userScore: null,
+        releasing: false,
+      ),
+    ];
+
+    _sampleCards = List<_CardPreviewCase>.generate(sampleConfigs.length, (i) {
+      final cfg = sampleConfigs[i];
+      final item = rawSamples[i % rawSamples.length];
+      return _CardPreviewCase(
+        variant: cfg.variant,
+        type: cfg.type,
+        data: CarouselData(
+          id: '${item.id}-$i',
+          title: item.title,
+          romajiTitle: item.romajiTitle,
+          englishTitle: item.englishTitle,
+          poster: item.poster,
+          cover: item.cover,
+          extraData: cfg.extra,
+          userScore: cfg.userScore,
+          rating: item.rating ?? '8.5',
+          source: item.source,
+          args: item.args,
+          servicesType: item.servicesType,
+          releasing: cfg.releasing,
+        ),
       );
     });
   }
 
   int _indexFromStyleName(String name) => switch (name) {
-        'Default' => 0,
-        'Saikou' => 1,
-        'Exotic' => 2,
-        'Minimal Exotic' => 3,
-        'Modern' => 4,
+        'Clover' => 0,
+        'Glass' => 1,
+        'Cutout' => 2,
+        'Spotlight' => 3,
+        'Progress' => 4,
+        'Cinema' => 5,
         _ => 0,
       };
 
   String _styleNameFromIndex(int index) => switch (index) {
-        0 => 'Default',
-        1 => 'Saikou',
-        2 => 'Exotic',
-        3 => 'Minimal Exotic',
-        4 => 'Modern',
-        _ => 'Default',
+        0 => 'Clover',
+        1 => 'Glass',
+        2 => 'Cutout',
+        3 => 'Spotlight',
+        4 => 'Progress',
+        5 => 'Cinema',
+        _ => 'Clover',
       };
 
   void _update(CardCustomization Function(CardCustomization) updater) {
@@ -163,7 +233,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
 
   Widget _buildLivePreview(bool desktop) {
     return Obx(() {
-      final styleIdx = settings.cardStyle.clamp(0, 4);
+      final styleIdx = settings.cardStyle.clamp(0, 5);
       final config = settings.cardCustomization;
       final previewHeight = config.getCardHeight(styleIdx, desktop) + 15;
       final activeStyleName = _styleNameFromIndex(styleIdx);
@@ -220,12 +290,13 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
                 padding: const EdgeInsets.only(left: 10, top: 5, bottom: 10),
                 itemCount: _sampleCards.length,
                 itemBuilder: (context, index) {
+                  final sample = _sampleCards[index];
                   return MediaCardGate(
                     cardStyleIndex: styleIdx,
-                    itemData: _sampleCards[index],
+                    itemData: sample.data,
                     tag: 'preview-card-$index',
-                    variant: DataVariant.anilist,
-                    type: ItemType.anime,
+                    variant: sample.variant,
+                    type: sample.type,
                   );
                 },
               ),
@@ -254,7 +325,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
             },
             expand: false,
             wrap: true,
-            pillStyle: PillStyle.standalone,
+            pillStyle: PillStyle.expressiveAlt,
           ),
         ],
       );
@@ -303,7 +374,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               },
               expand: false,
               wrap: true,
-              pillStyle: PillStyle.standalone,
+              pillStyle: PillStyle.expressiveAlt,
             ),
           AnymeXTile.pills<int>(
             icon: Iconsax.textalign_left,
@@ -318,7 +389,34 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
             },
             expand: false,
             wrap: true,
-            pillStyle: PillStyle.standalone,
+            pillStyle: PillStyle.expressiveAlt,
+          ),
+          AnymeXTile.pills<String>(
+            icon: Iconsax.star,
+            title: 'Rating Position',
+            subtitle: 'Choose where the rating badge appears on cards',
+            value: config.ratingPosition,
+            options: const [
+              'top_left',
+              'top_right',
+              'bottom_left',
+              'bottom_right',
+              'hidden',
+            ],
+            optionLabelTransformer: (pos) => switch (pos) {
+              'top_left' => 'Top Left',
+              'top_right' => 'Top Right',
+              'bottom_left' => 'Bottom Left',
+              'bottom_right' => 'Bottom Right',
+              'hidden' => 'Hidden',
+              _ => pos,
+            },
+            onChanged: (val) {
+              _update((c) => c.copyWith(ratingPosition: val));
+            },
+            expand: false,
+            wrap: true,
+            pillStyle: PillStyle.expressiveAlt,
           ),
         ],
       );
