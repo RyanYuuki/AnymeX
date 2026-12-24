@@ -1,5 +1,6 @@
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
@@ -1075,26 +1076,50 @@ Widget _buildPillsSelectorContent<T>({
     children: [
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 2),
-        child: AnymeXPills(
-          style: pillStyle,
-          expandEqually: expand,
-          wrap: expand ? false : wrap,
-          scrollable: expand ? false : !wrap,
-          items: options.map((opt) {
-            final label = optionLabelTransformer != null
-                ? optionLabelTransformer(opt)
-                : opt.toString();
-            return PillItem(
-              label: label,
-              isSelected: opt == value,
-              onTap: () {
-                if (onChanged != null) {
-                  onChanged(opt);
-                }
-              },
-            );
-          }).toList(),
-        ),
+        child: pillStyle == PillStyle.expressiveAlt
+            ? AnymeXSelectableGrid<T>(
+                wrap: expand ? false : wrap,
+                scrollable: expand ? false : !wrap,
+                columns: expand ? options.length : null,
+                spacing: 6,
+                runSpacing: 6,
+                itemHeight: 36,
+                labelSize: 12.5,
+                unselectedRadius: 12,
+                selectedRadius: 999,
+                itemPadding: const EdgeInsets.symmetric(horizontal: 14),
+                selectedValue: value,
+                onSelected: (opt) => onChanged?.call(opt),
+                items: options.map((opt) {
+                  final label = optionLabelTransformer != null
+                      ? optionLabelTransformer(opt)
+                      : opt.toString();
+                  return AnymeXGridItem<T>(
+                    value: opt,
+                    label: label,
+                  );
+                }).toList(),
+              )
+            : AnymeXPills(
+                style: pillStyle,
+                expandEqually: expand,
+                wrap: expand ? false : wrap,
+                scrollable: expand ? false : !wrap,
+                items: options.map((opt) {
+                  final label = optionLabelTransformer != null
+                      ? optionLabelTransformer(opt)
+                      : opt.toString();
+                  return PillItem(
+                    label: label,
+                    isSelected: opt == value,
+                    onTap: () {
+                      if (onChanged != null) {
+                        onChanged(opt);
+                      }
+                    },
+                  );
+                }).toList(),
+              ),
       ),
       if (currentDescription != null && currentDescription.isNotEmpty) ...[
         const SizedBox(height: 6),
