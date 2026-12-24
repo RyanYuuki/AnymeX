@@ -4,6 +4,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/crash_detector.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/utils/function.dart';
@@ -232,12 +233,52 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   }
 
   void _confirmRemoveRepo(Repo repo, ItemType type) {
+    final skipConfirm = General.skipRepoRemovalConfirm.get<bool>(false);
+    if (skipConfirm) {
+      _removeRepo(repo, type);
+      return;
+    }
+
+    bool dontAskAgain = false;
     AnymeXDialog(
-      title: 'Remove Repository',
-      message: 'Are you sure you want to remove "${_path(repo.url)}"?',
+      title: context.l10n.removeRepoTitle,
       confirmText: context.l10n.remove,
       cancelText: context.l10n.cancel,
-      onConfirm: () => _removeRepo(repo, type),
+      contentWidget: StatefulBuilder(
+        builder: (ctx, setState) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXText(
+                context.l10n.removeRepoMessage(_path(repo.url)),
+                size: 14,
+                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                textAlign: TextAlign.center,
+                maxLines: 100,
+              ),
+              const SizedBox(height: 12),
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: AnymeXText(
+                  context.l10n.dontAskAgain,
+                  size: 14,
+                  variant: TextVariant.semiBold,
+                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                ),
+                value: dontAskAgain,
+                onChanged: (v) => setState(() => dontAskAgain = v ?? false),
+              ),
+            ],
+          );
+        },
+      ),
+      onConfirm: () {
+        if (dontAskAgain) {
+          General.skipRepoRemovalConfirm.set(true);
+        }
+        _removeRepo(repo, type);
+      },
     ).show(context);
   }
 

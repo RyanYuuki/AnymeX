@@ -309,6 +309,10 @@
   "authenticationOptional": "AUTHENTICATION (OPTIONAL)",
   "auto": "Auto",
   "autoPlay": "Auto Play",
+  "autoPlayNextEpisode": "Auto-play next episode",
+  "autoPlayNextEpisodeDesc": "Automatically play the next episode when the current one ends",
+  "autoPlayNextEpisode": "Auto-play next episode",
+  "autoPlayNextEpisodeDesc": "Automatically play the next episode when the current one ends",
   "autoScroll": "Auto Scroll",
   "autoScrollSpeed": "Auto Scroll Speed",
   "autoSkipEd": "Auto Skip ED",
@@ -4821,6 +4825,26 @@
   "verticalSwipeOnBrightnessVolume": "Vertical swipe on brightness & volume areas to adjust levels",
   "pressAndHoldOnPlayer": "Press and hold on player screen to temporarily speed up playback",
   "saveAScreenshotOfThe": "Save a screenshot of the last frame watched (uses extra storage)",
+  "dontAskAgain": "Don't ask again",
+  "removeRepoTitle": "Remove Repository",
+  "removeRepoMessage": "Are you sure you want to remove \"{name}\"?",
+  "@removeRepoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "dontAskAgain": "Don't ask again",
+  "removeRepoTitle": "Remove Repository",
+  "removeRepoMessage": "Are you sure you want to remove \"{name}\"?",
+  "@removeRepoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "enableBackgroundMediaControlsFor": "Enable background media controls for Bluetooth headsets and system notifications",
   "highQualityRealTimeUpscaling": "High-quality real-time upscaling & line reconstruction GLSL shaders (~1.2 MB).",
   "enableRealTimeNeuralUpscaling": "Enable real-time neural upscaling during playback",

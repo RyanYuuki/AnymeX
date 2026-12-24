@@ -128,6 +128,12 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     icon: Icons.cast_rounded,
     defaultSlot: 'popup',
   ),
+  PlayerControlItemMeta(
+    id: 'autoplay_next',
+    name: Get.context!.l10n.autoPlayNextEpisode,
+    icon: Icons.play_circle_outline_rounded,
+    defaultSlot: 'top',
+  ),
 ];
 
 Map<String, dynamic> readPlayerControlConfig() {
@@ -508,6 +514,20 @@ Map<String, Widget> buildPlayerControlButtonMap(
       tooltip: context.l10n.labelSettings,
       compact: true,
     ),
+    'autoplay_next': Obx(() {
+      final enabled = controller.settings.autoPlayNextEpisode;
+      return ControlButton(
+        icon: enabled
+            ? Icons.play_circle_filled_rounded
+            : Icons.play_circle_outline_rounded,
+        onPressed: () {
+          controller.settings.autoPlayNextEpisode =
+              !controller.settings.autoPlayNextEpisode;
+        },
+        tooltip: context.l10n.autoPlayNextEpisode,
+        compact: true,
+      );
+    }),
   };
 }
 

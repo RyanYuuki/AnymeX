@@ -1790,7 +1790,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _playerSubscriptions.add(_basePlayer.completedStream.listen((e) {
       if (_isReloadingPlayer.value) return;
       if (e && !isOffline.value) {
-        hasNextEpisode ? navigator(true) : Get.back();
+        if (hasNextEpisode) {
+          if (settings.autoPlayNextEpisode) {
+            navigator(true);
+          }
+        } else {
+          Get.back();
+        }
       }
     }));
   }

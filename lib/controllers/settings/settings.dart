@@ -1284,6 +1284,13 @@ class Settings extends GetxController {
     PlayerSettingsKeys.autoSkipFiller.set(value);
   }
 
+  bool get autoPlayNextEpisode =>
+      _getPlayerSetting((s) => s.autoPlayNextEpisode);
+  set autoPlayNextEpisode(bool value) {
+    playerSettings.update((s) => s?.autoPlayNextEpisode = value);
+    PlayerSettingsKeys.autoPlayNextEpisode.set(value);
+  }
+
   bool get enableAniSkip => _getPlayerSetting((s) => s.enableAniSkip);
   set enableAniSkip(bool value) {
     playerSettings.update((s) => s?.enableAniSkip = value);

@@ -1373,6 +1373,13 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                 value: settings.autoSkipFiller,
                 onChanged: (val) => settings.autoSkipFiller = val,
               ),
+              AnymeXTile.toggle(
+                icon: Icons.playlist_play_rounded,
+                title: context.l10n.autoPlayNextEpisode,
+                subtitle: context.l10n.autoPlayNextEpisodeDesc,
+                value: settings.autoPlayNextEpisode,
+                onChanged: (val) => settings.autoPlayNextEpisode = val,
+              ),
               AnymeXTile.slider(
                 value: settings.markAsCompleted.toDouble(),
                 max: 100,
