@@ -12,6 +12,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/watch_view.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/screens/anime/widgets/episode_range.dart';
@@ -1925,6 +1926,7 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   late final RxBool useLegacyFetcher;
   StreamSubscription? streamSubscription;
   String? scrapeToken;
+  bool _handedOffStream = false;
   bool _hasAutoSelected = false;
 
   bool get _isAniyomiSource {
@@ -1953,9 +1955,11 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
 
   @override
   void dispose() {
-    streamSubscription?.cancel();
-    if (scrapeToken != null) {
-      sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+    if (!_handedOffStream) {
+      streamSubscription?.cancel();
+      if (scrapeToken != null) {
+        sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+      }
     }
     super.dispose();
   }
@@ -2095,6 +2099,17 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     );
 
     if (shouldTrack != null) {
+      ActiveServerStream? activeStream;
+      if (streamSubscription != null && isServerStreamLoading.value) {
+        _handedOffStream = true;
+        activeStream = ActiveServerStream(
+          tracks: streamList,
+          isLoading: isServerStreamLoading,
+          subscription: streamSubscription,
+          source: sourceController.activeSource.value,
+          cancelToken: scrapeToken,
+        );
+      }
       await navigate(() => WatchScreen(
             episodeSrc: video,
             episodeList: widget.episodeList,
@@ -2102,6 +2117,7 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
             currentEpisode: widget.episode,
             episodeTracks: streamList,
             shouldTrack: shouldTrack,
+            activeServerStream: activeStream,
           ));
     }
   }

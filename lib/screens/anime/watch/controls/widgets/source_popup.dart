@@ -317,8 +317,24 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
       return WatchSettingsPane(
         title: context.l10n.qualitySettings,
         onClose: widget.onClose,
-        actions: _currentTab == _QualityTab.servers && servers.isNotEmpty
-            ? [_buildTestButton(cs, theme, servers)]
+        actions: _currentTab == _QualityTab.servers &&
+                (servers.isNotEmpty ||
+                    widget.controller.isServerStreamLoading.value)
+            ? [
+                if (widget.controller.isServerStreamLoading.value)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                if (servers.isNotEmpty) _buildTestButton(cs, theme, servers),
+              ]
             : null,
         tabBar: _buildTabBar(cs, theme, hasInbuilt: hasInbuilt),
         child: switch (_currentTab) {

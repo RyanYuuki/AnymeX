@@ -351,18 +351,18 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                                   const EdgeInsets.symmetric(horizontal: 8),
                               child: Row(
                                 children: [
-                                  AnymeXText(
-                                    controller.formattedCurrentPosition,
-                                    style: TextStyle(
-                                      fontFamily: 'Linotte',
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.onSurface,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+                                  Obx(() => AnymeXText(
+                                        controller.formattedCurrentPosition,
+                                        style: TextStyle(
+                                          fontFamily: 'Linotte',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.onSurface,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      )),
                                   const SizedBox(width: 14),
                                   Expanded(
                                     child: ProgressSlider(
@@ -375,18 +375,18 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                                     ),
                                   ),
                                   const SizedBox(width: 14),
-                                  AnymeXText(
-                                    controller.formattedEpisodeDuration,
-                                    style: TextStyle(
-                                      fontFamily: 'Linotte',
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w600,
-                                      color: colors.onSurfaceVariant,
-                                      fontFeatures: const [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+                                  Obx(() => AnymeXText(
+                                        controller.formattedEpisodeDuration,
+                                        style: TextStyle(
+                                          fontFamily: 'Linotte',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w600,
+                                          color: colors.onSurfaceVariant,
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      )),
                                 ],
                               ),
                             ),
@@ -430,95 +430,95 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     required List<String> leftIds,
     required List<String> rightIds,
   }) {
-    bool showLeftFade = false;
-    bool showRightFade = false;
+    final fadeState = ValueNotifier<({bool left, bool right})>(
+      (left: false, right: false),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        return StatefulBuilder(
-          builder: (context, setFadeState) {
-            void updateFades(ScrollMetrics metrics) {
+        final scrollView = NotificationListener<ScrollMetricsNotification>(
+          onNotification: (notification) {
+            final metrics = notification.metrics;
+            final nextLeft = metrics.pixels > 2;
+            final nextRight = metrics.maxScrollExtent - metrics.pixels > 2;
+            if (nextLeft != fadeState.value.left ||
+                nextRight != fadeState.value.right) {
+              fadeState.value = (left: nextLeft, right: nextRight);
+            }
+            return false;
+          },
+          child: NotificationListener<ScrollNotification>(
+            onNotification: (notification) {
+              final metrics = notification.metrics;
               final nextLeft = metrics.pixels > 2;
               final nextRight = metrics.maxScrollExtent - metrics.pixels > 2;
-              if (nextLeft != showLeftFade || nextRight != showRightFade) {
-                setFadeState(() {
-                  showLeftFade = nextLeft;
-                  showRightFade = nextRight;
-                });
+              if (nextLeft != fadeState.value.left ||
+                  nextRight != fadeState.value.right) {
+                fadeState.value = (left: nextLeft, right: nextRight);
               }
-            }
-
-            final scrollView = NotificationListener<ScrollMetricsNotification>(
-              onNotification: (notification) {
-                updateFades(notification.metrics);
-                return false;
-              },
-              child: NotificationListener<ScrollNotification>(
-                onNotification: (notification) {
-                  updateFades(notification.metrics);
-                  return false;
-                },
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              return false;
+            },
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < leftIds.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 4),
-                              _buildFilledPillButton(
-                                context,
-                                controller,
-                                leftIds[i],
-                                showLabel: false,
-                              ),
-                            ],
-                          ],
-                        ),
-                        const SizedBox(width: 12),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (var i = 0; i < rightIds.length; i++) ...[
-                              if (i > 0) const SizedBox(width: 4),
-                              _buildFilledPillButton(
-                                context,
-                                controller,
-                                rightIds[i],
-                                showLabel: i < 4,
-                              ),
-                            ],
-                          ],
-                        ),
+                        for (var i = 0; i < leftIds.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 4),
+                          _buildFilledPillButton(
+                            context,
+                            controller,
+                            leftIds[i],
+                            showLabel: false,
+                          ),
+                        ],
                       ],
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (var i = 0; i < rightIds.length; i++) ...[
+                          if (i > 0) const SizedBox(width: 4),
+                          _buildFilledPillButton(
+                            context,
+                            controller,
+                            rightIds[i],
+                            showLabel: i < 4,
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
               ),
-            );
+            ),
+          ),
+        );
 
-            if (!showLeftFade && !showRightFade) {
-              return scrollView;
-            }
-
-            return ShaderMask(
+        return RepaintBoundary(
+          child: ValueListenableBuilder<({bool left, bool right})>(
+            valueListenable: fadeState,
+            child: scrollView,
+            builder: (context, fade, child) => ShaderMask(
               blendMode: BlendMode.dstIn,
               shaderCallback: (bounds) => LinearGradient(
                 colors: [
-                  showLeftFade ? Colors.transparent : Colors.white,
+                  fade.left ? Colors.transparent : Colors.white,
                   Colors.white,
                   Colors.white,
-                  showRightFade ? Colors.transparent : Colors.white,
+                  fade.right ? Colors.transparent : Colors.white,
                 ],
                 stops: const [0.0, 0.06, 0.94, 1.0],
               ).createShader(bounds),
-              child: scrollView,
-            );
-          },
+              child: child,
+            ),
+          ),
         );
       },
     );
@@ -602,9 +602,6 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     required bool showLabel,
   }) {
     final colors = Theme.of(context).colorScheme;
-    final icon = _iconForControl(id, controller);
-    final compactText = _compactTextForControl(id, controller);
-    final label = _labelForControl(context, id, controller);
     final isSpeed = id == 'speed';
 
     return _wrapSpringPress(
@@ -625,43 +622,76 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
               ? () => controller.isSpeedPaneOpened.value =
                   !controller.isSpeedPaneOpened.value
               : null,
-          child: Container(
-            height: 48,
-            padding: EdgeInsets.symmetric(
-              horizontal: showLabel || compactText != null ? 16 : 14,
-            ),
-            alignment: Alignment.center,
-            child: compactText != null
-                ? AnymeXText(
-                    compactText,
+          child: (id == 'speed' ||
+                  id == 'source' ||
+                  id == 'orientation' ||
+                  (id == 'watch_together' &&
+                      Get.isRegistered<WatchiumService>()))
+              ? Obx(() {
+                  final icon = _iconForControl(id, controller);
+                  final compactText = _compactTextForControl(id, controller);
+                  final label = _labelForControl(context, id, controller);
+                  return _buildPillContent(
+                    colors: colors,
+                    icon: icon,
+                    compactText: compactText,
+                    label: label,
+                    showLabel: showLabel,
+                  );
+                })
+              : _buildPillContent(
+                  colors: colors,
+                  icon: _iconForControl(id, controller),
+                  compactText: _compactTextForControl(id, controller),
+                  label: _labelForControl(context, id, controller),
+                  showLabel: showLabel,
+                ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPillContent({
+    required ColorScheme colors,
+    required IconData icon,
+    required String? compactText,
+    required String label,
+    required bool showLabel,
+  }) {
+    return Container(
+      height: 48,
+      padding: EdgeInsets.symmetric(
+        horizontal: showLabel || compactText != null ? 16 : 14,
+      ),
+      alignment: Alignment.center,
+      child: compactText != null
+          ? AnymeXText(
+              compactText,
+              style: TextStyle(
+                fontFamily: 'Linotte',
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: colors.onSurface,
+              ),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 22, color: colors.onSurface),
+                if (showLabel) ...[
+                  const SizedBox(width: 8),
+                  AnymeXText(
+                    label,
                     style: TextStyle(
                       fontFamily: 'Linotte',
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       color: colors.onSurface,
                     ),
-                  )
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 22, color: colors.onSurface),
-                      if (showLabel) ...[
-                        const SizedBox(width: 8),
-                        AnymeXText(
-                          label,
-                          style: TextStyle(
-                            fontFamily: 'Linotte',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                      ],
-                    ],
                   ),
-          ),
-        ),
-      ),
+                ],
+              ],
+            ),
     );
   }
 
