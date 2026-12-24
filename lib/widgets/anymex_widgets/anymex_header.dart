@@ -5,6 +5,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
@@ -183,6 +184,43 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
     final settings = Get.isRegistered<Settings>() ? Get.find<Settings>() : null;
 
     Widget buildLeadingAndTitle(bool backOutside) {
+      final shapeKind = getTileIconShapeKind(settings?.tileIconShape ?? 0);
+
+      Widget buildShapedBackButton({
+        required double size,
+        required Color color,
+      }) {
+        final icon = Icon(
+          Icons.arrow_back_ios_rounded,
+          color: theme.colorScheme.onSurface,
+          size: 16,
+        );
+        return GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          behavior: HitTestBehavior.opaque,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: shapeKind != null
+                ? M3EShapeContainer(
+                    kind: shapeKind,
+                    width: size,
+                    height: size,
+                    color: color,
+                    child: Center(child: icon),
+                  )
+                : Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Center(child: icon),
+                  ),
+          ),
+        );
+      }
+
       if (canPop && backOutside) {
         final backColor = theme.colorScheme.surfaceContainer
             .withValues(alpha: isDark ? 0.65 : 0.85);
@@ -192,26 +230,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              GestureDetector(
-                onTap: () => Navigator.of(context).pop(),
-                behavior: HitTestBehavior.opaque,
-                child: MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: M3EShapeContainer(
-                    kind: M3EShapeKind.cookie12Sided,
-                    width: 48,
-                    height: 48,
-                    color: backColor,
-                    child: Center(
-                      child: Icon(
-                        Icons.arrow_back_ios_rounded,
-                        color: theme.colorScheme.onSurface,
-                        size: 16,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              buildShapedBackButton(size: 48, color: backColor),
               const SizedBox(width: 8),
               Flexible(
                 fit: FlexFit.loose,
@@ -269,17 +288,10 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (canPop) ...[
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(
-                    Icons.arrow_back_ios_rounded,
-                    color: theme.colorScheme.onSurface,
-                    size: 16,
-                  ),
-                  style: IconButton.styleFrom(
-                    backgroundColor: theme.colorScheme.surfaceContainerHighest
-                        .opaque(0.3, iReallyMeanIt: true),
-                  ),
+                buildShapedBackButton(
+                  size: 40,
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .opaque(0.3, iReallyMeanIt: true),
                 ),
                 SizedBox(
                     width: getResponsiveSize(context,
