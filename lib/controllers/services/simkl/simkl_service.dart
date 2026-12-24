@@ -43,6 +43,12 @@ enum SimklSearchCategory { anime, movie, show }
 
 class SimklService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        season: true,
+      );
   http.Client get _client => NetworkManager.instance.compatibleClient;
   final api = SimklApi();
   RxList<Media> trendingMovies = <Media>[].obs;

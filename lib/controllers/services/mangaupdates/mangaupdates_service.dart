@@ -25,6 +25,11 @@ import 'package:get/get.dart';
 
 class MangaUpdatesService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: false,
+      );
   final auth = MangaUpdatesAuth();
   late final MangaUpdatesApi api = MangaUpdatesApi(auth);
 
@@ -126,6 +131,12 @@ class MangaUpdatesService extends GetxController
   void _registerSections() {
     final registry = SectionRegistry.to;
 
+    registry.register(
+      scope: _homeScope,
+      id: 'List Buttons',
+      title: 'List Buttons',
+      builder: () => const SizedBox.shrink(),
+    );
     registry.register(
       scope: _homeScope,
       id: 'Continue Reading',
@@ -259,7 +270,10 @@ class MangaUpdatesService extends GetxController
   RxList<Widget> homeWidgets(BuildContext context) {
     return [
       Obx(() {
-        if (!isLoggedIn.value) return const SizedBox.shrink();
+        if (!isLoggedIn.value ||
+            !SectionRegistry.to.isEnabled(_homeScope, 'List Buttons')) {
+          return const SizedBox.shrink();
+        }
         popularManga.length;
         popularNovels.length;
         final mangaItems =

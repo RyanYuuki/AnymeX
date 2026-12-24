@@ -27,6 +27,14 @@ import 'package:get/get.dart';
 
 class KitsuService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        isPrivate: true,
+        repeat: true,
+        notes: true,
+      );
   final auth = KitsuAuth();
   late final KitsuApi api = KitsuApi(auth);
 
@@ -137,6 +145,12 @@ class KitsuService extends GetxController
   void _registerSections() {
     final registry = SectionRegistry.to;
 
+    registry.register(
+      scope: _homeScope,
+      id: 'List Buttons',
+      title: 'List Buttons',
+      builder: () => const SizedBox.shrink(),
+    );
     registry.register(
       scope: _homeScope,
       id: 'Continue Watching',
@@ -324,11 +338,20 @@ class KitsuService extends GetxController
   RxList<Widget> homeWidgets(BuildContext context) {
     return [
       Obx(() {
-        if (!isLoggedIn.value) return const SizedBox.shrink();
+        if (!isLoggedIn.value ||
+            !SectionRegistry.to.isEnabled(_homeScope, 'List Buttons')) {
+          return const SizedBox.shrink();
+        }
         trendingAnime.length;
         trendingManga.length;
+        popularNovels.length;
         animeList.length;
-        mangaList.length;
+        final mangaItems = mangaList
+            .where((e) => (e.type ?? '').toUpperCase() != 'NOVEL')
+            .toList();
+        final novelItems = mangaList
+            .where((e) => (e.type ?? '').toUpperCase() == 'NOVEL')
+            .toList();
         return Padding(
           padding: const EdgeInsets.only(bottom: 15),
           child: LayoutBuilder(
@@ -336,10 +359,12 @@ class KitsuService extends GetxController
               final isDesktop = constraints.maxWidth > 600;
               final buttonHeight = !isDesktop ? 70.0 : 90.0;
               final itemWidth = isDesktop
-                  ? math.min(300.0, (constraints.maxWidth - 15) / 2)
+                  ? math.min(240.0, (constraints.maxWidth - 46) / 3)
                   : (constraints.maxWidth / 2) - 20;
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+              return Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 15,
+                runSpacing: 10,
                 children: [
                   ImageButton(
                     width: itemWidth,
@@ -360,12 +385,11 @@ class KitsuService extends GetxController
                           ));
                     },
                   ),
-                  const SizedBox(width: 15),
                   ImageButton(
                     width: itemWidth,
                     height: buttonHeight,
                     tagIcon: Icons.menu_book_outlined,
-                    subText: '${mangaList.length} items',
+                    subText: '${mangaItems.length} items',
                     buttonText: context.l10n.mangaList,
                     backgroundImage: trendingManga
                             .firstWhereOrNull(
@@ -376,7 +400,26 @@ class KitsuService extends GetxController
                     onPressed: () {
                       navigate(() => AnilistMangaList(
                             title: context.l10n.manga,
-                            data: mangaList.toList(),
+                            data: mangaItems,
+                          ));
+                    },
+                  ),
+                  ImageButton(
+                    width: isDesktop ? itemWidth : itemWidth * 2 + 15,
+                    height: buttonHeight,
+                    tagIcon: Icons.auto_stories_outlined,
+                    subText: '${novelItems.length} items',
+                    buttonText: 'NOVEL LIST',
+                    backgroundImage: popularNovels
+                            .firstWhereOrNull(
+                                (e) => e.cover != null && e.cover!.isNotEmpty)
+                            ?.cover ??
+                        '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () {
+                      navigate(() => AnilistMangaList(
+                            title: context.l10n.novel,
+                            data: novelItems,
                           ));
                     },
                   ),
@@ -649,6 +692,8 @@ class KitsuService extends GetxController
         progress: params.progress,
         score: params.score,
         isPrivate: params.isPrivate,
+        repeat: params.repeat,
+        notes: params.notes,
       );
     } else {
       ok = await api.createLibraryEntry(

@@ -2605,6 +2605,8 @@ class AnilistAuth extends GetxController {
     DateTime? completedAt,
     bool? isPrivate,
     List<String>? customLists,
+    int? repeat,
+    String? notes,
     bool crossSync = true,
   }) async {
     if (Get.isRegistered<Settings>() &&
@@ -2617,11 +2619,13 @@ class AnilistAuth extends GetxController {
     }
 
     const String mutation = '''
-  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String]) {
-    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists) {
+  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String], \$repeat: Int, \$notes: String) {
+    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists, repeat: \$repeat, notes: \$notes) {
       id
       status
       progress
+      repeat
+      notes
       score(format: POINT_100)
       startedAt { year month day }
       completedAt { year month day }
@@ -2652,6 +2656,12 @@ class AnilistAuth extends GetxController {
       }
       if (progress != null) {
         variables['progress'] = progress;
+      }
+      if (repeat != null) {
+        variables['repeat'] = repeat;
+      }
+      if (notes != null) {
+        variables['notes'] = notes;
       }
       if (startedAt != null) {
         variables['startedAt'] = {

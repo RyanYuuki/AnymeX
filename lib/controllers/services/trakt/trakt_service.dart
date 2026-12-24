@@ -24,6 +24,12 @@ import 'package:get/get.dart';
 
 class TraktService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: false,
+        score: false,
+        statuses: ['PLANNING', 'COMPLETED'],
+      );
   final auth = TraktAuth();
   late final TraktApi api = TraktApi(auth);
 
