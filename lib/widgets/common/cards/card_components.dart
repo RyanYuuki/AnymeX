@@ -1,5 +1,6 @@
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -143,11 +144,33 @@ class MediaScoreBadge extends StatelessWidget {
     final score = resolveListCardScore(itemData, variant);
     if (score == null) return const SizedBox.shrink();
 
-    return Positioned(
-      top: top,
-      right: right,
-      child: MediaScorePill(score: score),
-    );
+    final position = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().cardCustomization.ratingPosition
+        : 'top_right';
+
+    return switch (position) {
+      'hidden' => const SizedBox.shrink(),
+      'top_left' => Positioned(
+          top: top,
+          left: right,
+          child: MediaScorePill(score: score),
+        ),
+      'bottom_left' => Positioned(
+          bottom: top,
+          left: right,
+          child: MediaScorePill(score: score),
+        ),
+      'bottom_right' => Positioned(
+          bottom: top,
+          right: right,
+          child: MediaScorePill(score: score),
+        ),
+      _ => Positioned(
+          top: top,
+          right: right,
+          child: MediaScorePill(score: score),
+        ),
+    };
   }
 }
 
@@ -436,4 +459,370 @@ class MediaProgress extends StatelessWidget {
       ),
     );
   }
+}
+
+class CardProgressInfo {
+  final int? current;
+  final int? total;
+  final String? fallbackLabel;
+
+  const CardProgressInfo({
+    this.current,
+    this.total,
+    this.fallbackLabel,
+  });
+
+  double get ratio {
+    if (current != null && total != null && total! > 0) {
+      return (current! / total!).clamp(0.0, 1.0);
+    }
+    return 0.0;
+  }
+
+  int? get remaining {
+    if (current != null && total != null && total! >= current!) {
+      return total! - current!;
+    }
+    return null;
+  }
+
+  String shortLabel() {
+    if (current != null && total != null && total! > 0) {
+      return '$current/$total';
+    }
+    if (current != null) return '$current';
+    return fallbackLabel ?? '';
+  }
+
+  String longLabel(ItemType type) {
+    final unit = type == ItemType.anime ? 'Episode' : 'Chapter';
+    if (current != null && total != null && total! > 0) {
+      return '$unit $current of $total';
+    }
+    if (current != null) return '$unit $current';
+    if (fallbackLabel != null && fallbackLabel!.isNotEmpty) {
+      return fallbackLabel!;
+    }
+    return '';
+  }
+
+  String ofTotalLabel() {
+    if (total != null && total! > 0) return 'of $total';
+    return '';
+  }
+
+  String leftLabel() {
+    final rem = remaining;
+    if (rem != null) return '$rem left';
+    if (current != null) return 'Ep $current';
+    return fallbackLabel ?? '';
+  }
+}
+
+CardProgressInfo parseCardProgress(
+    CarouselData itemData, DataVariant variant, ItemType type) {
+  final extra = (itemData.extraData ?? '').trim();
+  final src = (itemData.source ?? '').trim();
+
+  final pipeMatch = RegExp(r'(\d+)\s*[|/]\s*(\d+)').firstMatch(extra);
+  if (pipeMatch != null) {
+    final total = int.tryParse(pipeMatch.group(2)!);
+    return CardProgressInfo(
+      current: int.tryParse(pipeMatch.group(1)!),
+      total: (total != null && total > 0) ? total : null,
+    );
+  }
+
+  final pipeUnknownMatch = RegExp(r'(\d+)\s*[|/]\s*\?+').firstMatch(extra);
+  if (pipeUnknownMatch != null) {
+    return CardProgressInfo(
+      current: int.tryParse(pipeUnknownMatch.group(1)!),
+    );
+  }
+
+  final srcPipeMatch = RegExp(r'(\d+)\s*[|/]\s*(\d+)').firstMatch(src);
+  if (srcPipeMatch != null) {
+    final total = int.tryParse(srcPipeMatch.group(2)!);
+    return CardProgressInfo(
+      current: int.tryParse(srcPipeMatch.group(1)!),
+      total: (total != null && total > 0) ? total : null,
+    );
+  }
+
+  final srcPipeUnknownMatch = RegExp(r'(\d+)\s*[|/]\s*\?+').firstMatch(src);
+  if (srcPipeUnknownMatch != null) {
+    return CardProgressInfo(
+      current: int.tryParse(srcPipeUnknownMatch.group(1)!),
+    );
+  }
+
+  final extraInt = int.tryParse(extra);
+  final srcInt = int.tryParse(src);
+  if (variant == DataVariant.library && srcInt != null) {
+    return CardProgressInfo(current: srcInt);
+  }
+  if (srcInt != null && extraInt != null && extraInt >= srcInt) {
+    return CardProgressInfo(
+      current: srcInt,
+      total: extraInt > 0 ? extraInt : null,
+    );
+  }
+  if (srcInt != null) {
+    return CardProgressInfo(current: srcInt);
+  }
+
+  final prefixedMatch =
+      RegExp(r'(?:ep|episode|ch|chapter)\s*(\d+)', caseSensitive: false)
+          .firstMatch(extra.isNotEmpty ? extra : src);
+  if (prefixedMatch != null) {
+    return CardProgressInfo(
+      current: int.tryParse(prefixedMatch.group(1)!),
+    );
+  }
+
+  final fallback = extra.isNotEmpty
+      ? extra.replaceAll('_', ' ')
+      : (src.isNotEmpty ? src : null);
+  return CardProgressInfo(fallbackLabel: fallback);
+}
+
+bool shouldHideCardScore() {
+  if (!Get.isRegistered<Settings>()) return false;
+  return Get.find<Settings>().cardCustomization.ratingPosition == 'hidden';
+}
+
+String getCardScorePosition() {
+  if (!Get.isRegistered<Settings>()) return 'top_right';
+  return Get.find<Settings>().cardCustomization.ratingPosition;
+}
+
+bool isPersonalListVariant(DataVariant variant) {
+  return variant == DataVariant.anilist ||
+      variant == DataVariant.offline ||
+      variant == DataVariant.library;
+}
+
+bool hasCardUserProgress(
+    DataVariant variant, CardProgressInfo progress) {
+  return isPersonalListVariant(variant) && progress.current != null;
+}
+
+CardScoreDisplay? resolveOverlayScore(
+  CarouselData itemData,
+  DataVariant variant,
+  ItemType type,
+) {
+  final listScore = resolveListCardScore(itemData, variant);
+  if (listScore != null) return listScore;
+  if (variant == DataVariant.staff || variant == DataVariant.relation) {
+    return null;
+  }
+  final extra = (itemData.extraData ?? '').trim();
+  if (extra.isEmpty) return null;
+  if (getIconForVariant(extra, variant, type) == Iconsax.star5) {
+    final parsed = double.tryParse(extra);
+    if (parsed != null && parsed > 0) {
+      return CardScoreDisplay(
+        text: _formatCardScore(parsed),
+        isUserScore: false,
+      );
+    }
+  }
+  return null;
+}
+
+bool _isDuplicateOfVisibleScore(
+  CarouselData itemData,
+  DataVariant variant,
+  ItemType type,
+  String candidate,
+) {
+  if (candidate.isEmpty || shouldHideCardScore()) return false;
+  final score = resolveOverlayScore(itemData, variant, type);
+  if (score == null) return false;
+  final cleanCandidate = candidate.replaceAll('★', '').trim();
+  return cleanCandidate == score.text.trim();
+}
+
+String buildCardMetaSubtitle(
+  CarouselData itemData,
+  DataVariant variant,
+  ItemType type,
+  CardProgressInfo progress, {
+  String? excludeText,
+}) {
+  if (isPersonalListVariant(variant)) return '';
+
+  final raw = getBadgeText(itemData, variant, type).trim();
+  if (raw.isEmpty) return '';
+  if (_isDuplicateOfVisibleScore(itemData, variant, type, raw)) return '';
+
+  if (excludeText != null &&
+      excludeText.trim().isNotEmpty &&
+      raw.toLowerCase() == excludeText.trim().toLowerCase()) {
+    return '';
+  }
+
+  return raw;
+}
+
+class CardOverlayPill extends StatelessWidget {
+  final String text;
+  final double fontSize;
+  final EdgeInsetsGeometry padding;
+  final Color? backgroundColor;
+  final Color? textColor;
+
+  const CardOverlayPill({
+    super.key,
+    required this.text,
+    this.fontSize = 12,
+    this.padding = const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+    this.backgroundColor,
+    this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      padding: padding,
+      decoration: ShapeDecoration(
+        color:
+            backgroundColor ?? colors.surface.opaque(0.90, iReallyMeanIt: true),
+        shape: ContinuousRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+        ),
+      ),
+      child: AnymeXText(
+        text,
+        size: fontSize,
+        variant: TextVariant.bold,
+        color: textColor ?? colors.onSurface,
+        maxLines: 1,
+      ),
+    );
+  }
+}
+
+String buildCardTopChipText(
+  CarouselData itemData,
+  DataVariant variant,
+  ItemType type,
+  CardProgressInfo progress,
+) {
+  if (hasCardUserProgress(variant, progress)) {
+    return '${type == ItemType.anime ? 'Ep' : 'Ch'} ${progress.current}';
+  }
+  final raw = getBadgeText(itemData, variant, type).trim();
+  if (_isDuplicateOfVisibleScore(itemData, variant, type, raw)) return '';
+  return raw;
+}
+
+class ScallopedScoreBadge extends StatelessWidget {
+  final String scoreText;
+  final double size;
+  final bool isUserScore;
+
+  const ScallopedScoreBadge({
+    super.key,
+    required this.scoreText,
+    required this.size,
+    this.isUserScore = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final bgColor = isUserScore
+        ? colors.primary
+        : colors.surfaceContainerHighest.opaque(0.92, iReallyMeanIt: true);
+    final fgColor = isUserScore ? colors.onPrimary : colors.onSurfaceVariant;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CustomPaint(
+            size: Size(size, size),
+            painter: _ScallopedBadgePainter(color: bgColor),
+          ),
+          AnymeXText(
+            scoreText,
+            size: (size * 0.32).clamp(10.0, 16.5),
+            variant: isUserScore ? TextVariant.bold : TextVariant.semiBold,
+            color: fgColor,
+            maxLines: 1,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class PositionedCardScoreBadge extends StatelessWidget {
+  final String scoreText;
+  final double size;
+  final bool isUserScore;
+  final double top;
+  final double bottom;
+  final double horizontal;
+
+  const PositionedCardScoreBadge({
+    super.key,
+    required this.scoreText,
+    required this.size,
+    this.isUserScore = true,
+    this.top = 8,
+    this.bottom = 8,
+    this.horizontal = 8,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final position = getCardScorePosition();
+    if (position == 'hidden') return const SizedBox.shrink();
+
+    final badge = ScallopedScoreBadge(
+      scoreText: scoreText,
+      size: size,
+      isUserScore: isUserScore,
+    );
+    return switch (position) {
+      'top_left' => Positioned(top: top, left: horizontal, child: badge),
+      'bottom_left' => Positioned(bottom: bottom, left: horizontal, child: badge),
+      'bottom_right' =>
+        Positioned(bottom: bottom, right: horizontal, child: badge),
+      _ => Positioned(top: top, right: horizontal, child: badge),
+    };
+  }
+}
+
+class _ScallopedBadgePainter extends CustomPainter {
+  final Color color;
+
+  const _ScallopedBadgePainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / 48.0;
+    final sy = size.height / 48.0;
+    final path = Path()
+      ..moveTo(16.3 * sx, 5.5 * sy)
+      ..quadraticBezierTo(24.0 * sx, -3.0 * sy, 31.7 * sx, 5.5 * sy)
+      ..quadraticBezierTo(43.1 * sx, 4.9 * sy, 42.5 * sx, 16.3 * sy)
+      ..quadraticBezierTo(51.0 * sx, 24.0 * sy, 42.5 * sx, 31.7 * sy)
+      ..quadraticBezierTo(43.1 * sx, 43.1 * sy, 31.7 * sx, 42.5 * sy)
+      ..quadraticBezierTo(24.0 * sx, 51.0 * sy, 16.3 * sx, 42.5 * sy)
+      ..quadraticBezierTo(4.9 * sx, 43.1 * sy, 5.5 * sx, 31.7 * sy)
+      ..quadraticBezierTo(-3.0 * sx, 24.0 * sy, 5.5 * sx, 16.3 * sy)
+      ..quadraticBezierTo(4.9 * sx, 4.9 * sy, 16.3 * sx, 5.5 * sy)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScallopedBadgePainter oldDelegate) =>
+      oldDelegate.color != color;
 }

@@ -34,9 +34,7 @@ double getGridCardAspectRatio({
   final styleIdx = settingsController.cardStyle;
   final config = settingsController.customCardStyle;
   final extraHeight = MediaCardRegistry.getExtraHeightByIndex(styleIdx, desktop);
-  final posterHeight = (styleIdx == 0 && config.aspectRatio == '2:3' && !config.isLandscape)
-      ? columnWidth * (desktop ? (215.0 / 175.0) : (162.0 / 140.0))
-      : columnWidth / config.ratioValue;
+  final posterHeight = columnWidth / config.ratioValue;
   final cellHeight = posterHeight + extraHeight;
   return columnWidth / cellHeight;
 }
@@ -94,6 +92,7 @@ class MediaCardGate extends StatelessWidget {
       nativeTitle: data.japanese,
       id: data.id.toString(),
       poster: data.poster,
+      cover: data.cover,
       extraData: data.rating,
       source: (isManga
               ? data.currentChapter?.number?.toString()

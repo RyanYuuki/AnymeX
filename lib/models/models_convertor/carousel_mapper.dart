@@ -47,6 +47,7 @@ extension OfflineMediaMapper on OfflineMedia {
         englishTitle: english ?? name,
         nativeTitle: japanese,
         poster: poster,
+        cover: cover,
         source: currentChapter?.sourceName ?? currentEpisode?.source,
         servicesType: ServicesType.values[serviceIndex ?? 0],
         extraData:
@@ -102,6 +103,7 @@ extension MediaMapper on Media {
         nativeTitle: nativeTitle,
         servicesType: serviceType,
         poster: poster,
+        cover: cover,
         extraData: rating.toString(),
         releasing: status == "RELEASING");
   }
@@ -117,6 +119,7 @@ extension CommunityMediaMapper on CommunityMedia {
         nativeTitle: media.nativeTitle,
         servicesType: ServicesType.anilist,
         poster: media.poster,
+        cover: media.cover,
         extraData: media.rating.toString(),
         releasing: media.status == "RELEASING",
         anilistUserId: anilistUserId,
