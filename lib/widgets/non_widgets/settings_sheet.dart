@@ -416,7 +416,7 @@ class SettingsSheet extends StatelessWidget {
                       isLoggedIn ? context.l10n.logoutAction : context.l10n.login,
                   child: Material(
                     color: isLoggedIn
-                        ? colors.errorContainer
+                        ? colors.tertiaryContainer
                         : colors.primaryContainer,
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(6),
@@ -445,7 +445,7 @@ class SettingsSheet extends StatelessWidget {
                               : Icons.login_rounded,
                           size: 17,
                           color: isLoggedIn
-                              ? colors.onErrorContainer
+                              ? colors.onTertiaryContainer
                               : colors.onPrimaryContainer,
                         ),
                       ),
