@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/leaderboard_entry.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
@@ -445,8 +446,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                               const SizedBox(width: 6),
                               DiscordBadgesRow(
                                   badges: entry.badges, size: 14.0),
-                            ] else if (entry.role != null &&
-                                entry.role != 'user') ...[
+                            ] else if (entry.role.hasModRole) ...[
                               const SizedBox(width: 6),
                               AnymeXContainer(
                                 padding: const EdgeInsets.symmetric(

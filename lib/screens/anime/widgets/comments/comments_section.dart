@@ -1426,8 +1426,7 @@ class _CommentSectionState extends State<CommentSection>
                             onTap: () => _showUserProfileSheet(context, reply),
                             child: AnymeXText(
                               reply.username,
-                              color: reply.userRole != null &&
-                                      reply.userRole != 'user'
+                              color: reply.userRole.hasModRole
                                   ? _getRoleColor(reply.userRole!)
                                   : colorScheme.onSurface,
                               size: 13,
@@ -1439,8 +1438,7 @@ class _CommentSectionState extends State<CommentSection>
                         ),
                         if ((reply.badges != null &&
                                 reply.badges!.isNotEmpty) ||
-                            (reply.userRole != null &&
-                                reply.userRole != 'user')) ...[
+                            reply.userRole.hasModRole) ...[
                           const SizedBox(width: 4),
                           DiscordBadgesRow(
                             badges: reply.badges,
@@ -1454,8 +1452,8 @@ class _CommentSectionState extends State<CommentSection>
                         Flexible(
                           child: AnymeXText(
                             parentUsername,
-                            color: parentRole != null && parentRole != 'user'
-                                ? _getRoleColor(parentRole)
+                            color: parentRole.hasModRole
+                                ? _getRoleColor(parentRole!)
                                 : colorScheme.primary,
                             size: 13,
                             variant: TextVariant.bold,
@@ -1815,8 +1813,7 @@ class _CommentSectionState extends State<CommentSection>
                                 _showUserProfileSheet(context, comment),
                             child: AnymeXText(
                               comment.username,
-                              color: comment.userRole != null &&
-                                      comment.userRole != 'user'
+                              color: comment.userRole.hasModRole
                                   ? _getRoleColor(comment.userRole!)
                                   : colorScheme.onSurface,
                               size: depth == 0 ? 14 : 13,
@@ -1828,8 +1825,7 @@ class _CommentSectionState extends State<CommentSection>
                         ),
                         if ((comment.badges != null &&
                                 comment.badges!.isNotEmpty) ||
-                            (comment.userRole != null &&
-                                comment.userRole != 'user')) ...[
+                            comment.userRole.hasModRole) ...[
                           const SizedBox(width: 4),
                           DiscordBadgesRow(
                             badges: comment.badges,
@@ -3931,7 +3927,7 @@ Widget _buildUserProfileSheet(
 }) {
   final theme = Theme.of(context);
   final colorScheme = theme.colorScheme;
-  final isMod = userRole != null && userRole != 'user';
+  final isMod = hasModRole(userRole);
 
   return AnymeXContainer(
     color: colorScheme.surface,

@@ -176,9 +176,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
     final isDownvoted = comment.userVote == -1;
     final isSpoiler = comment.tag.toLowerCase().contains('spoiler');
 
-    final hasRole = comment.userRole != null &&
-        comment.userRole != 'user' &&
-        comment.userRole!.isNotEmpty;
+    final hasRole = comment.userRole.hasModRole;
 
     final showParentBreadcrumb = isNestedSubReply &&
         parentComment != null &&
@@ -290,9 +288,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                                     : FontStyle.normal,
                                 color: parentComment.deleted
                                     ? colorScheme.onSurfaceVariant.opaque(0.6)
-                                    : (parentComment.userRole != null &&
-                                            parentComment.userRole != 'user' &&
-                                            parentComment.userRole!.isNotEmpty
+                                    : (parentComment.userRole.hasModRole
                                         ? _getRoleColor(parentComment.userRole!)
                                         : colorScheme.primary),
                                 maxLines: 1,

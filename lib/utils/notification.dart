@@ -358,6 +358,18 @@ class NotificationService extends GetxController {
         return ServicesType.mal;
       case 'simkl':
         return ServicesType.simkl;
+      case 'trakt':
+        return ServicesType.trakt;
+      case 'mangabaka':
+        return ServicesType.mangabaka;
+      case 'mangaupdates':
+        return ServicesType.mangaupdates;
+      case 'kitsu':
+        return ServicesType.kitsu;
+      case 'extensions':
+        return ServicesType.extensions;
+      case 'offline':
+        return ServicesType.offline;
       default:
         return null;
     }

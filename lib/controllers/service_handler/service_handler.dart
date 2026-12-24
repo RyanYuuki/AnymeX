@@ -39,6 +39,16 @@ enum ServicesType {
   bool get isMangaBaka => this == ServicesType.mangabaka;
   bool get isMangaUpdates => this == ServicesType.mangaupdates;
   bool get isKitsu => this == ServicesType.kitsu;
+
+  static const commentumServices = <ServicesType>[
+    anilist,
+    mal,
+    simkl,
+    trakt,
+    mangabaka,
+    mangaupdates,
+    kitsu,
+  ];
   bool get isOffline => this == ServicesType.offline;
   bool get supportsAnime =>
       this != ServicesType.mangabaka && this != ServicesType.mangaupdates;

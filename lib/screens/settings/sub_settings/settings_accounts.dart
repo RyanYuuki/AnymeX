@@ -1,4 +1,5 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -76,6 +77,27 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
         await commentum.linkAccount(
           targetClientType: 'anilist',
           targetAccessToken: anilistToken,
+        );
+      } catch (_) {}
+    }
+
+    final handler = Get.find<ServiceHandler>();
+    final extraAccounts = <String, String?>{
+      'trakt': handler.traktService.auth.accessToken,
+      'mangabaka': handler.mangabakaService.auth.accessToken,
+      'mangaupdates': handler.mangaupdatesService.auth.sessionToken,
+      'kitsu': handler.kitsuService.auth.accessToken,
+      'discord': DiscordKeys.token.get(''),
+    };
+    for (final entry in extraAccounts.entries) {
+      final token = entry.value;
+      if (primary == entry.key || token == null || token.isEmpty) {
+        continue;
+      }
+      try {
+        await commentum.linkAccount(
+          targetClientType: entry.key,
+          targetAccessToken: token,
         );
       } catch (_) {}
     }
