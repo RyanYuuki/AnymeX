@@ -9250,5 +9250,56 @@
         "type": "String"
       }
     }
-  }
+  },
+  "onboardingTagline": "Track your anime, manga, novels, movies & series in one place.",
+  "onboardingColorTheme": "Color theme",
+  "onboardingCustomPalette": "Custom palette",
+  "onboardingDynamicColor": "Dynamic color",
+  "onboardingAmoledTitle": "Pure black (AMOLED)",
+  "onboardingAmoledSubtitle": "Use true black backgrounds in dark mode",
+  "onboardingTrackerEyebrow": "Tracker",
+  "onboardingChooseServiceTitle": "Choose your service",
+  "onboardingChooseServiceSubtitle": "Sync your lists and progress with your favorite tracker, or stay local without an account.",
+  "onboardingLocalOnly": "Local Only",
+  "onboardingAccountConnected": "Account connected",
+  "onboardingSignInOptional": "Sign in now (optional)",
+  "onboardingSwitchTrackersLater": "You can always connect or switch trackers later.",
+  "onboardingPersonalizeEyebrow": "Personalize",
+  "onboardingWhatDoYouTrackTitle": "What do you track?",
+  "onboardingWhatDoYouTrackSubtitle": "We will tailor your home buttons and navigation tabs to match.",
+  "onboardingAnimeSubtitle": "Episodes, airing schedule & lists",
+  "onboardingMangaSubtitle": "Chapters, volumes & reading progress",
+  "onboardingNovelsSubtitle": "Light novels & web novels",
+  "onboardingMoviesSeries": "Movies & Series",
+  "onboardingMoviesSeriesSubtitle": "Shows, seasons & films",
+  "onboardingTileStyle": "Tile style",
+  "onboardingRestoreBackup": "Restore from backup",
+  "onboardingRestoreBackupSubtitle": "Already used AnymeX? Bring your settings back",
+  "onboardingFinalStep": "Final step",
+  "onboardingPermissionsTitle": "Permissions & links",
+  "onboardingPermissionsSubtitle": "Grant optional permissions for local backups, app updates, and faster sign-in.",
+  "onboardingStorageSubtitle": "Save local library data and backups",
+  "onboardingInstallSubtitle": "Allow installing app updates",
+  "onboardingLinksSubtitle": "Handle account sign-in callbacks and deep links",
+  "listEditorStarted": "Started",
+  "listEditorMarkAll": "Mark all",
+  "listEditorAllDone": "All done",
+  "listEditorRemainingLeft": "{count} left",
+  "@listEditorRemainingLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listEditorTimesRewatched": "Times rewatched",
+  "listEditorTimesReread": "Times reread",
+  "listEditorNewList": "New list",
+  "listEditorNotesHint": "Where you left off, thoughts...",
+  "listEditorEpisodesWatched": "Episodes watched",
+  "listEditorChaptersRead": "Chapters read",
+  "settingsRepoSingular": "repo",
+  "settingsRepoPlural": "repos",
+  "settingsUnavailable": "Unavailable",
+  "settingsCopyUrl": "Copy URL"
 }
