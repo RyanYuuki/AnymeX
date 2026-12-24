@@ -2,10 +2,12 @@ package com.ryan.anymex
 
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
 import android.util.Rational
 import android.view.KeyEvent
+import android.view.Surface
 import android.view.KeyEvent.ACTION_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_UP
@@ -198,6 +200,34 @@ class MainActivity : FlutterFragmentActivity() {
                     } catch (e: Exception) {
                         result.error("OPEN_DEFAULT_SETTINGS_FAILED", e.message, null)
                     }
+                }
+                "setOrientationMode" -> {
+                    val mode = call.argument<String>("mode") ?: "unspecified"
+                    requestedOrientation = when (mode) {
+                        "sensor_landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "full_sensor" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "landscape_left" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        "landscape_right" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        "reverse_portrait" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                    result.success(true)
+                }
+                "getDisplayOrientation" -> {
+                    val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        display?.rotation ?: Surface.ROTATION_0
+                    } else {
+                        @Suppress("DEPRECATION")
+                        windowManager.defaultDisplay.rotation
+                    }
+                    val orientation = when (rotation) {
+                        Surface.ROTATION_90 -> "landscape_left"
+                        Surface.ROTATION_270 -> "landscape_right"
+                        Surface.ROTATION_180 -> "reverse_portrait"
+                        else -> "portrait"
+                    }
+                    result.success(orientation)
                 }
                 "openWithMime" -> {
                     val url = call.argument<String>("url")
