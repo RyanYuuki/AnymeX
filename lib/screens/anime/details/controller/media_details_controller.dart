@@ -234,45 +234,6 @@ class MediaDetailsController extends GetxController {
   bool get isManga => initialMedia.mediaType == d.ItemType.manga;
   bool get isNovel => initialMedia.mediaType == d.ItemType.novel;
 
-  /// The episode/chapter the user is currently on: the last opened
-  /// episode/chapter or the completed progress, whichever is further.
-  ///
-  /// This is the single source of truth for the "current" episode/chapter
-  /// number on the whole details page. It is reactive and only increases
-  /// within a page session, so raising the count anywhere (progress edit
-  /// on the info tab, opening/selecting the next episode/chapter in the
-  /// watch/read lists, continue playback, watch/read saves) automatically
-  /// updates every place that displays it, including the comment tag.
-  final RxInt currentContentProgress = 0.obs;
-
-  int get _offlineCurrentNumber {
-    final offline = offlineMedia.value;
-    if (offline == null) return 0;
-    final number = isAnime
-        ? int.tryParse(offline.currentEpisode?.number ?? '')
-        : offline.currentChapter?.number?.toInt();
-    return number ?? 0;
-  }
-
-  /// Recomputes [currentContentProgress] from the last opened
-  /// episode/chapter and the completed progress.
-  void _syncCurrentContentProgress() {
-    final opened = _offlineCurrentNumber;
-    final completed = mediaProgress.value;
-    final computed = opened > completed ? opened : completed;
-    if (computed != currentContentProgress.value) {
-      currentContentProgress.value = computed;
-    }
-  }
-
-  /// Raises [currentContentProgress] when the user opens/selects an
-  /// episode or chapter (e.g. tapping the next one in the lists).
-  void bumpCurrentContentProgress(int number) {
-    if (number > currentContentProgress.value) {
-      currentContentProgress.value = number;
-    }
-  }
-
   int _beginSourceRequest() {
     SourceMapper.interruptMapping();
     sourceController.cancelInProgress('search');
