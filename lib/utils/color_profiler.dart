@@ -13,8 +13,9 @@ import 'package:anymex/utils/shaders.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
@@ -1526,11 +1527,13 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         AnymeXSectionBuilder(
           title: 'Device Performance',
           children: [
-            AnymeXSegmentedButtonGroup<String>(
-              selected: _selectedTier,
+            AnymeXSelectableGrid<String>(
+              columns: 2,
+              itemHeight: 46,
+              selectedValue: _selectedTier,
               items: const [
-                (value: 'mid', title: 'Mid-range', icon: null),
-                (value: 'high', title: 'High-end', icon: null),
+                AnymeXGridItem(value: 'mid', label: 'Mid-range'),
+                AnymeXGridItem(value: 'high', label: 'High-end'),
               ],
               onSelected: (tier) {
                 setState(() {
@@ -1547,65 +1550,30 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         AnymeXSectionBuilder(
           title: 'Shader Mode',
           children: [
-            GridView.builder(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 8,
-                mainAxisSpacing: 8,
-                mainAxisExtent: 82,
-              ),
-              itemCount: _modeDefs.length,
-              itemBuilder: (context, index) {
-                final m = _modeDefs[index];
-                final isSelected = _shadersOn && _selectedMode == m.id;
-                return InkWell(
-                  onTap: () {
-                    setState(() {
-                      _selectedMode = m.id;
-                      _shadersOn = true;
-                    });
-                    _applyCurrentShaderMode();
-                  },
-                  borderRadius: BorderRadius.circular(isSelected ? 28 : 16),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.symmetric(horizontal: 18),
-                    decoration: BoxDecoration(
-                      color: isSelected ? colors.primaryContainer : cardBg,
-                      borderRadius: BorderRadius.circular(isSelected ? 28 : 16),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnymeXText.semiBold(
-                          m.title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            color: isSelected
-                                ? colors.onPrimaryContainer
-                                : colors.onSurface,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        AnymeXText(
-                          m.sub,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: isSelected
-                                ? colors.onPrimaryContainer
-                                    .withValues(alpha: 0.8)
-                                : colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
+            AnymeXSelectableGrid<String>(
+              columns: 2,
+              spacing: 8,
+              runSpacing: 8,
+              itemHeight: 74,
+              unselectedRadius: 16,
+              selectedRadius: 24,
+              contentAlignment: Alignment.centerLeft,
+              selectedValue: _shadersOn ? _selectedMode : null,
+              onSelected: (mode) {
+                setState(() {
+                  _selectedMode = mode;
+                  _shadersOn = true;
+                });
+                _applyCurrentShaderMode();
               },
+              items: [
+                for (final m in _modeDefs)
+                  AnymeXGridItem<String>(
+                    value: m.id,
+                    label: m.title,
+                    subtitle: m.sub,
+                  ),
+              ],
             ),
           ],
         ),
@@ -1831,7 +1799,6 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
 
   Widget _buildPresetsTab() {
     final colors = context.theme.colorScheme;
-    final cardBg = colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1839,39 +1806,22 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         AnymeXSectionBuilder(
           title: 'Color Presets',
           children: [
-            GridView.builder(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-                mainAxisExtent: 132,
-              ),
-              itemCount: _presetDefs.length,
-              itemBuilder: (context, index) {
-                final p = _presetDefs[index];
-                final isSelected = _selectedProfile == p.key;
-                return InkWell(
-                  onTap: () => _selectProfile(p.key),
-                  borderRadius: BorderRadius.circular(isSelected ? 24 : 16),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 180),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colors.primaryContainer.withValues(alpha: 0.6)
-                          : cardBg,
-                      borderRadius: BorderRadius.circular(isSelected ? 24 : 16),
-                      border: Border.all(
-                        color: isSelected
-                            ? colors.primary
-                            : colors.outlineVariant.withValues(alpha: 0.18),
-                        width: isSelected ? 1.5 : 1,
-                      ),
-                    ),
-                    child: Column(
+            AnymeXSelectableGrid<String>(
+              columns: 2,
+              spacing: 10,
+              runSpacing: 10,
+              itemHeight: 132,
+              unselectedRadius: 16,
+              selectedRadius: 24,
+              itemPadding: const EdgeInsets.all(10),
+              selectedValue: _selectedProfile,
+              onSelected: _selectProfile,
+              items: [
+                for (final p in _presetDefs)
+                  AnymeXGridItem<String>(
+                    value: p.key,
+                    label: p.title,
+                    childBuilder: (context, isSelected) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
@@ -1896,7 +1846,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: isSelected
-                                      ? colors.onPrimaryContainer
+                                      ? colors.onPrimary
                                       : colors.onSurface,
                                 ),
                               ),
@@ -1906,7 +1856,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                               Icon(
                                 Icons.check_circle_rounded,
                                 size: 16,
-                                color: colors.primary,
+                                color: colors.onPrimary,
                               ),
                             ],
                           ],
@@ -1914,8 +1864,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                       ],
                     ),
                   ),
-                );
-              },
+              ],
             ),
           ],
         ),
@@ -1924,84 +1873,39 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   }
 
   Widget _buildCustomTab() {
-    final theme = context.theme;
-    final colors = theme.colorScheme;
-    final cardBg = colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true);
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AnymeXSectionBuilder(
           title: 'Custom Adjustments',
-          children: _adjustDefs.map((adj) {
-            final val = _customSettings[adj.key] ?? 0;
-            final showText = val > 0 ? '+$val' : '$val';
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              decoration: BoxDecoration(
-                color: cardBg,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      AnymeXText.semiBold(
-                        adj.label,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: colors.onSurface,
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 3),
-                        constraints: const BoxConstraints(minWidth: 28),
-                        decoration: BoxDecoration(
-                          color: colors.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        alignment: Alignment.center,
-                        child: AnymeXText.semiBold(
-                          showText,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: colors.onPrimary,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  AnymeXSliderM3(
-                    value: val.toDouble().clamp(-50.0, 50.0),
-                    min: -50,
-                    max: 50,
-                    divisions: 100,
-                    label: showText,
-                    onChanged: (newVal) {
-                      setState(() {
-                        _customSettings[adj.key] = newVal.round();
-                      });
-                      _applyCustomSettings();
-                    },
-                    theme: AnymeXSliderM3Theme(
-                      activeColor: colors.primary,
-                      inactiveColor: colors.surfaceContainerHighest,
-                      trackHeight: 16,
-                      thumbHeight: 40,
-                      thumbWidth: 6,
-                      outerRadius: 8,
-                      thumbCornerRadius: 3,
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }).toList(),
+          children: [
+            AnymeXTileBuilder<({String key, String label})>(
+              items: const [],
+              isSelection: false,
+              getTitle: (adj) => adj.label,
+              onItemPressed: (_) {},
+              children: _adjustDefs.map((adj) {
+                final val = _customSettings[adj.key] ?? 0;
+                return AnymeXTile.slider(
+                  title: adj.label,
+                  value: val.toDouble().clamp(-50.0, 50.0),
+                  min: -50,
+                  max: 50,
+                  divisions: 100,
+                  valueTransformer: (v) {
+                    final r = v.round();
+                    return r > 0 ? '+$r' : '$r';
+                  },
+                  onChanged: (newVal) {
+                    setState(() {
+                      _customSettings[adj.key] = newVal.round();
+                    });
+                    _applyCustomSettings();
+                  },
+                );
+              }).toList(),
+            ),
+          ],
         ),
       ],
     );
