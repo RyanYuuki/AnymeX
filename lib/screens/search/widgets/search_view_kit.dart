@@ -2,6 +2,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
@@ -293,118 +294,7 @@ class SearchFloatingBar extends StatelessWidget {
 }
 
 Widget buildSearchCardSkeleton(BuildContext context, {bool isList = false}) {
-  return _BlinkingSkeletonCard(isList: isList);
-}
-
-class _BlinkingSkeletonCard extends StatefulWidget {
-  final bool isList;
-
-  const _BlinkingSkeletonCard({required this.isList});
-
-  @override
-  State<_BlinkingSkeletonCard> createState() => _BlinkingSkeletonCardState();
-}
-
-class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final blockColor = colors.surfaceContainerHighest
-        .opaque(isDark ? 0.34 : 0.45, iReallyMeanIt: true);
-
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.35, end: 0.85).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
-      child: widget.isList
-          ? Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: blockColor.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 72,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 28),
-                          child: Container(
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: blockColor,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          height: 10,
-                          width: 96,
-                          decoration: BoxDecoration(
-                            color: blockColor,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(right: 24),
-                  child: Container(
-                    height: 11,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
+  return buildCardSkeleton(context, isList: isList);
 }
 
 class SourceSearchCarousel extends StatefulWidget {
@@ -610,7 +500,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: 4,
+                  itemCount: 12,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, _) => SizedBox(
                     width: 112,

@@ -836,6 +836,9 @@ class CloverProgressPlayButton extends StatelessWidget {
   final double progress;
   final bool showRing;
   final ItemType type;
+  final Color? cloverColor;
+  final Color? iconColor;
+  final Color? ringColor;
 
   const CloverProgressPlayButton({
     super.key,
@@ -846,6 +849,9 @@ class CloverProgressPlayButton extends StatelessWidget {
     required this.progress,
     required this.showRing,
     required this.type,
+    this.cloverColor,
+    this.iconColor,
+    this.ringColor,
   });
 
   @override
@@ -862,7 +868,7 @@ class CloverProgressPlayButton extends StatelessWidget {
               size: Size(size, size),
               painter: ProgressRingPainter(
                 progress: progress > 0 ? progress : 0.0,
-                activeColor: colors.primary,
+                activeColor: ringColor ?? colors.primary,
                 trackColor:
                     colors.surfaceContainerHighest.opaque(0.75, iReallyMeanIt: true),
                 strokeWidth: strokeWidth,
@@ -872,14 +878,15 @@ class CloverProgressPlayButton extends StatelessWidget {
             kind: M3EShapeKind.clover8Leaf,
             width: cloverSize,
             height: cloverSize,
-            color: colors.surfaceContainerLowest.opaque(0.92, iReallyMeanIt: true),
+            color: cloverColor ??
+                colors.surfaceContainerLowest.opaque(0.92, iReallyMeanIt: true),
             child: Center(
               child: Icon(
                 type == ItemType.anime
                     ? Icons.play_arrow_rounded
                     : Icons.menu_book_rounded,
                 size: iconSize,
-                color: colors.primary,
+                color: iconColor ?? colors.primary,
               ),
             ),
           ),
@@ -933,4 +940,119 @@ class ProgressRingPainter extends CustomPainter {
       oldDelegate.progress != progress ||
       oldDelegate.activeColor != activeColor ||
       oldDelegate.trackColor != trackColor;
+}
+
+Widget buildCardSkeleton(BuildContext context, {bool isList = false}) {
+  return _BlinkingSkeletonCard(isList: isList);
+}
+
+class _BlinkingSkeletonCard extends StatefulWidget {
+  final bool isList;
+
+  const _BlinkingSkeletonCard({required this.isList});
+
+  @override
+  State<_BlinkingSkeletonCard> createState() => _BlinkingSkeletonCardState();
+}
+
+class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final blockColor = colors.surfaceContainerHighest
+        .opaque(isDark ? 0.34 : 0.45, iReallyMeanIt: true);
+
+    return FadeTransition(
+      opacity: Tween<double>(begin: 0.35, end: 0.85).animate(
+        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
+      ),
+      child: widget.isList
+          ? Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: blockColor.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 72,
+                    height: double.infinity,
+                    decoration: BoxDecoration(
+                      color: blockColor,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 28),
+                          child: Container(
+                            height: 12,
+                            decoration: BoxDecoration(
+                              color: blockColor,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Container(
+                          height: 10,
+                          width: 96,
+                          decoration: BoxDecoration(
+                            color: blockColor,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: blockColor,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(right: 24),
+                  child: Container(
+                    height: 11,
+                    decoration: BoxDecoration(
+                      color: blockColor,
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+    );
+  }
 }

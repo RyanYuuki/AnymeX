@@ -160,22 +160,23 @@ class _SelectableGridCell<T> extends StatefulWidget {
 }
 
 class _SelectableGridCellState<T> extends State<_SelectableGridCell<T>> {
-  static const Curve _radiusCurve = Curves.easeOutCubic;
-  static const Curve _springCurve = Cubic(0.34, 1.4, 0.64, 1);
+  static const Curve _springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
   bool _isPressed = false;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final selected = widget.selected;
-    final pillRadius = widget.selectedRadius.clamp(0.0, widget.itemHeight / 2);
-    final baseRadius = widget.unselectedRadius.clamp(0.0, widget.itemHeight / 2);
-    final restRadius = selected ? pillRadius : baseRadius;
-    final pressedRadius =
-        (restRadius - 3.0).clamp(6.0, widget.itemHeight / 2);
+    final maxRadius = widget.itemHeight / 2;
+    final pillRadius = widget.selectedRadius.clamp(0.0, maxRadius);
+    final baseRadius = widget.unselectedRadius.clamp(0.0, maxRadius);
+    final activeRadius =
+        BorderRadius.circular(selected ? pillRadius : baseRadius);
+    final pressedRadius = (selected ? 18.0 : 8.0).clamp(0.0, maxRadius);
     final targetRadius =
-        BorderRadius.circular(_isPressed ? pressedRadius : restRadius);
-    final duration = Duration(milliseconds: _isPressed ? 90 : 350);
+        _isPressed ? BorderRadius.circular(pressedRadius) : activeRadius;
+    final duration = Duration(milliseconds: _isPressed ? 110 : 420);
+    final curve = _isPressed ? Curves.easeOutCubic : _springCurve;
     final fgColor = selected ? colors.onPrimary : colors.onSurface;
     final subColor = selected
         ? colors.onPrimary.opaque(0.8, iReallyMeanIt: true)
@@ -192,12 +193,12 @@ class _SelectableGridCellState<T> extends State<_SelectableGridCell<T>> {
         }
       },
       child: AnimatedScale(
-        scale: _isPressed ? 0.95 : 1.0,
+        scale: _isPressed ? 0.94 : 1.0,
         duration: duration,
-        curve: _isPressed ? Curves.easeOutCubic : _springCurve,
+        curve: curve,
         child: AnimatedContainer(
           duration: duration,
-          curve: _radiusCurve,
+          curve: curve,
           height: widget.itemHeight,
           padding: widget.itemPadding ??
               EdgeInsets.symmetric(

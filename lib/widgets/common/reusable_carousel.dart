@@ -11,8 +11,8 @@ import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/animation/slide_scale.dart';
+import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -55,29 +55,69 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget content;
     if (_isEmptyOrOffline) {
-      return _buildOfflinePlaceholder();
+      content = KeyedSubtree(
+        key: const ValueKey('offline'),
+        child: _buildOfflinePlaceholder(),
+      );
+    } else if (widget.data.isEmpty && !widget.isLoading) {
+      content = const SizedBox.shrink(key: ValueKey('empty'));
+    } else {
+      content = KeyedSubtree(
+        key: ValueKey(widget.isLoading ? 'loading' : 'data'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.title.trim().isNotEmpty) ...[
+                _buildHeaderTitle(),
+                const SizedBox(height: 10),
+              ],
+              widget.isLoading
+                  ? _buildLoadingCarousel()
+                  : _buildCarouselList(),
+            ],
+          ),
+        ),
+      );
     }
 
-    if (widget.data.isEmpty && !widget.isLoading) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.title.trim().isNotEmpty) ...[
-            _buildHeaderTitle(),
-            const SizedBox(height: 10),
-          ],
-          widget.isLoading
-              ? const Center(child: AnymeXProgressIndicator())
-              : _buildCarouselList(),
-        ],
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: content,
       ),
     );
+  }
+
+  Widget _buildLoadingCarousel() {
+    return Obx(() {
+      final cardStyleIndex = settingsController.cardStyle;
+      final isDesktop = getPlatform(context);
+      final cardW =
+          settingsController.customCardStyle.cardWidth(isDesktop, cardStyleIndex);
+      return SizedBox(
+        height: getCardHeight(cardStyleIndex, isDesktop) + 15,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(left: 15, right: 15, top: 5, bottom: 10),
+          itemCount: 12,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, _) => SizedBox(
+            width: cardW,
+            child: buildCardSkeleton(context),
+          ),
+        ),
+      );
+    });
   }
 
   bool get _isEmptyOrOffline =>

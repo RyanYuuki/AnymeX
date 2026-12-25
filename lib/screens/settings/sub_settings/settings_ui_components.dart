@@ -11,13 +11,13 @@ import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/carousel/carousel_style_registry.dart';
 import 'package:anymex/widgets/common/carousel/carousel_types.dart';
-import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
 import 'package:anymex/widgets/common/navbar/navbar_styles.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
@@ -241,28 +241,53 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
   }
 
   Widget _buildNavBarTab(BuildContext context) {
-    return _buildSectionPicker(
-      tabIndex: 2,
-      itemCount: NavStyleVariant.values.length,
-      appliedIndex: settings.navBarStyle,
-      labelFor: (i) =>
-          NavBarRegistry.getByIndex(NavStyleVariant.values[i].index)
-              .displayName,
-      descriptionFor: (i) =>
-          NavBarRegistry.getByIndex(NavStyleVariant.values[i].index)
-              .description,
-      previewBuilder: (i) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: NavBarRegistry.buildByIndex(
-          context: context,
-          index: NavStyleVariant.values[i].index,
-          props: NavBarProps(
-            items: _navPreviewItems,
-            currentIndex: 0,
-            isDesktop: false,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildSectionPicker(
+          tabIndex: 2,
+          itemCount: NavStyleVariant.values.length,
+          appliedIndex: settings.navBarStyle,
+          labelFor: (i) =>
+              NavBarRegistry.getByIndex(NavStyleVariant.values[i].index)
+                  .displayName,
+          descriptionFor: (i) =>
+              NavBarRegistry.getByIndex(NavStyleVariant.values[i].index)
+                  .description,
+          previewBuilder: (i) => Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: NavBarRegistry.buildByIndex(
+              context: context,
+              index: NavStyleVariant.values[i].index,
+              props: NavBarProps(
+                items: _navPreviewItems,
+                currentIndex: 0,
+                isDesktop: false,
+              ),
+            ),
           ),
         ),
-      ),
+        const SizedBox(height: 16),
+        Obx(() {
+          final currentTileStyle =
+              settings.tileStyle == 1 ? TileStyle.modern : TileStyle.classic;
+          return AnymeXSectionBuilder(
+            margin: EdgeInsets.zero,
+            style: currentTileStyle,
+            children: [
+              AnymeXTile.toggle(
+                icon: Icons.compress_rounded,
+                title: 'Scroll Collapse Animation',
+                subtitle:
+                    'Collapse navigation bar into a compact continue pill while scrolling',
+                value: settings.navBarCollapseAnimation,
+                style: currentTileStyle,
+                onChanged: (val) => settings.navBarCollapseAnimation = val,
+              ),
+            ],
+          );
+        }),
+      ],
     );
   }
 
@@ -512,20 +537,18 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    AnymeXSelectableGrid<int>(
-                      columns: 4,
-                      spacing: 6,
-                      itemHeight: 40,
-                      unselectedRadius: 12,
-                      selectedRadius: 999,
-                      selectedValue: _selectedTab,
-                      onSelected: (idx) => setState(() => _selectedTab = idx),
-                      items: [
-                        AnymeXGridItem(value: 0, label: context.l10n.history),
-                        AnymeXGridItem(value: 1, label: context.l10n.carousel),
-                        AnymeXGridItem(value: 2, label: context.l10n.navBar),
-                        const AnymeXGridItem(value: 3, label: 'Tiles'),
+                    AnymeXTabBar(
+                      selectTabs: [
+                        context.l10n.history,
+                        context.l10n.carousel,
+                        context.l10n.navBar,
+                        'Tiles',
                       ],
+                      selectedIndex: _selectedTab,
+                      onTabSelected: (idx) =>
+                          setState(() => _selectedTab = idx),
+                      theme: AnymeXTabBarTheme.expandingCapsule,
+                      size: AnymeXTabBarSize.m,
                     ),
                     const SizedBox(height: 16),
                     Obx(

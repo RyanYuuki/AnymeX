@@ -466,7 +466,6 @@ class HeaderProfileAvatar extends StatelessWidget {
             return AnymeXBadge(
               label: unread > 99 ? '99+' : '$unread',
               backgroundColor: Theme.of(context).colorScheme.error,
-              textColor: Colors.white,
               child: avatar,
             );
           }
