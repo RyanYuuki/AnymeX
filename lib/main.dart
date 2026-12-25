@@ -600,6 +600,8 @@ class _FilterScreenState extends State<FilterScreen> {
 
   int _selectedIndex = 1;
   int _mobileSelectedIndex = 0;
+  final NavBarCollapseController _navCollapseController =
+      NavBarCollapseController();
   int? _lastDesktopTapIndex;
   DateTime? _lastDesktopTapTime;
   int? _lastMobileTapIndex;
@@ -863,15 +865,29 @@ class _FilterScreenState extends State<FilterScreen> {
       {bool isDesktop = false}) {
     final settings = Get.find<Settings>();
     Widget? subWidget;
+    bool collapsibleSubWidget = false;
     final mediaModeController = Get.isRegistered<MediaModeController>()
         ? Get.find<MediaModeController>()
         : Get.put(MediaModeController());
 
-    if (tabKey == 'Home') {
+    final continueScope = switch (tabKey) {
+      'Home' => null,
+      'Anime' => ItemType.anime,
+      'Manga' => ItemType.manga,
+      'Novel' => ItemType.novel,
+      _ => null,
+    };
+    final supportsContinueBar = tabKey == 'Home' ||
+        tabKey == 'Anime' ||
+        tabKey == 'Manga' ||
+        tabKey == 'Novel';
+
+    if (supportsContinueBar) {
       if (!isDesktop &&
           settings.showHomeContinueWatching.value &&
-          mediaModeController.continueWatchingAnime.isNotEmpty) {
-        subWidget = const HomeContinueWatchingBar();
+          mediaModeController.continueItemsFor(continueScope).isNotEmpty) {
+        subWidget = HomeContinueWatchingBar(scope: continueScope);
+        collapsibleSubWidget = true;
       }
     } else if (!settings.useLegacyNavbar) {
       if (tabKey == 'Discover') {
@@ -913,6 +929,7 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: context.l10n.navHome,
           subWidget: subWidget,
+          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Discover':
         return NavItem(
@@ -953,6 +970,7 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: isSimkl ? context.l10n.navMovies : context.l10n.navAnime,
           subWidget: subWidget,
+          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Manga':
         return NavItem(
@@ -961,6 +979,7 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: isSimkl ? context.l10n.navSeries : context.l10n.navManga,
           subWidget: subWidget,
+          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Novel':
         return NavItem(
@@ -969,6 +988,7 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: context.l10n.navNovel,
           subWidget: subWidget,
+          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Extensions':
         return NavItem(
@@ -1000,6 +1020,7 @@ class _FilterScreenState extends State<FilterScreen> {
   @override
   void dispose() {
     _unregisterShortcuts?.call();
+    _navCollapseController.dispose();
     Logger.dispose();
     super.dispose();
   }
@@ -1033,7 +1054,7 @@ class _FilterScreenState extends State<FilterScreen> {
             final isSimkl = authService.serviceType.value == ServicesType.simkl ||
                 authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
-            final navRailWidth = settings.navBarStyle == 0 ? 120.0 : 120.0;
+            final navRailWidth = settings.navBarStyle >= 2 ? 132.0 : 120.0;
             final validIndex = _selectedIndex.clamp(0, navTabs.length);
 
             return SizedBox(
@@ -1044,7 +1065,6 @@ class _FilterScreenState extends State<FilterScreen> {
                       isDesktop: true,
                       currentIndex: validIndex,
                       margin: const EdgeInsets.fromLTRB(12, 18, 12, 10),
-                      borderRadius: BorderRadius.circular(50),
                       items: [
                         NavItem(
                             unselectedIcon: IconlyBold.profile,
@@ -1073,7 +1093,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                 }
                               } catch (_) {}
                               final avatar = CircleAvatar(
-                                  radius: 24,
+                                  radius: 21,
                                   backgroundColor: Theme.of(context)
                                       .colorScheme
                                       .surfaceContainer
@@ -1081,7 +1101,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                   child: authService.isLoggedIn.value
                                       ? ClipRRect(
                                           borderRadius:
-                                              BorderRadius.circular(59),
+                                              BorderRadius.circular(21),
                                           child: AnymeXImage(
                                               width: 40,
                                               height: 40,
@@ -1091,21 +1111,23 @@ class _FilterScreenState extends State<FilterScreen> {
                                                       .value.avatar ??
                                                   ''),
                                         )
-                                      : const Icon((IconlyBold.profile)));
+                                      : const Icon(
+                                          IconlyBold.profile,
+                                          size: 22,
+                                        ));
                               if (unread > 0) {
                                 return AnymeXBadge(
                                   label: unread > 99 ? '99+' : '$unread',
                                   backgroundColor:
                                       Theme.of(context).colorScheme.error,
-                                  textColor: Colors.white,
-                                  offset: const Offset(0, 0),
+                                  offset: const Offset(-4, -4),
                                   child: avatar,
                                 );
                               }
                               if (count > 0) {
                                 return AnymeXBadge(
                                   label: count.toString(),
-                                  offset: const Offset(0, 0),
+                                  offset: const Offset(-4, -4),
                                   child: avatar,
                                 );
                               }
@@ -1128,9 +1150,42 @@ class _FilterScreenState extends State<FilterScreen> {
               ];
               final validIndex =
                   _selectedIndex.clamp(0, desktopRoutes.length - 1);
-              return LazyIndexedStack(
-                index: validIndex,
-                children: desktopRoutes,
+              final activeTabIndex = validIndex - 1;
+              final activeTabKey =
+                  (activeTabIndex >= 0 && activeTabIndex < navTabs.length)
+                      ? navTabs[activeTabIndex]
+                      : null;
+              final desktopContinueScope = switch (activeTabKey) {
+                'Home' => null,
+                'Anime' => ItemType.anime,
+                'Manga' => ItemType.manga,
+                'Novel' => ItemType.novel,
+                _ => null,
+              };
+              final showDesktopContinue =
+                  settings.showHomeContinueWatching.value &&
+                      (activeTabKey == 'Home' ||
+                          activeTabKey == 'Anime' ||
+                          activeTabKey == 'Manga' ||
+                          activeTabKey == 'Novel');
+              return Stack(
+                children: [
+                  LazyIndexedStack(
+                    index: validIndex,
+                    children: desktopRoutes,
+                  ),
+                  if (showDesktopContinue)
+                    Positioned(
+                      right: 20,
+                      bottom: 20,
+                      child: SizedBox(
+                        width: 340,
+                        child: HomeContinueWatchingBar(
+                          scope: desktopContinueScope,
+                        ),
+                      ),
+                    ),
+                ],
               );
             }),
           ),
@@ -1169,9 +1224,28 @@ class _FilterScreenState extends State<FilterScreen> {
             resizeToAvoidBottomInset: false,
             body: Stack(
               children: [
-                LazyIndexedStack(
-                  index: validIndex,
-                  children: mobileRoutes,
+                NotificationListener<ScrollUpdateNotification>(
+                  onNotification: (notification) {
+                    if (!settings.navBarCollapseAnimation) {
+                      _navCollapseController.expand();
+                      return false;
+                    }
+                    if (notification.metrics.axis == Axis.vertical &&
+                        notification.scrollDelta != null) {
+                      final delta = notification.scrollDelta!;
+                      if (delta > 12 && notification.metrics.pixels > 24) {
+                        _navCollapseController.collapse();
+                      } else if (delta < -14 ||
+                          notification.metrics.pixels <= 4) {
+                        _navCollapseController.expand();
+                      }
+                    }
+                    return false;
+                  },
+                  child: LazyIndexedStack(
+                    index: validIndex,
+                    children: mobileRoutes,
+                  ),
                 ),
                 Positioned(
                   left: 0,
@@ -1180,6 +1254,7 @@ class _FilterScreenState extends State<FilterScreen> {
                   child: ResponsiveNavBar(
                     isDesktop: false,
                     currentIndex: validIndex,
+                    collapseController: _navCollapseController,
                     margin: EdgeInsets.only(
                         bottom: settings.bottomNavBarMargin,
                         left: 32,

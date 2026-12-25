@@ -740,6 +740,13 @@ class Settings extends GetxController {
     UISettingsKeys.navBarStyle.set(value);
   }
 
+  bool get navBarCollapseAnimation =>
+      _getUISetting((s) => s.navBarCollapseAnimation);
+  set navBarCollapseAnimation(bool value) {
+    uiSettings.update((s) => s?.navBarCollapseAnimation = value);
+    UISettingsKeys.navBarCollapseAnimation.set(value);
+  }
+
   int get tileStyle => _getUISetting((s) => s.tileStyle);
   set tileStyle(int value) {
     uiSettings.update((s) => s?.tileStyle = value);

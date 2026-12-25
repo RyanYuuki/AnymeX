@@ -33,6 +33,7 @@ class UISettings {
   double grainIntensity;
   bool enableImmersiveMode;
   int navBarStyle;
+  bool navBarCollapseAnimation;
   int tileStyle;
   int tileIconShape;
   bool nestedHeaderBackOutside;
@@ -79,6 +80,7 @@ class UISettings {
     this.grainIntensity = 0.05,
     this.enableImmersiveMode = false,
     this.navBarStyle = 1,
+    this.navBarCollapseAnimation = true,
     this.tileStyle = 1,
     this.tileIconShape = 23,
     this.nestedHeaderBackOutside = false,
@@ -235,6 +237,8 @@ class UISettings {
       enableImmersiveMode: UISettingsKeys.enableImmersiveMode
           .get<bool>(uiDefaults.enableImmersiveMode),
       navBarStyle: UISettingsKeys.navBarStyle.get<int>(uiDefaults.navBarStyle),
+      navBarCollapseAnimation: UISettingsKeys.navBarCollapseAnimation
+          .get<bool>(uiDefaults.navBarCollapseAnimation),
       tileStyle: UISettingsKeys.tileStyle.get<int>(uiDefaults.tileStyle),
       tileIconShape:
           UISettingsKeys.tileIconShape.get<int>(uiDefaults.tileIconShape),

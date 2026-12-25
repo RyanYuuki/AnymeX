@@ -47,8 +47,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:anymex/controllers/settings/methods.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/common/home_continue_button.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:anymex/widgets/common/sliver_slide_fade_transition.dart';
 import 'package:anymex/l10n/ui_labels.dart';
@@ -88,6 +87,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   double _dragDistanceX = 0.0;
   int _lastTrackpadScrollTime = 0;
   final ScrollController _scrollController = ScrollController();
+  final NavBarCollapseController _navCollapseController =
+      NavBarCollapseController();
+  double _lastScrollOffset = 0.0;
   final ValueNotifier<bool> _showScrolledTitle = ValueNotifier(false);
 
   static final Map<String, ColorScheme> _posterSchemeCache = {};
@@ -279,10 +281,20 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
     final threshold = MediaQuery.sizeOf(context).width > 700 ? 250.0 : 210.0;
-    final shouldShow = _scrollController.offset > threshold;
+    final shouldShow = offset > threshold;
     if (_showScrolledTitle.value != shouldShow) {
       _showScrolledTitle.value = shouldShow;
+    }
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+    if (!settingsController.navBarCollapseAnimation) {
+      _navCollapseController.expand();
+    } else if (delta > 6 && offset > 24) {
+      _navCollapseController.collapse();
+    } else if (delta < -8 || offset <= 4) {
+      _navCollapseController.expand();
     }
   }
 
@@ -290,6 +302,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _navCollapseController.dispose();
     _showScrolledTitle.dispose();
     _tabTransitionController.dispose();
     _mediaColorWorker?.dispose();
@@ -761,63 +774,68 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   Widget buildBottomNavBar(BuildContext context) {
     final isAnime = controller.isAnime;
 
-    NavItem navItemFor(String id) {
-      switch (id) {
-        case 'content':
-          return NavItem(
-            selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
-            unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
-            label: isAnime ? context.l10n.watch : context.l10n.read,
-            onTap: (index) => _onTabSelected(index),
-          );
-        case 'comments':
-          return NavItem(
-            selectedIcon: HugeIcons.strokeRoundedComment01,
-            unselectedIcon: HugeIcons.strokeRoundedComment02,
-            label: context.l10n.comments,
-            onTap: (index) => _onTabSelected(index),
-          );
-        case 'overview':
-        default:
-          return NavItem(
-            selectedIcon: Iconsax.info_circle5,
-            unselectedIcon: Iconsax.info_circle,
-            label: context.l10n.info,
-            onTap: (index) => _onTabSelected(index),
-          );
-      }
-    }
-
     return Obx(() {
       final tabs = _visibleTabs;
-      final navItems = tabs.map(navItemFor).toList();
       final selected = controller.selectedPage.value.clamp(0, tabs.length - 1);
-      final isContentTab = tabs[selected] == 'content';
+      final continueWidget = _buildContinueWidget(context);
       final isDesktop =
           getResponsiveValue(context, mobileValue: false, desktopValue: true);
 
-      final child = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: isContentTab
-                ? _buildContinueButton(context)
-                : const SizedBox.shrink(),
+      NavItem navItemFor(String id) {
+        switch (id) {
+          case 'content':
+            return NavItem(
+              selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
+              unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
+              label: isAnime ? context.l10n.watch : context.l10n.read,
+              onTap: (index) => _onTabSelected(index),
+              subWidget: continueWidget,
+              collapsibleSubWidget: continueWidget != null,
+            );
+          case 'comments':
+            return NavItem(
+              selectedIcon: HugeIcons.strokeRoundedComment01,
+              unselectedIcon: HugeIcons.strokeRoundedComment02,
+              label: context.l10n.comments,
+              onTap: (index) => _onTabSelected(index),
+            );
+          case 'overview':
+          default:
+            return NavItem(
+              selectedIcon: Iconsax.info_circle5,
+              unselectedIcon: Iconsax.info_circle,
+              label: context.l10n.info,
+              onTap: (index) => _onTabSelected(index),
+            );
+        }
+      }
+
+      final navItems = tabs.map(navItemFor).toList();
+
+      final Widget child;
+      if (navItems.length > 1) {
+        child = SafeArea(
+          child: ResponsiveNavBar(
+            isDesktop: false,
+            currentIndex: selected,
+            collapseController: _navCollapseController,
+            margin: EdgeInsets.fromLTRB(
+                32, 0, 32, settingsController.bottomNavBarMargin),
+            items: navItems,
           ),
-          if (navItems.length > 1)
-            SafeArea(
-              child: ResponsiveNavBar(
-                isDesktop: false,
-                currentIndex: selected,
-                margin: EdgeInsets.fromLTRB(
-                    32, 0, 32, settingsController.bottomNavBarMargin),
-                items: navItems,
-              ),
-            ),
-        ],
-      );
+        );
+      } else if (continueWidget != null) {
+        child = SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                32, 0, 32, settingsController.bottomNavBarMargin),
+            child: continueWidget,
+          ),
+        );
+      } else {
+        child = const SizedBox.shrink();
+      }
+
       if (isDesktop) {
         return Align(
           alignment: Alignment.bottomCenter,
@@ -1357,225 +1375,123 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     );
   }
 
-  Widget _buildContinueButton(BuildContext context) {
-    return Obx(() {
-      final tabs = _visibleTabs;
-      final selectedPage =
-          controller.selectedPage.value.clamp(0, tabs.length - 1);
-      final isLoading = controller.isLoading.value;
-      final isAnime = controller.isAnime;
-      final count = isAnime
-          ? controller.episodeList.length
-          : controller.chapterList.length;
+  Widget? _buildContinueWidget(BuildContext context) {
+    final tabs = _visibleTabs;
+    final selectedPage =
+        controller.selectedPage.value.clamp(0, tabs.length - 1);
+    final isLoading = controller.isLoading.value;
+    final isAnime = controller.isAnime;
+    final count =
+        isAnime ? controller.episodeList.length : controller.chapterList.length;
 
-      final bool hasContent = count > 0 && !isLoading;
-      final bool showButton = tabs[selectedPage] == 'content' && hasContent;
+    final bool hasContent = count > 0 && !isLoading;
+    final bool showButton = tabs[selectedPage] == 'content' && hasContent;
 
-      if (!showButton) return const SizedBox.shrink();
+    if (!showButton) return null;
 
-      String titleText = '';
-      String imageUrl = '';
-      double progressVal = 0.0;
-      VoidCallback? onTap;
+    String titleText = '';
+    String imageUrl = '';
+    double progressVal = 0.0;
+    bool isLocalMedia =
+        LocalLibraryPaths.isLocalMediaId(controller.media.value.id);
+    VoidCallback? onTap;
 
-      if (isAnime) {
-        final ep = controller.getContinueEpisode();
-        if (ep == null) return const SizedBox.shrink();
-        final matchedEp = controller.episodeList.firstWhereOrNull((e) =>
-            (e.link != null && e.link!.isNotEmpty && e.link == ep.link) ||
-            e.isSameEpisode(ep));
-        final episodeNumber =
-            formatEpisodeNumberLabel(ep.number, title: ep.title);
-        final rawEpTitle = (matchedEp?.title?.trim().isNotEmpty == true)
-            ? matchedEp!.title!.trim()
-            : (ep.title?.trim() ?? '');
-        final hasSpecificTitle = rawEpTitle.isNotEmpty &&
-            !rawEpTitle.toLowerCase().startsWith('episode');
-        titleText = hasSpecificTitle
-            ? context.l10n
-                .epShortWithTitle(episodeNumber.toString(), rawEpTitle)
-            : 'Episode $episodeNumber';
-        imageUrl = ep.thumbnail?.isNotEmpty == true
-            ? ep.thumbnail!
-            : controller.media.value.poster;
-        progressVal = controller.getEpisodeProgress(ep);
-        onTap = () async {
-          HapticFeedback.lightImpact();
-          controller.bumpCurrentContentProgress(
-              (double.tryParse(ep.number) ?? 0).toInt());
-          await EpisodeListBuilder.showServerSheet(
-            context,
-            episode: ep,
-            episodeList: controller.episodeList,
-            anilistData: controller.media.value,
-          );
+    if (isAnime) {
+      final ep = controller.getContinueEpisode();
+      if (ep == null) return null;
+      final matchedEp = controller.episodeList.firstWhereOrNull((e) =>
+          (e.link != null && e.link!.isNotEmpty && e.link == ep.link) ||
+          e.isSameEpisode(ep));
+      final episodeNumber = formatEpisodeNumberLabel(ep.number, title: ep.title);
+      final rawEpTitle = (matchedEp?.title?.trim().isNotEmpty == true)
+          ? matchedEp!.title!.trim()
+          : (ep.title?.trim() ?? '');
+      final hasSpecificTitle = rawEpTitle.isNotEmpty &&
+          !rawEpTitle.toLowerCase().startsWith('episode');
+      titleText = hasSpecificTitle
+          ? context.l10n.epShortWithTitle(episodeNumber.toString(), rawEpTitle)
+          : 'Episode $episodeNumber';
+      imageUrl = ep.thumbnail?.isNotEmpty == true
+          ? ep.thumbnail!
+          : controller.media.value.poster;
+      progressVal = controller.getEpisodeProgress(ep);
+      onTap = () async {
+        HapticFeedback.lightImpact();
+        controller.bumpCurrentContentProgress(
+            (double.tryParse(ep.number) ?? 0).toInt());
+        await EpisodeListBuilder.showServerSheet(
+          context,
+          episode: ep,
+          episodeList: controller.episodeList,
+          anilistData: controller.media.value,
+        );
+        controller.refreshProgress();
+      };
+    } else {
+      final ch = controller.getContinueChapter();
+      if (ch == null) return null;
+      isLocalMedia = isLocalMedia || ch.sourceName == 'local';
+      final matchedCh = controller.chapterList.firstWhereOrNull((c) =>
+          (c.link != null && c.link!.isNotEmpty && c.link == ch.link) ||
+          (c.number != null && c.number == ch.number));
+      final rawChTitle = (matchedCh?.title?.trim().isNotEmpty == true)
+          ? matchedCh!.title!.trim()
+          : (ch.title?.trim() ?? '');
+      final hasSpecificTitle = rawChTitle.isNotEmpty &&
+          !rawChTitle.toLowerCase().startsWith('chapter');
+      titleText = hasSpecificTitle
+          ? context.l10n.chShortWithTitle(ch.number.toString(), rawChTitle)
+          : 'Chapter ${ch.number}';
+      imageUrl = controller.media.value.poster;
+      progressVal = controller.getChapterProgress(ch);
+      onTap = () async {
+        HapticFeedback.lightImpact();
+        controller.bumpCurrentContentProgress(ch.number?.toInt() ?? 0);
+        final activeSource = controller.activeSource.value;
+        final isLocal =
+            LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
+                ch.sourceName == 'local';
+        if (controller.isNovel) {
+          if (!isLocal && activeSource == null) return;
+          await navigate(() => NovelReader(
+                chapter: ch,
+                media: controller.media.value,
+                chapters: controller.chapterList,
+                source: activeSource,
+              ));
           controller.refreshProgress();
-        };
-      } else {
-        final ch = controller.getContinueChapter();
-        if (ch == null) return const SizedBox.shrink();
-        final matchedCh = controller.chapterList.firstWhereOrNull((c) =>
-            (c.link != null && c.link!.isNotEmpty && c.link == ch.link) ||
-            (c.number != null && c.number == ch.number));
-        final rawChTitle = (matchedCh?.title?.trim().isNotEmpty == true)
-            ? matchedCh!.title!.trim()
-            : (ch.title?.trim() ?? '');
-        final hasSpecificTitle = rawChTitle.isNotEmpty &&
-            !rawChTitle.toLowerCase().startsWith('chapter');
-        titleText = hasSpecificTitle
-            ? context.l10n.chShortWithTitle(ch.number.toString(), rawChTitle)
-            : 'Chapter ${ch.number}';
-        imageUrl = controller.media.value.poster;
-        progressVal = controller.getChapterProgress(ch);
-        onTap = () async {
-          HapticFeedback.lightImpact();
-          controller.bumpCurrentContentProgress(ch.number?.toInt() ?? 0);
-          final activeSource = controller.activeSource.value;
-          final isLocal =
-              LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
-                  ch.sourceName == 'local';
-          if (controller.isNovel) {
-            if (!isLocal && activeSource == null) return;
-            await navigate(() => NovelReader(
-                  chapter: ch,
-                  media: controller.media.value,
-                  chapters: controller.chapterList,
-                  source: activeSource,
-                ));
-            controller.refreshProgress();
-          } else {
-            if (!isLocal && activeSource == null) return;
-            final mediaData = controller.media.value;
-            final shouldTrackValue =
-                await TrackBindingController.resolveShouldTrack(
-              media: mediaData,
-              context: context,
-              askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
-            );
-
-            final filteredChapters = controller.currentScanlatorChapters;
-
-            await navigate(() => ReadingPage(
-                  anilistData: mediaData,
-                  chapterList: filteredChapters,
-                  currentChapter: ch,
-                  shouldTrack: shouldTrackValue ?? false,
-                ));
-            controller.refreshProgress();
-          }
-        };
-      }
-
-      final clampedProgress = progressVal.clamp(0.0, 1.0);
-      final theme = Theme.of(context);
-
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
-        builder: (context, value, child) {
-          return Transform.scale(
-            scale: value,
-            child: Opacity(
-              opacity: value.clamp(0.0, 1.0),
-              child: child,
-            ),
+        } else {
+          if (!isLocal && activeSource == null) return;
+          final mediaData = controller.media.value;
+          final shouldTrackValue =
+              await TrackBindingController.resolveShouldTrack(
+            media: mediaData,
+            context: context,
+            askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
           );
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: 60,
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer
-                    .opaque(0.4, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(24.multiplyRadius()),
-                border: Border.all(
-                  color: theme.colorScheme.outline
-                      .opaque(0.12, iReallyMeanIt: true),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.opaque(0.12, iReallyMeanIt: true),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 60,
-                      height: 38,
-                      child: AnymeXImage(
-                        imageUrl: imageUrl,
-                        fit: BoxFit.cover,
-                        radius: 0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnymeXText(
-                          titleText,
-                          size: 11.5,
-                          variant: TextVariant.semiBold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          isMarquee: true,
-                        ),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(50),
-                          child: AnymeXLinearIndicator(
-                            value: clampedProgress > 0 ? clampedProgress : 0.05,
-                            minHeight: 8,
-                            color: theme.colorScheme.primary,
-                            backgroundColor:
-                                theme.colorScheme.onSurface.withOpacity(0.1),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: onTap,
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.opaque(0.9),
-                        borderRadius:
-                            BorderRadius.circular(32.multiplyRadius()),
-                      ),
-                      child: Icon(
-                        isAnime
-                            ? Icons.play_arrow_rounded
-                            : Icons.menu_book_rounded,
-                        size: 16,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    });
+
+          final filteredChapters = controller.currentScanlatorChapters;
+
+          await navigate(() => ReadingPage(
+                anilistData: mediaData,
+                chapterList: filteredChapters,
+                currentChapter: ch,
+                shouldTrack: shouldTrackValue ?? false,
+              ));
+          controller.refreshProgress();
+        }
+      };
+    }
+
+    final clampedProgress = progressVal.clamp(0.0, 1.0);
+    return ContinueMediaPillCard(
+      title: controller.media.value.title,
+      subtitle: titleText,
+      imageUrl: imageUrl,
+      progress: clampedProgress,
+      itemType: controller.media.value.mediaType,
+      isLocal: isLocalMedia,
+      onTap: onTap,
+    );
   }
 }

@@ -379,6 +379,7 @@ enum UISettingsKeys {
   grainIntensity,
   enableImmersiveMode,
   navBarStyle,
+  navBarCollapseAnimation,
   tileStyle,
   tileIconShape,
   nestedHeaderBackOutside,
