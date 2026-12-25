@@ -182,7 +182,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
     if (widget.variant == DataVariant.staff) return;
     final ItemType mediaType = _determineItemType(itemData);
     final media = Media.fromCarouselData(itemData, mediaType);
-    if (media.userStatus != null && media.userStatus!.isNotEmpty) return;
     MediaPeekPopup.show(context, media, mediaType, tag);
   }
 
