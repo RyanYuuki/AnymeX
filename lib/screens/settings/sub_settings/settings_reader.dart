@@ -15,6 +15,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/reusable_checkmark.dart';
@@ -214,10 +215,9 @@ class _SettingsReaderState extends State<SettingsReader> {
   void _showChapterStyleDialog() {
     showSelectionDialog<String>(
       title: context.l10n.chapterTileStyle,
-      items: const ['compact', 'detailed'],
+      items: MediaEntryTileTheme.values.map((t) => t.name).toList(),
       selectedItem: settings.chapterStyleRx,
-      getTitle: (value) =>
-          value == 'compact' ? 'Compact' : 'Detailed (Classic)',
+      getTitle: (value) => MediaEntryTileTheme.fromId(value).displayName,
       onItemSelected: (value) {
         setState(() {
           settings.chapterStyle = value;
@@ -988,9 +988,8 @@ class _SettingsReaderState extends State<SettingsReader> {
                 () => AnymeXTile(
                   icon: Icons.list_alt_rounded,
                   title: context.l10n.chapterTileStyle,
-                  subtitle: settings.chapterStyle == 'compact'
-                      ? 'Compact'
-                      : 'Detailed (Classic)',
+                  subtitle: MediaEntryTileTheme.fromId(settings.chapterStyle)
+                      .displayName,
                   onTap: _showChapterStyleDialog,
                 ),
               ),

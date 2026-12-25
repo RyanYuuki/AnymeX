@@ -82,6 +82,7 @@ enum PlayerUiKeys {
   playerControlThemesJson,
   mediaIndicatorTheme,
   episodeStyle,
+  entryTileMode,
   mpvCoreSettings,
   betterPlayerCoreSettings,
   mpvVisualSettings,

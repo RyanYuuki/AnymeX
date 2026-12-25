@@ -304,5 +304,8 @@ String settingsLabel(AppLocalizations l10n, String english) => switch (english) 
     'Shortcuts' => l10n.shortcuts,
     'Enable Keyboard Shortcuts' => l10n.enableKeyboardShortcuts,
     'Reset Shortcuts' => l10n.resetShortcuts,
+    'Entry Tile Themes' => 'Entry Tile Themes',
+    'Preview M3 Expressive episode & chapter tile themes' =>
+      'Preview M3 Expressive episode & chapter tile themes',
     _ => throw ArgumentError.value(english, 'english', 'No settings label'),
   };

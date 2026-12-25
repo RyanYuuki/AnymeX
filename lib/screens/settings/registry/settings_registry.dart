@@ -5,6 +5,7 @@ import 'package:anymex/screens/settings/sub_settings/settings_cloud_sync.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_comments.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_common.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_discord.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_entry_tile_preview.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_donation.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_downloads.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extensions.dart';
@@ -351,6 +352,15 @@ abstract final class SettingsRegistry {
           searchTags: ['speed', 'transition length'],
         ),
       ],
+    ),
+    SettingsCategory(
+      id: 'entry_tile_preview',
+      groupTitle: 'Appearance & Style',
+      title: 'Entry Tile Themes',
+      description: 'Preview M3 Expressive episode & chapter tile themes',
+      icon: Icons.view_agenda_outlined,
+      destination: () => const SettingsEntryTilePreview(),
+      items: [],
     ),
     SettingsCategory(
       id: 'player',

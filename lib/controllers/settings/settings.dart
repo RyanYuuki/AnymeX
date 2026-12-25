@@ -53,7 +53,8 @@ class Settings extends GetxController {
   final overrideSliderThemeRx = false.obs;
   final mediaIndicatorThemeRx = 'default'.obs;
   final readerControlThemeRx = 'default'.obs;
-  final chapterStyleRx = 'compact'.obs;
+  final chapterStyleRx = 'expressive'.obs;
+  final entryTileModeRx = 'detailed'.obs;
   late final Rx<CardCustomization> customCardStyleRx;
 
   CardCustomization get customCardStyle => customCardStyleRx.value;
@@ -209,7 +210,8 @@ class Settings extends GetxController {
         : 'default';
     readerControlThemeRx.value =
         ReaderKeys.readerControlTheme.get<String>('default');
-    chapterStyleRx.value = ReaderKeys.chapterStyle.get<String>('compact');
+    chapterStyleRx.value = ReaderKeys.chapterStyle.get<String>('expressive');
+    entryTileModeRx.value = PlayerUiKeys.entryTileMode.get<String>('detailed');
     progressSliderStyleRx.value =
         PlayerUiKeys.progressSliderStyle.get<String>('defaultm3');
     overrideSliderThemeRx.value =
@@ -648,8 +650,7 @@ class Settings extends GetxController {
   }
 
   void showWelcomeDialog(BuildContext context) {
-    // if (General.isFirstTime.get<bool>(true)) {
-    if (true) {
+    if (General.isFirstTime.get<bool>(true)) {
       OnboardingScreen.show(context);
       return;
     }
@@ -1262,6 +1263,12 @@ class Settings extends GetxController {
   set chapterStyle(String value) {
     chapterStyleRx.value = value;
     ReaderKeys.chapterStyle.set(value);
+  }
+
+  String get entryTileMode => entryTileModeRx.value;
+  set entryTileMode(String value) {
+    entryTileModeRx.value = value;
+    PlayerUiKeys.entryTileMode.set(value);
   }
 
   int get subtitleOutlineWidth =>
