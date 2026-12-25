@@ -42,12 +42,12 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
   late final List<_CardPreviewCase> _sampleCards;
 
   static const _styleOptions = [
-    'Clover',
-    'Glass',
-    'Cutout',
-    'Spotlight',
-    'Progress',
-    'Cinema',
+    'Default',
+    'Frosted',
+    'Notch',
+    'Floating',
+    'Segmented',
+    'Ticket',
   ];
 
   @override
@@ -171,23 +171,23 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
   }
 
   int _indexFromStyleName(String name) => switch (name) {
-        'Clover' => 0,
-        'Glass' => 1,
-        'Cutout' => 2,
-        'Spotlight' => 3,
-        'Progress' => 4,
-        'Cinema' => 5,
+        'Default' => 0,
+        'Frosted' => 1,
+        'Notch' => 2,
+        'Floating' => 3,
+        'Segmented' => 4,
+        'Ticket' => 5,
         _ => 0,
       };
 
   String _styleNameFromIndex(int index) => switch (index) {
-        0 => 'Clover',
-        1 => 'Glass',
-        2 => 'Cutout',
-        3 => 'Spotlight',
-        4 => 'Progress',
-        5 => 'Cinema',
-        _ => 'Clover',
+        0 => 'Default',
+        1 => 'Frosted',
+        2 => 'Notch',
+        3 => 'Floating',
+        4 => 'Segmented',
+        5 => 'Ticket',
+        _ => 'Default',
       };
 
   void _update(CardCustomization Function(CardCustomization) updater) {

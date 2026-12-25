@@ -13,7 +13,7 @@ class NotchCardStyle implements MediaCardStyle {
   @override
   String get id => 'notch';
   @override
-  String get displayName => 'Cutout';
+  String get displayName => 'Notch';
   @override
   String get description =>
       'True concave corner cutout with clover play button and progress bar.';
@@ -154,27 +154,13 @@ class NotchCard extends CarouselCard {
                   ),
                   if (showProgress && shortProgress.isNotEmpty) ...[
                     const SizedBox(height: 6),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 6,
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(3),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            ColoredBox(
-                              color: colors.surfaceContainerHighest
-                                  .opaque(0.75, iReallyMeanIt: true),
-                            ),
-                            FractionallySizedBox(
-                              alignment: Alignment.centerLeft,
-                              widthFactor:
-                                  progress.ratio > 0 ? progress.ratio : 0.0,
-                              child: ColoredBox(color: colors.primary),
-                            ),
-                          ],
-                        ),
-                      ),
+                    LinearProgressIndicator(
+                      value: progress.ratio > 0 ? progress.ratio : 0.0,
+                      year2023: false,
+                      minHeight: 6,
+                      color: colors.primary,
+                      backgroundColor: colors.surfaceContainerHighest
+                          .opaque(0.75, iReallyMeanIt: true),
                     ),
                   ] else if (metaSubtitle.isNotEmpty) ...[
                     const SizedBox(height: 3),

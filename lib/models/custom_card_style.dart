@@ -67,7 +67,7 @@ class CardCustomization {
       0 => 12.0 + (titleLines * lineHeight) + 20.0,
       1 => 0.0,
       2 => 12.0 + (titleLines * lineHeight) + 22.0,
-      3 => 28.0 + (titleLines * lineHeight) + 20.0,
+      3 => 26.0 + (titleLines * lineHeight),
       4 => 12.0 + (titleLines * lineHeight) + 18.0,
       5 => (w * 0.40).clamp(60.0, 92.0) + ((titleLines - 1) * lineHeight),
       _ => 12.0 + (titleLines * lineHeight) + 20.0,

@@ -12,7 +12,7 @@ class TicketCardStyle implements MediaCardStyle {
   @override
   String get id => 'ticket';
   @override
-  String get displayName => 'Cinema';
+  String get displayName => 'Ticket';
   @override
   String get description =>
       'Ticket stub card with perforated divider, transparent side notches, and scalloped score badge.';

@@ -13,7 +13,7 @@ class SegmentsCardStyle implements MediaCardStyle {
   @override
   String get id => 'segments';
   @override
-  String get displayName => 'Progress';
+  String get displayName => 'Segmented';
   @override
   String get description =>
       'Rounded poster with remaining pill, scalloped badge, and segmented episode bar.';

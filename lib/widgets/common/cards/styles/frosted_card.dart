@@ -15,7 +15,7 @@ class FrostedCardStyle implements MediaCardStyle {
   @override
   String get id => 'frosted';
   @override
-  String get displayName => 'Glass';
+  String get displayName => 'Frosted';
   @override
   String get description =>
       'Full-bleed poster with frosted glass progress bar and floating score badge.';
@@ -105,6 +105,8 @@ class FrostedCard extends CarouselCard {
                 child: CardOverlayPill(
                   text: topBadgeText,
                   fontSize: (12.0 * s).clamp(9.5, 12.5),
+                  backgroundColor: colors.primary,
+                  textColor: colors.onPrimary,
                   padding: EdgeInsets.symmetric(
                     horizontal: (11.0 * s).clamp(8.0, 12.0),
                     vertical: (5.0 * s).clamp(4.0, 6.0),
@@ -150,28 +152,13 @@ class FrostedCard extends CarouselCard {
                         ),
                         if (showProgress && shortProgress.isNotEmpty) ...[
                           SizedBox(height: (8.0 * s).clamp(5.0, 8.0)),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(2),
-                            child: SizedBox(
-                              height: 4,
-                              width: double.infinity,
-                              child: Stack(
-                                fit: StackFit.expand,
-                                children: [
-                                  ColoredBox(
-                                    color: colors.onSurface
-                                        .opaque(0.24, iReallyMeanIt: true),
-                                  ),
-                                  FractionallySizedBox(
-                                    alignment: Alignment.centerLeft,
-                                    widthFactor: progress.ratio > 0
-                                        ? progress.ratio
-                                        : 0.0,
-                                    child: ColoredBox(color: colors.primary),
-                                  ),
-                                ],
-                              ),
-                            ),
+                          LinearProgressIndicator(
+                            value: progress.ratio > 0 ? progress.ratio : 0.0,
+                            year2023: false,
+                            minHeight: 4,
+                            color: colors.primary,
+                            backgroundColor: colors.onSurface
+                                .opaque(0.24, iReallyMeanIt: true),
                           ),
                         ] else if (metaSubtitle.isNotEmpty) ...[
                           SizedBox(height: (4.0 * s).clamp(2.0, 4.0)),

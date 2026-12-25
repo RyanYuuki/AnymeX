@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -11,6 +13,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 IconData getIconForVariant(String extraData, DataVariant variant, ItemType type) {
   switch (variant) {
@@ -734,10 +737,8 @@ class ScallopedScoreBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final bgColor = isUserScore
-        ? colors.primary
-        : colors.surfaceContainerHighest.opaque(0.92, iReallyMeanIt: true);
-    final fgColor = isUserScore ? colors.onPrimary : colors.onSurfaceVariant;
+    final bgColor = isUserScore ? colors.tertiary : colors.primary;
+    final fgColor = isUserScore ? colors.onTertiary : colors.onPrimary;
     return SizedBox(
       width: size,
       height: size,
@@ -825,4 +826,111 @@ class _ScallopedBadgePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ScallopedBadgePainter oldDelegate) =>
       oldDelegate.color != color;
+}
+
+class CloverProgressPlayButton extends StatelessWidget {
+  final double size;
+  final double cloverSize;
+  final double strokeWidth;
+  final double iconSize;
+  final double progress;
+  final bool showRing;
+  final ItemType type;
+
+  const CloverProgressPlayButton({
+    super.key,
+    required this.size,
+    required this.cloverSize,
+    required this.strokeWidth,
+    required this.iconSize,
+    required this.progress,
+    required this.showRing,
+    required this.type,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          if (showRing)
+            CustomPaint(
+              size: Size(size, size),
+              painter: ProgressRingPainter(
+                progress: progress > 0 ? progress : 0.0,
+                activeColor: colors.primary,
+                trackColor:
+                    colors.surfaceContainerHighest.opaque(0.75, iReallyMeanIt: true),
+                strokeWidth: strokeWidth,
+              ),
+            ),
+          M3EShapeContainer(
+            kind: M3EShapeKind.clover8Leaf,
+            width: cloverSize,
+            height: cloverSize,
+            color: colors.surfaceContainerLowest.opaque(0.92, iReallyMeanIt: true),
+            child: Center(
+              child: Icon(
+                type == ItemType.anime
+                    ? Icons.play_arrow_rounded
+                    : Icons.menu_book_rounded,
+                size: iconSize,
+                color: colors.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ProgressRingPainter extends CustomPainter {
+  final double progress;
+  final Color activeColor;
+  final Color trackColor;
+  final double strokeWidth;
+
+  const ProgressRingPainter({
+    required this.progress,
+    required this.activeColor,
+    required this.trackColor,
+    required this.strokeWidth,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final radius = (size.shortestSide - strokeWidth) / 2;
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = strokeWidth;
+    canvas.drawCircle(center, radius, trackPaint);
+
+    if (progress > 0) {
+      final activePaint = Paint()
+        ..color = activeColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = strokeWidth
+        ..strokeCap = StrokeCap.round;
+      canvas.drawArc(
+        Rect.fromCircle(center: center, radius: radius),
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+        activePaint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant ProgressRingPainter oldDelegate) =>
+      oldDelegate.progress != progress ||
+      oldDelegate.activeColor != activeColor ||
+      oldDelegate.trackColor != trackColor;
 }

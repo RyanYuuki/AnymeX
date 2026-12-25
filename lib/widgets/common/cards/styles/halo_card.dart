@@ -13,7 +13,7 @@ class HaloCardStyle implements MediaCardStyle {
   @override
   String get id => 'halo';
   @override
-  String get displayName => 'Spotlight';
+  String get displayName => 'Floating';
   @override
   String get description =>
       'Inset framed poster with cutout pill straddling the bottom edge and centered text.';
@@ -66,15 +66,15 @@ class HaloCard extends CarouselCard {
     final score = shouldHideCardScore()
         ? null
         : resolveOverlayScore(itemData, variant, type);
-    final subLabel = showProgress
-        ? (progress.current != null && progress.total != null
-            ? '${progress.current} of ${progress.total}'
-            : progress.shortLabel())
-        : buildCardMetaSubtitle(itemData, variant, type, progress);
+    final overlayLabel =
+        showProgress ? '' : buildCardMetaSubtitle(itemData, variant, type, progress);
+    final ringSize = (44.0 * s).clamp(32.0, 46.0);
+    final cloverSize = ringSize - (9.0 * s).clamp(6.0, 10.0);
     final posterR = (24.0 * s).clamp(16.0, 24.0);
     final pillH = (32.0 * s).clamp(24.0, 32.0);
     final pillW = (88.0 * s).clamp(62.0, 88.0);
     final insetH = (8.0 * s).clamp(4.0, 8.0);
+    final topInset = (10.0 * s).clamp(6.0, 10.0);
     const cutoutGap = 4.0;
 
     return Container(
@@ -100,13 +100,52 @@ class HaloCard extends CarouselCard {
                     ),
                     child: AnymeXBorder(
                       radius: posterR,
-                      child: MediaPoster(
-                        imageUrl: itemData.displayImage,
-                        heroTag: tag,
-                        radius: 0,
-                        sourceId: itemData.source,
-                        isAnime: type == ItemType.anime,
-                        cacheWidth: (cardW * 3.0).round(),
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          MediaPoster(
+                            imageUrl: itemData.displayImage,
+                            heroTag: tag,
+                            radius: 0,
+                            sourceId: itemData.source,
+                            isAnime: type == ItemType.anime,
+                            cacheWidth: (cardW * 3.0).round(),
+                          ),
+                          if (showProgress)
+                            Positioned(
+                              left: topInset,
+                              top: topInset,
+                              child: CloverProgressPlayButton(
+                                size: ringSize,
+                                cloverSize: cloverSize,
+                                strokeWidth: (3.5 * s).clamp(2.5, 4.0),
+                                iconSize: (18.0 * s).clamp(13.0, 20.0),
+                                progress: progress.ratio,
+                                showRing: true,
+                                type: type,
+                              ),
+                            )
+                          else if (overlayLabel.isNotEmpty)
+                            Positioned(
+                              left: topInset,
+                              top: topInset,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: cardW - (insetH * 2) - (topInset * 2),
+                                ),
+                                child: CardOverlayPill(
+                                  text: overlayLabel,
+                                  fontSize: (11.5 * s).clamp(9.5, 12.0),
+                                  backgroundColor: colors.primary,
+                                  textColor: colors.onPrimary,
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: (10.0 * s).clamp(7.0, 11.0),
+                                    vertical: (4.5 * s).clamp(3.5, 5.5),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -120,9 +159,8 @@ class HaloCard extends CarouselCard {
                       height: pillH,
                       decoration: BoxDecoration(
                         color: score.isUserScore
-                            ? colors.primary
-                            : colors.surfaceContainerHighest
-                                .opaque(0.92, iReallyMeanIt: true),
+                            ? colors.tertiary
+                            : colors.primary,
                         borderRadius: BorderRadius.circular(pillH / 2),
                       ),
                       alignment: Alignment.center,
@@ -133,8 +171,8 @@ class HaloCard extends CarouselCard {
                             ? TextVariant.bold
                             : TextVariant.semiBold,
                         color: score.isUserScore
-                            ? colors.onPrimary
-                            : colors.onSurfaceVariant,
+                            ? colors.onTertiary
+                            : colors.onPrimary,
                         maxLines: 1,
                       ),
                     ),
@@ -162,17 +200,6 @@ class HaloCard extends CarouselCard {
                     maxLines: config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (subLabel.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    AnymeXText(
-                      subLabel,
-                      size: (13.0 * s).clamp(10.0, 13.0),
-                      color: colors.onSurfaceVariant,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
                 ],
               ),
             ),
