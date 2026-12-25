@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
@@ -121,6 +122,28 @@ class _SettingsServicesState extends State<SettingsServices> {
         await commentum.linkAccount(
           targetClientType: 'anilist',
           targetAccessToken: anilistToken,
+        );
+      } catch (_) {}
+    }
+
+    final extraAccounts = <String, String?>{
+      'trakt': serviceHandler.traktService.auth.accessToken,
+      'mangabaka': serviceHandler.mangabakaService.auth.accessToken,
+      'mangaupdates': serviceHandler.mangaupdatesService.auth.sessionToken,
+      'kitsu': serviceHandler.kitsuService.auth.accessToken,
+      'discord': DiscordKeys.token.get(''),
+    };
+    for (final entry in extraAccounts.entries) {
+      final token = entry.value;
+      if (primary == entry.key ||
+          token == null ||
+          token.isEmpty) {
+        continue;
+      }
+      try {
+        await commentum.linkAccount(
+          targetClientType: entry.key,
+          targetAccessToken: token,
         );
       } catch (_) {}
     }
