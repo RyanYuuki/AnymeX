@@ -36,83 +36,87 @@ class CookieCapsuleNavBarStyle extends NavBarStyleDef {
     const cookieCurve = Cubic(0.34, 1.4, 0.64, 1.0);
     const cookieDuration = Duration(milliseconds: 550);
 
-    return SizedBox(
-      height: 58,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final itemWidth = constraints.maxWidth / itemCount;
-          final safeIdx = currentIndex.clamp(0, itemCount - 1);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      child: SizedBox(
+        height: 58,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final itemWidth = constraints.maxWidth / itemCount;
+            final safeIdx = currentIndex.clamp(0, itemCount - 1);
 
-          return Stack(
-            children: [
-              AnimatedPositioned(
-                duration: cookieDuration,
-                curve: cookieCurve,
-                left: safeIdx * itemWidth + (itemWidth - 40) / 2,
-                top: 2,
-                width: 40,
-                height: 40,
-                child: AnimatedRotation(
+            return Stack(
+              children: [
+                AnimatedPositioned(
                   duration: cookieDuration,
                   curve: cookieCurve,
-                  turns: safeIdx * 0.25,
-                  child: M3EShapeContainer(
-                    kind: M3EShapeKind.cookie12Sided,
-                    width: 40,
-                    height: 40,
-                    color: theme.colorScheme.primary,
+                  left: safeIdx * itemWidth + (itemWidth - 40) / 2,
+                  top: 0,
+                  width: 40,
+                  height: 40,
+                  child: AnimatedRotation(
+                    duration: cookieDuration,
+                    curve: cookieCurve,
+                    turns: safeIdx * 0.25,
+                    child: M3EShapeContainer(
+                      kind: M3EShapeKind.cookie12Sided,
+                      width: 40,
+                      height: 40,
+                      color: theme.colorScheme.primary,
+                    ),
                   ),
                 ),
-              ),
-              Row(
-                children: List.generate(itemCount, (index) {
-                  final item = items[index];
-                  final isSelected = safeIdx == index;
-                  final iconColor = isSelected
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurfaceVariant;
-                  final labelColor = isSelected
-                      ? theme.colorScheme.onSurface
-                      : theme.colorScheme.onSurfaceVariant
-                          .opaque(0.78, iReallyMeanIt: true);
+                Row(
+                  children: List.generate(itemCount, (index) {
+                    final item = items[index];
+                    final isSelected = safeIdx == index;
+                    final iconColor = isSelected
+                        ? theme.colorScheme.onPrimary
+                        : theme.colorScheme.onSurfaceVariant;
+                    final labelColor = isSelected
+                        ? theme.colorScheme.onSurface
+                        : theme.colorScheme.onSurfaceVariant
+                            .opaque(0.78, iReallyMeanIt: true);
 
-                  return Expanded(
-                    child: GestureDetector(
-                      onTap: () => item.onTap(index),
-                      behavior: HitTestBehavior.opaque,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          SizedBox(
-                            height: 36,
-                            child: Center(
-                              child: item.altIcon ??
-                                  Icon(
-                                    isSelected
-                                        ? item.selectedIcon
-                                        : item.unselectedIcon,
-                                    size: item.iconSize ?? 20,
-                                    color: iconColor,
-                                  ),
+                    return Expanded(
+                      child: GestureDetector(
+                        onTap: () => item.onTap(index),
+                        behavior: HitTestBehavior.opaque,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.start,
+                          children: [
+                            SizedBox(
+                              height: 40,
+                              child: Center(
+                                child: item.altIcon ??
+                                    Icon(
+                                      isSelected
+                                          ? item.selectedIcon
+                                          : item.unselectedIcon,
+                                      size: item.iconSize ?? 20,
+                                      color: iconColor,
+                                    ),
+                              ),
                             ),
-                          ),
-                          AnymeXText(
-                            item.label,
-                            size: 10,
-                            variant: TextVariant.bold,
-                            color: labelColor,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                            const SizedBox(height: 2),
+                            AnymeXText(
+                              item.label,
+                              size: 10,
+                              variant: TextVariant.bold,
+                              color: labelColor,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  );
-                }),
-              ),
-            ],
-          );
-        },
+                    );
+                  }),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }

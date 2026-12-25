@@ -225,8 +225,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
         child: AnimatedBuilder(
           animation: _collapseCurve,
           builder: (context, _) {
-            final t = _canCollapse ? _collapseCurve.value : 0.0;
-            if (t <= 0.001) {
+            if (!_canCollapse) {
               return _buildUncollapsedMobile(
                 context,
                 theme,
@@ -241,7 +240,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
               settings,
               finalMargin,
               borderRadius,
-              t,
+              _collapseCurve.value,
             );
           },
         ),
@@ -383,8 +382,8 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
     final currentWidth = lerpDouble(baseWidth, collapsedTotalWidth, t)!;
 
     const double circleSize = 54.0;
-    const double uncollapsedSubHeight = 64.0;
-    const double uncollapsedRowHeight = 58.0;
+    const double uncollapsedSubHeight = 68.0;
+    const double uncollapsedRowHeight = 66.0;
     final double totalHeight = lerpDouble(
       uncollapsedSubHeight + uncollapsedRowHeight,
       circleSize,

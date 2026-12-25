@@ -55,7 +55,7 @@ class ConnectedGroupNavBarStyle extends NavBarStyleDef {
             final bgColor = isSelected
                 ? theme.colorScheme.primary.opaque(0.75, iReallyMeanIt: true)
                 : theme.colorScheme.surfaceContainerHighest
-                    .opaque(0.12, iReallyMeanIt: true);
+                    .opaque(0.3, iReallyMeanIt: true);
 
             return Expanded(
               child: Padding(
@@ -161,7 +161,7 @@ class ConnectedGroupNavBarStyle extends NavBarStyleDef {
                 final bgColor = isSelected
                     ? theme.colorScheme.primary.opaque(0.75, iReallyMeanIt: true)
                     : theme.colorScheme.surfaceContainerHighest
-                        .opaque(0.14, iReallyMeanIt: true);
+                        .opaque(0.3, iReallyMeanIt: true);
 
                 return Padding(
                   padding: EdgeInsets.only(top: topMargin),

@@ -190,12 +190,18 @@ class HomeContinueWatchingBar extends StatefulWidget {
 }
 
 class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
+  static final Map<String, int> _savedPages = {};
   late final PageController _pageController;
+  double? _lastWidth;
+
+  String get _scopeKey => widget.scope?.name ?? 'all';
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController();
+    _pageController = PageController(
+      initialPage: _savedPages[_scopeKey] ?? 0,
+    );
   }
 
   @override
@@ -247,16 +253,38 @@ class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
         children: [
           SizedBox(
             height: height,
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: validItems.length,
-              itemBuilder: (context, index) {
-                final entry = validItems[index];
-                return _buildEntryCard(
-                  context,
-                  entry.media,
-                  entry.type,
-                  t,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final width = constraints.maxWidth;
+                if (_lastWidth != null &&
+                    (width - _lastWidth!).abs() > 0.5 &&
+                    _pageController.hasClients) {
+                  final targetPage =
+                      (_savedPages[_scopeKey] ?? 0).clamp(0, validItems.length - 1);
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted && _pageController.hasClients) {
+                      _pageController.jumpToPage(targetPage);
+                    }
+                  });
+                }
+                _lastWidth = width;
+                return PageView.builder(
+                  controller: _pageController,
+                  itemCount: validItems.length,
+                  onPageChanged: (index) {
+                    if (t <= 0.01 || t >= 0.99) {
+                      _savedPages[_scopeKey] = index;
+                    }
+                  },
+                  itemBuilder: (context, index) {
+                    final entry = validItems[index];
+                    return _buildEntryCard(
+                      context,
+                      entry.media,
+                      entry.type,
+                      t,
+                    );
+                  },
                 );
               },
             ),

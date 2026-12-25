@@ -34,6 +34,7 @@ class SettingsUiComponents extends StatefulWidget {
 class _SettingsUiComponentsState extends State<SettingsUiComponents> {
   final settings = Get.find<Settings>();
   int _selectedTab = 0;
+  int _navPreviewTabIndex = 0;
   double _dragDistance = 0.0;
   final Map<int, int> _previewIndices = {};
 
@@ -94,6 +95,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
     required String Function(int index) labelFor,
     required String Function(int index) descriptionFor,
     required Widget Function(int index) previewBuilder,
+    bool interactivePreview = false,
   }) {
     final colors = context.colors;
     final activeIndex = _previewIndexFor(tabIndex, appliedIndex, itemCount);
@@ -139,6 +141,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
                 child: KeyedSubtree(
                   key: ValueKey<String>('${tabIndex}_$activeIndex'),
                   child: IgnorePointer(
+                    ignoring: !interactivePreview,
                     child: previewBuilder(activeIndex),
                   ),
                 ),
@@ -148,7 +151,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
         ),
         const SizedBox(height: 16),
         AnymeXSelectableGrid<int>(
-          columns: itemCount <= 4 ? itemCount : 3,
+          columns: 2,
           spacing: 6,
           runSpacing: 6,
           itemHeight: 46,
@@ -246,6 +249,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
       children: [
         _buildSectionPicker(
           tabIndex: 2,
+          interactivePreview: true,
           itemCount: NavStyleVariant.values.length,
           appliedIndex: settings.navBarStyle,
           labelFor: (i) =>
@@ -254,18 +258,31 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
           descriptionFor: (i) =>
               NavBarRegistry.getByIndex(NavStyleVariant.values[i].index)
                   .description,
-          previewBuilder: (i) => Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: NavBarRegistry.buildByIndex(
-              context: context,
-              index: NavStyleVariant.values[i].index,
-              props: NavBarProps(
-                items: _navPreviewItems,
-                currentIndex: 0,
-                isDesktop: false,
+          previewBuilder: (i) {
+            final previewItems = _navPreviewItems
+                .map((item) => NavItem(
+                      selectedIcon: item.selectedIcon,
+                      unselectedIcon: item.unselectedIcon,
+                      label: item.label,
+                      iconSize: item.iconSize,
+                      altIcon: item.altIcon,
+                      onTap: (idx) => setState(() => _navPreviewTabIndex = idx),
+                    ))
+                .toList();
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: NavBarRegistry.buildByIndex(
+                context: context,
+                index: NavStyleVariant.values[i].index,
+                props: NavBarProps(
+                  items: previewItems,
+                  currentIndex:
+                      _navPreviewTabIndex.clamp(0, previewItems.length - 1),
+                  isDesktop: false,
+                ),
               ),
-            ),
-          ),
+            );
+          },
         ),
         const SizedBox(height: 16),
         Obx(() {
