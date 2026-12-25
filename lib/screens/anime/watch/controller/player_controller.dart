@@ -354,6 +354,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final RxDouble playbackSpeed = 1.0.obs;
   double _sessionSpeed = 1.0;
   final RxBool isBuffering = false.obs;
+  final RxBool isLoadingVideo = false.obs;
+  final RxMap<String, ({int stateIndex, int? latencyMs, int? statusCode})>
+      serverTestResults =
+      <String, ({int stateIndex, int? latencyMs, int? statusCode})>{}.obs;
+  final RxBool isTestingServers = false.obs;
   bool _isTorrentBuffering = false;
   final RxBool isPlaying = false.obs;
   final RxBool showControls = true.obs;
@@ -1380,7 +1385,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   Future<void> _openWithCloudFallback({Duration? startPositionOverride}) async {
-    final localStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
+    final epStamp = currentEpisode.value.timeStampInMilliseconds ?? 0;
+    final savedStamp = savedEpisode?.timeStampInMilliseconds ?? 0;
+    final localStamp = epStamp > savedStamp ? epStamp : savedStamp;
     var url = selectedVideo.value?.url ?? '';
     final headers = selectedVideo.value?.headers;
     final episodeNum = currentEpisode.value.number;
@@ -1388,60 +1395,67 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     Duration startPosition =
         startPositionOverride ?? Duration(milliseconds: localStamp);
 
+    isLoadingVideo.value = true;
     try {
-      final shouldCheckCloud = startPositionOverride == null;
-      final ctrl = shouldCheckCloud && Get.isRegistered<GistSyncController>()
-          ? Get.find<GistSyncController>()
-          : null;
-      if (ctrl != null && ctrl.isConnected.value && ctrl.syncEnabled.value) {
-        final cloudMs = await ctrl
-            .fetchNewerEpisodeTimestamp(
-              mediaId: anilistData.id,
-              malId: anilistData.idMal,
-              episodeNumber: episodeNum,
-              localTimestampMs: localStamp,
-            )
-            .timeout(const Duration(seconds: 4), onTimeout: () => null);
-
-        if (cloudMs != null && cloudMs > localStamp) {
-          startPosition = Duration(milliseconds: cloudMs);
-        }
-      }
-    } catch (_) {}
-
-    if (isTorrentUrl(url)) {
-      _isTorrentBuffering = true;
-      isBuffering.value = true;
       try {
-        Logger.i(
-            'Torrent URL detected from extension, resolving stream via TorrServer...');
-        final episodeNumStr = episodeNum.toString();
-        final streamUrl = await TorrentService.instance.startStream(
-          url: url,
-          title: anilistData.title,
-          episode: episodeNumStr,
-        );
-        url = streamUrl;
-        isTorrentStream.value = true;
-        currentTorrentInfo.value = TorrentService.instance.activeTorrent;
-        currentTorrentFile.value = TorrentService.instance.activeFile;
-        Logger.i('Torrent stream resolved: $url');
-      } catch (e) {
-        _isTorrentBuffering = false;
-        isBuffering.value = false;
-        isTorrentStream.value = false;
-        currentTorrentInfo.value = null;
-        currentTorrentFile.value = null;
-        Logger.e('Failed to resolve torrent stream: $e');
-        snackBar(Get.context!.l10n.failedToStartTorrentStream(e.toString()));
-        return;
-      }
-    } else {
-      _syncExistingTorrentSession();
-    }
+        final shouldCheckCloud = startPositionOverride == null;
+        final ctrl = shouldCheckCloud && Get.isRegistered<GistSyncController>()
+            ? Get.find<GistSyncController>()
+            : null;
+        if (ctrl != null && ctrl.isConnected.value && ctrl.syncEnabled.value) {
+          final cloudMs = await ctrl
+              .fetchNewerEpisodeTimestamp(
+                mediaId: anilistData.id,
+                malId: anilistData.idMal,
+                episodeNumber: episodeNum,
+                localTimestampMs: localStamp,
+              )
+              .timeout(const Duration(seconds: 4), onTimeout: () => null);
 
-    await _basePlayer.open(url, headers: headers, startPosition: startPosition);
-    await _basePlayer.setRate(_sessionSpeed);
+          if (cloudMs != null && cloudMs > localStamp) {
+            startPosition = Duration(milliseconds: cloudMs);
+          }
+        }
+      } catch (_) {}
+
+      if (isTorrentUrl(url)) {
+        _isTorrentBuffering = true;
+        isBuffering.value = true;
+        try {
+          Logger.i(
+              'Torrent URL detected from extension, resolving stream via TorrServer...');
+          final episodeNumStr = episodeNum.toString();
+          final streamUrl = await TorrentService.instance.startStream(
+            url: url,
+            title: anilistData.title,
+            episode: episodeNumStr,
+          );
+          url = streamUrl;
+          isTorrentStream.value = true;
+          currentTorrentInfo.value = TorrentService.instance.activeTorrent;
+          currentTorrentFile.value = TorrentService.instance.activeFile;
+          Logger.i('Torrent stream resolved: $url');
+        } catch (e) {
+          _isTorrentBuffering = false;
+          isBuffering.value = false;
+          isTorrentStream.value = false;
+          currentTorrentInfo.value = null;
+          currentTorrentFile.value = null;
+          Logger.e('Failed to resolve torrent stream: $e');
+          snackBar(Get.context!.l10n.failedToStartTorrentStream(e.toString()));
+          return;
+        }
+      } else {
+        _syncExistingTorrentSession();
+      }
+
+      await _basePlayer.open(url, headers: headers, startPosition: startPosition);
+      await _basePlayer.setRate(_sessionSpeed);
+    } finally {
+      if (episodeDuration.value > Duration.zero || url.isEmpty) {
+        isLoadingVideo.value = false;
+      }
+    }
   }
 
   void _initializeAniSkip() async {
@@ -1721,6 +1735,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _playerSubscriptions.add(_basePlayer.durationStream.listen((dur) {
       if (_isReloadingPlayer.value) return;
       episodeDuration.value = dur;
+      if (dur > Duration.zero) {
+        isLoadingVideo.value = false;
+      }
       currentEpisode.value.durationInMilliseconds = dur.inMilliseconds;
       _updateRpc();
       _updateMediaSessionMetadata();
@@ -2212,6 +2229,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       resetListeners();
       await _basePlayer.stop();
       setExternalSub(null);
+      serverTestResults.clear();
+      isTestingServers.value = false;
       currentEpisode.value = episode;
       _hasTrackedCompletedOnline = false;
       _hasTrackedInitialLocal = false;
@@ -2461,44 +2480,52 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    if (_basePlayer is MediaKitPlayer) {
-      await _basePlayer.open("");
-    }
-
-    if (isTorrentUrl(url)) {
-      _isTorrentBuffering = true;
-      isBuffering.value = true;
-      try {
-        Logger.i(
-            'Torrent URL detected (switch), resolving stream via TorrServer...');
-        final episodeNum = currentEpisode.value.number;
-        final streamUrl = await TorrentService.instance.startStream(
-          url: url,
-          title: anilistData.title,
-          episode: episodeNum.toString(),
-        );
-        url = streamUrl;
-        isTorrentStream.value = true;
-        currentTorrentInfo.value = TorrentService.instance.activeTorrent;
-        currentTorrentFile.value = TorrentService.instance.activeFile;
-        Logger.i('Torrent stream resolved: $url');
-      } catch (e) {
-        _isTorrentBuffering = false;
-        isBuffering.value = false;
-        isTorrentStream.value = false;
-        currentTorrentInfo.value = null;
-        currentTorrentFile.value = null;
-        Logger.e('Failed to resolve torrent stream: $e');
-        snackBar(Get.context!.l10n.failedToStartTorrentStream(e.toString()));
-        return;
+    isLoadingVideo.value = true;
+    episodeDuration.value = Duration.zero;
+    try {
+      if (_basePlayer is MediaKitPlayer) {
+        await _basePlayer.open("");
       }
-    } else {
-      _syncExistingTorrentSession();
-    }
 
-    await _basePlayer.open(url, headers: headers, startPosition: startPosition);
-    await _basePlayer.setRate(_sessionSpeed);
-    _autoSelectAudioTrack();
+      if (isTorrentUrl(url)) {
+        _isTorrentBuffering = true;
+        isBuffering.value = true;
+        try {
+          Logger.i(
+              'Torrent URL detected (switch), resolving stream via TorrServer...');
+          final episodeNum = currentEpisode.value.number;
+          final streamUrl = await TorrentService.instance.startStream(
+            url: url,
+            title: anilistData.title,
+            episode: episodeNum.toString(),
+          );
+          url = streamUrl;
+          isTorrentStream.value = true;
+          currentTorrentInfo.value = TorrentService.instance.activeTorrent;
+          currentTorrentFile.value = TorrentService.instance.activeFile;
+          Logger.i('Torrent stream resolved: $url');
+        } catch (e) {
+          _isTorrentBuffering = false;
+          isBuffering.value = false;
+          isTorrentStream.value = false;
+          currentTorrentInfo.value = null;
+          currentTorrentFile.value = null;
+          Logger.e('Failed to resolve torrent stream: $e');
+          snackBar(Get.context!.l10n.failedToStartTorrentStream(e.toString()));
+          return;
+        }
+      } else {
+        _syncExistingTorrentSession();
+      }
+
+      await _basePlayer.open(url, headers: headers, startPosition: startPosition);
+      await _basePlayer.setRate(_sessionSpeed);
+      _autoSelectAudioTrack();
+    } finally {
+      if (episodeDuration.value > Duration.zero || url.isEmpty) {
+        isLoadingVideo.value = false;
+      }
+    }
   }
 
   void _syncExistingTorrentSession() {
