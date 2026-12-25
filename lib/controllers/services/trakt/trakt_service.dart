@@ -108,6 +108,19 @@ class TraktService extends GetxController
 
     registry.register(
       scope: _homeScope,
+      id: 'Movies List Button',
+      title: 'Movies List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Series List Button',
+      title: 'Series List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+
+    registry.register(
+      scope: _homeScope,
       id: 'Your Movies',
       title: 'Your Movies',
       builder: () => _buildWatchlistSection(isMovie: true),
@@ -197,6 +210,11 @@ class TraktService extends GetxController
         trendingShows.length;
         animeList.length;
         mangaList.length;
+        final showMovies =
+            SectionRegistry.to.isEnabled(_homeScope, 'Movies List Button');
+        final showSeries =
+            SectionRegistry.to.isEnabled(_homeScope, 'Series List Button');
+        if (!showMovies && !showSeries) return const SizedBox.shrink();
         return Padding(
           padding: const EdgeInsets.only(bottom: 15),
           child: LayoutBuilder(
@@ -209,27 +227,29 @@ class TraktService extends GetxController
               return Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ImageButton(
-                    width: itemWidth,
-                    height: buttonHeight,
-                    tagIcon: Icons.movie_filter_outlined,
-                    subText: '${animeList.length} items',
-                    buttonText: context.l10n.moviesList,
-                    backgroundImage: trendingMovies
-                            .firstWhereOrNull(
-                                (e) => e.cover != null && e.cover!.isNotEmpty)
-                            ?.cover ??
-                        '',
-                    borderRadius: 16.multiplyRadius(),
-                    onPressed: () {
-                      navigate(() => AnimeList(
-                            title: context.l10n.movies,
-                            data: animeList.toList(),
-                          ));
-                    },
-                  ),
-                  const SizedBox(width: 15),
-                  ImageButton(
+                  if (showMovies)
+                    ImageButton(
+                      width: itemWidth,
+                      height: buttonHeight,
+                      tagIcon: Icons.movie_filter_outlined,
+                      subText: '${animeList.length} items',
+                      buttonText: context.l10n.moviesList,
+                      backgroundImage: trendingMovies
+                              .firstWhereOrNull(
+                                  (e) => e.cover != null && e.cover!.isNotEmpty)
+                              ?.cover ??
+                          '',
+                      borderRadius: 16.multiplyRadius(),
+                      onPressed: () {
+                        navigate(() => AnimeList(
+                              title: context.l10n.movies,
+                              data: animeList.toList(),
+                            ));
+                      },
+                    ),
+                  if (showMovies && showSeries) const SizedBox(width: 15),
+                  if (showSeries)
+                    ImageButton(
                     width: itemWidth,
                     height: buttonHeight,
                     tagIcon: Icons.tv_outlined,
