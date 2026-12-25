@@ -132,7 +132,7 @@ class EpisodeSection extends StatelessWidget {
                     if (EpisodeStyleRegistry.currentStyleId.value !=
                         MediaEntryTileTheme.grid.name) ...[
                       const SizedBox(height: 16),
-                      AnymeXText(
+                      const AnymeXText(
                         'Detail Mode',
                         variant: TextVariant.bold,
                         size: 14,

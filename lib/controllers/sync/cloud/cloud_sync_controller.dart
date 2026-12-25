@@ -9,7 +9,6 @@ import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/key_value.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
 import 'package:anymex/database/isar_models/media_stats.dart';
-import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/main.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/utils/logger.dart';

@@ -4,7 +4,6 @@ import 'dart:math';
 import 'dart:ui' show Locale;
 
 import 'package:anymex/database/data_keys/keys.dart';
-import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/l10n/app_localizations.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
 import 'package:flutter/foundation.dart';

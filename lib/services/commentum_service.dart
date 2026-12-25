@@ -1519,8 +1519,9 @@ class CommentumService extends GetxController {
       if (bannerUrl != null) body['banner_url'] = bannerUrl;
       if (bannerTheme != null) body['banner_theme'] = bannerTheme;
       if (nameplateTheme != null) body['nameplate_theme'] = nameplateTheme;
-      if (profileEffectUrl != null)
+      if (profileEffectUrl != null) {
         body['profile_effect_url'] = profileEffectUrl;
+      }
 
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
@@ -1551,8 +1552,9 @@ class CommentumService extends GetxController {
 
   Future<Map<String, dynamic>> unlockCustomization(
       String customizationId) async {
-    if (currentUserId == null)
+    if (currentUserId == null) {
       return {'success': false, 'error': 'Not logged in'};
+    }
     try {
       final token = await _authToken;
       if (token == null) return {'success': false, 'error': 'No auth token'};

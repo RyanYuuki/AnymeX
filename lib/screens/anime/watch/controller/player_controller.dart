@@ -845,7 +845,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       final epNum = currentEpisode.value.number;
       final showName = itemName ?? anilistData.title;
       final title = epTitle.isNotEmpty
-          ? Get.context!.l10n.epColonTitle('$epNum', epTitle)
+          ? Get.context!.l10n.epColonTitle(epNum, epTitle)
           : 'Episode $epNum';
       final artworkUrl = isOffline.value
           ? 'https://raw.githubusercontent.com/RyanYuuki/AnymeX/refs/heads/main/assets/images/logo.png'

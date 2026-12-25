@@ -11,7 +11,6 @@ import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/novel/reader/utils/novel_block_parser.dart';
-import 'dart:io';
 
 import 'package:anymex/screens/downloads/services/novel_downloader.dart';
 import 'package:anymex/services/local_library/local_archive_service.dart';

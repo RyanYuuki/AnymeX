@@ -121,7 +121,7 @@ class ActiveDownloadTask {
   String get episodeDisplayId {
     final title = episode.title;
     if (title != null && title.isNotEmpty) {
-      return Get.context!.l10n.epDotTitle('${episode.number}', title);
+      return Get.context!.l10n.epDotTitle(episode.number, title);
     }
     return 'Episode ${episode.number}';
   }

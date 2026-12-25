@@ -1677,7 +1677,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       builder: (ctx) => AlertDialog(
         title: AnymeXText(context.l10n.deleteEpisode, variant: TextVariant.bold),
         content: AnymeXText(
-            context.l10n.confirmDeleteEpisode('${epMeta.episode.number}')),
+            context.l10n.confirmDeleteEpisode(epMeta.episode.number)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1847,7 +1847,7 @@ class ContinueEpisodeButton extends StatelessWidget {
             ? (data.title.isNotEmpty ? data.title : "Episode ${episode.number}")
             : rawTitle;
         final episodeLabel = context.l10n
-            .episodeNumberTitle('${episode.number}', resolvedTitle);
+            .episodeNumberTitle(episode.number, resolvedTitle);
         final double progressPercentage;
         if (progressEpisode.number != episode.number ||
             progressEpisode.timeStampInMilliseconds == null ||
