@@ -1101,8 +1101,8 @@ class _CharacterStaffSheetContentState
     required VoidCallback onTap,
     VoidCallback? onLongPress,
   }) {
-    const double cardW = 124.0;
-    const double posterH = 156.0;
+    const double cardW = 136.0;
+    const double posterH = 172.0;
 
     return GestureDetector(
       onTap: onTap,
