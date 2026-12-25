@@ -194,56 +194,51 @@ class SimklService extends GetxController
       scope: _movieScope,
       id: 'Trending Movies',
       title: 'Trending Movies',
-      builder: () => trendingMovies.isNotEmpty
-          ? ReusableCarousel(
-              data: trendingMovies.take(10).toList(),
-              title: Get.context?.l10n.trendingMovies ?? 'Trending Movies',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: trendingMovies.take(10).toList(),
+        isLoading: trendingMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.trendingMovies ?? 'Trending Movies',
+      ),
     );
     registry.register(
       scope: _movieScope,
       id: 'Korean Movies',
       title: 'Korean Movies',
-      builder: () => koreanMovies.isNotEmpty
-          ? ReusableCarousel(
-              data: koreanMovies.toList(),
-              title: Get.context?.l10n.koreanMovies ?? 'Korean Movies',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: koreanMovies.toList(),
+        isLoading: koreanMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.koreanMovies ?? 'Korean Movies',
+      ),
     );
     registry.register(
       scope: _movieScope,
       id: 'US Movies',
       title: 'US Movies',
-      builder: () => usMovies.isNotEmpty
-          ? ReusableCarousel(
-              data: usMovies.toList(),
-              title: Get.context?.l10n.usMovies ?? 'US Movies',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: usMovies.toList(),
+        isLoading: usMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.usMovies ?? 'US Movies',
+      ),
     );
     registry.register(
       scope: _movieScope,
       id: 'UK Movies',
       title: 'UK Movies',
-      builder: () => ukMovies.isNotEmpty
-          ? ReusableCarousel(
-              data: ukMovies.toList(),
-              title: Get.context?.l10n.ukMovies ?? 'UK Movies',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: ukMovies.toList(),
+        isLoading: ukMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.ukMovies ?? 'UK Movies',
+      ),
     );
     registry.register(
       scope: _movieScope,
       id: 'Canadian Movies',
       title: 'Canadian Movies',
-      builder: () => canadaMovies.isNotEmpty
-          ? ReusableCarousel(
-              data: canadaMovies.toList(),
-              title: Get.context?.l10n.canadianMovies ?? 'Canadian Movies',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: canadaMovies.toList(),
+        isLoading: canadaMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.canadianMovies ?? 'Canadian Movies',
+      ),
     );
     registry.register(
       scope: _movieScope,
@@ -275,67 +270,61 @@ class SimklService extends GetxController
       scope: _seriesScope,
       id: 'Trending Series',
       title: 'Trending Series',
-      builder: () => trendingSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: trendingSeries.take(10).toList(),
-              title: Get.context?.l10n.trendingSeries ?? 'Trending Series',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: trendingSeries.take(10).toList(),
+        isLoading: trendingSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.trendingSeries ?? 'Trending Series',
+      ),
     );
     registry.register(
       scope: _seriesScope,
       id: 'K-Dramas',
       title: 'K-Dramas',
-      builder: () => koreanSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: koreanSeries.toList(),
-              title: Get.context?.l10n.kDramas ?? 'K-Dramas',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: koreanSeries.toList(),
+        isLoading: koreanSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.kDramas ?? 'K-Dramas',
+      ),
     );
     registry.register(
       scope: _seriesScope,
       id: 'J-Dramas',
       title: 'J-Dramas',
-      builder: () => japaneseSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: japaneseSeries.toList(),
-              title: Get.context?.l10n.jDramas ?? 'J-Dramas',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: japaneseSeries.toList(),
+        isLoading: japaneseSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.jDramas ?? 'J-Dramas',
+      ),
     );
     registry.register(
       scope: _seriesScope,
       id: 'US Shows',
       title: 'US Shows',
-      builder: () => usSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: usSeries.toList(),
-              title: Get.context?.l10n.usShows ?? 'US Shows',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: usSeries.toList(),
+        isLoading: usSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.usShows ?? 'US Shows',
+      ),
     );
     registry.register(
       scope: _seriesScope,
       id: 'UK Shows',
       title: 'UK Shows',
-      builder: () => ukSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: ukSeries.toList(),
-              title: Get.context?.l10n.ukShows ?? 'UK Shows',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: ukSeries.toList(),
+        isLoading: ukSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.ukShows ?? 'UK Shows',
+      ),
     );
     registry.register(
       scope: _seriesScope,
       id: 'Canadian Shows',
       title: 'Canadian Shows',
-      builder: () => canadaSeries.isNotEmpty
-          ? ReusableCarousel(
-              data: canadaSeries.toList(),
-              title: Get.context?.l10n.canadianShows ?? 'Canadian Shows',
-            )
-          : null,
+      builder: () => ReusableCarousel(
+        data: canadaSeries.toList(),
+        isLoading: canadaSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.canadianShows ?? 'Canadian Shows',
+      ),
     );
     registry.register(
       scope: _seriesScope,
@@ -425,7 +414,10 @@ class SimklService extends GetxController
   }
 
   @override
+  final RxBool isHomeLoading = false.obs;
+
   Future<void> fetchHomePage() async {
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.fetchTrendingRaw(true),
@@ -473,6 +465,8 @@ class SimklService extends GetxController
       canadaSeries.value = (results[10]).map((e) => Media.fromSimkl(e, false)).toList();
     } catch (e) {
       Logger.i('Error fetching Simkl home page data: $e');
+    } finally {
+      isHomeLoading.value = false;
     }
   }
 
@@ -645,12 +639,14 @@ class SimklService extends GetxController
         Obx(() {
           final acceptedLists = SectionRegistry.to
               .entriesFor(_homeScope)
-              .where((entry) => entry.enabled)
+              .where(
+                  (entry) => entry.enabled && isFilterableListLabel(entry.id))
               .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           mangaList.length;
           animeList.length;
+          final loading = isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
               final isShowsList = e.contains("Shows") || e.contains("Series");
@@ -660,25 +656,26 @@ class SimklService extends GetxController
                 data: filtered,
                 title: e,
                 variant: DataVariant.anilist,
+                isLoading: filtered.isEmpty && loading,
                 type: ItemType.anime,
               );
             }).toList(),
           );
         }),
       Obx(() => settings.isCarouselEnabled(
-                  CarouselSection.simklMovie, 'Trending Movies') &&
-              trendingMovies.value.isNotEmpty
+              CarouselSection.simklMovie, 'Trending Movies')
           ? ReusableCarousel(
               data: trendingMovies.value
                   .sublist(0, math.min(10, trendingMovies.length)),
+              isLoading: trendingMovies.isEmpty && isHomeLoading.value,
               title: context.l10n.trendingMovies)
           : const SizedBox.shrink()),
       Obx(() => settings.isCarouselEnabled(
-                  CarouselSection.simklSeries, 'Trending Series') &&
-              trendingSeries.value.isNotEmpty
+              CarouselSection.simklSeries, 'Trending Series')
           ? ReusableCarousel(
               data: trendingSeries.value
                   .sublist(0, math.min(10, trendingSeries.length)),
+              isLoading: trendingSeries.isEmpty && isHomeLoading.value,
               title: context.l10n.trendingSeries)
           : const SizedBox.shrink()),
     ].obs;
@@ -687,28 +684,14 @@ class SimklService extends GetxController
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingMovies.isEmpty) {
-          return const Center(
-            child: AnymeXProgressIndicator(),
-          );
-        }
-        return Column(children: SectionRegistry.to.buildScope(_movieScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_movieScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingSeries.isEmpty) {
-          return const Center(
-            child: AnymeXProgressIndicator(),
-          );
-        }
-        return Column(children: SectionRegistry.to.buildScope(_seriesScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_seriesScope))),
     ].obs;
   }
 
@@ -1276,45 +1259,66 @@ class SimklService extends GetxController
     }
   }
 
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
   Future<void> fetchUserMovieList() async {
-    final token = AuthKeys.simklAuthToken.get<String?>();
-    final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
-    final url = Uri.parse('https://api.simkl.com/sync/all-items/movies');
-    final response = await _client.get(url, headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-      'simkl-api-key': apiKey!
-    });
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      animeList.value = (data['movies'] as List<dynamic>)
-          .map((e) => TrackedMedia.fromSimklMovie(e))
-          .toList();
-      continueWatchingMovies.value = animeList.value
-          .where((e) => e.watchingStatus != "COMPLETED")
-          .toList();
-    } else {
+    _beginUserListsLoad();
+    try {
+      final token = AuthKeys.simklAuthToken.get<String?>();
+      final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
+      final url = Uri.parse('https://api.simkl.com/sync/all-items/movies');
+      final response = await _client.get(url, headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'simkl-api-key': apiKey!
+      });
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        animeList.value = (data['movies'] as List<dynamic>)
+            .map((e) => TrackedMedia.fromSimklMovie(e))
+            .toList();
+        continueWatchingMovies.value = animeList.value
+            .where((e) => e.watchingStatus != "COMPLETED")
+            .toList();
       }
+    } finally {
+      _endUserListsLoad();
+    }
   }
 
   Future<void> fetchUserSeriesList() async {
-    final token = AuthKeys.simklAuthToken.get<String?>();
-    final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
-    final url = Uri.parse('https://api.simkl.com/sync/all-items/shows');
-    final response = await _client.get(url, headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-      'simkl-api-key': apiKey!
-    });
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      mangaList.value = (data['shows'] as List<dynamic>)
-          .map((e) => TrackedMedia.fromSimklShow(e))
-          .toList();
-      continueWatchingSeries.value =
-          mangaList.where((e) => e.watchingStatus == "CURRENT").toList();
-    } else {
+    _beginUserListsLoad();
+    try {
+      final token = AuthKeys.simklAuthToken.get<String?>();
+      final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
+      final url = Uri.parse('https://api.simkl.com/sync/all-items/shows');
+      final response = await _client.get(url, headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'simkl-api-key': apiKey!
+      });
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        mangaList.value = (data['shows'] as List<dynamic>)
+            .map((e) => TrackedMedia.fromSimklShow(e))
+            .toList();
+        continueWatchingSeries.value =
+            mangaList.where((e) => e.watchingStatus == "CURRENT").toList();
       }
+    } finally {
+      _endUserListsLoad();
+    }
   }
 
   @override

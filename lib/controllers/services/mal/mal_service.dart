@@ -126,12 +126,17 @@ class MalService extends GetxController implements BaseService, OnlineService {
     return api.fetchRanking(url, customFields: customFields);
   }
 
+  final RxBool isHomeLoading = false.obs;
+
   Widget buildSectionIfNotEmpty(String title, RxList<Media> list,
       {bool isManga = false}) {
     return Obx(() {
-      if (list.isEmpty) return const Center(child: AnymeXProgressIndicator());
-      return buildSection(title, list,
-          type: isManga ? ItemType.manga : ItemType.anime);
+      return buildSection(
+        title,
+        list,
+        type: isManga ? ItemType.manga : ItemType.anime,
+        isLoading: list.isEmpty && isHomeLoading.value,
+      );
     });
   }
 
@@ -303,29 +308,19 @@ class MalService extends GetxController implements BaseService, OnlineService {
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingAnimes.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_animeScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_animeScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingManga.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(
-          children: [
-            ...SectionRegistry.to.buildScope(_mangaScope),
-            ...sourceController.novelSections,
-          ],
-        );
-      }),
+      Obx(() => Column(
+            children: [
+              ...SectionRegistry.to.buildScope(_mangaScope),
+              ...sourceController.novelSections,
+            ],
+          )),
     ].obs;
   }
 
@@ -438,6 +433,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
 
   @override
   Future<void> fetchHomePage() async {
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.fetchRankingRaw(
@@ -506,6 +502,8 @@ class MalService extends GetxController implements BaseService, OnlineService {
       await communityService.fetchAll();
     } catch (e) {
       Logger.i('Error fetching home page data: $e');
+    } finally {
+      isHomeLoading.value = false;
     }
   }
 
@@ -722,25 +720,28 @@ class MalService extends GetxController implements BaseService, OnlineService {
           };
           final acceptedLists = SectionRegistry.to
               .entriesFor(_homeScope)
-              .where((entry) => entry.enabled && !discoverKeys.contains(entry.id))
+              .where((entry) =>
+                  entry.enabled &&
+                  !discoverKeys.contains(entry.id) &&
+                  isFilterableListLabel(entry.id))
               .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           mangaList.length;
           animeList.length;
+          final loading = isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
+              final isMangaOrReading =
+                  e.contains("Manga") || e.contains("Reading");
+              final listData = filterListByLabel(
+                  isMangaOrReading ? mangaList : animeList, e);
               return ReusableCarousel(
-                data: filterListByLabel(
-                    e.contains("Manga") || e.contains("Reading")
-                        ? mangaList
-                        : animeList,
-                    e),
+                data: listData,
                 title: e,
                 variant: DataVariant.anilist,
-                type: e.contains("Manga") || e.contains("Reading")
-                    ? ItemType.manga
-                    : ItemType.anime,
+                isLoading: listData.isEmpty && loading,
+                type: isMangaOrReading ? ItemType.manga : ItemType.anime,
               );
             }).toList(),
           );
@@ -801,35 +802,58 @@ class MalService extends GetxController implements BaseService, OnlineService {
     return result;
   }
 
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
   Future<void> fetchUserAnimeList() async {
-    final sort = Get.find<Settings>().malListSortOrder.value;
-    final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
-        useAuthHeader: true);
-    animeList.value = (data['data'] as List<dynamic>)
-        .map((e) => TrackedMedia.fromMAL(e))
-        .toList();
-    animeTagLists.value = _extractTagLists(animeList);
-    continueWatching.value = animeList
-        .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
-        .toList();
+    _beginUserListsLoad();
+    try {
+      final sort = Get.find<Settings>().malListSortOrder.value;
+      final data = await fetchMAL(
+          'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
+          useAuthHeader: true);
+      animeList.value = (data['data'] as List<dynamic>)
+          .map((e) => TrackedMedia.fromMAL(e))
+          .toList();
+      animeTagLists.value = _extractTagLists(animeList);
+      continueWatching.value = animeList
+          .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
+          .toList();
+    } finally {
+      _endUserListsLoad();
+    }
   }
 
   Future<void> fetchUserMangaList() async {
-    final sort = Get.find<Settings>()
-        .malListSortOrder
-        .value
-        .replaceFirst('anime_', 'manga_');
-    final data = await fetchMAL(
-        'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
-        useAuthHeader: true);
-    mangaList.value = (data['data'] as List<dynamic>)
-        .map((e) => TrackedMedia.fromMAL(e))
-        .toList();
-    mangaTagLists.value = _extractTagLists(mangaList);
-    continueReading.value = mangaList
-        .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
-        .toList();
+    _beginUserListsLoad();
+    try {
+      final sort = Get.find<Settings>()
+          .malListSortOrder
+          .value
+          .replaceFirst('anime_', 'manga_');
+      final data = await fetchMAL(
+          'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
+          useAuthHeader: true);
+      mangaList.value = (data['data'] as List<dynamic>)
+          .map((e) => TrackedMedia.fromMAL(e))
+          .toList();
+      mangaTagLists.value = _extractTagLists(mangaList);
+      continueReading.value = mangaList
+          .where((e) => e.watchingStatus?.toUpperCase().trim() == "CURRENT")
+          .toList();
+    } finally {
+      _endUserListsLoad();
+    }
   }
 
   Future<void> fetchUserInfo({String? token}) async {

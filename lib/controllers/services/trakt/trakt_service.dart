@@ -83,10 +83,16 @@ class TraktService extends GetxController
     autoLogin();
   }
 
+  final RxBool isHomeLoading = false.obs;
+
   Widget _buildMediaSection(String title, RxList<Media> list) {
     return Obx(() {
-      if (list.isEmpty) return const SizedBox.shrink();
-      return buildSection(title, list, variant: DataVariant.regular);
+      return buildSection(
+        title,
+        list,
+        variant: DataVariant.regular,
+        isLoading: list.isEmpty && isHomeLoading.value,
+      );
     });
   }
 
@@ -274,36 +280,21 @@ class TraktService extends GetxController
           ),
         );
       }),
-      Obx(() {
-        if (trendingMovies.isEmpty && trendingShows.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_homeScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_homeScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingMovies.isEmpty && popularMovies.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_moviesScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_moviesScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingShows.isEmpty && popularShows.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_seriesScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_seriesScope))),
     ].obs;
   }
 
@@ -314,6 +305,7 @@ class TraktService extends GetxController
   Future<void> fetchHomePage() async {
     if (_fetching) return;
     _fetching = true;
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.fetchList('/movies/trending', isMovie: true, limit: 18),
@@ -330,6 +322,7 @@ class TraktService extends GetxController
       errorSnackBar('Failed to load Trakt feed');
     } finally {
       _fetching = false;
+      isHomeLoading.value = false;
     }
   }
 

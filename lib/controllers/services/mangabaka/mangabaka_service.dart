@@ -246,20 +246,20 @@ class MangaBakaService extends GetxController
     autoLogin();
   }
 
+  final RxBool isHomeLoading = false.obs;
+
   Widget _buildMediaSection(
     String title,
     RxList<Media> list, {
     ItemType type = ItemType.manga,
   }) {
     return Obx(() {
-      if (list.isEmpty) {
-        return const SizedBox.shrink();
-      }
       return buildSection(
         title,
         list,
         type: type,
         variant: DataVariant.regular,
+        isLoading: list.isEmpty && isHomeLoading.value,
       );
     });
   }
@@ -272,7 +272,8 @@ class MangaBakaService extends GetxController
         if (filterType == null) return true;
         return (e.type ?? '').toUpperCase() == filterType;
       }).toList();
-      if (items.isEmpty) return const SizedBox.shrink();
+      final loading = isUserListsLoading.value;
+      if (items.isEmpty && !loading) return const SizedBox.shrink();
       return ReusableCarousel(
         data: items,
         title: filterType == 'NOVEL'
@@ -280,6 +281,7 @@ class MangaBakaService extends GetxController
             : 'Continue Reading',
         type: filterType == 'NOVEL' ? ItemType.novel : ItemType.manga,
         variant: DataVariant.anilist,
+        isLoading: items.isEmpty && loading,
       );
     });
   }
@@ -355,14 +357,7 @@ class MangaBakaService extends GetxController
           ),
         );
       }),
-      Obx(() {
-        if (trendingManga.isEmpty &&
-            popularManga.isEmpty &&
-            trendingNovels.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_homeScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_homeScope))),
     ].obs;
   }
 
@@ -372,24 +367,14 @@ class MangaBakaService extends GetxController
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingManga.isEmpty && popularManga.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_mangaScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_mangaScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> novelWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingNovels.isEmpty && popularNovels.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_novelScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_novelScope))),
     ].obs;
   }
 
@@ -397,6 +382,7 @@ class MangaBakaService extends GetxController
   Future<void> fetchHomePage() async {
     if (_fetching) return;
     _fetching = true;
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.searchSeries(
@@ -444,6 +430,7 @@ class MangaBakaService extends GetxController
       errorSnackBar('Failed to load MangaBaka feed');
     } finally {
       _fetching = false;
+      isHomeLoading.value = false;
     }
   }
 
@@ -577,12 +564,19 @@ class MangaBakaService extends GetxController
     }
   }
 
+  final RxBool isUserListsLoading = false.obs;
+
   Future<void> _fetchUserLibrary() async {
-    final items = await api.fetchMyLibrary(
-      userName: profileData.value.name,
-      userAvatar: profileData.value.avatar,
-    );
-    mangaList.assignAll(items);
+    isUserListsLoading.value = true;
+    try {
+      final items = await api.fetchMyLibrary(
+        userName: profileData.value.name,
+        userAvatar: profileData.value.avatar,
+      );
+      mangaList.assignAll(items);
+    } finally {
+      isUserListsLoading.value = false;
+    }
   }
 
   @override

@@ -55,6 +55,19 @@ class AnilistAuth extends GetxController {
       Rx<Map<String, List<TrackedMedia>>>({});
   final RxList<String> profileAnimeCustomLists = <String>[].obs;
   final RxList<String> profileMangaCustomLists = <String>[].obs;
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
   final RxBool hasProfileCustomListsLoaded = false.obs;
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
@@ -2134,9 +2147,11 @@ class AnilistAuth extends GetxController {
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) return;
 
-    if (profileData.value.id == null) {
-      await fetchUserProfile();
-    }
+    _beginUserListsLoad();
+    try {
+      if (profileData.value.id == null) {
+        await fetchUserProfile();
+      }
     final userId = profileData.value.id;
     if (userId == null) return;
 
@@ -2323,6 +2338,9 @@ class AnilistAuth extends GetxController {
       Logger.i('Batched user lists failed, falling back: $e');
       await fetchUserAnimeList(force: force);
       await fetchUserMangaList(force: force);
+    }
+    } finally {
+      _endUserListsLoad();
     }
   }
 

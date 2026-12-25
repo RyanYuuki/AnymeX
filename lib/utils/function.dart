@@ -710,6 +710,34 @@ List<TrackedMedia> filterListByStatus(
   }
 }
 
+bool isFilterableListLabel(String label) {
+  return const {
+    'Continue Watching',
+    'Continue Watching (Movies)',
+    'Continue Watching (Shows)',
+    'Continue Reading',
+    'Completed TV',
+    'Completed Movies',
+    'Completed Manga',
+    'Completed Shows',
+    'Completed Movie',
+    'Paused Animes',
+    'Paused Movies',
+    'Paused Manga',
+    'Paused Shows',
+    'Dropped Animes',
+    'Dropped Movies',
+    'Dropped Manga',
+    'Dropped Shows',
+    'Planning Animes',
+    'Planning Movies',
+    'Planning Manga',
+    'Planning Shows',
+    'Rewatching Animes',
+    'Rewatching Manga',
+  }.contains(label);
+}
+
 List<TrackedMedia> filterListByLabel(
     List<TrackedMedia> animeList, String label) {
   return animeList.where((anime) {

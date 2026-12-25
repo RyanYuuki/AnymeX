@@ -258,25 +258,29 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
         Obx(() {
           final acceptedLists = SectionRegistry.to
               .entriesFor(_homeScope)
-              .where((entry) => entry.enabled)
+              .where(
+                  (entry) => entry.enabled && isFilterableListLabel(entry.id))
               .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           anilistAuth.animeList.length;
           anilistAuth.mangaList.length;
+          final isListsLoading = anilistAuth.isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
+              final isMangaOrReading =
+                  e.contains("Manga") || e.contains("Reading");
+              final listData = filterListByLabel(
+                  isMangaOrReading
+                      ? anilistAuth.mangaList.removeDupes()
+                      : anilistAuth.animeList.removeDupes(),
+                  e);
               return ReusableCarousel(
-                data: filterListByLabel(
-                    e.contains("Manga") || e.contains("Reading")
-                        ? anilistAuth.mangaList.removeDupes()
-                        : anilistAuth.animeList.removeDupes(),
-                    e),
+                data: listData,
                 title: e,
                 variant: DataVariant.anilist,
-                type: e.contains("Manga") || e.contains("Reading")
-                    ? ItemType.manga
-                    : ItemType.anime,
+                isLoading: listData.isEmpty && isListsLoading,
+                type: isMangaOrReading ? ItemType.manga : ItemType.anime,
               );
             }).toList(),
           );

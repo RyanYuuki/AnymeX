@@ -97,18 +97,20 @@ class KitsuService extends GetxController
     autoLogin();
   }
 
+  final RxBool isHomeLoading = false.obs;
+
   Widget _buildMediaSection(
     String title,
     RxList<Media> list, {
     ItemType type = ItemType.anime,
   }) {
     return Obx(() {
-      if (list.isEmpty) return const SizedBox.shrink();
       return buildSection(
         title,
         list,
         type: type,
         variant: DataVariant.regular,
+        isLoading: list.isEmpty && isHomeLoading.value,
       );
     });
   }
@@ -127,7 +129,8 @@ class KitsuService extends GetxController
         }
         return true;
       }).toList();
-      if (items.isEmpty) return const SizedBox.shrink();
+      final loading = isUserListsLoading.value;
+      if (items.isEmpty && !loading) return const SizedBox.shrink();
       final title = switch (type) {
         ItemType.anime => 'Continue Watching',
         ItemType.novel => 'Continue Reading (Novel)',
@@ -138,6 +141,7 @@ class KitsuService extends GetxController
         title: title,
         type: type,
         variant: DataVariant.anilist,
+        isLoading: items.isEmpty && loading,
       );
     });
   }
@@ -429,48 +433,28 @@ class KitsuService extends GetxController
           ),
         );
       }),
-      Obx(() {
-        if (trendingAnime.isEmpty && trendingManga.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_homeScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_homeScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingAnime.isEmpty && popularAnime.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_animeScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_animeScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (trendingManga.isEmpty && popularManga.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_mangaScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_mangaScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> novelWidgets(BuildContext context) {
     return [
-      Obx(() {
-        if (popularNovels.isEmpty && topRatedNovels.isEmpty) {
-          return const Center(child: AnymeXProgressIndicator());
-        }
-        return Column(children: SectionRegistry.to.buildScope(_novelScope));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_novelScope))),
     ].obs;
   }
 
@@ -478,6 +462,7 @@ class KitsuService extends GetxController
   Future<void> fetchHomePage() async {
     if (_fetching) return;
     _fetching = true;
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.fetchTrending('anime', limit: 18),
@@ -528,6 +513,7 @@ class KitsuService extends GetxController
       errorSnackBar('Failed to load Kitsu feed');
     } finally {
       _fetching = false;
+      isHomeLoading.value = false;
     }
   }
 
@@ -638,25 +624,32 @@ class KitsuService extends GetxController
     }
   }
 
+  final RxBool isUserListsLoading = false.obs;
+
   Future<void> _fetchUserLibraries() async {
     final userId = profileData.value.id ?? auth.userId;
     if (userId == null || userId.isEmpty) return;
-    final results = await Future.wait([
-      api.fetchLibrary(
-        userId,
-        kind: 'anime',
-        userName: profileData.value.name,
-        userAvatar: profileData.value.avatar,
-      ),
-      api.fetchLibrary(
-        userId,
-        kind: 'manga',
-        userName: profileData.value.name,
-        userAvatar: profileData.value.avatar,
-      ),
-    ]);
-    animeList.assignAll(results[0]);
-    mangaList.assignAll(results[1]);
+    isUserListsLoading.value = true;
+    try {
+      final results = await Future.wait([
+        api.fetchLibrary(
+          userId,
+          kind: 'anime',
+          userName: profileData.value.name,
+          userAvatar: profileData.value.avatar,
+        ),
+        api.fetchLibrary(
+          userId,
+          kind: 'manga',
+          userName: profileData.value.name,
+          userAvatar: profileData.value.avatar,
+        ),
+      ]);
+      animeList.assignAll(results[0]);
+      mangaList.assignAll(results[1]);
+    } finally {
+      isUserListsLoading.value = false;
+    }
   }
 
   @override
