@@ -184,7 +184,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
     final settings = Get.isRegistered<Settings>() ? Get.find<Settings>() : null;
 
     Widget buildLeadingAndTitle(bool backOutside) {
-      final shapeKind = getTileIconShapeKind(settings?.tileIconShape ?? 0);
+      final shapeKind = getTileIconShapeKind(settings?.tileIconShape ?? 23);
 
       Widget buildShapedBackButton({
         required double size,

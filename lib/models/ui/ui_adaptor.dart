@@ -80,7 +80,7 @@ class UISettings {
     this.enableImmersiveMode = false,
     this.navBarStyle = 1,
     this.tileStyle = 1,
-    this.tileIconShape = 0,
+    this.tileIconShape = 23,
     this.nestedHeaderBackOutside = false,
     this.appFontFamily = '',
     this.appFontScale = 1.0,
