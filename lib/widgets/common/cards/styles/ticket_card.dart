@@ -133,7 +133,8 @@ class TicketCard extends CarouselCard {
                             size: (16.5 * s).clamp(12.0, 17.5),
                             variant: TextVariant.bold,
                             color: colors.onPrimaryFixed,
-                            maxLines: config.titleLines,
+                            maxLines:
+                                CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                             overflow: TextOverflow.ellipsis,
                           ),
                           if (rawBadge.isNotEmpty) ...[

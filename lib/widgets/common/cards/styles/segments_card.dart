@@ -151,7 +151,8 @@ class SegmentsCard extends CarouselCard {
                     itemData.title ?? '?',
                     size: (17.5 * s).clamp(12.5, 18.0),
                     variant: TextVariant.bold,
-                    maxLines: config.titleLines,
+                    maxLines:
+                        CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (isPersonal && totalSegments > 0) ...[

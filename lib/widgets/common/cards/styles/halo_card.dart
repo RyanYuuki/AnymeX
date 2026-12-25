@@ -197,7 +197,8 @@ class HaloCard extends CarouselCard {
                     size: (17.5 * s).clamp(12.5, 18.0),
                     variant: TextVariant.bold,
                     textAlign: TextAlign.center,
-                    maxLines: config.titleLines,
+                    maxLines:
+                        CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ],

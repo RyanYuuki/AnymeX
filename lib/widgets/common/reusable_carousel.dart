@@ -33,6 +33,8 @@ class ReusableCarousel extends StatefulWidget {
   final bool isLoading;
   final Source? source;
   final void Function(dynamic item)? onItemTap;
+  final double scale;
+  final int? titleMaxLines;
 
   const ReusableCarousel({
     super.key,
@@ -43,6 +45,8 @@ class ReusableCarousel extends StatefulWidget {
     this.isLoading = false,
     this.source,
     this.onItemTap,
+    this.scale = 1.0,
+    this.titleMaxLines,
   });
 
   @override
@@ -172,22 +176,71 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
       final cardStyleIndex = settingsController.cardStyle;
       final _ = settingsController.customCardStyle;
 
-      return SizedBox(
-        height: getCardHeight(cardStyleIndex, getPlatform(context)) + 15,
+      final s = widget.scale;
+      final isDesktop = getPlatform(context);
+      final extraLines =
+          (widget.titleMaxLines != null && widget.titleMaxLines! > 1)
+              ? (widget.titleMaxLines! - 1) * 14.0
+              : 0.0;
+      final rawCardHeight =
+          getCardHeight(cardStyleIndex, isDesktop) + extraLines;
+      final rawCardWidth =
+          settingsController.customCardStyle.cardWidth(isDesktop, cardStyleIndex) +
+              10;
+      final listHeight = (rawCardHeight + 15) * s;
+
+      final listWidget = SizedBox(
+        height: listHeight,
         child: ListView.builder(
           key: PageStorageKey<String>('carousel-${widget.title}'),
           itemCount: processedData.length,
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.only(left: 15, top: 5, bottom: 10),
-          itemBuilder: (context, index) =>
-              _buildCarouselItem(processedData[index], enableAnimation, index),
+          itemBuilder: (context, index) => _buildCarouselItem(
+            processedData[index],
+            enableAnimation,
+            index,
+            rawCardWidth,
+            rawCardHeight,
+          ),
         ),
       );
+      if (widget.titleMaxLines != null) {
+        return CardTitleMaxLinesScope(
+          maxLines: widget.titleMaxLines!,
+          child: listWidget,
+        );
+      }
+      return listWidget;
     });
   }
 
-  Widget _buildCarouselItem(CarouselData itemData, bool enableAnimation, int index) {
+  Widget _buildCarouselItem(
+    CarouselData itemData,
+    bool enableAnimation,
+    int index,
+    double rawCardWidth,
+    double rawCardHeight,
+  ) {
     final tag = '${widget.title}-${itemData.id}-$index-$_instanceId';
+    final s = widget.scale;
+
+    final rawCard = _buildCard(itemData, tag);
+    final scaledCard = s == 1.0
+        ? rawCard
+        : SizedBox(
+            width: rawCardWidth * s,
+            height: rawCardHeight * s,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: rawCardWidth,
+                height: rawCardHeight,
+                child: rawCard,
+              ),
+            ),
+          );
 
     final card = enableAnimation
         ? SlideAndScaleAnimation(
@@ -195,9 +248,9 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
             finalScale: 1.0,
             initialOffset: const Offset(1.0, 0.0),
             duration: Duration(milliseconds: getAnimationDuration()),
-            child: _buildCard(itemData, tag),
+            child: scaledCard,
           )
-        : _buildCard(itemData, tag);
+        : scaledCard;
 
     final child = AnymexOnTap(
       onTap: () {

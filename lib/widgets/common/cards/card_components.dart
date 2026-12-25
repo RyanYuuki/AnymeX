@@ -185,8 +185,30 @@ String getBadgeText(CarouselData itemData, DataVariant variant, ItemType type) {
     if (parsed != null && parsed > 0) {
       return _formatCardScore(parsed);
     }
+    return '';
   }
   return text.replaceAll('_', ' ');
+}
+
+class CardTitleMaxLinesScope extends InheritedWidget {
+  final int maxLines;
+
+  const CardTitleMaxLinesScope({
+    super.key,
+    required this.maxLines,
+    required super.child,
+  });
+
+  static int? maybeOf(BuildContext context) {
+    return context
+        .dependOnInheritedWidgetOfExactType<CardTitleMaxLinesScope>()
+        ?.maxLines;
+  }
+
+  @override
+  bool updateShouldNotify(CardTitleMaxLinesScope oldWidget) {
+    return oldWidget.maxLines != maxLines;
+  }
 }
 
 class MediaPoster extends StatelessWidget {

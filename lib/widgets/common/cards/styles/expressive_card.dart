@@ -142,7 +142,8 @@ class ExpressiveCard extends CarouselCard {
                     itemData.title ?? '?',
                     size: (17.0 * s).clamp(12.5, 18.0),
                     variant: TextVariant.bold,
-                    maxLines: config.titleLines,
+                    maxLines:
+                        CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
                   if (subtitle.isNotEmpty) ...[
