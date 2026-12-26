@@ -11,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class SingleDockPlayerControlTheme extends PlayerControlTheme {
@@ -69,7 +70,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             M3EShapeContainer(
-                              kind: M3EShapeKind.clover8Leaf,
+                              kind: getAppAccentShapeKind(),
                               width: 48,
                               height: 48,
                               color: colors.surfaceContainerHighest,
@@ -207,7 +208,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
               ),
               SizedBox(width: gap),
               M3EShapeContainer(
-                kind: M3EShapeKind.clover8Leaf,
+                kind: getAppAccentShapeKind(),
                 width: isDesktop ? 76 : 64,
                 height: isDesktop ? 76 : 64,
                 color: const Color(0x8C0A1216),

@@ -14,6 +14,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 Future<void> _handleBack() async {
@@ -52,7 +53,7 @@ class TopControls extends StatelessWidget {
           onTap: () => _handleBack(),
           borderRadius: BorderRadius.circular(22),
           child: M3EShapeContainer(
-            kind: M3EShapeKind.clover8Leaf,
+            kind: getAppAccentShapeKind(),
             width: 42,
             height: 42,
             color: theme.colorScheme.surfaceContainerHighest

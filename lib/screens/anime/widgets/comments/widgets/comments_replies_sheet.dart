@@ -21,6 +21,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CommentsRepliesSheet extends StatefulWidget {
@@ -546,7 +547,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                       Row(
                         children: [
                           M3EShapeContainer(
-                            kind: M3EShapeKind.clover8Leaf,
+                            kind: getAppAccentShapeKind(),
                             width: 44,
                             height: 44,
                             color: colorScheme.primaryContainer,

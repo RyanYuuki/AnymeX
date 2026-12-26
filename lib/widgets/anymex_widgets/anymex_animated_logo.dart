@@ -8,6 +8,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXAnimatedLogo extends StatefulWidget {
@@ -1558,7 +1559,7 @@ class _CloverPulseCanvasState extends State<_CloverPulseCanvas>
                     child: Transform.scale(
                       scale: breath,
                       child: M3EShapeContainer(
-                        kind: M3EShapeKind.clover8Leaf,
+                        kind: getAppAccentShapeKind(),
                         width: widget.size * 0.92,
                         height: widget.size * 0.92,
                         color: widget.cloverColor,

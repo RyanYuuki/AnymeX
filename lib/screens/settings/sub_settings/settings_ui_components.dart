@@ -64,26 +64,26 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
   }) _activeTabMeta() {
     return switch (_selectedTab) {
       0 => (
+          itemCount: 2,
+          appliedIndex: settings.tileStyle,
+          onApply: (i) => settings.tileStyle = i,
+        ),
+      1 => (
           itemCount: HistoryCardStyle.values.length,
           appliedIndex: settings.historyCardStyle,
           onApply: (i) => settings.historyCardStyle = i,
         ),
-      1 => (
+      2 => (
           itemCount: CarouselStyleRegistry.styles.length,
           appliedIndex:
               CarouselStyleRegistry.normalizeIndex(settings.carouselStyle),
           onApply: (i) => settings.carouselStyle = i,
         ),
-      2 => (
+      _ => (
           itemCount: NavStyleVariant.values.length,
           appliedIndex: settings.navBarStyle,
           onApply: (i) =>
               settings.navBarStyle = NavStyleVariant.values[i].index,
-        ),
-      _ => (
-          itemCount: 2,
-          appliedIndex: settings.tileStyle,
-          onApply: (i) => settings.tileStyle = i,
         ),
     };
   }
@@ -197,7 +197,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
     final cardWidth = desktop ? 360.0 : 300.0;
 
     return _buildSectionPicker(
-      tabIndex: 0,
+      tabIndex: 1,
       itemCount: HistoryCardStyle.values.length,
       appliedIndex: settings.historyCardStyle,
       labelFor: (i) => HistoryCardStyle.values[i].displayName,
@@ -226,7 +226,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
 
   Widget _buildCarouselTab(BuildContext context) {
     return _buildSectionPicker(
-      tabIndex: 1,
+      tabIndex: 2,
       itemCount: CarouselStyleRegistry.styles.length,
       appliedIndex:
           CarouselStyleRegistry.normalizeIndex(settings.carouselStyle),
@@ -248,7 +248,7 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _buildSectionPicker(
-          tabIndex: 2,
+          tabIndex: 3,
           interactivePreview: true,
           itemCount: NavStyleVariant.values.length,
           appliedIndex: settings.navBarStyle,
@@ -334,8 +334,9 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _buildTileIconShapeSection(context),
         _buildSectionPicker(
-          tabIndex: 3,
+          tabIndex: 0,
           itemCount: 2,
           appliedIndex: settings.tileStyle,
           labelFor: (i) => labels[i],
@@ -352,7 +353,6 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
           ),
         ),
         const SizedBox(height: 20),
-        _buildTileIconShapeSection(context),
         _buildNestedHeaderBackStyleSection(context),
       ],
     );
@@ -403,14 +403,15 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
     return Container(
       margin: const EdgeInsets.only(bottom: 20),
       child: AnymeXSectionBuilder(
-        title: context.l10n.tilePrefixIconShape,
+        title: 'App Shape',
         style: currentTileStyle,
         children: [
           AnymeXTile(
             icon: getTileIconShapeIcon(settings.tileIconShape),
-            iconShape: getTileIconShapeKind(settings.tileIconShape),
-            title: context.l10n.tileIconShapesLower,
-            subtitle: getTileIconShapeName(settings.tileIconShape),
+            iconShape: getAppAccentShapeKind(),
+            title: 'Accent Shape',
+            subtitle:
+                '${getTileIconShapeName(settings.tileIconShape)} • Tiles, badges, player & sheets',
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
@@ -556,10 +557,16 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
                   children: [
                     AnymeXTabBar(
                       selectTabs: [
+                        'General',
                         context.l10n.history,
                         context.l10n.carousel,
                         context.l10n.navBar,
-                        'Tiles',
+                      ],
+                      icons: const [
+                        Icons.tune_rounded,
+                        Icons.history_rounded,
+                        Icons.view_carousel_rounded,
+                        Icons.navigation_rounded,
                       ],
                       selectedIndex: _selectedTab,
                       onTabSelected: (idx) =>
@@ -570,10 +577,10 @@ class _SettingsUiComponentsState extends State<SettingsUiComponents> {
                     const SizedBox(height: 16),
                     Obx(
                       () => switch (_selectedTab) {
-                        0 => _buildHistoryTab(context, desktop),
-                        1 => _buildCarouselTab(context),
-                        2 => _buildNavBarTab(context),
-                        _ => _buildTilesTab(context),
+                        0 => _buildTilesTab(context),
+                        1 => _buildHistoryTab(context, desktop),
+                        2 => _buildCarouselTab(context),
+                        _ => _buildNavBarTab(context),
                       },
                     ),
                   ],

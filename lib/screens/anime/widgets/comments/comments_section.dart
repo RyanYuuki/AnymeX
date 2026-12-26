@@ -19,6 +19,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/widgets/anymex_widgets/discord_badge_widget.dart';
@@ -2589,7 +2590,7 @@ class _CommentSectionState extends State<CommentSection>
                   Row(
                     children: [
                       M3EShapeContainer(
-                        kind: M3EShapeKind.clover8Leaf,
+                        kind: getAppAccentShapeKind(),
                         width: 40,
                         height: 40,
                         color: colorScheme.primaryContainer,
@@ -2896,7 +2897,7 @@ class _CommentSectionState extends State<CommentSection>
                 Row(
                   children: [
                     M3EShapeContainer(
-                      kind: M3EShapeKind.clover8Leaf,
+                      kind: getAppAccentShapeKind(),
                       width: 44,
                       height: 44,
                       color: colorScheme.errorContainer,

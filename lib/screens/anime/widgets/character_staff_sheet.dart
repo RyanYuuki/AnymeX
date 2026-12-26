@@ -14,6 +14,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import 'package:anymex/screens/anime/details_page.dart';
@@ -1150,7 +1151,7 @@ class _CharacterStaffSheetContentState
                       top: 6,
                       left: 6,
                       child: M3EShapeContainer(
-                        kind: M3EShapeKind.clover8Leaf,
+                        kind: getAppAccentShapeKind(),
                         width: 28,
                         height: 28,
                         color: theme.primary,
@@ -1200,7 +1201,7 @@ class _CharacterStaffSheetContentState
                     bottom: 6,
                     right: 6,
                     child: M3EShapeContainer(
-                      kind: M3EShapeKind.clover8Leaf,
+                      kind: getAppAccentShapeKind(),
                       width: 26,
                       height: 26,
                       color: theme.surfaceContainerLowest

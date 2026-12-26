@@ -7,6 +7,7 @@ import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/cards/media_card_registry.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class NotchCardStyle implements MediaCardStyle {
@@ -118,7 +119,7 @@ class NotchCard extends CarouselCard {
                     right: 0,
                     bottom: 0,
                     child: M3EShapeContainer(
-                    kind: M3EShapeKind.clover8Leaf,
+                    kind: getAppAccentShapeKind(),
                     width: btnSize,
                     height: btnSize,
                     color: colors.primary,

@@ -15,6 +15,7 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 IconData getIconForVariant(
@@ -1123,7 +1124,7 @@ class CloverProgressPlayButton extends StatelessWidget {
               ),
             ),
           M3EShapeContainer(
-            kind: M3EShapeKind.clover8Leaf,
+            kind: getAppAccentShapeKind(),
             width: cloverSize,
             height: cloverSize,
             color: cloverColor ??

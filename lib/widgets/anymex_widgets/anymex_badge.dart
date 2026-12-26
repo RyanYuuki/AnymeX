@@ -4,6 +4,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXBadge extends StatelessWidget {
@@ -86,7 +87,7 @@ class AnymeXBadge extends StatelessWidget {
           top: offset.dy,
           right: offset.dx,
           child: M3EShapeContainer(
-            kind: M3EShapeKind.clover8Leaf,
+            kind: getAppAccentShapeKind(),
             width: badgeSize,
             height: badgeSize,
             color: bgColor,

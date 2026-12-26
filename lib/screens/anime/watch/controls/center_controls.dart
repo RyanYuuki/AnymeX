@@ -8,6 +8,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CenterControls extends StatelessWidget {
@@ -36,7 +37,7 @@ class CenterControls extends StatelessWidget {
     if (!useCloverStyle) return icon;
     return M3EShapeContainer(
       key: ValueKey('clover_${controller.isPlaying.value}'),
-      kind: M3EShapeKind.clover8Leaf,
+      kind: getAppAccentShapeKind(),
       width: containerSize,
       height: containerSize,
       color: theme.colorScheme.primaryContainer

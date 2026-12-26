@@ -6,6 +6,7 @@ import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 enum MediaEntryTileTheme {
@@ -337,7 +338,7 @@ Widget _buildExpressiveTile(
                       const SizedBox(width: 12),
                     ] else ...[
                       M3EShapeContainer(
-                        kind: M3EShapeKind.clover8Leaf,
+                        kind: getAppAccentShapeKind(),
                         width: 44,
                         height: 44,
                         color: data.isCurrent
@@ -747,7 +748,7 @@ Widget _buildGridTile(
                   ),
                 ),
               M3EShapeContainer(
-                kind: M3EShapeKind.clover8Leaf,
+                kind: getAppAccentShapeKind(),
                 width: 52,
                 height: 52,
                 color: bg,

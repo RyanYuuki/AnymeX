@@ -16,6 +16,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class LeaderboardSheet extends StatefulWidget {
@@ -115,7 +116,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
             child: Row(
               children: [
                 M3EShapeContainer(
-                  kind: M3EShapeKind.clover8Leaf,
+                  kind: getAppAccentShapeKind(),
                   width: 46,
                   height: 46,
                   color: colorScheme.primaryContainer,

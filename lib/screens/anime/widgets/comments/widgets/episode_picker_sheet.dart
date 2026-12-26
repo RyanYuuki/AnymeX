@@ -4,6 +4,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 class EpisodePickerSheet extends StatefulWidget {
@@ -97,7 +98,7 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
         Row(
           children: [
             M3EShapeContainer(
-              kind: M3EShapeKind.clover8Leaf,
+              kind: getAppAccentShapeKind(),
               width: 44,
               height: 44,
               color: colors.primaryContainer,

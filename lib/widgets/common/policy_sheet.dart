@@ -7,6 +7,7 @@ import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:http/http.dart' as http;
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -172,7 +173,7 @@ class _PolicySheetBodyState extends State<_PolicySheetBody> {
             child: Row(
               children: [
                 M3EShapeContainer(
-                  kind: M3EShapeKind.clover8Leaf,
+                  kind: getAppAccentShapeKind(),
                   width: 44,
                   height: 44,
                   color: colors.primaryContainer,
