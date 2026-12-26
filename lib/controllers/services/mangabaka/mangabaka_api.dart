@@ -98,6 +98,14 @@ class MangaBakaApi {
             body: body != null ? jsonEncode(body) : null,
           );
           break;
+        case 'PUT':
+          headers['Content-Type'] = 'application/json';
+          response = await _client.put(
+            uri,
+            headers: headers,
+            body: body != null ? jsonEncode(body) : null,
+          );
+          break;
         case 'DELETE':
           response = await _client.delete(uri, headers: headers);
           break;

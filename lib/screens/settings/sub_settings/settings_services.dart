@@ -34,6 +34,20 @@ class SettingsServices extends StatefulWidget {
 
   const SettingsServices({super.key, this.initialTab = 0});
 
+  static const List<ServicesType> serviceTabs = [
+    ServicesType.anilist,
+    ServicesType.mal,
+    ServicesType.simkl,
+    ServicesType.trakt,
+    ServicesType.mangabaka,
+    ServicesType.kitsu,
+  ];
+
+  static int tabIndexFor(ServicesType type) {
+    final idx = serviceTabs.indexOf(type);
+    return idx >= 0 ? idx + 1 : 0;
+  }
+
   @override
   State<SettingsServices> createState() => _SettingsServicesState();
 }
@@ -64,19 +78,10 @@ class _SettingsServicesState extends State<SettingsServices> {
     'anime_start_date',
   ];
 
-  static const _serviceTabs = [
-    ServicesType.anilist,
-    ServicesType.mal,
-    ServicesType.simkl,
-    ServicesType.trakt,
-    ServicesType.mangabaka,
-    ServicesType.kitsu,
-  ];
-
   @override
   void initState() {
     super.initState();
-    _selectedTab = widget.initialTab.clamp(0, _serviceTabs.length);
+    _selectedTab = widget.initialTab.clamp(0, SettingsServices.serviceTabs.length);
     _autoSyncLinkedAccounts();
   }
 
@@ -344,16 +349,16 @@ class _SettingsServicesState extends State<SettingsServices> {
                 child: AnymeXTabBar(
                   selectTabs: [
                     'General',
-                    for (final type in _serviceTabs)
+                    for (final type in SettingsServices.serviceTabs)
                       type == ServicesType.mal ? 'MAL' : type.displayName,
                   ],
                   icons: [
                     Icons.tune_rounded,
-                    for (final _ in _serviceTabs) null,
+                    for (final _ in SettingsServices.serviceTabs) null,
                   ],
                   iconBuilders: [
                     null,
-                    for (final type in _serviceTabs)
+                    for (final type in SettingsServices.serviceTabs)
                       type.iconAsset != null
                           ? (color, size) => Image.asset(
                                 type.iconAsset!,
@@ -373,7 +378,7 @@ class _SettingsServicesState extends State<SettingsServices> {
               if (_selectedTab == 0)
                 _buildGeneralTab()
               else
-                switch (_serviceTabs[_selectedTab - 1]) {
+                switch (SettingsServices.serviceTabs[_selectedTab - 1]) {
                   ServicesType.anilist => _buildAnilistTab(),
                   ServicesType.mal => _buildMalTab(),
                   ServicesType.simkl => _buildSimklTab(),
@@ -509,7 +514,7 @@ class _SettingsServicesState extends State<SettingsServices> {
         AnymeXSectionBuilder(
           title: context.l10n.activeTrackingService,
           children: [
-            for (final type in _serviceTabs)
+            for (final type in SettingsServices.serviceTabs)
               _buildServiceSwitcherTile(
                 title: type.displayName,
                 assetPath: type.iconAsset ?? '',

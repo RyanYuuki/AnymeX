@@ -80,6 +80,9 @@ class TraktApi {
             body: body != null ? jsonEncode(body) : null,
           );
           break;
+        case 'DELETE':
+          response = await _client.delete(uri, headers: headers);
+          break;
         case 'GET':
         default:
           response = await _client.get(uri, headers: headers);

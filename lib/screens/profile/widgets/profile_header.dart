@@ -66,32 +66,19 @@ String _memberBadgeLabel(
 }
 
 void _openServiceSettings(ServicesType serviceType) {
-  switch (serviceType) {
-    case ServicesType.anilist:
-      navigate(() => const SettingsAnilistApi());
-      break;
-    case ServicesType.mal:
-      navigate(() => const SettingsServices(initialTab: 2));
-      break;
-    case ServicesType.simkl:
-      navigate(() => const SettingsServices(initialTab: 3));
-      break;
-    case ServicesType.trakt:
-      navigate(() => const SettingsServices(initialTab: 4));
-      break;
-    case ServicesType.mangabaka:
-      navigate(() => const SettingsServices(initialTab: 5));
-      break;
-    case ServicesType.mangaupdates:
-      navigate(() => const SettingsServices(initialTab: 6));
-      break;
-    case ServicesType.kitsu:
-      navigate(() => const SettingsServices(initialTab: 7));
-      break;
-    case ServicesType.extensions:
-    case ServicesType.offline:
-      break;
+  if (serviceType == ServicesType.anilist) {
+    navigate(() => const SettingsAnilistApi());
+    return;
   }
+  if (serviceType == ServicesType.extensions ||
+      serviceType == ServicesType.offline) {
+    return;
+  }
+  navigate(
+    () => SettingsServices(
+      initialTab: SettingsServices.tabIndexFor(serviceType),
+    ),
+  );
 }
 
 Widget _buildBottomSheetOption(
