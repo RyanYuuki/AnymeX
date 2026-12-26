@@ -4,12 +4,46 @@ import 'dart:io';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CenterControls extends StatelessWidget {
-  const CenterControls({super.key});
+  final bool useCloverStyle;
+
+  const CenterControls({
+    super.key,
+    this.useCloverStyle = false,
+  });
+
+  Widget _buildPlayPauseButton(
+    ThemeData theme,
+    PlayerController controller, {
+    required double containerSize,
+    required double iconSize,
+    Color? fallbackColor,
+  }) {
+    final icon = Icon(
+      controller.isPlaying.value
+          ? Icons.pause_rounded
+          : Icons.play_arrow_rounded,
+      key: ValueKey(controller.isPlaying.value),
+      size: iconSize,
+      color: useCloverStyle ? theme.colorScheme.onPrimaryContainer : fallbackColor,
+    );
+    if (!useCloverStyle) return icon;
+    return M3EShapeContainer(
+      key: ValueKey('clover_${controller.isPlaying.value}'),
+      kind: M3EShapeKind.clover8Leaf,
+      width: containerSize,
+      height: containerSize,
+      color: theme.colorScheme.primaryContainer
+          .opaque(0.92, iReallyMeanIt: true),
+      child: Center(child: icon),
+    );
+  }
 
   bool _isFollowMode() {
     try {
@@ -86,12 +120,11 @@ class CenterControls extends StatelessWidget {
                   },
                   child: controller.isBuffering.value
                       ? const ExpressiveLoadingIndicator()
-                      : Icon(
-                          controller.isPlaying.value
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          key: ValueKey(controller.isPlaying.value),
-                          size: 42,
+                      : _buildPlayPauseButton(
+                          theme,
+                          controller,
+                          containerSize: 68,
+                          iconSize: 38,
                         ),
                 ),
               ),
@@ -162,13 +195,12 @@ class CenterControls extends StatelessWidget {
                     },
                     child: controller.isBuffering.value
                         ? const ExpressiveLoadingIndicator()
-                        : Icon(
-                            controller.isPlaying.value
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            key: ValueKey(controller.isPlaying.value),
-                            size: 42,
-                            color: Colors.white,
+                        : _buildPlayPauseButton(
+                            theme,
+                            controller,
+                            containerSize: 76,
+                            iconSize: 40,
+                            fallbackColor: Colors.white,
                           ),
                   ),
                 ),

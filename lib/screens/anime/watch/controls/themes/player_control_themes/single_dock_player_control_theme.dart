@@ -11,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class SingleDockPlayerControlTheme extends PlayerControlTheme {
   SingleDockPlayerControlTheme();
@@ -67,19 +68,31 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            _buildIconCircle(
-                              icon: Icons.chevron_left_rounded,
-                              size: 48,
-                              background: colors.surfaceContainerHighest,
-                              color: colors.onSurface,
-                              onTap: () async {
-                                final canLeave =
-                                    await WatchiumService.confirmAndLeave(
-                                        context);
-                                if (canLeave && context.mounted) {
-                                  Navigator.of(context).maybePop();
-                                }
-                              },
+                            M3EShapeContainer(
+                              kind: M3EShapeKind.clover8Leaf,
+                              width: 48,
+                              height: 48,
+                              color: colors.surfaceContainerHighest,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: InkWell(
+                                  onTap: () async {
+                                    final canLeave =
+                                        await WatchiumService.confirmAndLeave(
+                                            context);
+                                    if (canLeave && context.mounted) {
+                                      Navigator.of(context).maybePop();
+                                    }
+                                  },
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 24,
+                                      color: colors.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 14),
                             Flexible(
@@ -193,15 +206,15 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                 onTap: () => controller.navigator(false),
               ),
               SizedBox(width: gap),
-              Material(
+              M3EShapeContainer(
+                kind: M3EShapeKind.clover8Leaf,
+                width: isDesktop ? 76 : 64,
+                height: isDesktop ? 76 : 64,
                 color: const Color(0x8C0A1216),
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () => controller.togglePlayPause(),
-                  child: SizedBox(
-                    width: isDesktop ? 76 : 64,
-                    height: isDesktop ? 76 : 64,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(
+                    onTap: () => controller.togglePlayPause(),
                     child: Center(
                       child: isBuffering
                           ? const SizedBox(
