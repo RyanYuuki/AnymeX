@@ -6,6 +6,7 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:dio/dio.dart';
@@ -618,79 +619,45 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
   }
 
   void _showErrorDialog(String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.error_outline, size: 32, color: Colors.red),
-        title: AnymeXText(Get.context!.l10n.downloadFailed3),
-        content: AnymeXText(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: AnymeXText(Get.context!.l10n.actionOk),
-          )
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: Get.context!.l10n.downloadFailed3,
+      message: message,
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionOk,
+      onConfirm: () {},
+    ).show(context);
   }
 
   void _showIosInstallDialog({
     required String message,
     required VoidCallback onContinue,
   }) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(
-          Icons.check_circle_outline,
-          color: context.colors.primary,
-          size: 32,
-        ),
-        title: AnymeXText(Get.context!.l10n.downloadComplete),
-        content: SingleChildScrollView(
-          child: AnymeXText(message, maxLines: null, overflow: TextOverflow.visible),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              onContinue();
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
-            child: AnymeXText(Get.context!.l10n.actionContinue),
-          )
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: Get.context!.l10n.downloadComplete,
+      message: message,
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionContinue,
+      onConfirm: () {
+        onContinue();
+        if (mounted) Navigator.pop(context);
+      },
+    ).show(context);
   }
 
   void _showSuccessDialog({String? filePath}) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(
-          Icons.check_circle_outline,
-          color: context.colors.primary,
-          size: 32,
-        ),
-        title: AnymeXText(
-            Platform.isAndroid ? Get.context!.l10n.installationStarted : Get.context!.l10n.downloadComplete),
-        content: AnymeXText(
-          Platform.isAndroid
-              ? Get.context!.l10n.followInstallationPrompts
-              : Get.context!.l10n.installerSavedTo(filePath ?? 'Downloads'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
-            child: AnymeXText(Get.context!.l10n.actionOk),
-          )
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: Platform.isAndroid
+          ? Get.context!.l10n.installationStarted
+          : Get.context!.l10n.downloadComplete,
+      message: Platform.isAndroid
+          ? Get.context!.l10n.followInstallationPrompts
+          : Get.context!.l10n.installerSavedTo(filePath ?? 'Downloads'),
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionOk,
+      onConfirm: () {
+        if (mounted) Navigator.pop(context);
+      },
+    ).show(context);
   }
 
   @override
