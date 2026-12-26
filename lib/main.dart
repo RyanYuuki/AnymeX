@@ -59,7 +59,7 @@ import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
 import 'package:anymex/widgets/header/header.dart' show showLibrarySortSheet;
 import 'package:anymex/widgets/common/home_continue_button.dart';
-import 'package:anymex/widgets/common/seasonal_effects_overlay.dart';
+import 'package:flutter/foundation.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/services/fcm_service.dart'
     hide firebaseMessagingBackgroundHandler;
@@ -470,13 +470,15 @@ class _MainAppState extends State<MainApp> {
       });
     }
 
-    Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) {
-        setState(() {
-          _showMainApp = true;
-        });
-      }
-    });
+    if (!kDebugMode) {
+      Future.delayed(const Duration(seconds: 3), () {
+        if (mounted) {
+          setState(() {
+            _showMainApp = true;
+          });
+        }
+      });
+    }
   }
 
   @override
@@ -506,8 +508,15 @@ class _MainAppState extends State<MainApp> {
           theme: themeCtrl.lightTheme,
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
-          home:
-              _showMainApp ? const FilterScreen() : const AnymeXSplashScreen(),
+          home: _showMainApp
+              ? const FilterScreen()
+              : (kDebugMode
+                  ? GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => setState(() => _showMainApp = true),
+                      child: const AnymeXSplashScreen(),
+                    )
+                  : const AnymeXSplashScreen()),
           builder: (context, child) {
             if (child == null) return const SizedBox.shrink();
             final isDesktop = AnymeXTitleBar.isSupported;
@@ -553,14 +562,12 @@ class _MainAppState extends State<MainApp> {
                         right: 0,
                         child: AnymeXTitleBar.titleBar(),
                       ),
-                      const SeasonalEffectsOverlay(),
                       const FpsMeter(),
                     ],
                   )
                 : Stack(
                     children: [
                       child,
-                      const SeasonalEffectsOverlay(),
                       const FpsMeter(),
                     ],
                   );

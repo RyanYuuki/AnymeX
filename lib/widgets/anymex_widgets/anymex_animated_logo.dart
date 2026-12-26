@@ -274,9 +274,14 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
       size: widget.size,
       introScale: intro,
       opacity: opacity,
-      cloverColor: theme.colorScheme.primaryContainer
-          .opaque(0.85, iReallyMeanIt: true),
-      logoChild: _buildBaseLogo(widget.size),
+      cloverColor: theme.colorScheme.primary,
+      logoChild: ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          theme.colorScheme.onPrimary,
+          BlendMode.srcIn,
+        ),
+        child: _buildBaseLogo(widget.size),
+      ),
     );
   }
 
