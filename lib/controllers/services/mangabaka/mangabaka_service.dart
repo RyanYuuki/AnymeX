@@ -11,6 +11,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/Service/profile_stats_builder.dart';
 import 'package:anymex/models/Service/base_service.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/screens/library/online/manga_list.dart';
@@ -574,6 +575,20 @@ class MangaBakaService extends GetxController
         userAvatar: profileData.value.avatar,
       );
       mangaList.assignAll(items);
+      final current = profileData.value;
+      final v2 = await api.fetchMyProfileV2();
+      profileData.value = Profile(
+        id: current.id,
+        name: current.name,
+        userName: current.userName,
+        avatar: current.avatar,
+        cover: v2?['banner']?.toString() ?? v2?['banner_url']?.toString() ?? current.cover,
+        about: v2?['bio']?.toString() ?? current.about,
+        stats: ProfileStatsBuilder.fromLists(
+          mangaList: items,
+          baseManga: current.stats?.mangaStats,
+        ),
+      );
     } finally {
       isUserListsLoading.value = false;
     }

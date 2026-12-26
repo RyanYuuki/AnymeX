@@ -11,6 +11,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/Service/profile_stats_builder.dart';
 import 'package:anymex/models/Service/base_service.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/screens/library/online/anime_list.dart';
@@ -436,6 +437,34 @@ class TraktService extends GetxController
     }
     animeList.assignAll(movieMap.values.toList());
     mangaList.assignAll(showMap.values.toList());
+    final current = profileData.value;
+    final statsJson = await api.fetchUserStats('me');
+    final moviesWatched = (statsJson?['movies']?['watched'] as num?)?.toInt();
+    final showsWatched = (statsJson?['shows']?['watched'] as num?)?.toInt();
+    final epsWatched = (statsJson?['episodes']?['watched'] as num?)?.toInt();
+    final minutesWatched =
+        ((statsJson?['movies']?['minutes'] as num?)?.toInt() ?? 0) +
+            ((statsJson?['episodes']?['minutes'] as num?)?.toInt() ?? 0);
+    final baseAnime = (moviesWatched != null || showsWatched != null || epsWatched != null)
+        ? AnimeStats(
+            animeCount: ((moviesWatched ?? 0) + (showsWatched ?? 0)).toString(),
+            episodesWatched: epsWatched?.toString(),
+            minutesWatched: minutesWatched > 0 ? minutesWatched.toString() : null,
+          )
+        : current.stats?.animeStats;
+    profileData.value = Profile(
+      id: current.id,
+      name: current.name,
+      userName: current.userName,
+      avatar: current.avatar,
+      cover: current.cover,
+      about: current.about,
+      stats: ProfileStatsBuilder.fromLists(
+        animeList: [...movieMap.values, ...showMap.values],
+        baseAnime: baseAnime,
+        baseManga: current.stats?.mangaStats,
+      ),
+    );
   }
 
   @override

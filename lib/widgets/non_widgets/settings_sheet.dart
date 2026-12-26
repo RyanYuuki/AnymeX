@@ -223,7 +223,7 @@ class SettingsSheet extends StatelessWidget {
     final canAuth = currentService != ServicesType.extensions &&
         currentService != ServicesType.offline;
     final canOpenProfile =
-        isLoggedIn && currentService == ServicesType.anilist;
+        isLoggedIn && currentService.profileCapabilities.hasProfilePage;
 
     return Material(
       color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),

@@ -14,6 +14,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/screens/profile/widgets/closet_page.dart';
 import 'package:anymex/services/commentum_service.dart';
@@ -22,6 +23,76 @@ import 'package:anymex/screens/profile/compatibility/compatibility_input_page.da
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+
+String _profileUrlFor(ServicesType serviceType, Profile user) {
+  final name = (user.userName?.isNotEmpty == true ? user.userName! : (user.name ?? ''));
+  final encoded = Uri.encodeComponent(name);
+  switch (serviceType) {
+    case ServicesType.anilist:
+      return 'https://anilist.co/user/$encoded';
+    case ServicesType.mal:
+      return 'https://myanimelist.net/profile/$encoded';
+    case ServicesType.simkl:
+      return 'https://simkl.com/${user.id ?? encoded}/';
+    case ServicesType.trakt:
+      return 'https://trakt.tv/users/$encoded';
+    case ServicesType.kitsu:
+      return 'https://kitsu.app/users/${user.userName ?? user.id ?? ''}';
+    case ServicesType.mangabaka:
+      return 'https://mangabaka.org/u/$encoded';
+    case ServicesType.mangaupdates:
+      return 'https://www.mangaupdates.com/member/${user.id ?? ''}';
+    case ServicesType.extensions:
+    case ServicesType.offline:
+      return '';
+  }
+}
+
+String _memberBadgeLabel(
+  BuildContext context,
+  ServicesType serviceType,
+  Profile user,
+) {
+  final donatorTier = user.donatorTier ?? 0;
+  final donatorBadge = user.donatorBadge;
+  if (serviceType.isAL &&
+      donatorTier > 0 &&
+      donatorBadge != null &&
+      donatorBadge.isNotEmpty) {
+    return donatorBadge;
+  }
+  if (serviceType.isAL) return context.l10n.aniListMember;
+  return '${serviceType.displayName} Member';
+}
+
+void _openServiceSettings(ServicesType serviceType) {
+  switch (serviceType) {
+    case ServicesType.anilist:
+      navigate(() => const SettingsAnilistApi());
+      break;
+    case ServicesType.mal:
+      navigate(() => const SettingsServices(initialTab: 2));
+      break;
+    case ServicesType.simkl:
+      navigate(() => const SettingsServices(initialTab: 3));
+      break;
+    case ServicesType.trakt:
+      navigate(() => const SettingsServices(initialTab: 4));
+      break;
+    case ServicesType.mangabaka:
+      navigate(() => const SettingsServices(initialTab: 5));
+      break;
+    case ServicesType.mangaupdates:
+      navigate(() => const SettingsServices(initialTab: 6));
+      break;
+    case ServicesType.kitsu:
+      navigate(() => const SettingsServices(initialTab: 7));
+      break;
+    case ServicesType.extensions:
+    case ServicesType.offline:
+      break;
+  }
+}
 
 Widget _buildBottomSheetOption(
   BuildContext context, {
@@ -85,14 +156,11 @@ class DesktopProfileHeader extends StatelessWidget {
     final imageUrl = hasBanner ? effectiveCover : (user.avatar ?? '');
     final name = user.name ?? 'Guest';
 
-    final donatorTier =
-        Get.find<ServiceHandler>().profileData.value.donatorTier ?? 0;
-    final donatorBadge =
-        Get.find<ServiceHandler>().profileData.value.donatorBadge;
-    final badgeText =
-        (donatorTier > 0 && donatorBadge != null && donatorBadge.isNotEmpty)
-            ? donatorBadge
-            : context.l10n.aniListMember;
+    final handler = Get.find<ServiceHandler>();
+    final serviceType = handler.serviceType.value;
+    final profileUrl = _profileUrlFor(serviceType, user);
+    final donatorTier = serviceType.isAL ? (user.donatorTier ?? 0) : 0;
+    final badgeText = _memberBadgeLabel(context, serviceType, user);
 
     final isDesktop = getResponsiveValue(
       context,
@@ -413,13 +481,13 @@ class DesktopProfileHeader extends StatelessWidget {
                               onTap: () => LeaderboardSheet.show(context),
                             ),
                             const SizedBox(width: 10),
-                            HoverActionButton(
-                              icon: Icons.north_east_rounded,
-                              onTap: () => launchUrlString(
-                                'https://anilist.co/user/$name',
+                            if (profileUrl.isNotEmpty) ...[
+                              HoverActionButton(
+                                icon: Icons.north_east_rounded,
+                                onTap: () => launchUrlString(profileUrl),
                               ),
-                            ),
-                            const SizedBox(width: 10),
+                              const SizedBox(width: 10),
+                            ],
                             HoverActionButton(
                               icon: Icons.more_horiz,
                               onTap: () {
@@ -465,28 +533,28 @@ class DesktopProfileHeader extends StatelessWidget {
                                             ),
                                           ),
                                           const SizedBox(height: 12),
-                                          _buildBottomSheetOption(
-                                            ctx,
-                                            icon: Icons.north_east_rounded,
-                                            label: context.l10n.viewOnAnilist,
-                                            onTap: () {
-                                              Navigator.pop(ctx);
-                                              launchUrlString(
-                                                'https://anilist.co/user/$name',
-                                              );
-                                            },
-                                          ),
-                                          _buildBottomSheetOption(
-                                            ctx,
-                                            icon: Iconsax.export,
-                                            label: context.l10n.shareProfile,
-                                            onTap: () {
-                                              Navigator.pop(ctx);
-                                              Share.share(
-                                                'https://anilist.co/user/$name',
-                                              );
-                                            },
-                                          ),
+                                          if (profileUrl.isNotEmpty) ...[
+                                            _buildBottomSheetOption(
+                                              ctx,
+                                              icon: Icons.north_east_rounded,
+                                              label: serviceType.isAL
+                                                  ? context.l10n.viewOnAnilist
+                                                  : 'View on ${serviceType.displayName}',
+                                              onTap: () {
+                                                Navigator.pop(ctx);
+                                                launchUrlString(profileUrl);
+                                              },
+                                            ),
+                                            _buildBottomSheetOption(
+                                              ctx,
+                                              icon: Iconsax.export,
+                                              label: context.l10n.shareProfile,
+                                              onTap: () {
+                                                Navigator.pop(ctx);
+                                                Share.share(profileUrl);
+                                              },
+                                            ),
+                                          ],
                                           _buildBottomSheetOption(
                                             ctx,
                                             icon: Iconsax.copy,
@@ -520,23 +588,25 @@ class DesktopProfileHeader extends StatelessWidget {
                                           _buildBottomSheetOption(
                                             ctx,
                                             icon: Iconsax.setting_2,
-                                            label: context.l10n.anilistSettings,
+                                            label: serviceType.isAL
+                                                ? context.l10n.anilistSettings
+                                                : '${serviceType.displayName} Settings',
                                             onTap: () {
                                               Navigator.pop(ctx);
-                                              navigate(() =>
-                                                  const SettingsAnilistApi());
+                                              _openServiceSettings(serviceType);
                                             },
                                           ),
-                                          _buildBottomSheetOption(
-                                            ctx,
-                                            icon: Iconsax.heart4,
-                                            label: context.l10n.checkCompatibility,
-                                            onTap: () {
-                                              Navigator.pop(ctx);
-                                              navigate(() =>
-                                                  const CompatibilityInputPage());
-                                            },
-                                          ),
+                                          if (serviceType.isAL)
+                                            _buildBottomSheetOption(
+                                              ctx,
+                                              icon: Iconsax.heart4,
+                                              label: context.l10n.checkCompatibility,
+                                              onTap: () {
+                                                Navigator.pop(ctx);
+                                                navigate(() =>
+                                                    const CompatibilityInputPage());
+                                              },
+                                            ),
                                           _buildBottomSheetOption(
                                             ctx,
                                             icon: Icons.emoji_events_outlined,
@@ -600,12 +670,10 @@ class MobileProfileHeaderSliver extends StatelessWidget {
     final equippedDeco = commentum?.currentUserDecoration.value;
     final name = user.name ?? 'Guest';
     final handler = Get.find<ServiceHandler>();
-    final donatorTier = handler.profileData.value.donatorTier ?? 0;
-    final donatorBadge = handler.profileData.value.donatorBadge;
-    final badgeText =
-        (donatorTier > 0 && donatorBadge != null && donatorBadge.isNotEmpty)
-            ? donatorBadge
-            : context.l10n.aniListMember;
+    final serviceType = handler.serviceType.value;
+    final profileUrl = _profileUrlFor(serviceType, user);
+    final donatorTier = serviceType.isAL ? (user.donatorTier ?? 0) : 0;
+    final badgeText = _memberBadgeLabel(context, serviceType, user);
 
     String? expiryText;
     final expiry = handler.profileData.value.tokenExpiry;
@@ -753,24 +821,28 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                               ClosetPage.push(context);
                             },
                           ),
-                        _buildBottomSheetOption(
-                          ctx,
-                          icon: Icons.north_east_rounded,
-                          label: context.l10n.viewOnAnilist,
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            launchUrlString('https://anilist.co/user/$name');
-                          },
-                        ),
-                        _buildBottomSheetOption(
-                          ctx,
-                          icon: Iconsax.export,
-                          label: context.l10n.shareProfile,
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            Share.share('https://anilist.co/user/$name');
-                          },
-                        ),
+                        if (profileUrl.isNotEmpty) ...[
+                          _buildBottomSheetOption(
+                            ctx,
+                            icon: Icons.north_east_rounded,
+                            label: serviceType.isAL
+                                ? context.l10n.viewOnAnilist
+                                : 'View on ${serviceType.displayName}',
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              launchUrlString(profileUrl);
+                            },
+                          ),
+                          _buildBottomSheetOption(
+                            ctx,
+                            icon: Iconsax.export,
+                            label: context.l10n.shareProfile,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              Share.share(profileUrl);
+                            },
+                          ),
+                        ],
                         _buildBottomSheetOption(
                           ctx,
                           icon: Iconsax.copy,
@@ -797,21 +869,24 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                         _buildBottomSheetOption(
                           ctx,
                           icon: Iconsax.setting_2,
-                          label: context.l10n.anilistSettings,
+                          label: serviceType.isAL
+                              ? context.l10n.anilistSettings
+                              : '${serviceType.displayName} Settings',
                           onTap: () {
                             Navigator.pop(ctx);
-                            navigate(() => const SettingsAnilistApi());
+                            _openServiceSettings(serviceType);
                           },
                         ),
-                        _buildBottomSheetOption(
-                          ctx,
-                          icon: Iconsax.heart4,
-                          label: context.l10n.checkCompatibility,
-                          onTap: () {
-                            Navigator.pop(ctx);
-                            navigate(() => const CompatibilityInputPage());
-                          },
-                        ),
+                        if (serviceType.isAL)
+                          _buildBottomSheetOption(
+                            ctx,
+                            icon: Iconsax.heart4,
+                            label: context.l10n.checkCompatibility,
+                            onTap: () {
+                              Navigator.pop(ctx);
+                              navigate(() => const CompatibilityInputPage());
+                            },
+                          ),
                         _buildBottomSheetOption(
                           ctx,
                           icon: Icons.emoji_events_outlined,

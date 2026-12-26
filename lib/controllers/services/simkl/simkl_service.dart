@@ -1239,15 +1239,27 @@ class SimklService extends GetxController
             'simkl-api-key': apiKey
           });
       final stats = jsonDecode(req.body);
+      final accountId = data['account']['id']?.toString() ?? 'Guest';
+      final moviesCompleted = (stats['movies']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final tvCompleted = (stats['tv']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final animeCompleted = (stats['anime']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final totalMins = ((stats['total_mins'] as num?)?.toInt() ?? 0);
+      final totalEps = ((stats['tv']?['completed']?['watched_episodes_count'] as num?)?.toInt() ?? 0) +
+          ((stats['anime']?['completed']?['watched_episodes_count'] as num?)?.toInt() ?? 0);
       isLoggedIn.value = true;
       profileData.value = Profile(
-          id: data['account']['id']?.toString() ?? 'Guest',
+          id: accountId,
           name: data['user']['name'] ?? 'Guest',
           avatar: data['user']['avatar'],
+          cover: accountId != 'Guest'
+              ? 'https://api.simkl.com/users/recently-watched-background/$accountId'
+              : null,
+          about: data['user']?['bio']?.toString(),
           stats: ProfileStatistics(
               animeStats: AnimeStats(
-                animeCount:
-                    stats['movies']?['completed']?['count']?.toString() ?? '??',
+                animeCount: (moviesCompleted + tvCompleted + animeCompleted).toString(),
+                episodesWatched: totalEps > 0 ? totalEps.toString() : null,
+                minutesWatched: totalMins > 0 ? totalMins.toString() : null,
               ),
               mangaStats: MangaStats(
                   mangaCount:
