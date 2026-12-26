@@ -6,6 +6,7 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:dio/dio.dart';
@@ -18,6 +19,7 @@ import 'package:install_plugin/install_plugin.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 
@@ -47,6 +49,7 @@ class UpdateManager {
       {
         'android_arm64': 'https://github.com/RyanYuuki/AnymeX/releases',
         'android_universal': 'https://github.com/RyanYuuki/AnymeX/releases',
+        'ios': 'https://github.com/RyanYuuki/AnymeX/releases',
       },
     );
   }
@@ -59,7 +62,19 @@ class UpdateManager {
       'windows': getDownloadUrlByArch(assets, '.exe'),
       'macos': getDownloadUrlByArch(assets, '.dmg'),
       'linux': getDownloadUrlByArch(assets, '.AppImage'),
+      'ios': getDownloadUrlByArch(assets, '.ipa'),
     };
+  }
+
+  Future<void> _deleteDownloadedIpa() async {
+    if (!Platform.isIOS) return;
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final ipa = File('${docs.path}/AnymeX.ipa');
+      if (await ipa.exists()) await ipa.delete();
+    } catch (e) {
+      Logger.i('Failed to delete the downloaded update package: $e');
+    }
   }
 
   Future<void> checkForUpdates(
@@ -70,6 +85,7 @@ class UpdateManager {
   }) async {
     if (canShowUpdate.value) {
       canShowUpdate.value = false;
+      _deleteDownloadedIpa();
 
       try {
         final packageInfo = await PackageInfo.fromPlatform();
@@ -332,6 +348,7 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
   String _downloadStatus = '';
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
+  final CancelToken _cancelToken = CancelToken();
 
   @override
   void initState() {
@@ -352,6 +369,7 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
 
   @override
   void dispose() {
+    _cancelToken.cancel();
     _pulseController.dispose();
     super.dispose();
   }
@@ -380,10 +398,41 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
       return widget.downloadUrls['macos']!;
     } else if (Platform.isLinux) {
       return widget.downloadUrls['linux']!;
+    } else if (Platform.isIOS) {
+      return widget.downloadUrls['ios']!;
     }
 
     throw UnsupportedError('Platform not supported');
   }
+
+  bool get _isInnoInstall {
+    if (!Platform.isWindows) return false;
+    final installDir = File(Platform.resolvedExecutable).parent.path;
+    return File('$installDir\\unins000.exe').existsSync();
+  }
+
+  bool get _isTrollStore {
+    if (!Platform.isIOS) return false;
+    final bundleDir = File(Platform.resolvedExecutable).parent.path;
+    return File('$bundleDir/../_TrollStore').existsSync();
+  }
+
+  bool get _isLiveContainer {
+    if (!Platform.isIOS) return false;
+    final env = Platform.environment;
+    if (env.keys.any((k) => k.startsWith('LC_'))) return true;
+    final exe = Platform.resolvedExecutable.toLowerCase();
+    if (exe.contains('livecontainer') ||
+        exe.contains('/documents/applications/')) {
+      return true;
+    }
+    final home = (env['HOME'] ?? '').toLowerCase();
+    return home.contains('/documents/data/application/') ||
+        home.contains('livecontainer');
+  }
+
+  bool get _canInstallInApp =>
+      Platform.isAndroid || _isInnoInstall || _isTrollStore;
 
   Future<void> _downloadAndInstall() async {
     setState(() {
@@ -398,7 +447,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
       if (Platform.isAndroid) {
         await _downloadAndInstallAndroid(downloadUrl);
       } else if (Platform.isWindows) {
-        await _downloadWindows(downloadUrl);
+        await _downloadAndInstallWindows(downloadUrl);
+      } else if (Platform.isIOS) {
+        await _downloadIOS(downloadUrl);
       } else {
         final Uri url = Uri.parse(downloadUrl);
         if (await canLaunchUrl(url)) {
@@ -406,13 +457,17 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
         }
       }
     } catch (e) {
+      if (e is DioException && CancelToken.isCancel(e)) return;
+      if (!mounted) return;
       _showErrorDialog(Get.context!.l10n.downloadFailedError(e.toString()));
     } finally {
-      setState(() {
-        _isDownloading = false;
-        _downloadProgress = 0.0;
-        _downloadStatus = '';
-      });
+      if (mounted) {
+        setState(() {
+          _isDownloading = false;
+          _downloadProgress = 0.0;
+          _downloadStatus = '';
+        });
+      }
     }
   }
 
@@ -428,8 +483,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
     await dio.download(
       downloadUrl,
       savePath,
+      cancelToken: _cancelToken,
       onReceiveProgress: (received, total) {
-        if (total != -1) {
+        if (total != -1 && mounted) {
           setState(() {
             _downloadProgress = received / total;
             _downloadStatus =
@@ -439,6 +495,7 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
       },
     );
 
+    if (!mounted) return;
     setState(() {
       _downloadStatus = Get.context!.l10n.installingEllipsis;
     });
@@ -461,77 +518,146 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
     }
   }
 
-  Future<void> _downloadWindows(String downloadUrl) async {
+  Future<void> _downloadAndInstallWindows(String downloadUrl) async {
     setState(() {
       _downloadStatus = Get.context!.l10n.downloadingInstaller;
     });
 
     final dio = Dio();
-    final downloadsDir = await getDownloadsDirectory();
-    final savePath =
-        '${downloadsDir?.path ?? ''}/app_update_${widget.newVersion}.exe';
+    final isInnoInstall = _isInnoInstall;
+    final saveDir = isInnoInstall
+        ? await getTemporaryDirectory()
+        : (await getDownloadsDirectory() ?? await getTemporaryDirectory());
+    final savePath = '${saveDir.path}/app_update_${widget.newVersion}.exe';
 
     await dio.download(
       downloadUrl,
       savePath,
+      cancelToken: _cancelToken,
       onReceiveProgress: (received, total) {
-        if (total != -1) {
+        if (total != -1 && mounted) {
           setState(() {
             _downloadProgress = received / total;
-            _downloadStatus =
-                Get.context!.l10n.downloadedMbOfMb((received / 1024 / 1024).toStringAsFixed(1), (total / 1024 / 1024).toStringAsFixed(1));
+            _downloadStatus = Get.context!.l10n.downloadedMbOfMb(
+                (received / 1024 / 1024).toStringAsFixed(1),
+                (total / 1024 / 1024).toStringAsFixed(1));
+          });
+        }
+      },
+    );
+    if (!mounted) return;
+    if (isInnoInstall) {
+      await Process.start(
+        savePath,
+        ['/SILENT', '/CLOSEAPPLICATIONS', '/NORESTART'],
+        mode: ProcessStartMode.detached,
+      );
+      exit(0);
+    } else {
+      _showSuccessDialog(filePath: savePath);
+    }
+  }
+
+  Future<void> _downloadIOS(String downloadUrl) async {
+    if (_isTrollStore) {
+      final installUrl = Uri.parse(
+          'apple-magnifier://install?url=${Uri.encodeComponent(downloadUrl)}');
+      if (await canLaunchUrl(installUrl)) {
+        await launchUrl(installUrl);
+        return;
+      }
+    }
+
+    setState(() {
+      _downloadStatus = Get.context!.l10n.downloadingInstaller;
+    });
+
+    final dio = Dio();
+    final docsDir = await getApplicationDocumentsDirectory();
+    final savePath = '${docsDir.path}/AnymeX.ipa';
+
+    await dio.download(
+      downloadUrl,
+      savePath,
+      cancelToken: _cancelToken,
+      onReceiveProgress: (received, total) {
+        if (total != -1 && mounted) {
+          setState(() {
+            _downloadProgress = received / total;
+            _downloadStatus = Get.context!.l10n.downloadedMbOfMb(
+                (received / 1024 / 1024).toStringAsFixed(1),
+                (total / 1024 / 1024).toStringAsFixed(1));
           });
         }
       },
     );
 
-    _showSuccessDialog(filePath: savePath);
+    if (!mounted) return;
+    if (_isLiveContainer) {
+      _showIosInstallDialog(
+        message: Get.context!.l10n.liveContainerInstallInstructions,
+        onContinue: () =>
+            launchUrl(Uri.parse('shareddocuments://${docsDir.path}')),
+      );
+      return;
+    }
+
+    final box = context.findRenderObject() as RenderBox?;
+    final shareOrigin =
+        box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+    _showIosInstallDialog(
+      message: Get.context!.l10n.sideloadInstallInstructions,
+      onContinue: () => SharePlus.instance.share(
+        ShareParams(
+          files: [XFile(savePath, mimeType: 'application/octet-stream')],
+          fileNameOverrides: ['AnymeX-${widget.newVersion}.ipa'],
+          subject: 'AnymeX ${widget.newVersion}',
+          sharePositionOrigin: shareOrigin,
+        ),
+      ),
+    );
   }
 
   void _showErrorDialog(String message) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: const Icon(Icons.error_outline, size: 32, color: Colors.red),
-        title: AnymeXText(Get.context!.l10n.downloadFailed3),
-        content: AnymeXText(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: AnymeXText(Get.context!.l10n.actionOk),
-          )
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: Get.context!.l10n.downloadFailed3,
+      message: message,
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionOk,
+      onConfirm: () {},
+    ).show(context);
+  }
+
+  void _showIosInstallDialog({
+    required String message,
+    required VoidCallback onContinue,
+  }) {
+    AnymeXDialog(
+      title: Get.context!.l10n.downloadComplete,
+      message: message,
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionContinue,
+      onConfirm: () {
+        onContinue();
+        if (mounted) Navigator.pop(context);
+      },
+    ).show(context);
   }
 
   void _showSuccessDialog({String? filePath}) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        icon: Icon(
-          Icons.check_circle_outline,
-          color: context.colors.primary,
-          size: 32,
-        ),
-        title: AnymeXText(
-            Platform.isAndroid ? Get.context!.l10n.installationStarted : Get.context!.l10n.downloadComplete),
-        content: AnymeXText(
-          Platform.isAndroid
-              ? Get.context!.l10n.followInstallationPrompts
-              : Get.context!.l10n.installerSavedTo(filePath ?? 'Downloads'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              Navigator.pop(context);
-            },
-            child: AnymeXText(Get.context!.l10n.actionOk),
-          )
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: Platform.isAndroid
+          ? Get.context!.l10n.installationStarted
+          : Get.context!.l10n.downloadComplete,
+      message: Platform.isAndroid
+          ? Get.context!.l10n.followInstallationPrompts
+          : Get.context!.l10n.installerSavedTo(filePath ?? 'Downloads'),
+      showCancelButton: false,
+      confirmText: Get.context!.l10n.actionOk,
+      onConfirm: () {
+        if (mounted) Navigator.pop(context);
+      },
+    ).show(context);
   }
 
   @override
@@ -649,16 +775,17 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
               color: colorScheme.outline.opaque(0.15),
             ),
           ),
-          child: SingleChildScrollView(
-            child: MarkdownBody(
-              data: widget.changelog,
-              selectable: true,
-              styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
-                p: TextStyle(fontSize: 13, color: colorScheme.onSurface),
-                h3: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.primary),
+          child: SelectionArea(
+            child: SingleChildScrollView(
+              child: MarkdownBody(
+                data: widget.changelog,
+                styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                  p: TextStyle(fontSize: 13, color: colorScheme.onSurface),
+                  h3: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold,
+                      color: colorScheme.primary),
+                ),
               ),
             ),
           ),
@@ -758,9 +885,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
                     AnymeXText(
                       _isDownloading
                           ? Get.context!.l10n.downloadingEllipsis
-                          : (Platform.isAndroid
+                          : (_canInstallInApp
                               ? Get.context!.l10n.downloadAndInstall
-                              : "Download"),
+                              : Get.context!.l10n.download),
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onPrimary,
