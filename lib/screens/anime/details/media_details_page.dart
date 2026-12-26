@@ -14,6 +14,7 @@ import 'package:anymex/screens/anime/widgets/comments/controller/comment_preload
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/screens/anime/widgets/episode_section.dart';
 import 'package:anymex/screens/manga/widgets/chapter_section.dart';
@@ -987,6 +988,22 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           SliverToBoxAdapter(
             child: RepaintBoundary(
               child: Obx(() {
+                if (controller.isSecondaryLoading.value) {
+                  return _buildShimmerCarousel(context);
+                }
+                if (mediaData.staff == null || mediaData.staff!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return KeyedSubtree(
+                  key: const ValueKey('media_staff'),
+                  child: buildStaffSection(context, mediaData),
+                );
+              }),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: RepaintBoundary(
+              child: Obx(() {
                 if (controller.isAnilistLoading.value) {
                   return _buildShimmerCarousel(context);
                 }
@@ -997,26 +1014,6 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                     data: rels,
                     title: context.l10n.relations,
                     variant: DataVariant.relation,
-                  ).bottomSpacing(16),
-                );
-              }),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: RepaintBoundary(
-              child: Obx(() {
-                if (controller.isSecondaryLoading.value) {
-                  return _buildShimmerCarousel(context);
-                }
-                if (mediaData.staff == null || mediaData.staff!.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-                return KeyedSubtree(
-                  key: const ValueKey('media_staff'),
-                  child: ReusableCarousel(
-                    data: mediaData.staff!,
-                    title: context.l10n.staff,
-                    variant: DataVariant.staff,
                   ).bottomSpacing(16),
                 );
               }),
@@ -1130,170 +1127,261 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest
                     .opaque(0.25, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color:
-                      colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
+                  color: colorScheme.onSurface
+                      .opaque(0.08, iReallyMeanIt: true),
                   width: 1,
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (media.poster.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: AnymeXImage(
-                        imageUrl: media.poster,
-                        width: 34,
-                        height: 46,
-                        fit: BoxFit.cover,
-                      ),
-                    )
-                  else
-                    AnymeXContainer(
-                      width: 34,
-                      height: 46,
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Icon(
-                        Icons.forum_outlined,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnymeXText(
-                          media.displayTitle.isNotEmpty
-                              ? media.displayTitle
-                              : context.l10n.comments,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          size: 15,
-                          variant: TextVariant.bold,
-                          color: colorScheme.onSurface,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (media.poster.isNotEmpty)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: AnymeXImage(
+                            imageUrl: media.poster,
+                            width: 40,
+                            height: 54,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else
+                        AnymeXContainer(
+                          width: 40,
+                          height: 54,
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Icon(
+                            Icons.forum_outlined,
+                            size: 20,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                        const SizedBox(height: 3),
-                        Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AnymeXContainer(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              color:
-                                  colorScheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                              child: AnymeXText(
-                                formatName,
-                                size: 10,
-                                variant: TextVariant.bold,
-                                color: colorScheme.primary,
-                              ),
+                            AnymeXText(
+                              media.displayTitle.isNotEmpty
+                                  ? media.displayTitle
+                                  : context.l10n.comments,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              size: 15,
+                              variant: TextVariant.bold,
+                              color: colorScheme.onSurface,
                             ),
-                            const SizedBox(width: 8),
-                            Obx(() {
-                              final count = commentCtrl.commentCount.value;
-                              return AnymeXText(
-                                '$count ${count == 1 ? 'comment' : 'comments'}',
-                                size: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              );
-                            }),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    onSelected: (sort) => commentCtrl.setSort(sort),
-                    icon: Icon(
-                      Icons.sort_rounded,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    tooltip: context.l10n.sortComments,
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'top',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'top')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.topComments,
-                                maxLines: null),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'newest',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'newest')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.newestFirst,
-                                maxLines: null),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'oldest',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'oldest')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.oldestFirst,
-                                maxLines: null),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                AnymeXContainer(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  color: colorScheme.primary
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: AnymeXText(
+                                    formatName,
+                                    size: 10.5,
+                                    variant: TextVariant.bold,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Obx(() {
+                                  final count = commentCtrl.commentCount.value;
+                                  return AnymeXText(
+                                    '$count ${count == 1 ? 'comment' : 'comments'}',
+                                    size: 12,
+                                    variant: TextVariant.semiBold,
+                                    color: colorScheme.onSurfaceVariant,
+                                  );
+                                }),
+                              ],
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.emoji_events_outlined, size: 21),
-                    onPressed: () => LeaderboardSheet.show(context),
-                    tooltip: context.l10n.leaderboard,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.assignment_outlined, size: 20),
-                    onPressed: () =>
-                        showPolicySheet(context, PolicyType.commentRules),
-                    tooltip: context.l10n.commentRules,
-                  ),
-                  Obx(() => IconButton(
-                        icon: commentCtrl.isRefreshing.value
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    colorScheme.onSurfaceVariant,
-                                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Obx(() {
+                        final sortOptions = [
+                          ('top', context.l10n.topComments),
+                          ('newest', context.l10n.newestFirst),
+                          ('oldest', context.l10n.oldestFirst),
+                        ];
+                        final currentSort = commentCtrl.currentSort.value;
+                        final currentLabel = sortOptions
+                            .firstWhere(
+                              (s) => s.$1 == currentSort,
+                              orElse: () => sortOptions.first,
+                            )
+                            .$2;
+                        return AnymeXPopupMenuButton<String>(
+                          title: context.l10n.sortComments,
+                          items: [
+                            for (final s in sortOptions)
+                              AnymeXMenuItem<String>(
+                                value: s.$1,
+                                title: s.$2,
+                                leadingIcon: currentSort == s.$1
+                                    ? Icons.check_rounded
+                                    : Icons.sort_rounded,
+                                color: currentSort == s.$1
+                                    ? colorScheme.primary
+                                    : null,
+                              ),
+                          ],
+                          onSelected: (sort) {
+                            if (sort != null) commentCtrl.setSort(sort);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer
+                                  .opaque(0.4, iReallyMeanIt: true),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.sort_rounded,
+                                  size: 16,
+                                  color: colorScheme.onPrimaryContainer,
                                 ),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 20),
-                        onPressed: commentCtrl.isRefreshing.value
-                            ? null
-                            : () => commentCtrl.forceRefresh(),
-                        tooltip: context.l10n.refreshComments,
-                      )),
+                                const SizedBox(width: 5),
+                                AnymeXText(
+                                  currentLabel,
+                                  color: colorScheme.onPrimaryContainer,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      Material(
+                        color: colorScheme.surfaceContainerHighest
+                            .opaque(0.35, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(999),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => LeaderboardSheet.show(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.emoji_events_outlined,
+                                  color: colorScheme.primary,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                AnymeXText(
+                                  context.l10n.leaderboard,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: colorScheme.surfaceContainerHighest
+                            .opaque(0.35, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(999),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () =>
+                              showPolicySheet(context, PolicyType.commentRules),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.assignment_outlined,
+                                  color: colorScheme.primary,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                AnymeXText(
+                                  context.l10n.commentRules,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Obx(() => Material(
+                            color: colorScheme.surfaceContainerHighest
+                                .opaque(0.35, iReallyMeanIt: true),
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: commentCtrl.isRefreshing.value
+                                  ? null
+                                  : () => commentCtrl.forceRefresh(),
+                              child: SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: Center(
+                                  child: commentCtrl.isRefreshing.value
+                                      ? SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                              colorScheme.primary,
+                                            ),
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.refresh_rounded,
+                                          size: 17,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
                 ],
               ),
             ),

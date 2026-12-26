@@ -2,10 +2,8 @@ import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/models/Media/staff.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/screens/anime/details_page.dart';
-import 'package:anymex/screens/anime/widgets/character_staff_sheet.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/utils/function.dart';
@@ -272,7 +270,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   void _showPeekPopup(BuildContext context, CarouselData itemData, String tag) {
-    if (widget.variant == DataVariant.staff) return;
     final ItemType mediaType = _determineItemType(itemData);
     final media = Media.fromCarouselData(itemData, mediaType);
     MediaPeekPopup.show(context, media, mediaType, tag);
@@ -287,23 +284,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   void _navigateToDetailsPage(CarouselData itemData, String tag) {
-    if (widget.variant == DataVariant.staff) {
-      final staffItem = widget.data.firstWhereOrNull(
-            (element) =>
-                element is Staff && element.id?.toString() == itemData.id,
-          ) ??
-          Staff(
-            id: itemData.id,
-            name: itemData.title,
-            nativeName: itemData.romajiTitle,
-            image: itemData.poster,
-            role: itemData.extraData,
-          );
-      showCharacterStaffSheet(context,
-          item: staffItem, isCharacter: false, heroTag: tag);
-      return;
-    }
-
     final controller = Get.find<SourceController>();
     final ItemType mediaType = _determineItemType(itemData);
     final media = Media.fromCarouselData(itemData, mediaType);
@@ -336,9 +316,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   ItemType _determineItemType(CarouselData itemData) {
-    if (widget.variant == DataVariant.staff) {
-      return ItemType.anime;
-    }
     if (widget.variant == DataVariant.recommendation) {
       return widget.type;
     }

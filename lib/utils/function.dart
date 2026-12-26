@@ -552,8 +552,7 @@ enum DataVariant {
   extension,
   offline,
   library,
-  underrated,
-  staff
+  underrated
 }
 
 List<CarouselData> convertData(List<dynamic> data,
@@ -571,14 +570,6 @@ List<CarouselData> convertData(List<dynamic> data,
       case DataVariant.anilist:
         return (e as TrackedMedia)
             .toCarouselData(variant: variant, isManga: isManga);
-      case DataVariant.staff:
-        if (e is Character) {
-          return e.toCarouselData(variant: variant, isManga: isManga);
-        }
-        if (e is VoiceActor) {
-          return e.toCarouselData(variant: variant, isManga: isManga);
-        }
-        return (e as Staff).toCarouselData(variant: variant, isManga: isManga);
       default:
         return (e as Media).toCarouselData(variant: variant, isManga: isManga);
     }
