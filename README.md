@@ -60,7 +60,7 @@
 >  
 > **Services:** AnymeX integrates only with the official APIs of supported services (AniList, MyAnimeList, Simkl). Third-party extensions are the responsibility of their creators, not the AnymeX developers.  
 >  
-> **By using AnymeX, you agree to comply with our [Terms of Service](./TOS.md). Please review the ToS to understand our DMCA-compliant, tracking functionality and our non-involvement with any content or services beyond AniList, MyAnimeList, and Simkl.**
+> **By using AnymeX, you agree to comply with our [Terms of Service](./TOS.md) and [Privacy Policy](./TOS.md#privacy-statement). Please review the ToS to understand our DMCA-compliant, tracking functionality and our non-involvement with any content or services beyond supported tracking services.**
 
 ## Downloads
 
@@ -159,6 +159,10 @@ Your efforts are invaluable.
 ## Stats
 
 ![Alt](https://repobeats.axiom.co/api/embed/3525f48156824c4d59e27eddedb26b53225f6733.svg "Repobeats analytics image")
+
+## Trakt Notice
+
+AnymeX uses Trakt but is not endorsed or certified by Trakt.
 
 ## License
 
