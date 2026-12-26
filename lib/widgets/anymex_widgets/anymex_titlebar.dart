@@ -6,7 +6,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_animated_logo.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
@@ -77,8 +76,16 @@ class AnymeXTitleBar {
       );
 
   static Future<void> setFullScreen(bool enable) async {
+    final currentlyFullScreen = await windowManager.isFullScreen();
+    if (currentlyFullScreen == enable) {
+      if (isFullScreen.value != enable) {
+        isFullScreen.value = enable;
+      }
+      return;
+    }
     await windowManager.setFullScreen(enable);
     isFullScreen.value = enable;
+    WidgetsBinding.instance.scheduleForcedFrame();
   }
 
   static Future<void> toggleFullScreen() async {

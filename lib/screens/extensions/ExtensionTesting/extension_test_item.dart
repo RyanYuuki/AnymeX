@@ -160,7 +160,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
     );
   }
 
-  Future<DMedia?> _runDetailTest(dynamic searchResult) async {
+  Future<XMedia?> _runDetailTest(dynamic searchResult) async {
     return await _executeTest(
       detailResult,
       () => widget.source.methods.getDetail(searchResult),
@@ -170,7 +170,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
     );
   }
 
-  Future<void> _runContentTest(DMedia detailedMedia) async {
+  Future<void> _runContentTest(XMedia detailedMedia) async {
     final episodes = detailedMedia.episodes;
     if (episodes == null || episodes.isEmpty) {
       if (mounted) {

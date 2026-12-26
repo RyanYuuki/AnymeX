@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/language.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
@@ -27,10 +28,22 @@ String sourceTypeName(Source source) {
   }
   if (source is ASource) return 'Aniyomi';
   if (source is MSource) return 'Mangayomi';
-  if (source is CloudStreamSource) return 'Cloudstream';
+  if (source is CloudStreamSource) return 'CloudStream';
   if (source is SSource) return 'Sora';
   if (source is KotatsuSource) return 'Kotatsu';
-  return 'Other';
+  final extType = source.extensionType.trim();
+  if (extType.isNotEmpty) {
+    final lower = extType.toLowerCase();
+    if (lower == 'cloudstream') return 'CloudStream';
+    if (lower == 'lnreader') return 'LNReader';
+    return StringExtensions(extType).capitalize();
+  }
+  final typeName =
+      source.runtimeType.toString().replaceAll(RegExp(r'Source$'), '');
+  if (typeName.isNotEmpty && typeName != 'Source') {
+    return typeName;
+  }
+  return 'Unknown';
 }
 
 bool _matchesType(Source source, String type) {

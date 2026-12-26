@@ -60,6 +60,10 @@ class MediaDetailsController extends GetxController {
   final RxList<Episode> episodeList = <Episode>[].obs;
   final RxList<Episode> rawEpisodes = <Episode>[].obs;
   final RxList<Episode> anifyEpisodes = <Episode>[].obs;
+  final RxList<d.XSeason> seasons = <d.XSeason>[].obs;
+  final Rxn<d.XSeason> selectedSeason = Rxn<d.XSeason>();
+  final RxBool isSeasonLoading = false.obs;
+  final Map<String, List<Episode>> _seasonEpisodesCache = {};
   final RxList<Chapter> chapterList = <Chapter>[].obs;
   final RxInt selectedScanlatorIndex = 0.obs;
 
@@ -175,6 +179,45 @@ class MediaDetailsController extends GetxController {
   bool get isManga => initialMedia.mediaType == d.ItemType.manga;
   bool get isNovel => initialMedia.mediaType == d.ItemType.novel;
 
+  /// The episode/chapter the user is currently on: the last opened
+  /// episode/chapter or the completed progress, whichever is further.
+  ///
+  /// This is the single source of truth for the "current" episode/chapter
+  /// number on the whole details page. It is reactive and only increases
+  /// within a page session, so raising the count anywhere (progress edit
+  /// on the info tab, opening/selecting the next episode/chapter in the
+  /// watch/read lists, continue playback, watch/read saves) automatically
+  /// updates every place that displays it, including the comment tag.
+  final RxInt currentContentProgress = 0.obs;
+
+  int get _offlineCurrentNumber {
+    final offline = offlineMedia.value;
+    if (offline == null) return 0;
+    final number = isAnime
+        ? int.tryParse(offline.currentEpisode?.number ?? '')
+        : offline.currentChapter?.number?.toInt();
+    return number ?? 0;
+  }
+
+  /// Recomputes [currentContentProgress] from the last opened
+  /// episode/chapter and the completed progress.
+  void _syncCurrentContentProgress() {
+    final opened = _offlineCurrentNumber;
+    final completed = mediaProgress.value;
+    final computed = opened > completed ? opened : completed;
+    if (computed != currentContentProgress.value) {
+      currentContentProgress.value = computed;
+    }
+  }
+
+  /// Raises [currentContentProgress] when the user opens/selects an
+  /// episode or chapter (e.g. tapping the next one in the lists).
+  void bumpCurrentContentProgress(int number) {
+    if (number > currentContentProgress.value) {
+      currentContentProgress.value = number;
+    }
+  }
+
   int _beginSourceRequest() {
     SourceMapper.interruptMapping();
     sourceController.cancelInProgress('search');
@@ -229,7 +272,7 @@ class MediaDetailsController extends GetxController {
             : Get.context!.l10n.loadingDetailsEllipsis)
         : Get.context!.l10n.searchingItemEllipsis(initialMedia.title);
     selectedEpisodeStyle.value =
-        PlayerUiKeys.episodeStyle.get<String>('compact');
+        PlayerUiKeys.episodeStyle.get<String>('expressive');
 
     _restorePreferredSource();
     _initActiveSource();
@@ -504,6 +547,7 @@ class MediaDetailsController extends GetxController {
 
     mediaProgress.value =
         trackerProgress > localProgress ? trackerProgress : localProgress;
+    _syncCurrentContentProgress();
   }
 
   void refreshProgress() {
@@ -689,7 +733,7 @@ class MediaDetailsController extends GetxController {
             isManga ? 'manga_detail' : 'detail', detailToken);
 
         final data = await source.methods.getDetail(
-          d.DMedia.withUrl(mappedData.id),
+          d.XMedia.withUrl(mappedData.id),
           parameters: d.SourceParams(cancelToken: detailToken),
         );
 
@@ -699,12 +743,20 @@ class MediaDetailsController extends GetxController {
           final foundTitle = (data.title != null && data.title!.isNotEmpty)
               ? data.title!
               : mappedData.title;
-          final converted = _convertEpisodes(
-            (data.episodes ?? []).reversed.toList(),
-            foundTitle,
+          _applyFetchedSeasons(data.seasons);
+          final converted = _applySeasonFallbackThumbnail(
+            _convertEpisodes(
+              (data.episodes ?? []).reversed.toList(),
+              foundTitle,
+            ),
+            selectedSeason.value,
           );
+          final renewed = _renewEpisodeData(converted);
+          if (selectedSeason.value != null) {
+            _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
+          }
           rawEpisodes.assignAll(converted);
-          episodeList.assignAll(_renewEpisodeData(converted));
+          episodeList.assignAll(renewed);
           searchedTitle.value = "Found: $foundTitle";
           if (episodeList.isEmpty) {
             episodeError.value = true;
@@ -741,18 +793,7 @@ class MediaDetailsController extends GetxController {
         }
 
         if (media.value.serviceType == ServicesType.extensions) {
-          if (data.description != null &&
-              data.description!.isNotEmpty &&
-              data.description != '??') {
-            media.value.description = data.description!;
-          }
-          if (data.cover != null && data.cover!.isNotEmpty) {
-            media.value.poster = data.cover!;
-            media.value.cover = data.cover;
-          }
-          if (data.genre != null && data.genre!.isNotEmpty) {
-            media.value.genres = data.genre!;
-          }
+          Media.applyXMediaMetadata(media.value, data);
           if (chapterList.isNotEmpty) {
             media.value.totalChapters = chapterList.length.toString();
             media.value.altMediaContent = chapterList.toList();
@@ -876,19 +917,27 @@ class MediaDetailsController extends GetxController {
           isManga ? 'manga_detail' : 'detail', detailToken);
 
       final data = await source.methods.getDetail(
-        d.DMedia.withUrl(mappedMedia.id),
+        d.XMedia.withUrl(mappedMedia.id),
         parameters: d.SourceParams(cancelToken: detailToken),
       );
 
       if (_isStaleSourceRequest(reqId)) return;
 
       if (isAnime) {
-        final converted = _convertEpisodes(
-          (data.episodes ?? []).reversed.toList(),
-          mappedMedia.title,
+        _applyFetchedSeasons(data.seasons);
+        final converted = _applySeasonFallbackThumbnail(
+          _convertEpisodes(
+            (data.episodes ?? []).reversed.toList(),
+            mappedMedia.title,
+          ),
+          selectedSeason.value,
         );
+        final renewed = _renewEpisodeData(converted);
+        if (selectedSeason.value != null) {
+          _seasonEpisodesCache[_seasonKey(selectedSeason.value!)] = renewed;
+        }
         rawEpisodes.assignAll(converted);
-        episodeList.assignAll(_renewEpisodeData(converted));
+        episodeList.assignAll(renewed);
         searchedTitle.value = "Found: ${mappedMedia.title}";
         if (episodeList.isEmpty) {
           episodeError.value = true;
@@ -904,6 +953,9 @@ class MediaDetailsController extends GetxController {
         }
       } else {
         final fetched = Media.fromDManga(data, media.value.mediaType);
+        if (media.value.serviceType == ServicesType.extensions) {
+          Media.applyXMediaMetadata(media.value, data);
+        }
         chapterList.assignAll(fetched.altMediaContent ?? []);
         searchedTitle.value = "Found: ${mappedMedia.title}";
         if (chapterList.isNotEmpty) {
@@ -915,6 +967,9 @@ class MediaDetailsController extends GetxController {
           errorType.value = 'empty';
           errorMessage.value = Get.context!.l10n.noChaptersFoundInSource(source.name ?? '');
           searchedTitle.value = "No Chapters Found";
+        }
+        if (media.value.serviceType == ServicesType.extensions) {
+          media.refresh();
         }
         isLoading.value = false;
       }
@@ -933,8 +988,71 @@ class MediaDetailsController extends GetxController {
     }
   }
 
+  String _seasonKey(d.XSeason season) =>
+      '${season.url ?? ''}|${season.seasonNumber ?? ''}|${season.title ?? ''}';
+
+  void _applyFetchedSeasons(List<d.XSeason>? fetchedSeasons) {
+    _seasonEpisodesCache.clear();
+    final list = fetchedSeasons ?? const <d.XSeason>[];
+    seasons.assignAll(list);
+    selectedSeason.value = list.isNotEmpty ? list.first : null;
+  }
+
+  List<Episode> _applySeasonFallbackThumbnail(
+      List<Episode> episodes, d.XSeason? season) {
+    final cover = season?.cover;
+    if (cover == null || cover.isEmpty) return episodes;
+    for (final ep in episodes) {
+      if (ep.thumbnail == null || ep.thumbnail!.isEmpty) {
+        ep.thumbnail = cover;
+      }
+    }
+    return episodes;
+  }
+
+  Future<void> selectSeason(d.XSeason season) async {
+    final source = sourceController.activeSource.value;
+    if (source == null || !isAnime) return;
+    selectedSeason.value = season;
+    final key = _seasonKey(season);
+    final cached = _seasonEpisodesCache[key];
+    if (cached != null) {
+      rawEpisodes.assignAll(cached);
+      episodeList.assignAll(cached);
+      episodeError.value = cached.isEmpty;
+      return;
+    }
+    isSeasonLoading.value = true;
+    episodeError.value = false;
+    try {
+      final rawEps = await source.methods.getSeasonEpisodes(season);
+      final title = media.value.title;
+      final converted = _applySeasonFallbackThumbnail(
+        _convertEpisodes(rawEps.reversed.toList(), title),
+        season,
+      );
+      final renewed = _renewEpisodeData(converted);
+      _seasonEpisodesCache[key] = renewed;
+      rawEpisodes.assignAll(converted);
+      episodeList.assignAll(renewed);
+      if (renewed.isEmpty) {
+        episodeError.value = true;
+        errorType.value = 'empty';
+        errorMessage.value =
+            Get.context!.l10n.noEpisodesFoundInSource(source.name ?? '');
+      }
+    } catch (e) {
+      Logger.e('Failed to fetch season episodes: $e');
+      episodeError.value = true;
+      errorType.value = 'detail';
+      errorMessage.value = e.toString();
+    } finally {
+      isSeasonLoading.value = false;
+    }
+  }
+
   List<Episode> _convertEpisodes(List<dynamic> episodes, String title) {
-    final data = episodes.map((ep) => DEpisodeToEpisode(ep)).toList();
+    final data = episodes.map((ep) => XEpisodeToEpisode(ep)).toList();
     if (data.isEmpty) return data;
     return data;
   }
@@ -1039,19 +1157,31 @@ class MediaDetailsController extends GetxController {
           final epNum = ep.number.toString();
           final meta = metaMap[epNum];
           if (meta != null) {
-            if (meta.title != null && meta.title!.isNotEmpty) {
+            if ((ep.title?.trim().isEmpty ?? true) &&
+                meta.title != null &&
+                meta.title!.isNotEmpty) {
               ep.title = meta.title!;
             }
-            if (meta.thumbnail != null && meta.thumbnail!.isNotEmpty) {
+            if ((ep.thumbnail?.trim().isEmpty ?? true) &&
+                meta.thumbnail != null &&
+                meta.thumbnail!.isNotEmpty) {
               ep.thumbnail = meta.thumbnail!;
             }
-            if (meta.description != null && meta.description!.isNotEmpty) {
+            if ((ep.desc?.trim().isEmpty ?? true) &&
+                meta.description != null &&
+                meta.description!.isNotEmpty) {
               ep.desc = meta.description!;
             }
-            if (meta.isFiller != null) {
+            if (ep.filler != true && meta.isFiller != null) {
               ep.filler = meta.isFiller!;
             }
-            if (meta.airDate != null && meta.airDate!.isNotEmpty) {
+            final existingDate = ep.dateUpload?.trim() ?? '';
+            final hasExtensionDate = existingDate.isNotEmpty &&
+                existingDate != '0' &&
+                existingDate != '0.0';
+            if (!hasExtensionDate &&
+                meta.airDate != null &&
+                meta.airDate!.isNotEmpty) {
               ep.dateUpload = meta.airDate!;
             }
             if (meta.runtimeMinutes != null && meta.runtimeMinutes! > 0) {
@@ -1171,6 +1301,7 @@ class MediaDetailsController extends GetxController {
       );
       mediaStatus.value = status;
       mediaProgress.value = progress;
+      _syncCurrentContentProgress();
       mediaScore.value = score;
       isListedMedia.value = true;
       final list = isAnime
@@ -1211,6 +1342,7 @@ class MediaDetailsController extends GetxController {
       );
       mediaStatus.value = '';
       mediaProgress.value = 0;
+      _syncCurrentContentProgress();
       mediaScore.value = 0.0;
       isListedMedia.value = false;
       trackedMedia.value = null;

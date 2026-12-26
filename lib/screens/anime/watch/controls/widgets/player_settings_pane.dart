@@ -2,6 +2,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/settings/sub_settings/player/settings_player_controls.dart';
 import 'package:anymex/screens/settings/sub_settings/player/settings_player_engine.dart';
@@ -57,6 +58,10 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
           orientations[value] ?? context.l10n.orientationAutoLandscape,
       onItemSelected: (value) {
         settings.defaultOrientation = value;
+        settings.defaultPortraitMode = value == 'portrait';
+        if (Get.isRegistered<PlayerController>()) {
+          Get.find<PlayerController>().applyDefaultOrientation();
+        }
         setState(() {});
       },
       leadingIcon: Icons.screen_rotation_rounded,
@@ -64,7 +69,7 @@ class _PlayerSettingsPaneState extends State<PlayerSettingsPane> {
   }
 
   void _showPlaybackSpeedDialog() {
-    final speeds = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0];
+    final speeds = loadPlaybackSpeedPresets();
     showSelectionDialog<double>(
       title: context.l10n.playbackSpeed,
       items: speeds,

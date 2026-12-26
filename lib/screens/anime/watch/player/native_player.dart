@@ -303,13 +303,26 @@ class NativePlayer extends base.BasePlayer {
       await _controller.initialize();
     }
     if (_isDisposed) return;
+    final resolvedUrl = _resolveNativeUrl(url);
     await _controller.load(
-      url: url,
+      url: resolvedUrl,
       headers: headers,
       startAt: startPosition,
       force: true,
     );
     await _refreshTracks();
+  }
+
+  String _resolveNativeUrl(String url) {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return trimmed;
+    final uri = Uri.tryParse(trimmed);
+    if (uri != null &&
+        uri.hasScheme &&
+        !(Platform.isWindows && RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed))) {
+      return trimmed;
+    }
+    return Uri.file(trimmed).toString();
   }
 
   @override

@@ -103,7 +103,7 @@ class Media {
   String format;
   String aired;
   ItemType mediaType;
-  List<DEpisode>? mediaContent;
+  List<XEpisode>? mediaContent;
   List<Chapter>? altMediaContent;
   String? totalChapters;
   List<String> genres;
@@ -129,6 +129,14 @@ class Media {
   List<MediaTag> tags;
   List<ExternalLink>? externalLinks;
   MediaTrailer? trailer;
+  String? language;
+  String? originalLanguage;
+  String? contentRating;
+  String? readingMode;
+  Map<String, int?>? sourceStats;
+  List<Map<String, dynamic>>? extraInfo;
+  Map<String, String>? trackers;
+  List<Media>? relatedMedia;
 
   // String get uniqueId => "$id-${serviceType.name}";
   String get uniqueId => id.split('*').first;
@@ -181,6 +189,14 @@ class Media {
       this.tags = const [],
       this.externalLinks,
       this.trailer,
+      this.language,
+      this.originalLanguage,
+      this.contentRating,
+      this.readingMode,
+      this.sourceStats,
+      this.extraInfo,
+      this.trackers,
+      this.relatedMedia,
       DateTime? createdAt})
       : createdAt = createdAt ?? DateTime.now();
 
@@ -1109,25 +1125,171 @@ class Media {
     );
   }
 
-  factory Media.froDMedia(DMedia manga, ItemType type) {
+  static String _mapExtensionStatus(int? status) {
+    switch (status) {
+      case 1:
+        return 'ONGOING';
+      case 2:
+        return 'COMPLETED';
+      case 3:
+        return 'LICENSED';
+      case 4:
+        return 'PUBLISHING_FINISHED';
+      case 5:
+        return 'CANCELLED';
+      case 6:
+        return 'HIATUS';
+      default:
+        return '??';
+    }
+  }
+
+  static bool? _isExtensionAdult(String? contentRating) {
+    if (contentRating == null || contentRating.trim().isEmpty) return null;
+    final lower = contentRating.trim().toLowerCase();
+    if (lower == 'pornographic' ||
+        lower == 'erotica' ||
+        lower == 'nsfw' ||
+        lower == 'adult' ||
+        lower == '18+' ||
+        lower == 'r18' ||
+        lower == 'explicit') {
+      return true;
+    }
+    if (lower == 'safe' || lower == 'suggestive' || lower == 'all') {
+      return false;
+    }
+    return null;
+  }
+
+  static String _mapExtensionRating(Map<String, dynamic>? rating) {
+    if (rating == null || rating.isEmpty) return '?';
+    final rawScore = rating['score'] ??
+        rating['value'] ??
+        rating['bayesian'] ??
+        rating['average'] ??
+        rating['mean'];
+    if (rawScore == null) return '?';
+    final numVal = num.tryParse(rawScore.toString());
+    if (numVal == null) return rawScore.toString();
+    final scale = num.tryParse(rating['scale']?.toString() ?? '');
+    if (scale != null && scale > 0 && scale != 10) {
+      return (numVal * (10 / scale)).toStringAsFixed(1);
+    }
+    return numVal.toStringAsFixed(1);
+  }
+
+  static List<ExternalLink>? _mapExtensionExternalLinks(
+      List<Map<String, dynamic>>? links) {
+    if (links == null || links.isEmpty) return null;
+    final mapped = <ExternalLink>[];
+    for (final item in links) {
+      final url = item['url']?.toString().trim() ?? '';
+      if (url.isEmpty) continue;
+      final site = item['name']?.toString().trim() ??
+          item['site']?.toString().trim() ??
+          item['label']?.toString().trim() ??
+          Uri.tryParse(url)?.host ??
+          'Link';
+      final icon = item['icon']?.toString().trim();
+      mapped.add(ExternalLink(
+        site: site,
+        url: url,
+        icon: (icon != null && icon.isNotEmpty) ? icon : null,
+      ));
+    }
+    return mapped.isEmpty ? null : mapped;
+  }
+
+  static void applyXMediaMetadata(Media target, XMedia manga) {
+    if (manga.description != null &&
+        manga.description!.isNotEmpty &&
+        manga.description != '??') {
+      target.description = manga.description!;
+    }
+    if (manga.cover != null && manga.cover!.isNotEmpty) {
+      target.poster = manga.cover!;
+      if (manga.banner == null || manga.banner!.isEmpty) {
+        target.cover = manga.cover;
+      }
+    }
+    if (manga.banner != null && manga.banner!.isNotEmpty) {
+      target.cover = manga.banner;
+    }
+    if (manga.genre != null && manga.genre!.isNotEmpty) {
+      target.genres = manga.genre!;
+    }
+    if (manga.altTitles != null && manga.altTitles!.isNotEmpty) {
+      target.synonyms = manga.altTitles!;
+    }
+    final mappedStatus = _mapExtensionStatus(manga.status);
+    if (mappedStatus != '??') {
+      target.status = mappedStatus;
+    }
+    if (manga.language != null && manga.language!.isNotEmpty) {
+      target.language = manga.language;
+    }
+    if (manga.originalLanguage != null && manga.originalLanguage!.isNotEmpty) {
+      target.originalLanguage = manga.originalLanguage;
+      if (target.countryOfOrigin == null || target.countryOfOrigin!.isEmpty) {
+        target.countryOfOrigin = manga.originalLanguage!.toUpperCase();
+      }
+    }
+    if (manga.contentRating != null && manga.contentRating!.isNotEmpty) {
+      target.contentRating = manga.contentRating;
+      final adult = _isExtensionAdult(manga.contentRating);
+      if (adult != null) target.isAdult = adult;
+    }
+    final mappedRating = _mapExtensionRating(manga.rating);
+    if (mappedRating != '?') {
+      target.rating = mappedRating;
+    }
+    final mappedLinks = _mapExtensionExternalLinks(manga.externalLinks);
+    if (mappedLinks != null) {
+      target.externalLinks = mappedLinks;
+    }
+    if (manga.extraInfo != null && manga.extraInfo!.isNotEmpty) {
+      target.extraInfo = manga.extraInfo;
+    }
+    if (manga.trackers != null && manga.trackers!.isNotEmpty) {
+      target.trackers = manga.trackers;
+    }
+    if (manga.stats != null && manga.stats!.isNotEmpty) {
+      target.sourceStats = manga.stats;
+    }
+    if (manga.readingMode != null && manga.readingMode!.isNotEmpty) {
+      target.readingMode = manga.readingMode;
+    }
+    if (manga.related != null && manga.related!.isNotEmpty) {
+      target.relatedMedia = manga.related!
+          .map((item) => Media.froXMedia(item, target.mediaType))
+          .toList();
+    }
+  }
+
+  factory Media.froXMedia(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
         ? manga.title!
         : '';
-    return Media(
+    final media = Media(
       id: manga.url ?? '',
       title: titleStr,
       romajiTitle: titleStr,
-      description: manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
+      description:
+          manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: manga.cover ?? "",
-      cover: manga.cover,
+      cover: (manga.banner != null && manga.banner!.isNotEmpty)
+          ? manga.banner
+          : manga.cover,
       totalEpisodes: manga.episodes?.length.toString() ?? '??',
-      status: '??',
+      status: _mapExtensionStatus(manga.status),
       mediaType: type,
       aired: 'Unknown',
       totalChapters: manga.episodes?.length.toString(),
       genres: manga.genre ?? [],
+      synonyms: manga.altTitles ?? const [],
       studios: null,
       characters: [],
       relations: [],
@@ -1137,27 +1299,33 @@ class Media {
       mediaContent: manga.episodes,
       serviceType: ServicesType.extensions,
     );
+    applyXMediaMetadata(media, manga);
+    return media;
   }
 
-  factory Media.fromDManga(DMedia manga, ItemType type) {
+  factory Media.fromDManga(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
         ? manga.title!
         : '';
-    return Media(
+    final media = Media(
       id: manga.url ?? '',
       title: titleStr,
       romajiTitle: titleStr,
-      description: manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
+      description:
+          manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: manga.cover ?? "",
-      cover: manga.cover,
+      cover: (manga.banner != null && manga.banner!.isNotEmpty)
+          ? manga.banner
+          : manga.cover,
       totalEpisodes: manga.episodes?.length.toString() ?? '??',
-      status: '??',
+      status: _mapExtensionStatus(manga.status),
       mediaType: type,
       aired: 'Unknown',
       totalChapters: manga.episodes?.length.toString(),
       genres: manga.genre ?? [],
+      synonyms: manga.altTitles ?? const [],
       studios: null,
       characters: [],
       relations: [],
@@ -1168,6 +1336,8 @@ class Media {
           manga.episodes?.map((e) => e.toChapter()).toList().reversed.toList(),
       serviceType: ServicesType.extensions,
     );
+    applyXMediaMetadata(media, manga);
+    return media;
   }
 
   factory Media.fromJson(Map<String, dynamic> json,

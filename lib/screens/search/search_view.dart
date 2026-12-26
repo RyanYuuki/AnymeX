@@ -32,7 +32,6 @@ import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/media_items/media_item.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -54,12 +53,18 @@ class ExtensionSearchItem {
   final Future<List<dynamic>> future;
   int status;
   String errorMessage;
+  bool isResolved;
+  List<dynamic>? cachedData;
+  Object? cachedError;
 
   ExtensionSearchItem({
     required this.source,
     required this.future,
     this.status = 1,
     this.errorMessage = '',
+    this.isResolved = false,
+    this.cachedData,
+    this.cachedError,
   });
 }
 
@@ -104,7 +109,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   bool _isFilterPaneOpen = false;
   bool _isExtensionFilterPane = false;
   bool _isBestMatch = false;
-  bool _showScrollToTop = false;
+  final ValueNotifier<bool> _showScrollToTop = ValueNotifier<bool>(false);
   ItemType? _selectedTypeOverride;
   late ServicesType _searchServiceType;
   ServicesType? _previousNonNovelService;
@@ -129,22 +134,32 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _serviceSearchCache = {};
 
   ItemType get effectiveType {
-    if (_searchServiceType == ServicesType.simkl) {
+    if (_searchServiceType == ServicesType.simkl ||
+        _searchServiceType == ServicesType.trakt) {
       return ItemType.anime;
     }
-    return _selectedTypeOverride ??
+    final resolved = _selectedTypeOverride ??
         widget.type ??
         (widget.isManga ? ItemType.manga : ItemType.anime);
+    if (!_searchServiceType.supportsAnime && resolved == ItemType.anime) {
+      return ItemType.manga;
+    }
+    return resolved;
   }
 
   bool get isManga => _searchServiceType == ServicesType.simkl
       ? false
-      : effectiveType == ItemType.manga;
+      : (effectiveType == ItemType.manga ||
+          (effectiveType == ItemType.novel && !isExtensionMode));
 
   bool get isExtensionMode =>
       _searchServiceType == ServicesType.extensions ||
       _selectedSource != null ||
-      effectiveType == ItemType.novel;
+      (effectiveType == ItemType.novel &&
+          _searchServiceType != ServicesType.mangabaka &&
+          _searchServiceType != ServicesType.mangaupdates &&
+          _searchServiceType != ServicesType.anilist &&
+          _searchServiceType != ServicesType.kitsu);
 
   bool get _canOpenServiceFilters =>
       !isExtensionMode &&
@@ -166,12 +181,25 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     final initialType =
         widget.type ?? (widget.isManga ? ItemType.manga : ItemType.anime);
     if (_selectedSource != null || initialType == ItemType.novel) {
-      if (_serviceHandler.serviceType.value != ServicesType.extensions) {
-        _previousNonNovelService = _serviceHandler.serviceType.value;
+      final activeService = _serviceHandler.serviceType.value;
+      if (_selectedSource == null &&
+          (activeService == ServicesType.mangabaka ||
+              activeService == ServicesType.mangaupdates ||
+              activeService == ServicesType.anilist ||
+              activeService == ServicesType.kitsu)) {
+        _searchServiceType = activeService;
+      } else {
+        if (activeService != ServicesType.extensions) {
+          _previousNonNovelService = activeService;
+        }
+        _searchServiceType = ServicesType.extensions;
       }
-      _searchServiceType = ServicesType.extensions;
     } else {
       _searchServiceType = _serviceHandler.serviceType.value;
+      if (!_searchServiceType.supportsAnime &&
+          initialType == ItemType.anime) {
+        _selectedTypeOverride = ItemType.manga;
+      }
     }
     _initializeAnimations();
     _initializeData();
@@ -241,8 +269,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     if (!_resultsScrollController.hasClients) return;
 
     final shouldShowTop = _resultsScrollController.offset > 220;
-    if (shouldShowTop != _showScrollToTop) {
-      setState(() => _showScrollToTop = shouldShowTop);
+    if (shouldShowTop != _showScrollToTop.value) {
+      _showScrollToTop.value = shouldShowTop;
     }
 
     if (_searchState != SearchState.success ||
@@ -440,10 +468,22 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     if (!mounted) return;
 
     try {
+      final effectiveFilters = Map<String, dynamic>.from(apiFilters);
+      if (effectiveType == ItemType.novel) {
+        if (_searchServiceType == ServicesType.mangabaka) {
+          effectiveFilters['type'] = const ['novel'];
+        } else if (_searchServiceType == ServicesType.mangaupdates) {
+          effectiveFilters['type'] = const ['Novel'];
+        } else if (_searchServiceType == ServicesType.anilist) {
+          effectiveFilters['format_in'] = const ['NOVEL'];
+        } else if (_searchServiceType == ServicesType.kitsu) {
+          effectiveFilters['subtype'] = 'novel';
+        }
+      }
       final results = (await _searchServiceType.service.search(SearchParams(
             query: searchQuery,
             isManga: isManga,
-            filters: apiFilters.isNotEmpty ? apiFilters : null,
+            filters: effectiveFilters.isNotEmpty ? effectiveFilters : null,
             args: isAdult,
             page: 1,
           ))) ??
@@ -520,7 +560,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         try {
           final rawList = await match.future;
           final mediaList = rawList
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -548,7 +588,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       if (!mounted) return;
 
       final mediaList = rawList
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -581,7 +621,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getPopular(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -611,7 +651,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getLatestUpdates(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -754,7 +794,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (_extensionBrowseMode == _ExtensionBrowseMode.popular) {
           final pages = await _selectedSource!.methods.getPopular(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -762,7 +802,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final pages =
               await _selectedSource!.methods.getLatestUpdates(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -770,18 +810,28 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final res = await _selectedSource!.methods
               .search(_lastSearchQuery, nextPage, _extensionActiveFilters);
           results = res.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
         }
       } else {
+        final effectiveFilters = Map<String, dynamic>.from(_lastApiFilters);
+        if (effectiveType == ItemType.novel) {
+          if (_searchServiceType == ServicesType.mangabaka) {
+            effectiveFilters['type'] = const ['novel'];
+          } else if (_searchServiceType == ServicesType.mangaupdates) {
+            effectiveFilters['type'] = const ['Novel'];
+          } else if (_searchServiceType == ServicesType.anilist) {
+            effectiveFilters['format_in'] = const ['NOVEL'];
+          } else if (_searchServiceType == ServicesType.kitsu) {
+            effectiveFilters['subtype'] = 'novel';
+          }
+        }
         results = (await _searchServiceType.service.search(SearchParams(
               query: _lastSearchQuery,
               isManga: isManga,
-              filters: _lastApiFilters.isNotEmpty
-                  ? Map<String, dynamic>.from(_lastApiFilters)
-                  : null,
+              filters: effectiveFilters.isNotEmpty ? effectiveFilters : null,
               args: isAdult,
               page: nextPage,
             ))) ??
@@ -858,6 +908,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     _resultsScrollController
       ..removeListener(_onResultsScroll)
       ..dispose();
+    _showScrollToTop.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
     _shortcutFocusNode.dispose();
@@ -924,23 +975,26 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
               ),
             ),
             if (!_isFilterPaneOpen)
-              SearchFloatingBar(
-                itemType: effectiveType,
-                serviceType: _searchServiceType,
-                onServiceChanged: _switchSearchService,
-                viewMode: _currentViewMode,
-                onViewModeChanged: (mode) =>
-                    setState(() => _currentViewMode = mode),
-                showScrollToTop: _showScrollToTop,
-                onScrollToTop: () {
-                  if (_resultsScrollController.hasClients) {
-                    _resultsScrollController.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOutCubic,
-                    );
-                  }
-                },
+              ValueListenableBuilder<bool>(
+                valueListenable: _showScrollToTop,
+                builder: (context, showTop, _) => SearchFloatingBar(
+                  itemType: effectiveType,
+                  serviceType: _searchServiceType,
+                  onServiceChanged: _switchSearchService,
+                  viewMode: _currentViewMode,
+                  onViewModeChanged: (mode) =>
+                      setState(() => _currentViewMode = mode),
+                  showScrollToTop: showTop,
+                  onScrollToTop: () {
+                    if (_resultsScrollController.hasClients) {
+                      _resultsScrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
+                ),
               ),
             FilterSidePane(
               isOpen: _isFilterPaneOpen,
@@ -989,10 +1043,15 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     setState(() {
       _selectedTypeOverride = nextType;
       if (nextType == ItemType.novel) {
-        if (_searchServiceType != ServicesType.extensions) {
-          _previousNonNovelService = _searchServiceType;
+        if (_searchServiceType != ServicesType.mangabaka &&
+            _searchServiceType != ServicesType.mangaupdates &&
+            _searchServiceType != ServicesType.anilist &&
+            _searchServiceType != ServicesType.kitsu) {
+          if (_searchServiceType != ServicesType.extensions) {
+            _previousNonNovelService = _searchServiceType;
+          }
+          _searchServiceType = ServicesType.extensions;
         }
-        _searchServiceType = ServicesType.extensions;
       } else if (_previousNonNovelService != null) {
         _searchServiceType = _previousNonNovelService!;
         _previousNonNovelService = null;
@@ -1012,7 +1071,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _extensionActiveFilters.clear();
       _extensionFilterList.clear();
       _extensionFiltersLoaded = false;
-      _showScrollToTop = false;
+      _showScrollToTop.value = false;
       _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
         '${nextType.name}_${_searchServiceType.name}',
         <String>[],
@@ -1027,14 +1086,22 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     if (_searchServiceType == nextService) return;
     setState(() {
       _searchServiceType = nextService;
-      if (nextService != ServicesType.extensions) {
+      if (nextService != ServicesType.extensions &&
+          nextService != ServicesType.mangabaka &&
+          nextService != ServicesType.mangaupdates &&
+          nextService != ServicesType.anilist &&
+          nextService != ServicesType.kitsu) {
         _previousNonNovelService = null;
         if (effectiveType == ItemType.novel) {
           _selectedTypeOverride = ItemType.anime;
         }
       }
-      if (nextService == ServicesType.simkl) {
+      if (nextService == ServicesType.simkl ||
+          nextService == ServicesType.trakt) {
         _selectedTypeOverride = ItemType.anime;
+      } else if (!nextService.supportsAnime &&
+          effectiveType == ItemType.anime) {
+        _selectedTypeOverride = ItemType.manga;
       }
       _selectedSource = null;
       _searchResults = null;
@@ -1047,7 +1114,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _extensionActiveFilters.clear();
       _extensionFilterList.clear();
       _extensionFiltersLoaded = false;
-      _showScrollToTop = false;
+      _showScrollToTop.value = false;
       _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
         '${effectiveType.name}_${_searchServiceType.name}',
         <String>[],
@@ -1059,7 +1126,11 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   void _cycleSearchMediaType() {
-    const types = ItemType.values;
+    final types = !_searchServiceType.supportsAnime
+        ? const [ItemType.manga, ItemType.novel]
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
     final index = types.indexOf(effectiveType);
     if (index == -1 || types.length < 2) return;
     _switchMediaType(types[(index + 1) % types.length]);
@@ -1068,9 +1139,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void _cycleSearchService() {
     final availableServices = ServicesType.values.where((service) {
       return switch (effectiveType) {
-        ItemType.anime => true,
-        ItemType.manga => service != ServicesType.simkl,
-        ItemType.novel => service == ServicesType.extensions,
+        ItemType.anime => service.supportsAnime,
+        ItemType.manga => service.supportsManga,
+        ItemType.novel => service.supportsNovel,
       };
     }).toList();
     if (availableServices.length < 2) return;
@@ -1109,7 +1180,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           _currentPage = 1;
           _isLoadingMore = false;
           _hasMoreResults = false;
-          _showScrollToTop = false;
+          _showScrollToTop.value = false;
           _lastSearchQuery = '';
           _lastApiFilters = {};
           _extensionSearchItems.clear();
@@ -1179,13 +1250,19 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       );
     }
 
-    const types = ItemType.values;
-    
-    const tabIcons = <IconData?>[
-      Icons.movie_creation_outlined,
-      Icons.menu_book_outlined,
-      Icons.auto_stories_outlined,
-    ];
+    final types = !_searchServiceType.supportsAnime
+        ? const [ItemType.manga, ItemType.novel]
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
+
+    final tabIcons = types
+        .map((t) => switch (t) {
+              ItemType.anime => Icons.movie_creation_outlined,
+              ItemType.manga => Icons.menu_book_outlined,
+              ItemType.novel => Icons.auto_stories_outlined,
+            })
+        .toList();
     final selectedIndex =
         types.indexOf(effectiveType).clamp(0, types.length - 1);
 
@@ -1196,8 +1273,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
             child: AnymeXTabBar(
-              selectTabs:
-                  types.map((t) => t.name.capitalizeFirst ?? t.name).toList(),
+              selectTabs: types
+                  .map((t) => (t == ItemType.anime &&
+                          (_searchServiceType == ServicesType.simkl ||
+                              _searchServiceType == ServicesType.trakt))
+                      ? context.l10n.moviesAndSeries
+                      : (t.name.capitalizeFirst ?? t.name))
+                  .toList(),
               icons: tabIcons,
               selectedIndex: selectedIndex,
               onTabSelected: (index) => _switchMediaType(types[index]),
@@ -1511,6 +1593,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     return ListView.builder(
       controller: _resultsScrollController,
       physics: const BouncingScrollPhysics(),
+      cacheExtent: 600,
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: EdgeInsets.fromLTRB(0, 4, 0, bottomPadding),
       itemCount: _extensionSearchItems.length,
@@ -1521,8 +1604,22 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           source: item.source,
           future: item.future,
           type: effectiveType,
-          onRetry: () => item.source.methods.search(
-              _lastSearchQuery, 1, []).then<List<dynamic>>((res) => res.list),
+          isInitiallyResolved: item.isResolved,
+          initialData: item.cachedData,
+          initialError: item.cachedError,
+          onResolved: (data, error) {
+            item.isResolved = true;
+            item.cachedData = data;
+            item.cachedError = error;
+          },
+          onRetry: () {
+            item.isResolved = false;
+            item.cachedData = null;
+            item.cachedError = null;
+            return item.source.methods
+                .search(_lastSearchQuery, 1, [])
+                .then<List<dynamic>>((res) => res.list);
+          },
         );
       },
     );
@@ -1572,7 +1669,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       mobileValue: 3,
       desktopValue: getResponsiveCrossAxisVal(
         MediaQuery.sizeOf(context).width,
-        itemWidth: 115,
+        itemWidth: 160,
       ),
     );
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
@@ -1588,13 +1685,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             )
           : SliverGridDelegateWithFixedCrossAxisCount(
               crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 6.0,
-              mainAxisSpacing: 10.0,
+              crossAxisSpacing: 10.0,
+              mainAxisSpacing: 12.0,
               childAspectRatio: getGridCardAspectRatio(
                 context: context,
                 crossAxisCount: crossAxisCount,
-                spacing: 6.0,
-                padding: 28.0,
+                spacing: 10.0,
+                padding: 32.0,
               ),
             ),
       itemCount: isList ? 6 : crossAxisCount * 3,
@@ -1700,7 +1797,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         mobileValue: 3,
         desktopValue: getResponsiveCrossAxisVal(
             MediaQuery.sizeOf(context).width,
-            itemWidth: 115));
+            itemWidth: 160));
     final loadingSkeletonCount =
         _isLoadingMore ? (isList ? 1 : crossAxisCount) : 0;
     final itemCount = results.length + loadingSkeletonCount;
@@ -1777,13 +1874,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                   )
                 : SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: crossAxisCount,
-                    crossAxisSpacing: 6.0,
-                    mainAxisSpacing: 10.0,
+                    crossAxisSpacing: 10.0,
+                    mainAxisSpacing: 12.0,
                     childAspectRatio: getGridCardAspectRatio(
                       context: context,
                       crossAxisCount: crossAxisCount,
-                      spacing: 6.0,
-                      padding: 28.0,
+                      spacing: 10.0,
+                      padding: 32.0,
                     ),
                   ),
             delegate: SliverChildBuilderDelegate(
@@ -1988,8 +2085,10 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void _navigateToDetails(Media media, String heroTag) {
     if (effectiveType == ItemType.novel) {
       final novSource = _selectedSource ??
-          _sourceController.activeNovelSource.value ??
-          _sourceController.installedNovelExtensions.firstOrNull;
+          (media.serviceType == ServicesType.extensions
+              ? (_sourceController.activeNovelSource.value ??
+                  _sourceController.installedNovelExtensions.firstOrNull)
+              : null);
       navigateWithAnimation(() => NovelDetailsPage(
             media: media,
             tag: heroTag,

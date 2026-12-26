@@ -116,6 +116,14 @@ class MediaShare {
         return 'MyAnimeList';
       case ServicesType.simkl:
         return 'Simkl';
+      case ServicesType.trakt:
+        return 'Trakt';
+      case ServicesType.mangabaka:
+        return 'MangaBaka';
+      case ServicesType.mangaupdates:
+        return 'MangaUpdates';
+      case ServicesType.kitsu:
+        return 'Kitsu';
       case ServicesType.extensions:
       case ServicesType.offline:
         return Get.context!.l10n.trackingLabel;
@@ -152,6 +160,24 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'https://simkl.com/$path/$id';
+      case ServicesType.trakt:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = baseMedia.type == 'SERIES' ? 'shows' : 'movies';
+        return 'https://trakt.tv/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'https://mangabaka.org/manga/$id';
+      case ServicesType.mangaupdates:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'https://www.mangaupdates.com/series.html?id=$id';
+      case ServicesType.kitsu:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = isManga ? 'manga' : 'anime';
+        return 'https://kitsu.io/$path/$id';
       case ServicesType.extensions:
       case ServicesType.offline:
         return null;
@@ -188,6 +214,24 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'anymex://simkl/$path/$id';
+      case ServicesType.trakt:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = baseMedia.type == 'SERIES' ? 'shows' : 'movies';
+        return 'anymex://trakt/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'anymex://mangabaka/manga/$id';
+      case ServicesType.mangaupdates:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'anymex://mangaupdates/manga/$id';
+      case ServicesType.kitsu:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = isManga ? 'manga' : 'anime';
+        return 'anymex://kitsu/$path/$id';
       case ServicesType.extensions:
       case ServicesType.offline:
         return null;

@@ -343,10 +343,13 @@ class AnimeStats extends StatelessWidget {
                 );
               }
             ),
-            GestureDetector(
-              onTap: () {
-                navigate(() => WatchOrderPage(title: data.title));
-              },
+            if (data.mediaType == ItemType.anime &&
+                data.serviceType != ServicesType.simkl &&
+                data.serviceType != ServicesType.trakt)
+              GestureDetector(
+                onTap: () {
+                  navigate(() => WatchOrderPage(title: data.title));
+                },
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),

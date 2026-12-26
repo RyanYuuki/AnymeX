@@ -1,9 +1,13 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
+import 'package:anymex/screens/library/editor/list_editor.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_spring_transition.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:iconsax/iconsax.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -16,10 +20,36 @@ import 'package:anymex/screens/settings/widgets/history_card_gate.dart';
 import 'package:anymex/screens/settings/widgets/history_card_selector.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
+import 'package:anymex/utils/function.dart';
+
+enum HistoryDateFilter {
+  all,
+  today,
+  week,
+  month,
+  older;
+
+  String get label => switch (this) {
+        HistoryDateFilter.all => 'All',
+        HistoryDateFilter.today => 'Today',
+        HistoryDateFilter.week => '7 days ago',
+        HistoryDateFilter.month => '30 days ago',
+        HistoryDateFilter.older => 'Older',
+      };
+
+  IconData get icon => switch (this) {
+        HistoryDateFilter.all => Icons.all_inclusive_rounded,
+        HistoryDateFilter.today => Icons.today_rounded,
+        HistoryDateFilter.week => Icons.date_range_rounded,
+        HistoryDateFilter.month => Icons.calendar_month_rounded,
+        HistoryDateFilter.older => Icons.history_rounded,
+      };
+}
 
 class HistorySearchController extends GetxController {
   final isSearchActive = false.obs;
   final searchQuery = ''.obs;
+  final dateFilter = HistoryDateFilter.all.obs;
   final searchController = TextEditingController();
 
   void toggleSearch() {
@@ -32,6 +62,10 @@ class HistorySearchController extends GetxController {
 
   void search(String val) {
     searchQuery.value = val;
+  }
+
+  void setDateFilter(HistoryDateFilter filter) {
+    dateFilter.value = filter;
   }
 
   @override
@@ -93,12 +127,92 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
     ).show(context);
   }
 
+  bool _matchesDateFilter(
+    OfflineMedia item,
+    ItemType type,
+    HistoryDateFilter filter,
+  ) {
+    if (filter == HistoryDateFilter.all) return true;
+    final ts = (type == ItemType.manga || type == ItemType.novel)
+        ? (item.currentChapter?.lastReadTime ?? 0)
+        : (item.currentEpisode?.lastWatchedTime ?? 0);
+    if (ts <= 0) return filter == HistoryDateFilter.older;
+
+    final dt = DateTime.fromMillisecondsSinceEpoch(ts);
+    final now = DateTime.now();
+    final startOfToday = DateTime(now.year, now.month, now.day);
+    final diffDays = now.difference(dt).inDays;
+
+    return switch (filter) {
+      HistoryDateFilter.all => true,
+      HistoryDateFilter.today => !dt.isBefore(startOfToday),
+      HistoryDateFilter.week => diffDays < 7,
+      HistoryDateFilter.month => diffDays < 30,
+      HistoryDateFilter.older => diffDays >= 30,
+    };
+  }
+
+  Widget _buildSettingsButton(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return GestureDetector(
+      onTap: () => navigate(
+        () => CustomListsEditor(type: _mediaModeController.mode),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color:
+              colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
+            width: 0.5,
+          ),
+        ),
+        child: Icon(
+          Iconsax.setting,
+          size: 16,
+          color: context.colors.onSurfaceVariant,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilterPills(BuildContext context) {
+    final active = _searchController.dateFilter.value;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 0, vertical: 6),
+      child: Row(
+        children: [
+          _buildSettingsButton(context),
+          const SizedBox(width: 8),
+          Expanded(
+            child: AnymeXPills(
+              scrollPadding: EdgeInsets.zero,
+              items: HistoryDateFilter.values
+                  .map(
+                    (filter) => PillItem(
+                      icon: filter.icon,
+                      label: filter.label,
+                      isSelected: active == filter,
+                      onTap: () => _searchController.setDateFilter(filter),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final statusBarHeight = MediaQuery.paddingOf(context).top;
     const appBarHeight = kToolbarHeight + 20;
+    final topOffset = statusBarHeight + appBarHeight + (isDesktop ? 62.0 : 58.0);
     final double bottomPadding =
         isDesktop ? 20.0 : (MediaQuery.paddingOf(context).bottom + 120.0);
     final settingsController = Get.find<Settings>();
@@ -109,10 +223,13 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
         children: [
           Obx(() {
             final items = _mediaModeController.currentHistory;
+            final currentType = _mediaModeController.mode;
             final query = _searchController.searchQuery.value;
+            final activeFilter = _searchController.dateFilter.value;
             final filtered = items.where((e) {
               final name = e.name?.toLowerCase() ?? '';
-              return name.contains(query.toLowerCase());
+              return name.contains(query.toLowerCase()) &&
+                  _matchesDateFilter(e, currentType, activeFilter);
             }).toList();
 
             if (filtered.isEmpty) {
@@ -120,7 +237,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                 controller: _scrollController,
                 slivers: [
                   SliverToBoxAdapter(
-                    child: SizedBox(height: statusBarHeight + appBarHeight + 10),
+                    child: SizedBox(height: topOffset),
                   ),
                   SliverFillRemaining(
                     hasScrollBody: false,
@@ -150,19 +267,22 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
               );
             }
 
-            final currentType = _mediaModeController.mode;
-
             return CustomScrollView(
               controller: _scrollController,
               slivers: [
                 SliverToBoxAdapter(
-                  child: SizedBox(height: statusBarHeight + appBarHeight + 10),
+                  child: SizedBox(height: topOffset),
                 ),
                 SliverPadding(
                   padding: const EdgeInsets.all(16),
                   sliver: SliverGrid(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: isDesktop ? 4 : 1,
+                      crossAxisCount: isDesktop
+                          ? getResponsiveCrossAxisVal(
+                              MediaQuery.sizeOf(context).width - 120,
+                              itemWidth: 400,
+                            )
+                          : 1,
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 16,
                       mainAxisExtent: getHistoryCardHeight(
@@ -215,6 +335,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                     onTap: _searchController.toggleSearch,
                   ),
                 ],
+                bottom: _buildFilterPills(context),
               ),
             ),
             visibleStatusBarStyle: SystemUiOverlayStyle(

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
+
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/key_value.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -73,10 +75,19 @@ class Database {
             );
             try {
               await dbFile.rename(backupPath);
-            } catch (_) {}
+              Logger.e('Backed up unreadable Isar DB to: $backupPath');
+            } catch (renameErr) {
+              Logger.e('Failed to back up Isar DB: $renameErr');
+            }
           }
           await _deleteLockFiles(dir);
           isar = _openIsar(dir);
+          Logger.e('Database recovered by creating a fresh Isar instance.');
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            errorSnackBar(
+              'Database recovery ran after an open error. A backup was saved.',
+            );
+          });
         } catch (e3) {
           rethrow;
         }

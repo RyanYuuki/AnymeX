@@ -18,7 +18,7 @@ class UnifiedSourceSection extends StatelessWidget {
   final List<Source> installedSources;
   final Function(Source) onSourceSelected;
   final Function(Source)? onSubSourceSelected;
-  final Function(DMedia) onWrongTitleMapped;
+  final Function(XMedia) onWrongTitleMapped;
 
   const UnifiedSourceSection({
     super.key,

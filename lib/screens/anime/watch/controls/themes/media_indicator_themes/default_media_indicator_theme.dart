@@ -15,18 +15,35 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
     final primaryColor = colors.primary;
     final tertiaryColor = colors.tertiary;
 
-    final progress = data.isVolumeIndicator
-        ? (data.value / 2.0).clamp(0.0, 1.0)
+    final boostRatio = data.isVolumeIndicator
+        ? (data.value - 1.0).clamp(0.0, 1.0)
+        : 0.0;
+    final isBoosted = data.isVolumeIndicator && boostRatio > 0;
+
+    final progress = isBoosted
+        ? boostRatio
         : data.value.clamp(0.0, 1.0);
 
     const duration = Duration(milliseconds: 200);
 
-    final accent = data.isVolumeIndicator ? primaryColor : tertiaryColor;
-    final container = data.isVolumeIndicator ? primaryColor : tertiaryColor;
-    final onContainer =
-        data.isVolumeIndicator ? colors.onPrimary : colors.onTertiary;
+    final baseAccent = data.isVolumeIndicator ? primaryColor : tertiaryColor;
+    final accent = isBoosted
+        ? (Color.lerp(primaryColor, tertiaryColor, boostRatio) ?? tertiaryColor)
+        : baseAccent;
+    final container = accent;
+    final onContainer = isBoosted
+        ? (Color.lerp(colors.onPrimary, colors.onTertiary, boostRatio) ??
+            colors.onTertiary)
+        : (data.isVolumeIndicator ? colors.onPrimary : colors.onTertiary);
     final surface = colors.surfaceVariant.opaque(0.85);
-    final border = colors.outline.opaque(0.2);
+    final border = isBoosted
+        ? accent.opaque(0.45)
+        : colors.outline.opaque(0.2);
+    final boostScale = 1.0 + (boostRatio * 0.08);
+    final targetScale = data.isVisible ? boostScale : 0.92;
+    final trackHeight = 32.0 + (boostRatio * 6.0);
+    final pillHeight = 44.0 + (boostRatio * 6.0);
+    final pillWidth = 210.0 + (boostRatio * 24.0);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -41,21 +58,25 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
             duration: duration,
             curve: Curves.easeOutCubic,
             child: AnimatedScale(
-              scale: data.isVisible ? 1.0 : 0.92,
+              scale: targetScale,
               duration: duration,
               curve: Curves.easeOutBack,
-              child: Container(
-                width: 210,
-                height: 44,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                width: pillWidth,
+                height: pillHeight,
                 decoration: BoxDecoration(
                   color: surface,
                   borderRadius: BorderRadius.circular(30),
                   border: Border.all(color: border),
                   boxShadow: [
                     BoxShadow(
-                      color: accent.opaque(data.isVisible ? 0.24 : 0),
-                      blurRadius: 32,
-                      spreadRadius: 1,
+                      color: accent.opaque(
+                        data.isVisible ? (0.24 + boostRatio * 0.22) : 0,
+                      ),
+                      blurRadius: 32 + (boostRatio * 12),
+                      spreadRadius: 1 + (boostRatio * 2),
                     ),
                     BoxShadow(
                       color: Colors.black.opaque(0.28),
@@ -103,9 +124,11 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
                         Expanded(
                           child: SliderTheme(
                             data: SliderThemeData(
-                              trackHeight: 32,
+                              trackHeight: trackHeight,
                               activeTrackColor: container,
-                              inactiveTrackColor: container.opaque(0.2),
+                              inactiveTrackColor: isBoosted
+                                  ? primaryColor.opaque(0.45)
+                                  : container.opaque(0.2),
                               thumbColor: container,
                               overlayShape: SliderComponentShape.noOverlay,
                               trackShape: const _HudSliderTrackShape(
@@ -114,9 +137,9 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
                                 thumbGap: 12,
                                 edgeInset: 6,
                               ),
-                              thumbShape: const _HudSliderThumbShape(
+                              thumbShape: _HudSliderThumbShape(
                                 width: 4,
-                                height: 40,
+                                height: 40 + (boostRatio * 6.0),
                                 cornerRadius: 2,
                               ),
                               tickMarkShape: SliderTickMarkShape.noTickMark,
@@ -124,7 +147,7 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
                             ),
                             child: TweenAnimationBuilder<double>(
                               tween: Tween<double>(end: progress),
-                              duration: const Duration(milliseconds: 180),
+                              duration: const Duration(milliseconds: 120),
                               curve: Curves.easeOutCubic,
                               builder: (context, animatedProgress, child) {
                                 return Slider(

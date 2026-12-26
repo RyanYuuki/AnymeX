@@ -68,7 +68,17 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   final _isLoading = true.obs;
   final _errorMsg = Rxn<String>();
   final _selectedQuality = RxnString();
+  final _selectedAudioIndices = <int>{}.obs;
   bool _isDisposed = false;
+
+  void _selectQuality(String quality) {
+    _selectedQuality.value = quality;
+    _selectedAudioIndices.clear();
+    final video = _servers.firstWhereOrNull((v) => v.quality == quality);
+    if (video?.audios != null && video!.audios!.isNotEmpty) {
+      _selectedAudioIndices.add(0);
+    }
+  }
   String? _cancelToken;
   StreamSubscription? _streamSubscription;
 
@@ -99,7 +109,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
       }
 
       final firstEp = widget.episodes.first;
-      final deEpisode = DEpisode(
+      final deEpisode = XEpisode(
         episodeNumber: firstEp.number,
         url: firstEp.link,
         sortMap: firstEp.sortMap.isEmpty ? null : firstEp.sortMap,
@@ -140,7 +150,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
         final vids = rawVideos.map((v) => hive.Video.fromVideo(v)).toList();
         _servers.value = vids;
         if (vids.isNotEmpty) {
-          _selectedQuality.value = vids.first.quality;
+          _selectQuality(vids.first.quality ?? 'Unknown');
         }
         _isLoading.value = false;
       }
@@ -198,6 +208,14 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     if (!context.mounted) return;
     Navigator.pop(context, true);
 
+    final availableAudios = selectedVideo?.audios ?? const [];
+    final chosenAudios = widget.episodes.length == 1 && availableAudios.isNotEmpty
+        ? [
+            for (final idx in _selectedAudioIndices)
+              if (idx >= 0 && idx < availableAudios.length) availableAudios[idx],
+          ]
+        : null;
+
     await downloadController.enqueueDownloadBatch(
       episodes: widget.episodes,
       source: widget.source,
@@ -208,6 +226,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
           widget.episodes.length == 1 ? selectedVideo?.headers : null,
       firstEpisodeSubtitles:
           widget.episodes.length == 1 ? selectedVideo?.subtitles : null,
+      firstEpisodeAudios: chosenAudios,
       isFromMetadataPage: widget.isFromMetadataPage,
     );
     snackBar(
@@ -392,7 +411,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                         final hasTracksInfo = subCount > 0 || audioCount > 0;
 
                         return AnymexOnTap(
-                            onTap: () => _selectedQuality.value = quality,
+                            onTap: () => _selectQuality(quality),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               margin: const EdgeInsets.only(bottom: 8),
@@ -562,10 +581,54 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   Widget _buildFooter(ColorScheme theme) {
     return Obx(() {
       final canDownload = _selectedQuality.value != null && _servers.isNotEmpty;
+      final selectedVideo = _servers
+          .firstWhereOrNull((v) => v.quality == _selectedQuality.value);
+      final audios = widget.episodes.length == 1
+          ? (selectedVideo?.audios ?? const [])
+          : const [];
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: AnymexOnTap(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (audios.isNotEmpty) ...[
+                AnymeXText(
+                  'Audio tracks to download',
+                  size: 12,
+                  variant: TextVariant.semiBold,
+                  color: theme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < audios.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        FilterChip(
+                          label: AnymeXText(
+                            audios[i].label ?? 'Track ${i + 1}',
+                            size: 12,
+                            variant: TextVariant.semiBold,
+                          ),
+                          selected: _selectedAudioIndices.contains(i),
+                          onSelected: (selected) {
+                            if (selected) {
+                              _selectedAudioIndices.add(i);
+                            } else {
+                              _selectedAudioIndices.remove(i);
+                            }
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              AnymexOnTap(
             onTap: canDownload ? _startDownload : null,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -601,6 +664,8 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                 ],
               ),
             ),
+              ),
+            ],
           ),
         ),
       );

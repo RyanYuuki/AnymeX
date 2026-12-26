@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:anymex/widgets/animation/animations.dart';
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:flutter/material.dart';
@@ -30,30 +29,33 @@ class DoubleTapSeekWidget extends StatefulWidget {
 
 class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     with TickerProviderStateMixin {
+  late final Settings _settings;
   int _leftTapCount = 0;
   int _rightTapCount = 0;
   Timer? _leftHideTimer;
   Timer? _rightHideTimer;
-  Timer? _seekModeTimer;
-  Timer? _seekDebounceTimer;
   Timer? _setRateDebounceTimer;
+  Timer? _rateVerifyTimer;
+  Timer? _holdResetTimer;
   Timer? _leftTapTimer;
   Timer? _rightTapTimer;
+  Timer? _dragSeekThrottleTimer;
+  Duration? _pendingDragSeekTarget;
+  Duration? _seekChainTarget;
   int _lastLeftTapTime = 0;
   int _lastRightTapTime = 0;
+  Offset? _lastLeftTapPos;
+  Offset? _lastRightTapPos;
 
-  static const Duration _seekModeTimeout = Duration(milliseconds: 1500);
-  static const Duration _indicatorTimeout = Duration(milliseconds: 1000);
-  static const Duration _seekDebounceTimeout = Duration(milliseconds: 500);
+  static const Duration _indicatorTimeout = Duration(milliseconds: 900);
   static const Duration _setRateDebounceTimeout = Duration(milliseconds: 200);
+  static const Duration _dragSeekThrottle = Duration(milliseconds: 80);
 
   bool _isHolding = false;
   double _currentSpeed = 1.0;
   double _previousSpeed = 1.0;
   double _pendingSpeed = 1.0;
 
-  // Speed range used while holding: the hold starts at [_holdMinSpeed] and
-  // swiping up raises it towards [_holdMaxSpeed].
   static const double _fixedHoldSpeed = 2.0;
   static const double _defaultMaxHoldSpeed = 5.0;
   double _holdMinSpeed = _fixedHoldSpeed;
@@ -75,12 +77,15 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   late Animation<double> _speedScaleAnimation;
   late AnimationController _glowAnimationController;
   late Animation<double> _glowAnimation;
+  late AnimationController _chevronAnimationController;
+  late AnimationController _rippleAnimationController;
   late final FocusNode _playerFocusNode;
   VoidCallback? _unregisterShortcuts;
 
   @override
   void initState() {
     super.initState();
+    _settings = Get.find<Settings>();
     _playerFocusNode = FocusNode(debugLabel: 'PlayerKeyboardShortcuts');
     _registerShortcuts();
     _speedAnimationController = AnimationController(
@@ -106,6 +111,17 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       parent: _glowAnimationController,
       curve: Curves.easeInOut,
     ));
+
+    _chevronAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 650),
+      vsync: this,
+    );
+
+    _rippleAnimationController = AnimationController(
+      duration: const Duration(milliseconds: 450),
+      vsync: this,
+    );
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _refocusPlayerForShortcuts();
@@ -126,14 +142,17 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   void dispose() {
     _leftHideTimer?.cancel();
     _rightHideTimer?.cancel();
-    _seekModeTimer?.cancel();
-    _seekDebounceTimer?.cancel();
     _holdStartTimer?.cancel();
     _setRateDebounceTimer?.cancel();
+    _rateVerifyTimer?.cancel();
+    _holdResetTimer?.cancel();
     _leftTapTimer?.cancel();
     _rightTapTimer?.cancel();
+    _dragSeekThrottleTimer?.cancel();
     _speedAnimationController.dispose();
     _glowAnimationController.dispose();
+    _chevronAnimationController.dispose();
+    _rippleAnimationController.dispose();
     _unregisterShortcuts?.call();
     _playerFocusNode.dispose();
     super.dispose();
@@ -235,104 +254,94 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     }
   }
 
-  void _handleLeftSeek() {
+  void _handleLeftSeek({Offset? tapPosition}) {
     if (widget.controller.isLocked.value) return;
     if (_isFollowMode()) return;
     HapticFeedback.lightImpact();
-    _performSeek(isLeft: true);
+    _performSeek(isLeft: true, tapPosition: tapPosition);
   }
 
-  void _handleRightSeek() {
+  void _handleRightSeek({Offset? tapPosition}) {
     if (widget.controller.isLocked.value) return;
     if (_isFollowMode()) return;
     HapticFeedback.lightImpact();
-    _performSeek(isLeft: false);
+    _performSeek(isLeft: false, tapPosition: tapPosition);
   }
 
-  void _performSeek({required bool isLeft}) {
+  void _performSeek({required bool isLeft, Offset? tapPosition}) {
     if (widget.controller.isLocked.value) return;
     if (_isFollowMode()) return;
+
+    final durationMs = widget.controller.episodeDuration.value.inMilliseconds;
+    final seekStep = Duration(
+      seconds: widget.controller.playerSettings.seekDuration,
+    );
+    final isSwitchingSide = isLeft ? _rightTapCount > 0 : _leftTapCount > 0;
+    final basePosition =
+        (!isSwitchingSide && _seekChainTarget != null)
+            ? _seekChainTarget!
+            : widget.controller.currentPosition.value;
+    final rawTarget = isLeft ? basePosition - seekStep : basePosition + seekStep;
+    final target = Duration(
+      milliseconds: durationMs > 0
+          ? rawTarget.inMilliseconds.clamp(0, durationMs)
+          : rawTarget.inMilliseconds.clamp(0, 1 << 30),
+    );
+    _seekChainTarget = target;
+
+    _leftHideTimer?.cancel();
+    _rightHideTimer?.cancel();
 
     setState(() {
       if (isLeft) {
         _leftTapCount += 1;
         _rightTapCount = 0;
+        _lastLeftTapPos = tapPosition ?? _lastLeftTapPos;
       } else {
         _rightTapCount += 1;
         _leftTapCount = 0;
+        _lastRightTapPos = tapPosition ?? _lastRightTapPos;
       }
     });
 
-    _seekDebounceTimer?.cancel();
-
-    _seekDebounceTimer = Timer(_seekDebounceTimeout, () {
-      _executeSeek(isLeft: isLeft);
-    });
-
-    _seekModeTimer?.cancel();
-    if (isLeft) {
-      _leftHideTimer?.cancel();
-    } else {
-      _rightHideTimer?.cancel();
-    }
+    _chevronAnimationController.forward(from: 0);
+    _rippleAnimationController.forward(from: 0);
+    widget.controller.seekTo(target);
 
     if (isLeft) {
       _leftHideTimer = Timer(_indicatorTimeout, () {
-        if (mounted) {
-          setState(() {
-            _leftTapCount = 0;
-          });
-        }
+        if (!mounted) return;
+        setState(() {
+          _leftTapCount = 0;
+          _lastLeftTapPos = null;
+          _seekChainTarget = null;
+        });
       });
     } else {
       _rightHideTimer = Timer(_indicatorTimeout, () {
-        if (mounted) {
-          setState(() {
-            _rightTapCount = 0;
-          });
-        }
+        if (!mounted) return;
+        setState(() {
+          _rightTapCount = 0;
+          _lastRightTapPos = null;
+          _seekChainTarget = null;
+        });
       });
     }
-
-    _seekModeTimer = Timer(_seekModeTimeout, () {
-      if (mounted) {
-        setState(() {
-          _leftTapCount = 0;
-          _rightTapCount = 0;
-        });
-      }
-    });
-  }
-
-  void _executeSeek({required bool isLeft}) {
-    if (!mounted) return;
-
-    final tapCount = isLeft ? _leftTapCount : _rightTapCount;
-    if (tapCount == 0) return;
-
-    final seekAmount = Duration(
-        seconds: widget.controller.playerSettings.seekDuration * tapCount);
-    final currentPos = widget.controller.currentPosition.value;
-    final newPosition =
-        isLeft ? currentPos - seekAmount : currentPos + seekAmount;
-    final clampedPosition = Duration(
-      milliseconds: newPosition.inMilliseconds
-          .clamp(0, widget.controller.episodeDuration.value.inMilliseconds),
-    );
-
-    widget.controller.seekTo(clampedPosition);
   }
 
   void _startHold() {
     if (widget.controller.isLocked.value) return;
     if (!widget.controller.isPlaying.value || _isDragging) return;
 
+    _cancelAllTapTimers();
+    _holdResetTimer?.cancel();
     _longPressStarted = true;
 
     _previousSpeed = widget.controller.playbackSpeed.value;
     _hadControlsBeforeHold = widget.controller.showControls.value;
     _computeHoldSpeedRange();
 
+    _holdStartTimer?.cancel();
     _holdStartTimer = Timer(const Duration(milliseconds: 150), () {
       if (mounted && !_isDragging && _longPressStarted) {
         setState(() {
@@ -340,7 +349,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
           _currentSpeed = _holdMinSpeed;
         });
 
-        widget.controller.toggleControls(val: false);
+        if (_hadControlsBeforeHold) {
+          widget.controller.toggleControls(val: false);
+        }
 
         _setPlaybackRate(_currentSpeed, instant: true);
 
@@ -364,8 +375,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       });
 
       _setPlaybackRate(_previousSpeed, instant: true);
-
-      if (_hadControlsBeforeHold) {
+      final restoreControls = _hadControlsBeforeHold;
+      _hadControlsBeforeHold = false;
+      if (restoreControls) {
         widget.controller.toggleControls(val: true);
       }
 
@@ -373,7 +385,8 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       _glowAnimationController.reset();
 
       HapticFeedback.lightImpact();
-      Future.delayed(const Duration(milliseconds: 500), () {
+      _holdResetTimer?.cancel();
+      _holdResetTimer = Timer(const Duration(milliseconds: 500), () {
         if (mounted && !_isHolding) {
           _setPlaybackRate(_previousSpeed, instant: true);
         }
@@ -387,13 +400,14 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       _pendingSpeed = rate;
 
       _setRateDebounceTimer?.cancel();
+      _rateVerifyTimer?.cancel();
 
       if (instant) {
         widget.controller.setRate(rate, updateSession: false);
 
-        Future.delayed(const Duration(milliseconds: 200), () {
+        _rateVerifyTimer = Timer(const Duration(milliseconds: 200), () {
           if (mounted) {
-            double currentRate = widget.controller.playbackSpeed.value;
+            final currentRate = widget.controller.playbackSpeed.value;
             if ((currentRate - rate).abs() > 0.1) {
               widget.controller.setRate(rate, updateSession: false);
             }
@@ -404,9 +418,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
           if (mounted) {
             widget.controller.setRate(_pendingSpeed, updateSession: false);
 
-            Future.delayed(const Duration(milliseconds: 200), () {
+            _rateVerifyTimer = Timer(const Duration(milliseconds: 200), () {
               if (mounted) {
-                double currentRate = widget.controller.playbackSpeed.value;
+                final currentRate = widget.controller.playbackSpeed.value;
                 if ((currentRate - _pendingSpeed).abs() > 0.1) {
                   widget.controller
                       .setRate(_pendingSpeed, updateSession: false);
@@ -425,18 +439,21 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (widget.controller.isLocked.value) return;
     if (_isFollowMode()) return;
     if (_isHolding || _longPressStarted) return;
-    if (!Get.find<Settings>().enableSlideToSeek) return;
+    if (!_settings.enableSlideToSeek) return;
 
+    _cancelAllTapTimers();
     _isHorizontalDragging = true;
     _dragStartPlayerPosition = widget.controller.currentPosition.value;
     _dragCurrentPosition = _dragStartPlayerPosition;
+    _pendingDragSeekTarget = null;
     _dragSeekDirection = 0;
     _wasPlayingBeforeSeek = widget.controller.isPlaying.value;
+    _hadControlsBeforeHold = widget.controller.showControls.value;
 
     if (_wasPlayingBeforeSeek) {
       widget.controller.pause();
     }
-    if (widget.controller.showControls.value) {
+    if (_hadControlsBeforeHold) {
       widget.controller.toggleControls(val: false);
     }
 
@@ -447,7 +464,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     if (!_isHorizontalDragging) return;
     if (widget.controller.isLocked.value) return;
     if (_isFollowMode()) return;
-    if (!Get.find<Settings>().enableSlideToSeek) return;
+    if (!_settings.enableSlideToSeek) return;
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     const sensitivity = 0.80;
@@ -467,27 +484,55 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       _dragCurrentPosition = newPosition;
     });
 
-    widget.controller.seekTo(newPosition);
+    _pendingDragSeekTarget = newPosition;
+    if (_dragSeekThrottleTimer == null || !_dragSeekThrottleTimer!.isActive) {
+      _dragSeekThrottleTimer = Timer(_dragSeekThrottle, () {
+        final target = _pendingDragSeekTarget;
+        _pendingDragSeekTarget = null;
+        if (mounted && _isHorizontalDragging && target != null) {
+          widget.controller.seekTo(target);
+        }
+      });
+    }
   }
 
-  void _onHorizontalDragEnd(DragEndDetails details) {
+  void _finishHorizontalDrag({bool cancelled = false}) {
     if (!_isHorizontalDragging) return;
-    if (!Get.find<Settings>().enableSlideToSeek) return;
+
+    _dragSeekThrottleTimer?.cancel();
+    _dragSeekThrottleTimer = null;
+    final target = _pendingDragSeekTarget ?? _dragCurrentPosition;
+    _pendingDragSeekTarget = null;
 
     _isHorizontalDragging = false;
-
     setState(() => _showSeekTime = false);
+
+    if (!cancelled) {
+      widget.controller.seekTo(target);
+    } else {
+      widget.controller.seekTo(_dragStartPlayerPosition);
+    }
 
     if (_wasPlayingBeforeSeek) {
       widget.controller.play();
     }
+    final restoreControls = _hadControlsBeforeHold;
+    _hadControlsBeforeHold = false;
+    if (restoreControls) {
+      widget.controller.toggleControls(val: true);
+    }
   }
 
-  /// Fixed 2x by default; with "Double Current Speed on Hold" the hold
-  /// starts at twice the current speed (e.g. 1.5x -> 3x), capped at 5x unless
-  /// the user is already playing faster than that.
+  void _onHorizontalDragEnd(DragEndDetails details) {
+    _finishHorizontalDrag();
+  }
+
+  void _onHorizontalDragCancel() {
+    _finishHorizontalDrag(cancelled: true);
+  }
+
   void _computeHoldSpeedRange() {
-    if (Get.find<Settings>().relativeHoldSpeed) {
+    if (_settings.relativeHoldSpeed) {
       _holdMaxSpeed = _previousSpeed > _defaultMaxHoldSpeed
           ? _previousSpeed
           : _defaultMaxHoldSpeed;
@@ -767,97 +812,95 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   Widget _buildSeekIndicator({
     required bool isLeft,
     required int tapCount,
+    required double zoneWidthFraction,
   }) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
-
     if (tapCount == 0) return const SizedBox.shrink();
 
+    final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final size = MediaQuery.sizeOf(context);
+    final zoneWidth = size.width * zoneWidthFraction;
     final totalSeekSeconds =
         widget.controller.playerSettings.seekDuration * tapCount;
+    final tapPos = isLeft ? _lastLeftTapPos : _lastRightTapPos;
+    final rippleCenter = tapPos ?? Offset(zoneWidth * 0.5, size.height * 0.5);
 
-    return AnimatedItemWrapper(
-        slideDistance: 5,
-        key: Key(tapCount.toString()),
-        child: Container(
-          width: MediaQuery.sizeOf(context).width * 0.25,
-          height: double.infinity,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: isLeft ? Alignment.centerLeft : Alignment.centerRight,
-              end: isLeft ? Alignment.center : Alignment.centerLeft,
-              colors: [
-                colorScheme.surface.opaque(0.15),
-                Colors.transparent,
-              ],
-              stops: const [0.0, 0.7],
+    return SizedBox(
+      width: zoneWidth,
+      height: double.infinity,
+      child: ClipRRect(
+        borderRadius: BorderRadius.horizontal(
+          left: isLeft ? Radius.zero : const Radius.circular(140),
+          right: isLeft ? const Radius.circular(140) : Radius.zero,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ColoredBox(
+              color: Colors.black.withValues(alpha: 0.28),
             ),
-          ),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 24,
-                vertical: 16,
-              ),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                boxShadow: [
-                  BoxShadow(
-                    color: colorScheme.shadow.opaque(0.15),
-                    blurRadius: 15,
-                    offset: const Offset(0, 4),
+            AnimatedBuilder(
+              animation: _rippleAnimationController,
+              builder: (context, _) {
+                final t = Curves.easeOutCubic
+                    .transform(_rippleAnimationController.value);
+                final radius = 24.0 + t * (zoneWidth * 1.15);
+                final opacity = (1.0 - t) * 0.26;
+                return Positioned(
+                  left: rippleCenter.dx - radius,
+                  top: rippleCenter.dy - radius,
+                  child: Container(
+                    width: radius * 2,
+                    height: radius * 2,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: colorScheme.primary.withValues(alpha: opacity),
+                    ),
                   ),
-                ],
-              ),
+                );
+              },
+            ),
+            Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Container(
-                        width: 60,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: colorScheme.primary.opaque(0.15),
-                        ),
-                      ),
-                      Icon(
-                        isLeft
-                            ? Icons.fast_rewind_rounded
-                            : Icons.fast_forward_rounded,
-                        size: 32,
-                        color: colorScheme.primary.opaque(1),
-                      ),
-                    ],
+                  AnimatedBuilder(
+                    animation: _chevronAnimationController,
+                    builder: (context, _) {
+                      final progress = _chevronAnimationController.value;
+                      return Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: List.generate(3, (index) {
+                          final orderedIndex = isLeft ? (2 - index) : index;
+                          final phase = (progress * 3 - orderedIndex).clamp(0.0, 1.0);
+                          final wave = (phase < 0.5 ? phase * 2 : (1.0 - phase) * 2)
+                              .clamp(0.0, 1.0);
+                          final opacity = 0.35 + (wave * 0.65);
+                          return Align(
+                            widthFactor: 0.62,
+                            child: Icon(
+                              isLeft
+                                  ? Icons.chevron_left_rounded
+                                  : Icons.chevron_right_rounded,
+                              size: 36,
+                              color: Colors.white.withValues(alpha: opacity),
+                            ),
+                          );
+                        }),
+                      );
+                    },
                   ),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest.opaque(0.9),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          isLeft ? Icons.remove : Icons.add,
-                          size: 16,
-                          color: colorScheme.onSurface,
-                        ),
-                        const SizedBox(width: 4),
-                        AnymeXText(
-                          '${totalSeekSeconds}s',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
-                          ),
+                  const SizedBox(height: 6),
+                  AnymeXText(
+                    '${isLeft ? '-' : '+'}${totalSeekSeconds}s',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.3,
+                      shadows: const [
+                        Shadow(
+                          color: Colors.black54,
+                          blurRadius: 6,
                         ),
                       ],
                     ),
@@ -865,8 +908,10 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                 ],
               ),
             ),
-          ),
-        ));
+          ],
+        ),
+      ),
+    );
   }
 
   void _cancelAllTapTimers() {
@@ -874,20 +919,22 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _rightTapTimer?.cancel();
   }
 
-  void _onLeftTap() {
+  void _onLeftTap(TapDownDetails details) {
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
+    _lastRightTapTime = 0;
     if (_leftTapCount > 0 || now - _lastLeftTapTime < 250) {
       _cancelAllTapTimers();
       _lastLeftTapTime = now;
+      if (_isFollowMode()) return;
       if (widget.controller.showControls.value) {
         widget.controller.toggleControls(val: false);
       }
-      _handleLeftSeek();
+      _handleLeftSeek(tapPosition: details.localPosition);
     } else {
       _cancelAllTapTimers();
       _lastLeftTapTime = now;
@@ -897,20 +944,22 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     }
   }
 
-  void _onRightTap() {
+  void _onRightTap(TapDownDetails details) {
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
+    _lastLeftTapTime = 0;
     if (_rightTapCount > 0 || now - _lastRightTapTime < 250) {
       _cancelAllTapTimers();
       _lastRightTapTime = now;
+      if (_isFollowMode()) return;
       if (widget.controller.showControls.value) {
         widget.controller.toggleControls(val: false);
       }
-      _handleRightSeek();
+      _handleRightSeek(tapPosition: details.localPosition);
     } else {
       _cancelAllTapTimers();
       _lastRightTapTime = now;
@@ -922,6 +971,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
   void _handleSingleTap() {
     _cancelAllTapTimers();
+    if (_isDragging || _isHorizontalDragging || _isHolding || _longPressStarted) {
+      return;
+    }
     _refocusPlayerForShortcuts();
     if (widget.controller.isLocked.value) {
       widget.controller.toggleControls();
@@ -1011,175 +1063,161 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
   @override
   Widget build(BuildContext context) {
+    final enableSwipe = _settings.enableSwipeControls;
+    final enableSlide = _settings.enableSlideToSeek;
+    final enableHold = _settings.enableHoldToSeek;
+    final brightnessWidth = PlayerUiKeys.brightnessGestureWidth
+        .get<double>(0.35)
+        .clamp(0.10, 0.45);
+    final volumeWidth = PlayerUiKeys.volumeGestureWidth
+        .get<double>(0.35)
+        .clamp(0.10, 0.45);
+    final overlayWidth =
+        (1.0 - brightnessWidth - volumeWidth).clamp(0.10, 0.80);
+
+    final gestureTree = Focus(
+      focusNode: _playerFocusNode,
+      autofocus: true,
+      onKeyEvent: _handleKeyboard,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragStart: enableSwipe
+            ? (details) {
+                _cancelAllTapTimers();
+                if (!_longPressStarted && !_isHolding) {
+                  _isDragging = true;
+                  widget.controller.onVerticalDragStart(context, details);
+                } else if (_isHolding) {
+                  _initialSwipeY = details.globalPosition.dy;
+                }
+              }
+            : null,
+        onVerticalDragEnd: enableSwipe
+            ? (details) {
+                if (!_isHolding && _isDragging) {
+                  _isDragging = false;
+                  widget.controller.onVerticalDragEnd(context, details);
+                }
+              }
+            : null,
+        onVerticalDragUpdate: enableSwipe
+            ? (details) {
+                if (_isHolding) {
+                  final deltaY = details.globalPosition.dy - _initialSwipeY;
+                  _updateSpeedFromSwipe(deltaY);
+                } else if (_isDragging) {
+                  widget.controller.onVerticalDragUpdate(context, details);
+                }
+              }
+            : null,
+        onHorizontalDragStart: enableSlide ? _onHorizontalDragStart : null,
+        onHorizontalDragUpdate: enableSlide ? _onHorizontalDragUpdate : null,
+        onHorizontalDragEnd: enableSlide ? _onHorizontalDragEnd : null,
+        onHorizontalDragCancel: enableSlide ? _onHorizontalDragCancel : null,
+        onLongPressStart: enableHold
+            ? (details) {
+                _initialSwipeY = details.globalPosition.dy;
+                _startHold();
+              }
+            : null,
+        onLongPressEnd: enableHold ? (_) => _endHold() : null,
+        onLongPressCancel: enableHold ? _endHold : null,
+        onLongPressMoveUpdate: enableHold
+            ? (details) {
+                if (_isHolding) {
+                  final deltaY = details.globalPosition.dy - _initialSwipeY;
+                  _updateSpeedFromSwipe(deltaY);
+                }
+              }
+            : null,
+        child: Container(
+          color: Colors.transparent,
+          child: Stack(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    flex: (brightnessWidth * 100).round(),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTapDown: _onLeftTap,
+                      child: Container(color: Colors.transparent),
+                    ),
+                  ),
+                  Expanded(
+                    flex: (overlayWidth * 100).round(),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTap: _handleSingleTap,
+                      child: Container(color: Colors.transparent),
+                    ),
+                  ),
+                  Expanded(
+                    flex: (volumeWidth * 100).round(),
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.translucent,
+                      onTapDown: _onRightTap,
+                      child: Container(color: Colors.transparent),
+                    ),
+                  ),
+                ],
+              ),
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: _buildSeekIndicator(
+                    isLeft: true,
+                    tapCount: _leftTapCount,
+                    zoneWidthFraction: brightnessWidth,
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: _buildSeekIndicator(
+                    isLeft: false,
+                    tapCount: _rightTapCount,
+                    zoneWidthFraction: volumeWidth,
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: MediaQuery.sizeOf(context).height * 0.05,
+                child: IgnorePointer(child: _buildSpeedIndicator()),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: IgnorePointer(child: _buildDragSeekHud()),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
     return Positioned.fill(
-      child: Obx(() {
-        return MouseRegion(
+      child: Obx(
+        () => MouseRegion(
           cursor: widget.controller.showControls.value
               ? SystemMouseCursors.basic
               : SystemMouseCursors.none,
-          onHover: (e) => {
-            if (!Platform.isAndroid && !Platform.isIOS)
-              {widget.controller.toggleControls(val: true)}
+          onHover: (_) {
+            if (!Platform.isAndroid && !Platform.isIOS) {
+              widget.controller.toggleControls(val: true);
+            }
           },
-          child: Focus(
-            focusNode: _playerFocusNode,
-            autofocus: true,
-            onKeyEvent: _handleKeyboard,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onVerticalDragStart: Get.find<Settings>().enableSwipeControls
-                  ? (details) {
-                      if (!_longPressStarted && !_isHolding) {
-                        _isDragging = true;
-                        widget.controller.onVerticalDragStart(context, details);
-                      } else if (_isHolding) {
-                        _initialSwipeY = details.globalPosition.dy;
-                      }
-                    }
-                  : null,
-              onVerticalDragEnd: Get.find<Settings>().enableSwipeControls
-                  ? (details) {
-                      if (!_isHolding) {
-                        _isDragging = false;
-                        widget.controller.onVerticalDragEnd(context, details);
-                      }
-                    }
-                  : null,
-              onVerticalDragUpdate: Get.find<Settings>().enableSwipeControls
-                  ? (details) {
-                      if (_isHolding) {
-                        double deltaY =
-                            details.globalPosition.dy - _initialSwipeY;
-                        _updateSpeedFromSwipe(deltaY);
-                      } else if (_isDragging) {
-                        widget.controller
-                            .onVerticalDragUpdate(context, details);
-                      }
-                    }
-                  : null,
-              onHorizontalDragStart: Get.find<Settings>().enableSlideToSeek
-                  ? _onHorizontalDragStart
-                  : null,
-              onHorizontalDragUpdate: Get.find<Settings>().enableSlideToSeek
-                  ? _onHorizontalDragUpdate
-                  : null,
-              onHorizontalDragEnd: Get.find<Settings>().enableSlideToSeek
-                  ? _onHorizontalDragEnd
-                  : null,
-              onLongPressStart: Get.find<Settings>().enableHoldToSeek
-                  ? (details) {
-                      _initialSwipeY = details.globalPosition.dy;
-                      _startHold();
-                    }
-                  : null,
-              onLongPressEnd: Get.find<Settings>().enableHoldToSeek
-                  ? (details) {
-                      _endHold();
-                    }
-                  : null,
-              onLongPressCancel: Get.find<Settings>().enableHoldToSeek
-                  ? () {
-                      _endHold();
-                    }
-                  : null,
-              onLongPressMoveUpdate: Get.find<Settings>().enableHoldToSeek
-                  ? (details) {
-                      if (_isHolding) {
-                        double deltaY =
-                            details.globalPosition.dy - _initialSwipeY;
-                        _updateSpeedFromSwipe(deltaY);
-                      }
-                    }
-                  : null,
-              child: Container(
-                color: Colors.transparent,
-                child: Stack(
-                  children: [
-                    Builder(
-                      builder: (context) {
-                        final brightnessWidth = PlayerUiKeys
-                            .brightnessGestureWidth
-                            .get<double>(0.35)
-                            .clamp(0.10, 0.45);
-                        final volumeWidth = PlayerUiKeys
-                            .volumeGestureWidth
-                            .get<double>(0.35)
-                            .clamp(0.10, 0.45);
-                        final overlayWidth =
-                            (1.0 - brightnessWidth - volumeWidth)
-                                .clamp(0.10, 0.80);
-
-                        return Row(
-                          children: [
-                            Expanded(
-                              flex: (brightnessWidth * 100).round(),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onTap: _onLeftTap,
-                                child: Container(color: Colors.transparent),
-                              ),
-                            ),
-                            Expanded(
-                              flex: (overlayWidth * 100).round(),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onTap: _handleSingleTap,
-                                child: Container(color: Colors.transparent),
-                              ),
-                            ),
-                            Expanded(
-                              flex: (volumeWidth * 100).round(),
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                onTap: _onRightTap,
-                                child: Container(color: Colors.transparent),
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
-                    Positioned(
-                      left: 0,
-                      top: 0,
-                      bottom: 0,
-                      child: IgnorePointer(
-                        child: _buildSeekIndicator(
-                          isLeft: true,
-                          tapCount: _leftTapCount,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      bottom: 0,
-                      child: IgnorePointer(
-                        child: _buildSeekIndicator(
-                          isLeft: false,
-                          tapCount: _rightTapCount,
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: MediaQuery.sizeOf(context).height * 0.05,
-                      child: IgnorePointer(child: _buildSpeedIndicator()),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      top: 0,
-                      child: IgnorePointer(child: _buildDragSeekHud()),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        );
-      }),
+          child: gestureTree,
+        ),
+      ),
     );
   }
 }

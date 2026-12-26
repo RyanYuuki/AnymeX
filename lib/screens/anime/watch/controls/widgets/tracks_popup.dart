@@ -10,7 +10,6 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
 import 'package:anymex/utils/language.dart';
-import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -70,8 +69,8 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
   @override
   void initState() {
     super.initState();
-    final animeName = widget.controller.itemName ??
-        widget.controller.anilistData.title;
+    final animeName =
+        widget.controller.itemName ?? widget.controller.anilistData.title;
     final ep = widget.controller.currentEpisode.value.number;
     _onlineSearchController = TextEditingController(
       text: '$animeName $ep'.trim(),
@@ -94,8 +93,8 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
         query: term,
         language: _selectedLanguageCode.value,
         episode: epNum,
-        imdbTitle: widget.controller.itemName ??
-            widget.controller.anilistData.title,
+        imdbTitle:
+            widget.controller.itemName ?? widget.controller.anilistData.title,
       );
       _onlineResults.value = list;
     } catch (e) {
@@ -193,104 +192,50 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
       }
       items.addAll(tracks);
 
-      final totalCount = 2 + items.length;
+      final selectedItem = (selectedFile == null || selectedFile.isEmpty)
+          ? null
+          : items.firstWhereOrNull((t) => t?.file == selectedFile);
 
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Container(
-          margin: EdgeInsets.zero,
-          decoration: BoxDecoration(
-            color: context.colors.surfaceContainer
-                .opaque(0.45, iReallyMeanIt: true),
-            borderRadius: BorderRadius.circular(18.0),
-            border: Border.all(
-              color: context.colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-              width: 0.8,
-            ),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(18.0),
-            child: ListView.separated(
-              padding: EdgeInsets.zero,
-              shrinkWrap: true,
-              physics: const BouncingScrollPhysics(),
-              itemCount: totalCount,
-              separatorBuilder: (context, index) => Divider(
-                height: 1,
-                thickness: 0.6,
-                indent: index == 0 ? 16 : 66.0,
-                endIndent: 16,
-                color:
-                    context.colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-              ),
-              itemBuilder: (context, index) {
-                BorderRadius radius;
-                if (totalCount == 1) {
-                  radius = BorderRadius.circular(18.0);
-                } else if (index == 0) {
-                  radius =
-                      const BorderRadius.vertical(top: Radius.circular(18.0));
-                } else if (index == totalCount - 1) {
-                  radius = const BorderRadius.vertical(
-                      bottom: Radius.circular(18.0));
-                } else {
-                  radius = BorderRadius.zero;
-                }
-
-                if (index == 0) {
-                  return AnymeXTile.toggle(
-                    value: allMode,
-                    icon: Icons.layers_rounded,
-                    title: context.l10n.showAllStreams,
-                    onChanged: (val) {
-                      _showAllStreams.value = val;
-                      widget.controller.showAllStreamSubtitles.value = val;
-                    },
-                    borderRadius: radius,
-                  );
-                }
-
-                if (index == 1) {
-                  return AnymeXTile(
-                    title: context.l10n.importLocalSubtitle,
-                    subtitle:
-                        context.l10n.chooseASubtitleFileFromYour,
-                    icon: Icons.file_open_rounded,
-                    onTap: () {
-                      widget.controller.pickLocalSubtitle();
-                      widget.onClose();
-                    },
-                    borderRadius: radius,
-                  );
-                }
-
-                final item = items[index - 2];
-                final checked = (selectedFile == null || selectedFile.isEmpty)
-                    ? item == null
-                    : item?.file == selectedFile;
-
-                final isLocal =
-                    item != null && !tracks.any((t) => t.file == item.file);
-
-                return AnymeXTile.radio(
-                  title: item == null
-                      ? context.l10n.labelNone
-                      : (item.label ?? context.l10n.noTitle),
-                  subtitle: item == null
-                      ? context.l10n.noSubtitles
-                      : (isLocal
-                          ? context.l10n.localSubtitleFile
-                          : (allMode
-                              ? context.l10n.allStreams
-                              : context.l10n.currentStream)),
-                  icon: item == null ? Icons.subtitles_off : Icons.subtitles,
-                  selected: checked,
-                  onTap: () => widget.controller.setExternalSub(item),
-                  borderRadius: radius,
-                );
+        child: AnymeXTileBuilder<model.Track?>(
+          items: items,
+          selectedItem: selectedItem,
+          headerChildren: [
+            AnymeXTile.toggle(
+              value: allMode,
+              icon: Icons.layers_rounded,
+              title: context.l10n.showAllStreams,
+              onChanged: (val) {
+                _showAllStreams.value = val;
+                widget.controller.showAllStreamSubtitles.value = val;
               },
             ),
-          ),
+            AnymeXTile(
+              title: context.l10n.importLocalSubtitle,
+              subtitle: context.l10n.chooseASubtitleFileFromYour,
+              icon: Icons.file_open_rounded,
+              onTap: () {
+                widget.controller.pickLocalSubtitle();
+                widget.onClose();
+              },
+            ),
+          ],
+          getTitle: (item) => item == null
+              ? context.l10n.labelNone
+              : (item.label ?? context.l10n.noTitle),
+          getSubtitle: (item) {
+            if (item == null) return context.l10n.noSubtitles;
+            final isLocal = !tracks.any((t) => t.file == item.file);
+            if (isLocal) return context.l10n.localSubtitleFile;
+            return allMode
+                ? context.l10n.allStreams
+                : context.l10n.currentStream;
+          },
+          getIcon: (item) =>
+              item == null ? Icons.subtitles_off : Icons.subtitles,
+          onItemPressed: (item) => widget.controller.setExternalSub(item),
+          lazy: true,
         ),
       );
     });
@@ -305,8 +250,8 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
       final selectedItem = selectedTrack ?? subtitleTrackItems.first;
 
       if (tracks.isEmpty) {
-        return _buildEmpty(
-            cs, theme, Icons.closed_caption_rounded, context.l10n.noEmbeddedSubtitles);
+        return _buildEmpty(cs, theme, Icons.closed_caption_rounded,
+            context.l10n.noEmbeddedSubtitles);
       }
 
       return Padding(
@@ -396,37 +341,49 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
                 context.l10n.noSubtitlesFoundSearchHint,
               );
             }
-            return ListView.builder(
+            final selectedOnline = _onlineResults.firstWhereOrNull(
+              (s) => s.id == _activeOnlineSubtitleId.value,
+            );
+            return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              itemCount: _onlineResults.length,
-              itemBuilder: (context, index) {
-                final sub = _onlineResults[index];
-                final isDownloading = _downloadingSubtitleId.value == sub.id;
-                final isSelected = _activeOnlineSubtitleId.value == sub.id;
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: AnymeXTile(
-                    title: sub.name,
-                    subtitle:
-                        '${sub.format.toUpperCase()} • ${sub.provider}${sub.downloads > 0 ? context.l10n.subtitleDownloadsSuffix('${sub.downloads}') : ""}',
-                    icon: sub.hearingImpaired
-                        ? Icons.hearing_disabled_rounded
-                        : Icons.subtitles_rounded,
-                    trailing: isDownloading
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : (isSelected
-                            ? Icon(Icons.check_circle_rounded,
-                                color: cs.primary)
-                            : null),
-                    onTap: () => _selectOnlineSubtitle(sub),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                );
-              },
+              child: AnymeXTileBuilder<OnlineSubtitle>(
+                items: _onlineResults,
+                selectedItem: selectedOnline,
+                getTitle: (sub) => sub.name,
+                getSubtitleWidget: (sub) {
+                  final subtitleText =
+                      '${sub.format.toUpperCase()} • ${sub.provider}${sub.downloads > 0 ? context.l10n.subtitleDownloadsSuffix('${sub.downloads}') : ""}';
+                  final isDownloading = _downloadingSubtitleId.value == sub.id;
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: AnymeXText(
+                          subtitleText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      if (isDownloading) ...[
+                        const SizedBox(width: 8),
+                        const SizedBox(
+                          width: 14,
+                          height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        ),
+                      ],
+                    ],
+                  );
+                },
+                getIcon: (sub) => sub.hearingImpaired
+                    ? Icons.hearing_disabled_rounded
+                    : Icons.subtitles_rounded,
+                onItemPressed: (sub) => _selectOnlineSubtitle(sub),
+                lazy: true,
+              ),
             );
           }),
         ),

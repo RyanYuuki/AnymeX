@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
@@ -234,6 +235,9 @@ class BottomControls extends StatelessWidget {
         List<String>.from(decodedConfig['leftButtonIds'] ?? []);
     final List<String> rightButtonIds =
         List<String>.from(decodedConfig['rightButtonIds'] ?? []);
+    final List<String> popupIds = resolvePlayerPopupButtonIds(decodedConfig)
+        .where((id) => shouldDisplayPlayerControl(id, controller))
+        .toList();
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
     bool isVisible(String id) =>
@@ -293,7 +297,8 @@ class BottomControls extends StatelessWidget {
 
     if (controller.isTorrentStream.value &&
         !leftButtonIds.contains('torrent') &&
-        !rightButtonIds.contains('torrent')) {
+        !rightButtonIds.contains('torrent') &&
+        !popupIds.contains('torrent')) {
       final torrentBtn = buttonWidgets['torrent'];
       if (torrentBtn != null) {
         if (leftButtons.isNotEmpty) {
@@ -302,6 +307,27 @@ class BottomControls extends StatelessWidget {
           leftButtons.add(torrentBtn);
         }
       }
+    }
+
+    final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
+        Get.find<WatchiumService>().inRoom.value;
+    final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        (rightButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        popupIds.contains('watch_together');
+    if (inWatchTogetherRoom && !watchTogetherPresent) {
+      final watchTogetherBtn = buttonWidgets['watch_together'];
+      if (watchTogetherBtn != null &&
+          shouldDisplayPlayerControl('watch_together', controller)) {
+        rightButtons.add(watchTogetherBtn);
+      }
+    }
+
+    if (popupIds.isNotEmpty) {
+      rightButtons.add(
+        buildPlayerPopupMenuButton(context, controller, popupIds),
+      );
     }
 
     final isPortrait =

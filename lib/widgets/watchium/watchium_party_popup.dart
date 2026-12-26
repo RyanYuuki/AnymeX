@@ -5,6 +5,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -195,11 +196,53 @@ class _WatchiumPartyPopupContentState
         ),
       ],
       tabBar: _buildTabBar(),
-      child: _currentTab == _PartyTab.chat
-          ? _buildChat(cs, context.theme)
-          : _currentTab == _PartyTab.members
-              ? _buildMembersList(cs, context.theme)
-              : _buildInfo(cs, context.theme),
+      child: Column(
+        children: [
+          Obx(() {
+            if (!widget.watchium.isReconnecting.value) {
+              return const SizedBox.shrink();
+            }
+            return Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.orange.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: Colors.orange.withValues(alpha: 0.35),
+                ),
+              ),
+              child: const Row(
+                children: [
+                  SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.orange,
+                    ),
+                  ),
+                  SizedBox(width: 10),
+                  AnymeXText(
+                    'Reconnecting to room...',
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: Colors.orange,
+                  ),
+                ],
+              ),
+            );
+          }),
+          Expanded(
+            child: _currentTab == _PartyTab.chat
+                ? _buildChat(cs, context.theme)
+                : _currentTab == _PartyTab.members
+                    ? _buildMembersList(cs, context.theme)
+                    : _buildInfo(cs, context.theme),
+          ),
+        ],
+      ),
     );
   }
 
@@ -250,19 +293,14 @@ class _WatchiumPartyPopupContentState
     if (!ctx.mounted) return;
     final result = await showDialog<bool>(
       context: ctx,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.leaveWatchTogether),
-        content: AnymeXText(context.l10n.youWillLeaveTheRoom),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: AnymeXText(context.l10n.actionCancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText(context.l10n.leave),
-          ),
-        ],
+      builder: (dialogCtx) => AnymeXDialog(
+        title: dialogCtx.l10n.leaveWatchTogether,
+        message: dialogCtx.l10n.youWillLeaveTheRoom,
+        cancelText: dialogCtx.l10n.actionCancel,
+        confirmText: dialogCtx.l10n.leave,
+        cancelResultGetter: () => false,
+        confirmResultGetter: () => true,
+        onConfirm: () {},
       ),
     );
     if (result == true) {
@@ -833,70 +871,134 @@ class _WatchiumPartyPopupContentState
 
       final isHost = widget.watchium.isHost.value;
 
-      return ListView.separated(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        itemCount: state.members.length,
-        separatorBuilder: (_, __) => const SizedBox(height: 8),
-        itemBuilder: (context, index) {
-          final member = state.members[index];
-          final isSelf = member.userId == widget.watchium.currentUserId;
-          final title =
-              isSelf ? '${member.username} (You)' : member.username;
-          final subtitle = member.online ? context.l10n.online : context.l10n.offlineLabel;
-
-          return Container(
-            decoration: BoxDecoration(
-              color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-              borderRadius: BorderRadius.circular(18.0),
-              border: Border.all(
-                color: cs.onSurface.opaque(0.08, iReallyMeanIt: true),
-                width: 0.8,
-              ),
-            ),
-            child: AnymeXTile(
-              title: title,
-              subtitle: subtitle,
-              leading: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  CircleAvatar(
-                    radius: 18,
-                    backgroundColor:
-                        cs.primary.opaque(0.15, iReallyMeanIt: true),
-                    backgroundImage: member.avatarUrl != null
-                        ? NetworkImage(member.avatarUrl!)
-                        : null,
-                    child: member.avatarUrl == null
-                        ? Icon(Icons.person,
-                            size: 18,
-                            color: cs.primary.opaque(0.7, iReallyMeanIt: true))
-                        : null,
+      return Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: Obx(() {
+              final ready = widget.watchium.isReady.value;
+              return Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: (ready ? Colors.green : Colors.orange)
+                        .withValues(alpha: 0.35),
+                    width: 0.8,
                   ),
-                  Positioned(
-                    right: -2,
-                    bottom: -2,
-                    child: Container(
-                      width: 10,
-                      height: 10,
-                      decoration: BoxDecoration(
-                        color: member.online
-                            ? Colors.green
-                            : cs.onSurface.opaque(0.4, iReallyMeanIt: true),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                            color: cs.surfaceContainerHighest, width: 2),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      ready
+                          ? Icons.check_circle_rounded
+                          : Icons.hourglass_bottom_rounded,
+                      size: 18,
+                      color: ready ? Colors.green : Colors.orange,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: AnymeXText(
+                        ready ? 'You are ready' : 'Not ready yet',
+                        size: 12,
+                        variant: TextVariant.semiBold,
+                        color: cs.onSurface,
                       ),
                     ),
+                    TextButton(
+                      onPressed: () => widget.watchium.setReady(!ready),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: ready ? Colors.orange : Colors.green,
+                      ),
+                      child: AnymeXText(
+                        ready ? 'Set Not Ready' : 'Set Ready',
+                        size: 12,
+                        variant: TextVariant.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              itemCount: state.members.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 8),
+              itemBuilder: (context, index) {
+                final member = state.members[index];
+                final isSelf = member.userId == widget.watchium.currentUserId;
+                final title =
+                    isSelf ? '${member.username} (You)' : member.username;
+                final onlineLabel = member.online
+                    ? context.l10n.online
+                    : context.l10n.offlineLabel;
+                final subtitle = member.ready == null
+                    ? onlineLabel
+                    : '$onlineLabel • ${member.ready! ? 'Ready' : 'Not ready'}';
+
+                return Container(
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(18.0),
+                    border: Border.all(
+                      color: cs.onSurface.opaque(0.08, iReallyMeanIt: true),
+                      width: 0.8,
+                    ),
                   ),
-                ],
-              ),
-              trailing: _buildMemberTrailing(cs, member, isHost, isSelf),
-              onTap: () {},
-              showChevron: false,
-              borderRadius: BorderRadius.circular(18.0),
+                  child: AnymeXTile(
+                    title: title,
+                    subtitle: subtitle,
+                    leading: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        CircleAvatar(
+                          radius: 18,
+                          backgroundColor:
+                              cs.primary.opaque(0.15, iReallyMeanIt: true),
+                          backgroundImage: member.avatarUrl != null
+                              ? NetworkImage(member.avatarUrl!)
+                              : null,
+                          child: member.avatarUrl == null
+                              ? Icon(Icons.person,
+                                  size: 18,
+                                  color: cs.primary
+                                      .opaque(0.7, iReallyMeanIt: true))
+                              : null,
+                        ),
+                        Positioned(
+                          right: -2,
+                          bottom: -2,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: member.online
+                                  ? Colors.green
+                                  : cs.onSurface
+                                      .opaque(0.4, iReallyMeanIt: true),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                  color: cs.surfaceContainerHighest, width: 2),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    trailing: _buildMemberTrailing(cs, member, isHost, isSelf),
+                    onTap: () {},
+                    showChevron: false,
+                    borderRadius: BorderRadius.circular(18.0),
+                  ),
+                );
+              },
             ),
-          );
-        },
+          ),
+        ],
       );
     });
   }

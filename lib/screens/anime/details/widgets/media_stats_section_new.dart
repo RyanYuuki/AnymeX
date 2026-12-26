@@ -979,39 +979,54 @@ Widget buildSynopsisCard(BuildContext context, Media media) {
         ValueListenableBuilder<bool>(
           valueListenable: isExpanded,
           builder: (context, expanded, _) {
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TranslatableSynopsis(
-                  text: cleanDesc,
-                  maxLines: expanded ? 9999 : 5,
-                  style: TextStyle(
-                    height: 1.6,
-                    color: colors.onSurface.opaque(0.85, iReallyMeanIt: true),
-                  ),
-                ),
-                if (cleanDesc.length > 200) ...[
-                  const SizedBox(height: 14),
-                  InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => isExpanded.value = !expanded,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 11),
-                      decoration: BoxDecoration(
-                        color: colors.primary.opaque(0.16, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: AnymeXText(
-                        expanded ? uiLabel(Get.context!.l10n, 'Show less') : uiLabel(Get.context!.l10n, 'Read more'),
-                        size: 14,
-                        variant: TextVariant.bold,
-                        color: colors.primary,
-                      ),
+            final synopsisStyle = TextStyle(
+              height: 1.6,
+              color: colors.onSurface.opaque(0.85, iReallyMeanIt: true),
+            );
+            return LayoutBuilder(
+              builder: (context, constraints) {
+                final textPainter = TextPainter(
+                  text: TextSpan(text: cleanDesc, style: synopsisStyle),
+                  maxLines: 5,
+                  textDirection: Directionality.of(context),
+                )..layout(maxWidth: constraints.maxWidth);
+                final canExpand = textPainter.didExceedMaxLines || expanded;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TranslatableSynopsis(
+                      text: cleanDesc,
+                      maxLines: expanded ? 9999 : 5,
+                      style: synopsisStyle,
                     ),
-                  ),
-                ],
-              ],
+                    if (canExpand) ...[
+                      const SizedBox(height: 14),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => isExpanded.value = !expanded,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 20, vertical: 11),
+                          decoration: BoxDecoration(
+                            color: colors.primary
+                                .opaque(0.16, iReallyMeanIt: true),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: AnymeXText(
+                            expanded
+                                ? uiLabel(Get.context!.l10n, 'Show less')
+                                : uiLabel(Get.context!.l10n, 'Read more'),
+                            size: 14,
+                            variant: TextVariant.bold,
+                            color: colors.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
             );
           },
         ),
@@ -1324,6 +1339,10 @@ Widget buildThemesSection(
     BuildContext context, MediaDetailsController controller) {
   final colors = context.colors;
   final media = controller.media.value;
+  final isStandardAnime = media.mediaType == ItemType.anime &&
+      media.serviceType != ServicesType.simkl &&
+      media.serviceType != ServicesType.trakt;
+  if (!isStandardAnime) return const SizedBox.shrink();
 
   return Obx(() {
     if (controller.isThemesLoading.value) {
@@ -1701,7 +1720,9 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
 
 Widget buildExtrasSection(
     BuildContext context, Media mediaData, MediaDetailsController controller) {
-  final isAnime = mediaData.mediaType == ItemType.anime;
+  final isAnime = mediaData.mediaType == ItemType.anime &&
+      mediaData.serviceType != ServicesType.simkl &&
+      mediaData.serviceType != ServicesType.trakt;
 
   return _buildSection(
       uiLabel(Get.context!.l10n, 'Extras'),

@@ -2,10 +2,35 @@ import 'dart:io';
 
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/screens/downloads/services/download_paths.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:anymex/main.dart';
 import 'package:flutter/painting.dart';
 import 'package:anymex/utils/app_directories.dart';
+
+class StorageBreakdownItem {
+  final String id;
+  final String label;
+  final String? subtitle;
+  final int bytes;
+  final Directory? directory;
+  final bool isImageCache;
+  final bool isTorrentCache;
+  final bool isDownloads;
+  final bool isRootFiles;
+
+  const StorageBreakdownItem({
+    required this.id,
+    required this.label,
+    this.subtitle,
+    required this.bytes,
+    this.directory,
+    this.isImageCache = false,
+    this.isTorrentCache = false,
+    this.isDownloads = false,
+    this.isRootFiles = false,
+  });
+}
 
 class StorageManagerService {
   static const double defaultThresholdGb = 5.0;
@@ -74,12 +99,142 @@ class StorageManagerService {
     return await _computeDirectorySize(snapshotsDir);
   }
 
+  Future<int> getDownloadsSize() async {
+    final downloadsDir = await DownloadPaths.getRootDir();
+    return await _computeDirectorySize(downloadsDir);
+  }
+
+  Future<void> clearDownloadsOnly() async {
+    final downloadsDir = await DownloadPaths.getRootDir();
+    await _clearDirectoryContents(downloadsDir);
+  }
+
   Future<int> getOtherTempCacheSize() async {
+    final items = await getOtherTempBreakdown();
+    int total = 0;
+    for (final item in items) {
+      total += item.bytes;
+    }
+    return total;
+  }
+
+  Future<List<StorageBreakdownItem>> getOtherTempBreakdown() async {
     final tempDir = await getTemporaryDirectory();
-    final totalTemp = await _computeDirectorySize(tempDir);
-    final imageCache = await getImageCacheSize();
-    final other = totalTemp - imageCache;
-    return other < 0 ? 0 : other;
+    if (!await tempDir.exists()) return const [];
+
+    final downloadsDir = await DownloadPaths.getRootDir();
+    final imageDirPaths = {
+      (await AnymeXCacheManager.getCacheDirectory()).path,
+      (await AnymeXCacheManager.getResizedCacheDirectory()).path,
+      (await AnymeXCacheManager.getLegacyCacheDirectory()).path,
+      (await AnymeXCacheManager.getLegacyResizedCacheDirectory()).path,
+      downloadsDir.path,
+    };
+
+    final items = <StorageBreakdownItem>[];
+    int rootFilesBytes = 0;
+
+    try {
+      final entities = tempDir.listSync(recursive: false, followLinks: false);
+      for (final entity in entities) {
+        if (imageDirPaths.contains(entity.path)) continue;
+        final name = entity.uri.pathSegments
+            .where((s) => s.isNotEmpty)
+            .lastOrNull ??
+            entity.path.split(Platform.pathSeparator).last;
+
+        if (Platform.isWindows && !name.toLowerCase().contains('anymex')) {
+          continue;
+        }
+
+        if (entity is Directory) {
+          final size = await _computeDirectorySize(entity);
+          if (size > 0) {
+            items.add(
+              StorageBreakdownItem(
+                id: 'temp_dir_${entity.path}',
+                label: _formatFolderLabel(name),
+                subtitle: 'Temporary cache folder (${formatBytes(size)})',
+                bytes: size,
+                directory: entity,
+              ),
+            );
+          }
+        } else if (entity is File) {
+          try {
+            rootFilesBytes += await entity.length();
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
+    if (rootFilesBytes > 0) {
+      items.add(
+        StorageBreakdownItem(
+          id: 'temp_root_files',
+          label: 'Temp Files',
+          subtitle: 'Temporary cache files (${formatBytes(rootFilesBytes)})',
+          bytes: rootFilesBytes,
+          directory: tempDir,
+          isRootFiles: true,
+        ),
+      );
+    }
+
+    items.sort((a, b) => b.bytes.compareTo(a.bytes));
+    return items;
+  }
+
+  String _formatFolderLabel(String rawName) {
+    final cleaned = rawName.replaceAll(RegExp(r'[_-]+'), ' ').trim();
+    if (cleaned.isEmpty) return rawName;
+    return cleaned
+        .split(' ')
+        .where((w) => w.isNotEmpty)
+        .map((w) => w[0].toUpperCase() + w.substring(1))
+        .join(' ');
+  }
+
+  Future<void> clearBreakdownItem(StorageBreakdownItem item) async {
+    if (item.isImageCache) {
+      await clearImageCacheOnly();
+      return;
+    }
+    if (item.isTorrentCache) {
+      await clearTorrentCacheOnly();
+      return;
+    }
+    if (item.isDownloads) {
+      await clearDownloadsOnly();
+      return;
+    }
+    if (item.isRootFiles && item.directory != null) {
+      final imageDirPaths = {
+        (await AnymeXCacheManager.getCacheDirectory()).path,
+        (await AnymeXCacheManager.getResizedCacheDirectory()).path,
+        (await AnymeXCacheManager.getLegacyCacheDirectory()).path,
+        (await AnymeXCacheManager.getLegacyResizedCacheDirectory()).path,
+      };
+      try {
+        final entities =
+            item.directory!.listSync(recursive: false, followLinks: false);
+        for (final entity in entities) {
+          if (entity is File && !imageDirPaths.contains(entity.path)) {
+            if (Platform.isWindows) {
+              final name = entity.path.split(Platform.pathSeparator).last;
+              if (!name.toLowerCase().contains('anymex')) continue;
+            }
+            try {
+              await entity.delete();
+            } catch (_) {}
+          }
+        }
+      } catch (_) {}
+      return;
+    }
+    if (item.directory != null) {
+      await _clearDirectoryContents(item.directory!);
+    }
   }
 
   Future<void> clearImageCacheOnly() async {
@@ -147,9 +302,10 @@ class StorageManagerService {
   Future<void> clearImageCache() async {
     await AnymeXCacheManager.instance.emptyCache();
 
+    final downloadsDir = await DownloadPaths.getRootDir();
     final dirs = await _getAllKnownCacheDirectories();
     for (final dir in dirs) {
-      await _clearDirectoryContents(dir);
+      await _clearDirectoryContents(dir, excludePath: downloadsDir.path);
     }
 
     PaintingBinding.instance.imageCache.clear();
@@ -202,20 +358,31 @@ class StorageManagerService {
   }
 
   Future<List<Directory>> _getAllKnownCacheDirectories() async {
-    final tempDir = await getTemporaryDirectory();
     final docsDir = await getAppDocumentsDirectory();
     final torrentDir = Directory('${docsDir.path}/torrent_cache');
-    return [
-      tempDir,
+    final dirs = <Directory>[
+      await AnymeXCacheManager.getCacheDirectory(),
+      await AnymeXCacheManager.getResizedCacheDirectory(),
+      await AnymeXCacheManager.getLegacyCacheDirectory(),
+      await AnymeXCacheManager.getLegacyResizedCacheDirectory(),
       if (await torrentDir.exists()) torrentDir,
     ];
+    if (!Platform.isWindows) {
+      dirs.add(await getTemporaryDirectory());
+    }
+    return dirs;
   }
 
-  Future<void> _clearDirectoryContents(Directory directory) async {
+  Future<void> _clearDirectoryContents(
+    Directory directory, {
+    String? excludePath,
+  }) async {
     if (!await directory.exists()) return;
+    if (excludePath != null && directory.path == excludePath) return;
     try {
       final entities = directory.listSync(recursive: false, followLinks: false);
       for (final entity in entities) {
+        if (excludePath != null && entity.path == excludePath) continue;
         try {
           await entity.delete(recursive: true);
         } catch (_) {}

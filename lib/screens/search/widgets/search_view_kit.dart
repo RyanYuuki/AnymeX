@@ -2,13 +2,13 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
-import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:iconsax/iconsax.dart';
@@ -35,9 +35,9 @@ class SearchFloatingBar extends StatelessWidget {
 
   bool _isServiceAllowed(ServicesType type) {
     return switch (itemType) {
-      ItemType.anime => true,
-      ItemType.manga => type != ServicesType.simkl,
-      ItemType.novel => type == ServicesType.extensions,
+      ItemType.anime => type.supportsAnime,
+      ItemType.manga => type.supportsManga,
+      ItemType.novel => type.supportsNovel,
     };
   }
 
@@ -110,6 +110,58 @@ class SearchFloatingBar extends StatelessWidget {
                     : null,
                 color:
                     serviceType == ServicesType.simkl ? colors.primary : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.trakt,
+                title: 'Trakt',
+                enabled: _isServiceAllowed(ServicesType.trakt),
+                leading: _buildServiceIcon(
+                  ServicesType.trakt,
+                  serviceType == ServicesType.trakt
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.trakt
+                    ? Icons.check_rounded
+                    : null,
+                color:
+                    serviceType == ServicesType.trakt ? colors.primary : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.mangabaka,
+                title: 'MangaBaka',
+                enabled: _isServiceAllowed(ServicesType.mangabaka),
+                leading: _buildServiceIcon(
+                  ServicesType.mangabaka,
+                  serviceType == ServicesType.mangabaka
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.mangabaka
+                    ? Icons.check_rounded
+                    : null,
+                color: serviceType == ServicesType.mangabaka
+                    ? colors.primary
+                    : null,
+              ),
+              AnymeXMenuItem<ServicesType>(
+                value: ServicesType.kitsu,
+                title: 'Kitsu',
+                enabled: _isServiceAllowed(ServicesType.kitsu),
+                leading: _buildServiceIcon(
+                  ServicesType.kitsu,
+                  serviceType == ServicesType.kitsu
+                      ? colors.primary
+                      : colors.onSurface,
+                  size: 16,
+                ),
+                trailingIcon: serviceType == ServicesType.kitsu
+                    ? Icons.check_rounded
+                    : null,
+                color:
+                    serviceType == ServicesType.kitsu ? colors.primary : null,
               ),
               AnymeXMenuItem<ServicesType>(
                 value: ServicesType.extensions,
@@ -197,33 +249,14 @@ class SearchFloatingBar extends StatelessWidget {
     );
   }
 
-  String _serviceLabel(ServicesType type) {
-    switch (type) {
-      case ServicesType.anilist:
-        return 'AniList';
-      case ServicesType.mal:
-        return 'MyAnimeList';
-      case ServicesType.simkl:
-        return 'Simkl';
-      case ServicesType.extensions:
-        return 'Extensions';
-      case ServicesType.offline:
-        return 'Media';
-    }
-  }
+  String _serviceLabel(ServicesType type) => type.displayName;
 
   Widget _buildServiceIcon(
     ServicesType type,
     Color color, {
     double size = 20,
   }) {
-    final asset = switch (type) {
-      ServicesType.anilist => 'assets/images/anilist-icon.png',
-      ServicesType.mal => 'assets/images/mal-icon.png',
-      ServicesType.simkl => 'assets/images/simkl-icon.png',
-      ServicesType.extensions => null,
-      ServicesType.offline => null,
-    };
+    final asset = type.iconAsset;
     if (asset == null) {
       return Icon(
         type == ServicesType.offline
@@ -233,123 +266,17 @@ class SearchFloatingBar extends StatelessWidget {
         color: color,
       );
     }
-    return Image.asset(asset, width: size, height: size, color: color);
+    return Image.asset(
+      asset,
+      width: size,
+      height: size,
+      color: type.tintIcon ? color : null,
+    );
   }
 }
 
 Widget buildSearchCardSkeleton(BuildContext context, {bool isList = false}) {
-  return _BlinkingSkeletonCard(isList: isList);
-}
-
-class _BlinkingSkeletonCard extends StatefulWidget {
-  final bool isList;
-
-  const _BlinkingSkeletonCard({required this.isList});
-
-  @override
-  State<_BlinkingSkeletonCard> createState() => _BlinkingSkeletonCardState();
-}
-
-class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final blockColor = colors.surfaceContainerHighest
-        .opaque(isDark ? 0.34 : 0.45, iReallyMeanIt: true);
-
-    return FadeTransition(
-      opacity: Tween<double>(begin: 0.35, end: 0.85).animate(
-        CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
-      ),
-      child: widget.isList
-          ? Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: blockColor.withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(18),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 72,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.only(right: 28),
-                          child: Container(
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: blockColor,
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Container(
-                          height: 10,
-                          width: 96,
-                          decoration: BoxDecoration(
-                            color: blockColor,
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Container(
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(right: 24),
-                  child: Container(
-                    height: 11,
-                    decoration: BoxDecoration(
-                      color: blockColor,
-                      borderRadius: BorderRadius.circular(5),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-    );
-  }
+  return buildCardSkeleton(context, isList: isList);
 }
 
 class SourceSearchCarousel extends StatefulWidget {
@@ -357,6 +284,11 @@ class SourceSearchCarousel extends StatefulWidget {
   final Future<List<dynamic>> future;
   final ItemType type;
   final Future<List<dynamic>> Function()? onRetry;
+  final bool isInitiallyResolved;
+  final List<dynamic>? initialData;
+  final Object? initialError;
+  final void Function(List<dynamic>? data, Object? error)? onResolved;
+  final void Function(dynamic item)? onItemTap;
 
   const SourceSearchCarousel({
     super.key,
@@ -364,6 +296,11 @@ class SourceSearchCarousel extends StatefulWidget {
     required this.future,
     required this.type,
     this.onRetry,
+    this.isInitiallyResolved = false,
+    this.initialData,
+    this.initialError,
+    this.onResolved,
+    this.onItemTap,
   });
 
   @override
@@ -372,32 +309,75 @@ class SourceSearchCarousel extends StatefulWidget {
 
 class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
   late Future<List<dynamic>> _future;
+  bool _resolved = false;
+  List<dynamic>? _data;
+  Object? _error;
+
+  void _attachFuture(Future<List<dynamic>> future) {
+    _future = future;
+    future.then(
+      (result) {
+        if (!identical(_future, future)) return;
+        _resolved = true;
+        _data = result;
+        _error = null;
+        widget.onResolved?.call(result, null);
+        if (mounted) setState(() {});
+      },
+      onError: (Object err) {
+        if (!identical(_future, future)) return;
+        _resolved = true;
+        _data = null;
+        _error = err;
+        widget.onResolved?.call(null, err);
+        if (mounted) setState(() {});
+      },
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    _future = widget.future;
+    if (widget.isInitiallyResolved) {
+      _future = widget.future;
+      _resolved = true;
+      _data = widget.initialData;
+      _error = widget.initialError;
+    } else {
+      _attachFuture(widget.future);
+    }
   }
 
   @override
   void didUpdateWidget(covariant SourceSearchCarousel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.future != widget.future) {
-      _future = widget.future;
+    if (oldWidget.future != widget.future ||
+        oldWidget.isInitiallyResolved != widget.isInitiallyResolved ||
+        oldWidget.initialData != widget.initialData ||
+        oldWidget.initialError != widget.initialError) {
+      if (widget.isInitiallyResolved) {
+        _future = widget.future;
+        _resolved = true;
+        _data = widget.initialData;
+        _error = widget.initialError;
+      } else {
+        _resolved = false;
+        _data = null;
+        _error = null;
+        _attachFuture(widget.future);
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final isWaiting = !_resolved;
+    final hasError = _resolved && _error != null;
+    final data = _data ?? const [];
 
-    return FutureBuilder<List<dynamic>>(
-      future: _future,
-      builder: (context, snapshot) {
-        final isWaiting = snapshot.connectionState == ConnectionState.waiting;
-        final hasError = snapshot.hasError;
-        final data = snapshot.data ?? const [];
-
+    return Builder(
+      builder: (context) {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -502,7 +482,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                   scrollDirection: Axis.horizontal,
                   physics: const NeverScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: 4,
+                  itemCount: 12,
                   separatorBuilder: (_, __) => const SizedBox(width: 10),
                   itemBuilder: (context, _) => SizedBox(
                     width: 112,
@@ -534,7 +514,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: AnymeXText.regular(
-                          '${snapshot.error}',
+                          '$_error',
                           size: 12,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -547,7 +527,10 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                         GestureDetector(
                           onTap: () {
                             setState(() {
-                              _future = widget.onRetry!();
+                              _resolved = false;
+                              _data = null;
+                              _error = null;
+                              _attachFuture(widget.onRetry!());
                             });
                           },
                           child: Container(
@@ -589,6 +572,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                 variant: DataVariant.extension,
                 isLoading: false,
                 source: widget.source,
+                onItemTap: widget.onItemTap,
               ),
           ],
         );

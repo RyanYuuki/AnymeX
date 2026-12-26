@@ -13,6 +13,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
@@ -87,110 +89,26 @@ class NotificationScreen extends GetView<NotificationController> {
 
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        child: Container(
-          height: 44,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.opaque(0.35),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: colorScheme.outlineVariant.opaque(0.15),
-            ),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: _buildTabItem(
-                  context,
-                  colorScheme: colorScheme,
-                  label: 'AniList',
-                  icon: Icons.notifications_active_outlined,
-                  isSelected: selected == 0,
-                  badgeCount: anilistUnread,
-                  onTap: () => controller.selectedTab.value = 0,
-                ),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: _buildTabItem(
-                  context,
-                  colorScheme: colorScheme,
-                  label: context.l10n.community,
-                  icon: Icons.forum_outlined,
-                  isSelected: selected == 1,
-                  badgeCount: communityUnread,
-                  onTap: () => controller.selectedTab.value = 1,
-                ),
-              ),
-            ],
-          ),
+        child: AnymeXTabBar(
+          selectTabs: [
+            anilistUnread > 0
+                ? 'AniList (${anilistUnread > 99 ? '99+' : anilistUnread})'
+                : 'AniList',
+            communityUnread > 0
+                ? '${context.l10n.community} (${communityUnread > 99 ? '99+' : communityUnread})'
+                : context.l10n.community,
+          ],
+          icons: const [
+            Icons.notifications_active_outlined,
+            Icons.forum_outlined,
+          ],
+          selectedIndex: selected,
+          onTabSelected: (index) => controller.selectedTab.value = index,
+          theme: AnymeXTabBarTheme.expandingCapsule,
+          size: AnymeXTabBarSize.m,
         ),
       );
     });
-  }
-
-  Widget _buildTabItem(
-    BuildContext context, {
-    required ColorScheme colorScheme,
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required int badgeCount,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: isSelected ? colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        alignment: Alignment.center,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
-              color: isSelected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
-            ),
-            const SizedBox(width: 8),
-            AnymeXText(
-              label,
-              variant: TextVariant.semiBold,
-              size: 13,
-              color: isSelected
-                  ? colorScheme.onPrimary
-                  : colorScheme.onSurfaceVariant,
-            ),
-            if (badgeCount > 0) ...[
-              const SizedBox(width: 6),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: isSelected
-                      ? colorScheme.onPrimary.withOpacity(0.25)
-                      : colorScheme.primary,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: AnymeXText(
-                  badgeCount > 99 ? '99+' : badgeCount.toString(),
-                  size: 10,
-                  variant: TextVariant.bold,
-                  color: colorScheme.onPrimary,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _buildAnilistTab(BuildContext context, ColorScheme colorScheme) {
@@ -415,70 +333,37 @@ class NotificationScreen extends GetView<NotificationController> {
       ('social', 'Social', Icons.people_outline_rounded),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: SizedBox(
-        height: 36,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: filters.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final (value, label, icon) = filters[index];
-            return Obx(() {
-              final isSelected =
-                  controller.selectedAnilistFilter.value == value;
-              final count = controller.countForAnilistCategory(value);
-              final displayCount = count > 99 ? '99+' : '$count';
-
-              return Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => controller.setAnilistFilter(value),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.surfaceContainerHighest.opaque(0.3),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSelected
-                            ? colorScheme.primary
-                            : colorScheme.outlineVariant.opaque(0.2),
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 14,
-                          color: isSelected
-                              ? colorScheme.onPrimary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        AnymeXText(
-                          '$label ($displayCount)',
-                          variant: TextVariant.semiBold,
-                          size: 12,
-                          color: isSelected
-                              ? colorScheme.onPrimary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                      ],
-                    ),
-                  ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Obx(() {
+          final selected = controller.selectedAnilistFilter.value;
+          return AnymeXSelectableGrid<String>(
+            scrollable: true,
+            spacing: 8,
+            itemHeight: 36,
+            labelSize: 12.5,
+            unselectedRadius: 12,
+            selectedRadius: 999,
+            itemPadding: const EdgeInsets.symmetric(horizontal: 12),
+            selectedValue: selected,
+            onSelected: controller.setAnilistFilter,
+            items: [
+              for (final (value, label, icon) in filters)
+                AnymeXGridItem<String>(
+                  value: value,
+                  icon: icon,
+                  label: () {
+                    final count = controller.countForAnilistCategory(value);
+                    if (count <= 0) return label;
+                    final displayCount = count > 99 ? '99+' : '$count';
+                    return '$label ($displayCount)';
+                  }(),
                 ),
-              );
-            });
-          },
-        ),
+            ],
+          );
+        }),
       ),
     );
   }
@@ -589,91 +474,45 @@ class NotificationScreen extends GetView<NotificationController> {
       ('announcement', 'Announcements', Icons.campaign_outlined),
     ];
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: SizedBox(
-        height: 36,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          itemCount: filters.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            final (value, label, icon) = filters[index];
-            return Obx(() {
-              final isSelected = controller.selectedFilter.value == value;
-              final unreadCount = controller.unreadCountForCategory(value);
-              final count = controller.countForCategory(value);
-              final displayCount = count > 99 ? '99+' : '$count';
-              final displayUnread = unreadCount > 99 ? '99+' : '$unreadCount';
-
-              return Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(20),
-                  onTap: () => controller.setFilter(value),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? colorScheme.primary
-                          : colorScheme.surfaceContainerHighest.opaque(0.3),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isSelected
-                            ? colorScheme.primary
-                            : colorScheme.outlineVariant.opaque(0.2),
-                        width: 1,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          icon,
-                          size: 13,
-                          color: isSelected
-                              ? colorScheme.onPrimary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 6),
-                        AnymeXText(
-                          '$label ($displayCount)',
-                          variant: TextVariant.semiBold,
-                          size: 12,
-                          color: isSelected
-                              ? colorScheme.onPrimary
-                              : colorScheme.onSurfaceVariant,
-                        ),
-                        if (unreadCount > 0) ...[
-                          const SizedBox(width: 6),
-                          AnymeXContainer(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1),
-                            color: isSelected
-                                ? colorScheme.onPrimary.withValues(alpha: 0.25)
-                                : colorScheme.primary,
-                            radius: 10,
-                            child: AnymeXText(
-                              displayUnread,
-                              variant: TextVariant.bold,
-                              size: 10,
-                              color: isSelected
-                                  ? colorScheme.onPrimary
-                                  : colorScheme.onPrimary,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: Obx(() {
+          final selected = controller.selectedFilter.value;
+          return AnymeXSelectableGrid<String>(
+            scrollable: true,
+            spacing: 8,
+            itemHeight: 36,
+            labelSize: 12.5,
+            unselectedRadius: 12,
+            selectedRadius: 999,
+            itemPadding: const EdgeInsets.symmetric(horizontal: 12),
+            selectedValue: selected,
+            onSelected: controller.setFilter,
+            items: [
+              for (final (value, label, icon) in filters)
+                AnymeXGridItem<String>(
+                  value: value,
+                  icon: icon,
+                  label: () {
+                    final unreadCount = controller.unreadCountForCategory(value);
+                    final count = controller.countForCategory(value);
+                    if (unreadCount > 0) {
+                      final displayUnread =
+                          unreadCount > 99 ? '99+' : '$unreadCount';
+                      return '$label ($displayUnread)';
+                    }
+                    if (count > 0) {
+                      final displayCount = count > 99 ? '99+' : '$count';
+                      return '$label ($displayCount)';
+                    }
+                    return label;
+                  }(),
                 ),
-              );
-            });
-          },
-        ),
+            ],
+          );
+        }),
       ),
     );
   }

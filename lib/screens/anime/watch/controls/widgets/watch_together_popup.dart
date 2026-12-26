@@ -663,6 +663,16 @@ class _WatchTogetherPopupContentState
 
       if (code != null) {
         Logger.i('Room created: $code', 'WATCHIUM_UI');
+        final selected = widget.controller.selectedVideo.value;
+        final selectedIdx = selected == null
+            ? -1
+            : episodeTracks.indexWhere((t) =>
+                t.url == selected.url ||
+                (selected.originalUrl != null &&
+                    t.originalUrl == selected.originalUrl));
+        if (selectedIdx >= 0) {
+          watchium.selectServer(selectedIdx.toString());
+        }
         final shareUrl = '${watchium.serverUrl}/join/$code?anymex';
         if (mounted) {
           setState(() => _error = null);

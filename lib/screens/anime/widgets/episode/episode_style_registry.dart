@@ -1,10 +1,10 @@
-import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/screens/anime/widgets/episode/styles/compact_style.dart';
-import 'package:anymex/screens/anime/widgets/episode/styles/detailed_style.dart';
-import 'package:anymex/screens/anime/widgets/episode/styles/minimal_style.dart';
+import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -29,6 +29,8 @@ class EpisodeStyle {
     VoidCallback? onTap,
     VoidCallback? onLongPress, {
     Widget? downloadButton,
+    bool isFirst,
+    bool isLast,
   }) builder;
 
   const EpisodeStyle({
@@ -39,12 +41,12 @@ class EpisodeStyle {
     required this.builder,
   });
 
-  bool get isGrid => styleType == EpisodeStyleType.minimal;
+  bool get isGrid => id == MediaEntryTileTheme.grid.name;
 }
 
 class EpisodeStyleRegistry {
   static final RxString currentStyleId =
-      PlayerUiKeys.episodeStyle.get<String>('compact').obs;
+      PlayerUiKeys.episodeStyle.get<String>('expressive').obs;
 
   static void setStyle(String id) {
     currentStyleId.value = id;
@@ -54,40 +56,96 @@ class EpisodeStyleRegistry {
   static EpisodeStyle get activeStyle => getStyle(currentStyleId.value);
 
   static final List<EpisodeStyle> _styles = [
-    EpisodeStyle(
-      id: 'minimal',
-      name: Get.context!.l10n.styleMinimal,
-      description:
-          Get.context!.l10n.simpleLayoutDisplayingEpisodeNumberTitle,
-      styleType: EpisodeStyleType.minimal,
-      builder: buildMinimalEpisodeStyle,
-    ),
-    EpisodeStyle(
-      id: 'compact',
-      name: 'Compact',
-      description: Get.context!.l10n.compactCardWithEpisodeThumbnailAnd,
-      styleType: EpisodeStyleType.compact,
-      builder: buildCompactEpisodeStyle,
-    ),
-    EpisodeStyle(
-      id: 'detailed',
-      name: Get.context!.l10n.styleDetailed,
-      description:
-          Get.context!.l10n.fullWidthDetailedCardWithLarge,
-      styleType: EpisodeStyleType.detailed,
-      builder: buildDetailedEpisodeStyle,
-    ),
+    for (final theme in MediaEntryTileTheme.values)
+      EpisodeStyle(
+        id: theme.name,
+        name: theme.displayName,
+        description: theme.description,
+        styleType: theme == MediaEntryTileTheme.grid
+            ? EpisodeStyleType.minimal
+            : EpisodeStyleType.detailed,
+        builder: (
+          BuildContext context,
+          Episode episode,
+          bool isSelected,
+          bool isWatched,
+          double progress,
+          Media? media,
+          VoidCallback? onTap,
+          VoidCallback? onLongPress, {
+          Widget? downloadButton,
+          bool isFirst = true,
+          bool isLast = true,
+        }) {
+          String? durationLabel;
+          if (episode.runtimeMinutes != null && episode.runtimeMinutes! > 0) {
+            durationLabel = '${episode.runtimeMinutes}m';
+          } else if (episode.durationInMilliseconds != null &&
+              episode.durationInMilliseconds! > 0) {
+            final mins = (episode.durationInMilliseconds! / 60000).round();
+            if (mins > 0) durationLabel = '${mins}m';
+          }
+          final rating = (episode.rating != null && episode.rating! > 0)
+              ? episode.rating!.toStringAsFixed(1)
+              : null;
+          final thumb = (episode.thumbnail != null &&
+                  episode.thumbnail!.trim().isNotEmpty)
+              ? episode.thumbnail
+              : media?.cover ?? media?.poster;
+
+          final epNum =
+              formatEpisodeNumberLabel(episode.number, title: episode.title);
+          final rawTitle = episode.title?.trim();
+          final isGenericTitle = rawTitle == null ||
+              rawTitle.isEmpty ||
+              rawTitle.toLowerCase() == 'movie' ||
+              rawTitle.toLowerCase() == 'full movie';
+          final resolvedTitle = (isGenericTitle &&
+                  media?.title != null &&
+                  media!.title.trim().isNotEmpty)
+              ? media.title.trim()
+              : (rawTitle != null && rawTitle.isNotEmpty
+                  ? rawTitle
+                  : 'Episode $epNum');
+
+          final data = MediaEntryTileData(
+            numberLabel: epNum,
+            title: resolvedTitle,
+            description: episode.desc,
+            thumbnail: thumb,
+            dateLabel: episode.dateUpload,
+            metaLabel: durationLabel,
+            ratingText: rating,
+            progress: progress,
+            isCompleted: isWatched,
+            isCurrent: isSelected,
+            isFiller: episode.filler == true,
+            isRecap: episode.isRecap == true,
+            isAnime: true,
+            onTap: onTap,
+            onLongPress: onLongPress,
+            trailingAction: downloadButton,
+          );
+
+          return buildMediaEntryTile(
+            context,
+            theme: theme,
+            mode: MediaEntryTileMode.fromId(settingsController.entryTileMode),
+            data: data,
+            isFirst: isFirst,
+            isLast: isLast,
+          );
+        },
+      ),
   ];
 
   static List<EpisodeStyle> get styles => List.unmodifiable(_styles);
 
   static EpisodeStyle getStyle(String? id) {
-    if (id == null || id.isEmpty || id == 'default') {
-      return _styles.firstWhere((s) => s.id == 'detailed');
-    }
+    final resolved = MediaEntryTileTheme.fromId(id);
     return _styles.firstWhere(
-      (s) => s.id == id,
-      orElse: () => _styles.firstWhere((s) => s.id == 'detailed'),
+      (s) => s.id == resolved.name,
+      orElse: () => _styles.first,
     );
   }
 }

@@ -1,5 +1,6 @@
 /// Logo Animation Types
 enum LogoAnimationType {
+  cloverPulse('Clover Pulse', 'AnymeX logo on a smoothly rotating, breathing 8-leaf clover'),
   bottomToTop('Bottom Fill', 'Fills the logo from bottom to top with gradient mask'),
   smokeTrace('Smoke Trace', 'Luminous smoke streams trace and reveal the embossed logo'),
   fadeIn('Fade In', 'Smoothly fades in with subtle scale'),

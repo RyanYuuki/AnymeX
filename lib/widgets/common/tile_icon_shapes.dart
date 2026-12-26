@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,14 @@ M3EShapeKind? getTileIconShapeKind(int index) {
     return null;
   }
   return M3EShapeKind.values[index - 1];
+}
+
+M3EShapeKind getAppAccentShapeKind() {
+  if (Get.isRegistered<Settings>()) {
+    final shape = getTileIconShapeKind(Get.find<Settings>().tileIconShape);
+    if (shape != null) return shape;
+  }
+  return M3EShapeKind.clover8Leaf;
 }
 
 String getTileIconShapeName(int index) {

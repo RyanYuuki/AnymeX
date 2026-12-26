@@ -154,6 +154,19 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
   Size? _lastScreenSize;
   Timer? _layoutSettleTimer;
   double _dragDismissOffset = 0.0;
+  bool _isDismissing = false;
+  bool _isPointerDown = false;
+
+  void _handleDragRelease() {
+    _isPointerDown = false;
+    if (_isDismissing) return;
+    if (_dragDismissOffset > 70.0) {
+      _isDismissing = true;
+      Navigator.of(context).maybePop();
+    } else if (_dragDismissOffset > 0 && mounted) {
+      setState(() => _dragDismissOffset = 0.0);
+    }
+  }
 
   bool get _isMoving => _isRouteAnimating || _isLayoutMoving;
 
@@ -232,40 +245,49 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final buttonBg = widget.primaryButtonColor ?? colors.primary;
     final buttonFg = widget.primaryButtonTextColor ?? colors.onPrimary;
 
-    final scrollContent = NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (notification.metrics.axis != Axis.vertical) return false;
-        if (notification is ScrollUpdateNotification) {
-          if (notification.metrics.pixels < notification.metrics.minScrollExtent) {
-            final pull = (notification.metrics.minScrollExtent -
-                    notification.metrics.pixels)
-                .clamp(0.0, 400.0);
-            if (pull != _dragDismissOffset && mounted) {
-              setState(() => _dragDismissOffset = pull);
+    final scrollContent = Listener(
+      onPointerDown: (_) => _isPointerDown = true,
+      onPointerUp: (_) => _handleDragRelease(),
+      onPointerCancel: (_) => _handleDragRelease(),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (notification) {
+          if (_isDismissing || notification.metrics.axis != Axis.vertical) {
+            return false;
+          }
+          if (notification is ScrollUpdateNotification) {
+            if (!_isPointerDown && notification.dragDetails == null) {
+              return false;
             }
-          } else if (_dragDismissOffset > 0 && mounted) {
-            setState(() => _dragDismissOffset = 0.0);
-          }
-        } else if (notification is OverscrollNotification) {
-          if (notification.overscroll < 0 &&
-              notification.metrics.pixels <=
-                  notification.metrics.minScrollExtent) {
-            final next = (_dragDismissOffset - notification.overscroll)
-                .clamp(0.0, 400.0);
-            if (next != _dragDismissOffset && mounted) {
-              setState(() => _dragDismissOffset = next);
+            if (notification.metrics.pixels <
+                notification.metrics.minScrollExtent) {
+              final pull = (notification.metrics.minScrollExtent -
+                      notification.metrics.pixels)
+                  .clamp(0.0, 400.0);
+              if (pull != _dragDismissOffset && mounted) {
+                setState(() => _dragDismissOffset = pull);
+              }
+            } else if (_dragDismissOffset > 0 && mounted) {
+              setState(() => _dragDismissOffset = 0.0);
             }
+          } else if (notification is OverscrollNotification) {
+            if (!_isPointerDown && notification.dragDetails == null) {
+              return false;
+            }
+            if (notification.overscroll < 0 &&
+                notification.metrics.pixels <=
+                    notification.metrics.minScrollExtent) {
+              final next = (_dragDismissOffset - notification.overscroll)
+                  .clamp(0.0, 400.0);
+              if (next != _dragDismissOffset && mounted) {
+                setState(() => _dragDismissOffset = next);
+              }
+            }
+          } else if (notification is ScrollEndNotification) {
+            _handleDragRelease();
           }
-        } else if (notification is ScrollEndNotification) {
-          if (_dragDismissOffset > 70.0) {
-            Navigator.of(context).maybePop();
-          } else if (_dragDismissOffset > 0 && mounted) {
-            setState(() => _dragDismissOffset = 0.0);
-          }
-        }
-        return false;
-      },
-      child: SingleChildScrollView(
+          return false;
+        },
+        child: SingleChildScrollView(
         physics: const BouncingScrollPhysics(),
         padding: EdgeInsets.fromLTRB(20, widget.showDragHandle ? 0 : 20, 20, 20),
       child: Column(
@@ -455,7 +477,8 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
               ],
             ),
           ),
-        );
+        ),
+      );
 
     final dragHandle = GestureDetector(
       behavior: HitTestBehavior.opaque,

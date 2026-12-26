@@ -12,6 +12,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -80,16 +81,16 @@ class _SettingsUiState extends State<SettingsUi> {
                           AnymeXTile(
                             icon: Icons.tune_rounded,
                             title: context.l10n.cardCustomizer,
-                            subtitle:
-                                context.l10n.customizeCarouselCardStylesGeometry,
+                            subtitle: context
+                                .l10n.customizeCarouselCardStylesGeometry,
                             onTap: () =>
                                 navigate(() => const CardCustomizerPage()),
                           ),
                           AnymeXTile(
                             icon: HugeIcons.strokeRoundedPlaySquare,
                             title: context.l10n.detailsPage,
-                            subtitle:
-                                context.l10n.configurePosterBlurScopeTintBackdrop,
+                            subtitle: context
+                                .l10n.configurePosterBlurScopeTintBackdrop,
                             onTap: () =>
                                 navigate(() => const SettingsUiDetails()),
                           ),
@@ -98,8 +99,7 @@ class _SettingsUiState extends State<SettingsUi> {
                             title: 'Blur Control',
                             subtitle:
                                 'Enable, disable, and adjust dialog and sheet blur',
-                            onTap: () =>
-                                navigate(() => const SettingsUiBlur()),
+                            onTap: () => navigate(() => const SettingsUiBlur()),
                           ),
                         ],
                       ),
@@ -111,8 +111,9 @@ class _SettingsUiState extends State<SettingsUi> {
                             title: context.l10n.navBarLayout,
                             value: settings.useLegacyNavbar,
                             options: const [false, true],
-                            optionLabelTransformer: (isLegacy) =>
-                                isLegacy ? context.l10n.navLayoutLegacy : context.l10n.navLayoutModern,
+                            optionLabelTransformer: (isLegacy) => isLegacy
+                                ? context.l10n.navLayoutLegacy
+                                : context.l10n.navLayoutModern,
                             optionDescriptionTransformer: (isLegacy) => isLegacy
                                 ? context.l10n.navLayoutLegacyDesc
                                 : context.l10n.navLayoutModernDesc,
@@ -129,14 +130,18 @@ class _SettingsUiState extends State<SettingsUi> {
                           ),
                           Builder(builder: (context) {
                             final tabs = settings.navigationTabOrder;
-                            final activeDefault = tabs.contains(settings.defaultHomeTab)
-                                ? settings.defaultHomeTab
-                                : tabs.first;
+                            final activeDefault =
+                                tabs.contains(settings.defaultHomeTab)
+                                    ? settings.defaultHomeTab
+                                    : tabs.first;
                             return AnymeXTile.pills<String>(
                               icon: Icons.home_outlined,
                               title: context.l10n.defaultHomeTab,
                               value: activeDefault,
                               options: tabs,
+                              wrap: true,
+                              expand: false,
+                              pillStyle: PillStyle.expressive,
                               optionLabelTransformer: (tab) => tab,
                               onChanged: (tab) {
                                 settings.defaultHomeTab = tab;
@@ -146,7 +151,8 @@ class _SettingsUiState extends State<SettingsUi> {
                           AnymeXTile.toggle(
                             icon: Icons.colorize,
                             title: context.l10n.translucentNav,
-                            subtitle: context.l10n.enableTranslucentNavigationBar,
+                            subtitle:
+                                context.l10n.enableTranslucentNavigationBar,
                             value: settings.transculentBar,
                             onChanged: (val) {
                               settings.transculentBar = val;
@@ -156,8 +162,8 @@ class _SettingsUiState extends State<SettingsUi> {
                             androidBuilder: AnymeXTile.slider(
                               icon: Icons.margin_rounded,
                               title: context.l10n.bottomNavBarMargin,
-                              subtitle:
-                                  context.l10n.adjustHorizontalMarginOfBottomNavigation,
+                              subtitle: context.l10n
+                                  .adjustHorizontalMarginOfBottomNavigation,
                               value: settings.bottomNavBarMargin,
                               min: 0,
                               max: 100,
@@ -168,8 +174,8 @@ class _SettingsUiState extends State<SettingsUi> {
                             desktopBuilder: AnymeXTile.slider(
                               icon: Icons.margin_rounded,
                               title: context.l10n.bottomNavBarMargin,
-                              subtitle:
-                                  context.l10n.adjustBottomBarMarginMediaDetails,
+                              subtitle: context
+                                  .l10n.adjustBottomBarMarginMediaDetails,
                               value: settings.bottomNavBarMargin,
                               min: 0,
                               max: 100,
@@ -191,8 +197,7 @@ class _SettingsUiState extends State<SettingsUi> {
                           AnymeXTile.toggle(
                             icon: Icons.play_circle_outline_rounded,
                             title: context.l10n.showContinueWatchingOnHome,
-                            subtitle:
-                                context.l10n.displayAContinueWatchingBar,
+                            subtitle: context.l10n.displayAContinueWatchingBar,
                             value: settings.showHomeContinueWatching.value,
                             onChanged: (e) {
                               settings.saveShowHomeContinueWatching(e);
@@ -202,8 +207,8 @@ class _SettingsUiState extends State<SettingsUi> {
                             AnymeXTile.toggle(
                               icon: Icons.visibility_off_outlined,
                               title: context.l10n.hideWatchedContinueWatching,
-                              subtitle: context
-                                  .l10n.hideEpisodesThatReachedMarkAs,
+                              subtitle:
+                                  context.l10n.hideEpisodesThatReachedMarkAs,
                               value: settings.hideWatchedContinueWatching.value,
                               onChanged: (e) {
                                 settings.saveHideWatchedContinueWatching(e);
@@ -217,8 +222,8 @@ class _SettingsUiState extends State<SettingsUi> {
                           AnymeXTile.toggle(
                             icon: HugeIcons.strokeRoundedBounceRight,
                             title: context.l10n.enableAnimation,
-                            subtitle:
-                                context.l10n.enableAnimationOnCarouselsForSmooth,
+                            subtitle: context
+                                .l10n.enableAnimationOnCarouselsForSmooth,
                             value: settings.enableAnimation,
                             onChanged: (val) {
                               settings.enableAnimation = val;
@@ -228,8 +233,8 @@ class _SettingsUiState extends State<SettingsUi> {
                             AnymeXTile.toggle(
                               icon: Icons.fullscreen_rounded,
                               title: context.l10n.immersiveMode,
-                              subtitle:
-                                  context.l10n.hideSystemStatusAndNavigationBars,
+                              subtitle: context
+                                  .l10n.hideSystemStatusAndNavigationBars,
                               value: settings.enableImmersiveMode,
                               onChanged: (val) {
                                 settings.enableImmersiveMode = val;
@@ -273,7 +278,8 @@ class _SettingsUiState extends State<SettingsUi> {
                           AnymeXTile.slider(
                             icon: HugeIcons.strokeRoundedRadius,
                             title: context.l10n.cardRoundness,
-                            subtitle: context.l10n.adjustRoundnessOfAllMediaCards,
+                            subtitle:
+                                context.l10n.adjustRoundnessOfAllMediaCards,
                             value: settings.cardRoundness,
                             min: 0,
                             max: 5.0,
@@ -482,8 +488,8 @@ class _SettingsUiState extends State<SettingsUi> {
                                       color: theme.colorScheme.error,
                                       onPressed: () {
                                         if (visibleTabs.length <= 2) {
-                                          snackBar(
-                                              context.l10n.atLeast2TabsMustRemain);
+                                          snackBar(context
+                                              .l10n.atLeast2TabsMustRemain);
                                           return;
                                         }
                                         setDialogState(() {

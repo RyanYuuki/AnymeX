@@ -271,7 +271,8 @@ Header _buildHeaderFromType({
   VoidCallback? onSortPressed,
 }) {
   final profileData = Get.find<ServiceHandler>();
-  final isSimkl = profileData.serviceType.value == ServicesType.simkl;
+  final isSimkl = profileData.serviceType.value == ServicesType.simkl ||
+      profileData.serviceType.value == ServicesType.trakt;
 
   switch (type) {
     case PageType.home:
@@ -289,10 +290,18 @@ Header _buildHeaderFromType({
                       ServicesType.offline;
               if (isDesktop) {
                 if (isOffline) return const SizedBox.shrink();
+                final currentService =
+                    Get.find<ServiceHandler>().serviceType.value;
                 return HeaderActionButton(
                   icon: IconlyLight.search,
                   onTap: () => navigate(
-                    () => const SearchPage(searchTerm: '', isManga: false),
+                    () => SearchPage(
+                      searchTerm: '',
+                      isManga: !currentService.supportsAnime,
+                      type: currentService.supportsAnime
+                          ? ItemType.anime
+                          : ItemType.manga,
+                    ),
                   ),
                 );
               }
@@ -457,7 +466,6 @@ class HeaderProfileAvatar extends StatelessWidget {
             return AnymeXBadge(
               label: unread > 99 ? '99+' : '$unread',
               backgroundColor: Theme.of(context).colorScheme.error,
-              textColor: Colors.white,
               child: avatar,
             );
           }
@@ -1069,7 +1077,11 @@ class SortTile extends StatelessWidget {
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
-      child: ListTile(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         onTap: onTap,
         leading: Icon(
           icon,
@@ -1102,6 +1114,7 @@ class SortTile extends StatelessWidget {
                 ),
               )
             : null,
+      ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:flutter/gestures.dart';
+import 'package:anymex/widgets/common/seasonal_effects_overlay.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
@@ -222,7 +223,9 @@ class AnymeXScaffold extends StatelessWidget {
       if (disabled || isOled) {
         return Container(
           color: isOled
-              ? Colors.black
+              ? (theme.brightness == Brightness.dark
+                  ? Colors.black
+                  : Colors.white)
               : isTabScreen
                   ? Colors.transparent
                   : theme.surface,
@@ -256,6 +259,9 @@ class AnymeXScaffold extends StatelessWidget {
                   end: end,
                 ),
               ),
+            const Positioned.fill(
+              child: SeasonalEffectsOverlay(),
+            ),
             themedCh,
           ],
         );
@@ -315,9 +321,16 @@ class AnymeXScaffold extends StatelessWidget {
                     imagePath: imagePath,
                     color: tintColor,
                   ),
+                  if (theme.brightness == Brightness.light)
+                    ColoredBox(
+                      color: theme.surface.opaque(0.84, iReallyMeanIt: true),
+                    ),
                 ],
               ),
             ),
+          ),
+          const Positioned.fill(
+            child: SeasonalEffectsOverlay(),
           ),
           child,
         ],
@@ -479,13 +492,14 @@ class AnymeXScaffold extends StatelessWidget {
     required Alignment begin,
     required Alignment end,
   }) {
+    final isLight = theme.brightness == Brightness.light;
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              theme.surface.opaque(0.3),
-              theme.primary.opaque(0.4),
+              theme.surface.opaque(isLight ? 0.92 : 0.3),
+              theme.primary.opaque(isLight ? 0.14 : 0.4),
             ],
             begin: begin,
             end: end,

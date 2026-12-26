@@ -2,10 +2,12 @@ package com.ryan.anymex
 
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
 import android.util.Rational
 import android.view.KeyEvent
+import android.view.Surface
 import android.view.KeyEvent.ACTION_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_UP
@@ -43,6 +45,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val THUMBNAIL_CHANNEL = "com.anymex.app/thumbnail"
     private val THUMBNAIL_TIMEOUT_MS = 8000L
     private val THUMBNAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000L
+
+    private val logcatExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     private var pipAutoEnterEnabled = false
 
@@ -114,6 +118,30 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.ryan.anymex/logcat").setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<String, Any?> ?: emptyMap()
+            when (call.method) {
+                "getStatus" -> result.success(LogcatCollector.getStatus(applicationContext))
+                "readLogcat", "clearLogcat", "getProcessExits" -> logcatExecutor.execute {
+                    val payload: Any = try {
+                        when (call.method) {
+                            "readLogcat" -> LogcatCollector.readLogcat(applicationContext, args)
+                            "clearLogcat" -> LogcatCollector.clearLogcat(applicationContext, args)
+                            else -> LogcatCollector.getProcessExits(applicationContext)
+                        }
+                    } catch (t: Throwable) {
+                        mapOf<String, Any>(
+                            "success" to false,
+                            "error" to (t.message ?: t.javaClass.simpleName)
+                        )
+                    }
+                    runOnUiThread { result.success(payload) }
+                }
+                "openDeveloperOptions" -> result.success(LogcatCollector.openDeveloperOptions(applicationContext))
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, VOLUME_CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "enable" -> { volumeKeysEnabled = true; result.success(null) }
@@ -172,6 +200,34 @@ class MainActivity : FlutterFragmentActivity() {
                     } catch (e: Exception) {
                         result.error("OPEN_DEFAULT_SETTINGS_FAILED", e.message, null)
                     }
+                }
+                "setOrientationMode" -> {
+                    val mode = call.argument<String>("mode") ?: "unspecified"
+                    requestedOrientation = when (mode) {
+                        "sensor_landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "full_sensor" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "landscape_left" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        "landscape_right" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        "reverse_portrait" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                    result.success(true)
+                }
+                "getDisplayOrientation" -> {
+                    val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        display?.rotation ?: Surface.ROTATION_0
+                    } else {
+                        @Suppress("DEPRECATION")
+                        windowManager.defaultDisplay.rotation
+                    }
+                    val orientation = when (rotation) {
+                        Surface.ROTATION_90 -> "landscape_left"
+                        Surface.ROTATION_270 -> "landscape_right"
+                        Surface.ROTATION_180 -> "reverse_portrait"
+                        else -> "portrait"
+                    }
+                    result.success(orientation)
                 }
                 "openWithMime" -> {
                     val url = call.argument<String>("url")
@@ -310,6 +366,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        logcatExecutor.shutdownNow()
         super.onDestroy()
         try {
             unregisterReceiver(pipReceiver)

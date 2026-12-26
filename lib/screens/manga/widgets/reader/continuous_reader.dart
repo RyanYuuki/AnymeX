@@ -422,21 +422,28 @@ class _ContinuousReaderViewState extends State<ContinuousReaderView>
         padding: EdgeInsets.symmetric(
             vertical: ctrl.spacedPages.value ? 8.0 : 0),
         child: Center(
-          child: SubsamplingImageProvider(
-            page: PageUrl(
-              page.url,
-              headers: getPageImageHeaders(page.headers),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: ctrl.spacedPages.value
+                  ? null
+                  : Border.all(color: Colors.transparent, width: 0),
             ),
-            upscaledFileFuture: upscaleFuture,
-            width: calculatedWidth,
-            fit: fitMode,
-            alignment: Alignment.center,
-            cropBorders: ctrl.cropImages.value,
-            isContinuousMode: true,
-            onImageLoaded: (w, h) {
-              ctrl.updatePageAspectRatio(page.url, w, h);
-            },
-            placeholder: _buildPlaceholder(context, relativePageNum, page.url),
+            child: SubsamplingImageProvider(
+              page: PageUrl(
+                page.url,
+                headers: getPageImageHeaders(page.headers),
+              ),
+              upscaledFileFuture: upscaleFuture,
+              width: calculatedWidth,
+              fit: fitMode,
+              alignment: Alignment.center,
+              cropBorders: ctrl.cropImages.value,
+              isContinuousMode: true,
+              onImageLoaded: (w, h) {
+                ctrl.updatePageAspectRatio(page.url, w, h);
+              },
+              placeholder: _buildPlaceholder(context, relativePageNum, page.url),
+            ),
           ),
         ),
       );

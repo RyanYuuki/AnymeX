@@ -31,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 Widget buildMediaStatsSection(
     BuildContext context, MediaDetailsController controller) {
@@ -69,6 +70,8 @@ Widget buildMediaStatsSection(
   final extrasCard = controller.isAnime
       ? buildExtrasSection(context, media, controller)
       : null;
+  final extensionInfoCard = buildExtensionExtraInfoCard(context, media);
+  final externalLinksCard = buildExternalLinksCard(context, media);
 
   if (isDesktop) {
     final leftCards = <Widget>[];
@@ -100,6 +103,8 @@ Widget buildMediaStatsSection(
       if (trailerCard != null) MapEntry(trailerCard, 260),
       if (themesCard != null) MapEntry(themesCard, 220),
       if (extrasCard != null) MapEntry(extrasCard, _estimateExtrasHeight()),
+      if (extensionInfoCard != null) MapEntry(extensionInfoCard, 180),
+      if (externalLinksCard != null) MapEntry(externalLinksCard, 120),
     ];
 
     for (final item in dynamicPool) {
@@ -148,6 +153,8 @@ Widget buildMediaStatsSection(
     if (trailerCard != null) trailerCard,
     if (themesCard != null) themesCard,
     if (extrasCard != null) extrasCard,
+    if (extensionInfoCard != null) extensionInfoCard,
+    if (externalLinksCard != null) externalLinksCard,
   ];
 
   return Padding(
@@ -1360,6 +1367,10 @@ Widget buildThemesSection(
     BuildContext context, MediaDetailsController controller) {
   final colors = context.colors;
   final media = controller.media.value;
+  final isStandardAnime = media.mediaType == ItemType.anime &&
+      media.serviceType != ServicesType.simkl &&
+      media.serviceType != ServicesType.trakt;
+  if (!isStandardAnime) return const SizedBox.shrink();
 
   return Obx(() {
     if (controller.isThemesLoading.value) {
@@ -1913,7 +1924,9 @@ Widget buildTrailerSection(BuildContext context, Media mediaData) {
 
 Widget buildExtrasSection(
     BuildContext context, Media mediaData, MediaDetailsController controller) {
-  final isAnime = mediaData.mediaType == ItemType.anime;
+  final isAnime = mediaData.mediaType == ItemType.anime &&
+      mediaData.serviceType != ServicesType.simkl &&
+      mediaData.serviceType != ServicesType.trakt;
 
   return _buildSection(
       uiLabel(Get.context!.l10n, 'Extras'),
@@ -2112,6 +2125,176 @@ Widget buildTagChip(BuildContext context, MediaTag tag, ItemType type) {
           ],
         ),
       ),
+    ),
+  );
+}
+
+Widget? buildExtensionExtraInfoCard(BuildContext context, Media media) {
+  final rows = <MapEntry<String, String>>[];
+  if (media.language != null && media.language!.trim().isNotEmpty) {
+    rows.add(MapEntry('Language', media.language!.trim().toUpperCase()));
+  }
+  if (media.originalLanguage != null &&
+      media.originalLanguage!.trim().isNotEmpty) {
+    rows.add(MapEntry(
+      'Original Language',
+      media.originalLanguage!.trim().toUpperCase(),
+    ));
+  }
+  if (media.contentRating != null && media.contentRating!.trim().isNotEmpty) {
+    final raw = media.contentRating!.trim();
+    rows.add(MapEntry(
+      'Content Rating',
+      raw[0].toUpperCase() + raw.substring(1),
+    ));
+  }
+  if (media.sourceStats != null && media.sourceStats!.isNotEmpty) {
+    media.sourceStats!.forEach((key, value) {
+      if (value != null && key.trim().isNotEmpty) {
+        final label = key.trim();
+        rows.add(MapEntry(
+          label[0].toUpperCase() + label.substring(1),
+          value.toString(),
+        ));
+      }
+    });
+  }
+  if (media.extraInfo != null && media.extraInfo!.isNotEmpty) {
+    for (final entry in media.extraInfo!) {
+      final label = entry['label']?.toString().trim() ??
+          entry['name']?.toString().trim() ??
+          entry['key']?.toString().trim() ??
+          '';
+      final value = entry['value']?.toString().trim() ??
+          entry['text']?.toString().trim() ??
+          '';
+      if (label.isNotEmpty && value.isNotEmpty) {
+        rows.add(MapEntry(label, value));
+      }
+    }
+  }
+  if (rows.isEmpty) return null;
+
+  final colors = context.colors;
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AnymeXText(
+          'Source Info',
+          size: 14,
+          variant: TextVariant.bold,
+        ),
+        const SizedBox(height: 10),
+        ...rows.map(
+          (row) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 120,
+                  child: AnymeXText(
+                    row.key,
+                    size: 12,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                Expanded(
+                  child: AnymeXText(
+                    row.value,
+                    size: 12,
+                    variant: TextVariant.semiBold,
+                    color: colors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget? buildExternalLinksCard(BuildContext context, Media media) {
+  final links = media.externalLinks;
+  if (links == null || links.isEmpty) return null;
+  final colors = context.colors;
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      borderRadius: BorderRadius.circular(16),
+      border: Border.all(
+        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
+      ),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const AnymeXText(
+          'Links',
+          size: 14,
+          variant: TextVariant.bold,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: links.map((link) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                final uri = Uri.tryParse(link.url);
+                if (uri != null) {
+                  launchUrl(uri, mode: LaunchMode.externalApplication);
+                }
+              },
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest
+                      .opaque(0.55, iReallyMeanIt: true),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.open_in_new_rounded,
+                      size: 13,
+                      color: colors.primary,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: AnymeXText(
+                        link.site,
+                        size: 12,
+                        variant: TextVariant.semiBold,
+                        color: colors.onSurface,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }).toList(),
+        ),
+      ],
     ),
   );
 }

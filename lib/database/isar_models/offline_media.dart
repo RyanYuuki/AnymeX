@@ -261,7 +261,7 @@ class OfflineMedia {
       studios: studios ?? [],
       mediaType: itemType,
       mediaContent: (episodes ?? [])
-          .map((e) => DEpisode(
+          .map((e) => XEpisode(
                 episodeNumber: e.number,
                 url: e.link,
                 name: e.title,

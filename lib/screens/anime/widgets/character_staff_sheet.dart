@@ -4,13 +4,21 @@ import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Media/character.dart';
 import 'package:anymex/models/Media/staff.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
+import 'package:anymex/widgets/common/cards/card_components.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 import 'package:anymex/screens/anime/details_page.dart';
+import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/services/translation_service.dart';
@@ -32,42 +40,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 void showCharacterStaffSheet(BuildContext context,
     {required dynamic item, bool isCharacter = true, String? heroTag}) {
-  Navigator.of(context, rootNavigator: true).push(
-    PageRouteBuilder(
-      opaque: false,
-      barrierColor: Colors.black.withOpacity(0.5),
-      barrierDismissible: true,
-      transitionDuration: const Duration(milliseconds: 300),
-      reverseTransitionDuration: const Duration(milliseconds: 300),
-      pageBuilder: (context, animation, secondaryAnimation) {
-        return GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
-          child: Scaffold(
-            backgroundColor: Colors.transparent,
-            resizeToAvoidBottomInset: false,
-            body: GestureDetector(
-              onTap: () {}, 
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: CharacterStaffSheetContent(
-                  item: item,
-                  isCharacter: isCharacter,
-                  heroTag: heroTag,
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        return SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
-              .animate(CurvedAnimation(
-                  parent: animation, curve: Curves.easeOutCubic)),
-          child: child,
-        );
-      },
+  AnymeXSheet.custom(
+    CharacterStaffSheetContent(
+      item: item,
+      isCharacter: isCharacter,
+      heroTag: heroTag,
     ),
+    context,
+    showDragHandle: true,
+    borderRadius: 32.0,
   );
 }
 
@@ -144,20 +125,13 @@ class _CharacterStaffSheetContentState
   Widget build(BuildContext context) {
     final theme = context.colors;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.7,
-      maxChildSize: 0.95,
-      minChildSize: 0.5,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: theme.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(25)),
-          ),
-          child: FutureBuilder(
-            future: _detailsFuture,
-            initialData: widget.item,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+      ),
+      child: FutureBuilder(
+        future: _detailsFuture,
+        initialData: widget.item,
             builder: (context, snapshot) {
               final dynamic fullItem = snapshot.data;
               if (snapshot.connectionState == ConnectionState.done &&
@@ -222,23 +196,12 @@ class _CharacterStaffSheetContentState
               final fullDescription = sanitizedDesc;
 
               return SingleChildScrollView(
-                controller: scrollController,
+                physics: const BouncingScrollPhysics(),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const SizedBox(height: 10),
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: theme.onSurface.withOpacity(0.2),
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
                     Padding(
-                      padding: const EdgeInsets.all(20),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -262,62 +225,43 @@ class _CharacterStaffSheetContentState
                               tag: widget.heroTag ?? widget.item.id.toString(),
                               child: Container(
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: theme.outlineVariant
+                                        .opaque(0.25, iReallyMeanIt: true),
+                                    width: 1,
+                                  ),
                                   boxShadow: [
                                     BoxShadow(
-                                      color: Colors.black.withOpacity(0.3),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 5),
+                                      color: Colors.black
+                                          .opaque(0.28, iReallyMeanIt: true),
+                                      blurRadius: 16,
+                                      offset: const Offset(0, 6),
                                     ),
                                   ],
                                 ),
                                 child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(18),
+                                  borderRadius: BorderRadius.circular(19),
                                   child: AnymeXImage(
                                     imageUrl: widget.item.image ?? '',
-                                    width: 130,
-                                    height: 195,
+                                    width: 116,
+                                    height: 168,
                                     fit: BoxFit.cover,
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 20),
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: AnymeXText(widget.item.name ?? 'Unknown',
-                                        size: 22,
-                                        variant: TextVariant.bold,
-                                        maxLines: 2,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      onPressed: () async {
-                                        final isCharacter = widget.isCharacter;
-                                        final type =
-                                            isCharacter ? 'character' : 'staff';
-                                        final url =
-                                            'https://anilist.co/$type/${widget.item.id}';
-
-                                        if (GetPlatform.isDesktop) {
-                                          await Clipboard.setData(
-                                              ClipboardData(text: url));
-                                          snackBar(Get.context!.l10n.linkCopiedToClipboard,
-                                              duration: 2000);
-                                        } else {
-                                          Share.share(url);
-                                        }
-                                      },
-                                      icon: Icon(Icons.share,
-                                          color: theme.primary),
-                                    ),
-                                  ],
+                                AnymeXText(
+                                  widget.item.name ?? 'Unknown',
+                                  size: 20,
+                                  variant: TextVariant.bold,
+                                  maxLines: 2,
                                 ),
                                 Builder(builder: (context) {
                                   String? nativeName;
@@ -326,107 +270,22 @@ class _CharacterStaffSheetContentState
                                     nativeName =
                                         (fullItem as dynamic).nativeName;
                                   }
-
-                                  if (nativeName != null) {
-                                    return Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const SizedBox(height: 4),
-                                        AnymeXText(nativeName,
-                                          size: 16,
-                                          color:
-                                              theme.onSurface.withOpacity(0.7),
-                                          variant: TextVariant.semiBold,
-                                        ),
-                                      ],
-                                    );
+                                  if (nativeName == null ||
+                                      nativeName.trim().isEmpty) {
+                                    return const SizedBox.shrink();
                                   }
-                                  return const SizedBox.shrink();
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 3),
+                                    child: AnymeXText(
+                                      nativeName,
+                                      size: 13.5,
+                                      color: theme.onSurfaceVariant,
+                                      variant: TextVariant.semiBold,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  );
                                 }),
-                                const SizedBox(height: 15),
-                                Obx(() => GestureDetector(
-                                      onTap: () async {
-                                        if (!anilistAuth.isLoggedIn.value) {
-                                          snackBar(context.l10n.pleaseLoginToFavorite);
-                                          return;
-                                        }
-
-                                        bool previousState = isFav.value;
-                                        isFav.value = !previousState;
-
-                                        // Call the API
-                                        bool success =
-                                            await anilistAuth.toggleFavorite(
-                                                id: int.parse(
-                                                    widget.item.id.toString()),
-                                                type: widget.isCharacter
-                                                    ? "CHARACTER"
-                                                    : "STAFF");
-
-                                        if (!success) {
-                                          isFav.value = previousState;
-                                          snackBar(Get.context!.l10n.failedToUpdateAnilist);
-                                        } else {
-                                          snackBar(isFav.value
-                                              ? Get.context!.l10n.addedToFavorites
-                                              : Get.context!.l10n.removedFromFavorites);
-                                        }
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 16, vertical: 8),
-                                        decoration: BoxDecoration(
-                                            color: isFav.value
-                                                ? Colors.red.withOpacity(0.2)
-                                                : theme.surfaceContainerHighest
-                                                    .withOpacity(0.5),
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                            border: Border.all(
-                                              color: isFav.value
-                                                  ? Colors.red.withOpacity(0.5)
-                                                  : Colors.transparent,
-                                              width: 1,
-                                            )),
-                                        child: Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            Icon(
-                                              isFav.value
-                                                  ? Icons.favorite
-                                                  : Icons.favorite_border,
-                                              color: isFav.value
-                                                  ? Colors.red
-                                                  : theme.onSurface,
-                                              size: 20,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            AnymeXText("${() {
-                                                    if (fullItem is Character ||
-                                                        fullItem is Staff) {
-                                                      return (fullItem
-                                                              as dynamic)
-                                                          .favourites;
-                                                    }
-                                                    try {
-                                                      return (widget.item
-                                                              as dynamic)
-                                                          .favourites;
-                                                    } catch (_) {
-                                                      return 0;
-                                                    }
-                                                  }() ?? 0}",
-                                              size: 14,
-                                              variant: TextVariant.bold,
-                                              color: isFav.value
-                                                  ? Colors.red
-                                                  : theme.onSurface,
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    )),
                                 Builder(builder: (context) {
                                   List<String>? occupations;
                                   try {
@@ -436,43 +295,201 @@ class _CharacterStaffSheetContentState
                                                     .primaryOccupations)
                                             ?.cast<String>();
                                   } catch (_) {}
-
-                                  if (!widget.isCharacter &&
-                                      occupations != null) {
-                                    return Padding(
-                                      padding: const EdgeInsets.only(top: 8.0),
-                                      child: AnymeXText(occupations.join(", "),
-                                        size: 12,
-                                        color: theme.primary,
-                                        maxLines: 2,
-                                      ),
-                                    );
+                                  if (widget.isCharacter ||
+                                      occupations == null ||
+                                      occupations.isEmpty) {
+                                    return const SizedBox.shrink();
                                   }
-                                  return const SizedBox.shrink();
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        for (final occ in occupations.take(3))
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              color: theme.primaryContainer
+                                                  .opaque(0.55,
+                                                      iReallyMeanIt: true),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: AnymeXText(
+                                              occ,
+                                              size: 11,
+                                              variant: TextVariant.semiBold,
+                                              color: theme.onPrimaryContainer,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  );
                                 }),
+                                const SizedBox(height: 14),
+                                Row(
+                                  children: [
+                                    Obx(() {
+                                      final favActive = isFav.value;
+                                      final favCount = () {
+                                        if (fullItem is Character ||
+                                            fullItem is Staff) {
+                                          return (fullItem as dynamic)
+                                              .favourites;
+                                        }
+                                        try {
+                                          return (widget.item as dynamic)
+                                              .favourites;
+                                        } catch (_) {
+                                          return 0;
+                                        }
+                                      }() ??
+                                          0;
+                                      return Material(
+                                        color: favActive
+                                            ? theme.tertiary
+                                            : theme.surfaceContainerHighest
+                                                .opaque(0.5,
+                                                    iReallyMeanIt: true),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                          onTap: () async {
+                                            if (!anilistAuth.isLoggedIn.value) {
+                                              snackBar(context
+                                                  .l10n.pleaseLoginToFavorite);
+                                              return;
+                                            }
+                                            final previousState = isFav.value;
+                                            isFav.value = !previousState;
+                                            final success = await anilistAuth
+                                                .toggleFavorite(
+                                                    id: int.parse(widget
+                                                        .item.id
+                                                        .toString()),
+                                                    type: widget.isCharacter
+                                                        ? "CHARACTER"
+                                                        : "STAFF");
+                                            if (!success) {
+                                              isFav.value = previousState;
+                                              snackBar(Get.context!.l10n
+                                                  .failedToUpdateAnilist);
+                                            } else {
+                                              snackBar(isFav.value
+                                                  ? Get.context!.l10n
+                                                      .addedToFavorites
+                                                  : Get.context!.l10n
+                                                      .removedFromFavorites);
+                                            }
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 14, vertical: 9),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  favActive
+                                                      ? Icons.favorite_rounded
+                                                      : Icons
+                                                          .favorite_border_rounded,
+                                                  color: favActive
+                                                      ? theme.onTertiary
+                                                      : theme.onSurface,
+                                                  size: 18,
+                                                ),
+                                                const SizedBox(width: 7),
+                                                AnymeXText(
+                                                  '$favCount',
+                                                  size: 13,
+                                                  variant: TextVariant.bold,
+                                                  color: favActive
+                                                      ? theme.onTertiary
+                                                      : theme.onSurface,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                    const SizedBox(width: 8),
+                                    Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: () async {
+                                          final type = widget.isCharacter
+                                              ? 'character'
+                                              : 'staff';
+                                          final url =
+                                              'https://anilist.co/$type/${widget.item.id}';
+                                          if (GetPlatform.isDesktop) {
+                                            await Clipboard.setData(
+                                                ClipboardData(text: url));
+                                            snackBar(
+                                                Get.context!.l10n
+                                                    .linkCopiedToClipboard,
+                                                duration: 2000);
+                                          } else {
+                                            Share.share(url);
+                                          }
+                                        },
+                                        child: M3EShapeContainer(
+                                          kind: M3EShapeKind.cookie9Sided,
+                                          width: 40,
+                                          height: 40,
+                                          color: theme.surfaceContainerHighest
+                                              .opaque(0.55,
+                                                  iReallyMeanIt: true),
+                                          child: Center(
+                                            child: Icon(
+                                              Icons.share_rounded,
+                                              size: 18,
+                                              color: theme.onSurface,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
-                          )
+                          ),
                         ],
                       ),
                     ),
-                    Divider(
-                        height: 1,
-                        indent: 20,
-                        endIndent: 20,
-                        color: theme.onSurface.withOpacity(0.1)),
-                    const SizedBox(height: 20),
                     if (isLoading)
                       const Padding(
-                        padding: EdgeInsets.only(top: 50),
-                        child: Center(child: CircularProgressIndicator()),
+                        padding: EdgeInsets.symmetric(vertical: 48),
+                        child: Center(child: AnymeXProgressIndicator()),
                       )
                     else ...[
                       Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: theme.surfaceContainerHigh
+                                    .opaque(0.45, iReallyMeanIt: true),
+                                borderRadius: BorderRadius.circular(22),
+                                border: Border.all(
+                                  color: theme.outlineVariant
+                                      .opaque(0.18, iReallyMeanIt: true),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                             if (widget.isCharacter &&
                                 fullItem is Character) ...[
                               _buildBioRow(context.l10n.gender, fullItem.gender),
@@ -609,7 +626,10 @@ class _CharacterStaffSheetContentState
 
                               return Column(children: extractedRows);
                             }),
-                            const SizedBox(height: 10),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
                             StatefulBuilder(builder: (context, setState) {
                               String displayDesc = fullDescription;
 
@@ -666,11 +686,25 @@ class _CharacterStaffSheetContentState
                                 children: [
                                   AnimatedSize(
                                     duration: const Duration(milliseconds: 300),
-                                    curve: Curves.easeInOut,
+                                    curve: Curves.easeOutCubic,
                                     child: isExpanded.value
-                                        ? Padding(
-                                            padding: const EdgeInsets.only(
+                                        ? Container(
+                                            width: double.infinity,
+                                            margin: const EdgeInsets.only(
                                                 bottom: 10),
+                                            padding: const EdgeInsets.all(14),
+                                            decoration: BoxDecoration(
+                                              color: theme.surfaceContainerHigh
+                                                  .opaque(0.35,
+                                                      iReallyMeanIt: true),
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                              border: Border.all(
+                                                color: theme.outlineVariant
+                                                    .opaque(0.15,
+                                                        iReallyMeanIt: true),
+                                              ),
+                                            ),
                                             child: TranslatableSynopsis(
                                               text: displayDesc,
                                               autoTranslate: TranslationService
@@ -685,144 +719,119 @@ class _CharacterStaffSheetContentState
                                         : const SizedBox.shrink(),
                                   ),
                                   Center(
-                                    child: IconButton(
-                                      onPressed: () {
-                                        setState(() {
-                                          isExpanded.value = !isExpanded.value;
-                                        });
-                                      },
-                                      icon: Icon(
-                                        isExpanded.value
-                                            ? Icons.keyboard_arrow_up
-                                            : Icons.keyboard_arrow_down,
-                                        color: theme.primary,
+                                    child: Material(
+                                      color: theme.surfaceContainerHighest
+                                          .opaque(0.45, iReallyMeanIt: true),
+                                      borderRadius: BorderRadius.circular(999),
+                                      clipBehavior: Clip.antiAlias,
+                                      child: InkWell(
+                                        onTap: () {
+                                          setState(() {
+                                            isExpanded.value =
+                                                !isExpanded.value;
+                                          });
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 14, vertical: 6),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                isExpanded.value
+                                                    ? Icons.keyboard_arrow_up_rounded
+                                                    : Icons.keyboard_arrow_down_rounded,
+                                                color: theme.primary,
+                                                size: 18,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              AnymeXText(
+                                                isExpanded.value
+                                                    ? context.l10n.showLess
+                                                    : context.l10n.readMore,
+                                                size: 12,
+                                                variant: TextVariant.semiBold,
+                                                color: theme.primary,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ],
                               );
                             }),
-                            const SizedBox(height: 30),
+                            const SizedBox(height: 16),
                             if (widget.isCharacter &&
                                 voiceActors.isNotEmpty) ...[
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20),
-                                child: AnymeXText(context.l10n.voiceActors,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: AnymeXText(
+                                  context.l10n.voiceActors,
                                   variant: TextVariant.bold,
                                   size: 16,
+                                  color: theme.primary,
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                height: 220,
-                                child: ListView.builder(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20),
-                                  scrollDirection: Axis.horizontal,
-                                  itemCount: voiceActors.length,
-                                  itemBuilder: (context, index) {
-                                    final actor = voiceActors[index];
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 15),
-                                      child: GestureDetector(
-                                        onTap: () {
-                                          showModalBottomSheet(
-                                            context: context,
-                                            isScrollControlled: true,
-                                            backgroundColor: Theme.of(context)
-                                                .scaffoldBackgroundColor,
-                                            builder: (context) =>
-                                                CharacterStaffSheetContent(
-                                              item: actor,
-                                              isCharacter: false,
-                                            ),
-                                          );
-                                        },
-                                        child: SizedBox(
-                                          width: 100,
-                                          child: Column(
-                                            children: [
-                                              SizedBox(
-                                                height: 150,
-                                                width: 100,
-                                                child: ClipRRect(
-                                                  borderRadius:
-                                                      BorderRadius.circular(12),
-                                                  child: AnymeXImage(
-                                                    imageUrl: actor.image ?? '',
-                                                    width: 100,
-                                                    height: 150,
-                                                    fit: BoxFit.cover,
-                                                  ),
-                                                ),
-                                              ),
-                                              const SizedBox(height: 5),
-                                              SizedBox(
-                                                height: 32,
-                                                child: Center(
-                                                  child: AnymeXText(actor.name ?? 'Unknown',
-                                                    size: 12,
-                                                    maxLines: 1,
-                                                    textAlign: TextAlign.center,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                    isMarquee: true,
-                                                    variant: TextVariant.bold,
-                                                  ),
-                                                ),
-                                              ),
-                                              if (actor.language != null) ...[
-                                                const SizedBox(height: 5),
-                                                Container(
-                                                  padding: const EdgeInsets
-                                                      .symmetric(
-                                                      horizontal: 6,
-                                                      vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: theme.primary
-                                                        .withOpacity(0.2),
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            4),
-                                                  ),
-                                                  child: AnymeXText(actor.language!,
-                                                    size: 10,
-                                                    color: theme.primary,
-                                                  ),
-                                                ),
-                                              ]
-                                            ],
-                                          ),
-                                        ),
+                              const SizedBox(height: 8),
+                              _buildExpressiveCarousel(
+                                children: [
+                                  for (final actor in voiceActors)
+                                    _buildExpressiveSheetCard(
+                                      theme: theme,
+                                      imageUrl: actor.image ?? '',
+                                      title: actor.name ?? 'Unknown',
+                                      topRightPill: actor.language,
+                                      bottomRightIcon: Icons.mic_rounded,
+                                      onTap: () => showCharacterStaffSheet(
+                                        context,
+                                        item: actor,
+                                        isCharacter: false,
                                       ),
-                                    );
-                                  },
-                                ),
+                                    ),
+                                ],
                               ),
-                              const SizedBox(height: 30),
+                              const SizedBox(height: 16),
                             ],
                             if (voicedCharacters.isNotEmpty) ...[
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 20),
-                                child: AnymeXText(context.l10n.voicedCharacters,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 4),
+                                child: AnymeXText(
+                                  context.l10n.voicedCharacters,
                                   variant: TextVariant.bold,
                                   size: 16,
+                                  color: theme.primary,
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              const SizedBox(height: 10),
-                              SizedBox(
-                                height: 200,
-                                child: _buildCharacterList(
-                                    context, voicedCharacters, theme),
+                              const SizedBox(height: 8),
+                              _buildExpressiveCarousel(
+                                children: [
+                                  for (final character in voicedCharacters)
+                                    _buildExpressiveSheetCard(
+                                      theme: theme,
+                                      imageUrl: character.image ?? '',
+                                      title: character.name ?? '?',
+                                      bottomLeftPill:
+                                          character.media?.firstOrNull?.title ??
+                                              character.role,
+                                      bottomRightIcon: Icons.person_rounded,
+                                      onTap: () => showCharacterStaffSheet(
+                                        context,
+                                        item: character,
+                                        isCharacter: true,
+                                      ),
+                                    ),
+                                ],
                               ),
-                              const SizedBox(height: 30),
-                              const SizedBox(height: 30),
+                              const SizedBox(height: 16),
                             ],
                             if (mediaList.isNotEmpty) ...[
                               Padding(
                                 padding:
-                                    const EdgeInsets.symmetric(horizontal: 20),
+                                    const EdgeInsets.symmetric(horizontal: 4),
                                 child: Row(
                                   mainAxisAlignment:
                                       MainAxisAlignment.spaceBetween,
@@ -833,52 +842,59 @@ class _CharacterStaffSheetContentState
                                       variant: TextVariant.bold,
                                       size: 16,
                                     ),
-                                    GestureDetector(
-                                      onTap: () {
-                                        if (!anilistAuth.isLoggedIn.value) {
-                                          snackBar(context.l10n.pleaseLoginToUseThisFilter);
-                                          return;
-                                        }
-                                        showOnlyOnList.value =
-                                            !showOnlyOnList.value;
-                                      },
-                                      child: Row(
-                                        children: [
-                                          Obx(() => AnimatedContainer(
-                                                duration: const Duration(
-                                                    milliseconds: 200),
-                                                width: 20,
-                                                height: 20,
-                                                decoration: BoxDecoration(
-                                                  borderRadius:
-                                                      BorderRadius.circular(6),
-                                                  border: Border.all(
-                                                    color: showOnlyOnList.value
-                                                        ? theme.primary
-                                                        : theme.onSurface
-                                                            .withOpacity(0.4),
-                                                    width: 2,
-                                                  ),
-                                                  color: showOnlyOnList.value
-                                                      ? theme.primary
-                                                      : Colors.transparent,
+                                    Obx(() {
+                                      final active = showOnlyOnList.value;
+                                      return Material(
+                                        color: active
+                                            ? theme.primary
+                                            : theme.surfaceContainerHighest
+                                                .opaque(0.45,
+                                                    iReallyMeanIt: true),
+                                        borderRadius:
+                                            BorderRadius.circular(999),
+                                        clipBehavior: Clip.antiAlias,
+                                        child: InkWell(
+                                          onTap: () {
+                                            if (!anilistAuth.isLoggedIn.value) {
+                                              snackBar(context.l10n
+                                                  .pleaseLoginToUseThisFilter);
+                                              return;
+                                            }
+                                            showOnlyOnList.value =
+                                                !showOnlyOnList.value;
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 12, vertical: 6),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                Icon(
+                                                  active
+                                                      ? Icons
+                                                          .check_circle_rounded
+                                                      : Icons
+                                                          .filter_list_rounded,
+                                                  size: 15,
+                                                  color: active
+                                                      ? theme.onPrimary
+                                                      : theme.onSurfaceVariant,
                                                 ),
-                                                child: showOnlyOnList.value
-                                                    ? Icon(Icons.check,
-                                                        size: 14,
-                                                        color: theme.onPrimary)
-                                                    : null,
-                                              )),
-                                          const SizedBox(width: 10),
-                                          AnymeXText(context.l10n.onMyList,
-                                            size: 14,
-                                            color: theme.onSurface
-                                                .withOpacity(0.7),
-                                            variant: TextVariant.bold,
+                                                const SizedBox(width: 6),
+                                                AnymeXText(
+                                                  context.l10n.onMyList,
+                                                  size: 12,
+                                                  color: active
+                                                      ? theme.onPrimary
+                                                      : theme.onSurfaceVariant,
+                                                  variant: TextVariant.semiBold,
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        ],
-                                      ),
-                                    ),
+                                        ),
+                                      );
+                                    }),
                                   ],
                                 ),
                               ),
@@ -931,7 +947,7 @@ class _CharacterStaffSheetContentState
                                     if (unknownYearMedia.isNotEmpty) ...[
                                       Padding(
                                         padding: const EdgeInsets.symmetric(
-                                            horizontal: 20, vertical: 10),
+                                            horizontal: 4, vertical: 10),
                                         child: Row(
                                           children: [
                                             Expanded(
@@ -944,7 +960,7 @@ class _CharacterStaffSheetContentState
                                                       horizontal: 10),
                                               child: AnymeXText(context.l10n.tba(unknownYearMedia.length.toString()),
                                                 variant: TextVariant.bold,
-                                                size: 18,
+                                                size: 16,
                                                 color: theme.primary,
                                               ),
                                             ),
@@ -955,8 +971,9 @@ class _CharacterStaffSheetContentState
                                           ],
                                         ),
                                       ),
-                                      _buildMediaGrid(
+                                      _buildMediaExpressiveCarousel(
                                           context, unknownYearMedia, theme),
+                                      const SizedBox(height: 12),
                                     ],
                                     ...sortedYears.map((year) {
                                       final mediaList = groupedMedia[year]!;
@@ -966,7 +983,7 @@ class _CharacterStaffSheetContentState
                                         children: [
                                           Padding(
                                             padding: const EdgeInsets.symmetric(
-                                                horizontal: 20, vertical: 10),
+                                                horizontal: 4, vertical: 10),
                                             child: Row(
                                               children: [
                                                 Expanded(
@@ -979,7 +996,7 @@ class _CharacterStaffSheetContentState
                                                       horizontal: 10),
                                                   child: AnymeXText("$year (${mediaList.length})",
                                                     variant: TextVariant.bold,
-                                                    size: 18,
+                                                    size: 16,
                                                     color: theme.primary,
                                                   ),
                                                 ),
@@ -990,9 +1007,9 @@ class _CharacterStaffSheetContentState
                                               ],
                                             ),
                                           ),
-                                          _buildMediaGrid(
+                                          _buildMediaExpressiveCarousel(
                                               context, mediaList, theme),
-                                          const SizedBox(height: 30),
+                                          const SizedBox(height: 14),
                                         ],
                                       );
                                     }),
@@ -1000,7 +1017,7 @@ class _CharacterStaffSheetContentState
                                 );
                               }),
                             ],
-                            const SizedBox(height: 40),
+                            const SizedBox(height: 24),
                           ],
                         ),
                       ),
@@ -1010,8 +1027,221 @@ class _CharacterStaffSheetContentState
               );
             },
           ),
-        );
-      },
+    );
+  }
+
+  Widget _buildExpressiveCarousel({required List<Widget> children}) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      physics: const BouncingScrollPhysics(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (int i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMediaExpressiveCarousel(
+    BuildContext context,
+    List<Media> items,
+    ColorScheme theme,
+  ) {
+    return _buildExpressiveCarousel(
+      children: [
+        for (int i = 0; i < items.length; i++)
+          Builder(builder: (context) {
+            final item = items[i];
+            final isManga = item.type.toUpperCase() == 'MANGA';
+            final parsedRating = double.tryParse(item.rating);
+            final scoreText = (parsedRating != null && parsedRating > 0)
+                ? (parsedRating % 1 == 0
+                    ? parsedRating.toInt().toString()
+                    : parsedRating.toStringAsFixed(1))
+                : null;
+            final tag =
+                '${item.id}-${widget.isCharacter ? 'char' : 'staff'}-$i';
+            return _buildExpressiveSheetCard(
+              theme: theme,
+              imageUrl: item.poster,
+              title: item.title,
+              topLeftCloverText: scoreText,
+              topRightPill:
+                  item.type.isNotEmpty ? item.type.toUpperCase() : null,
+              bottomLeftPill: item.characterRole?.isNotEmpty == true
+                  ? item.characterRole!.toUpperCase()
+                  : null,
+              bottomRightIcon: isManga
+                  ? Icons.menu_book_rounded
+                  : Icons.play_arrow_rounded,
+              onTap: () => _openMediaDetails(context, item),
+              onLongPress: () => MediaPeekPopup.showIfUntracked(
+                context,
+                item,
+                isManga ? ItemType.manga : ItemType.anime,
+                tag,
+              ),
+            );
+          }),
+      ],
+    );
+  }
+
+  Widget _buildExpressiveSheetCard({
+    required ColorScheme theme,
+    required String imageUrl,
+    required String title,
+    String? topLeftCloverText,
+    String? topRightPill,
+    String? bottomLeftPill,
+    required IconData bottomRightIcon,
+    required VoidCallback onTap,
+    VoidCallback? onLongPress,
+  }) {
+    const double cardW = 136.0;
+    const double posterH = 172.0;
+
+    return GestureDetector(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      onSecondaryTap: onLongPress,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: cardW,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: cardW,
+              height: posterH,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRRect(
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(18),
+                      topRight: Radius.circular(8),
+                      bottomLeft: Radius.circular(8),
+                      bottomRight: Radius.circular(18),
+                    ),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: theme.outlineVariant
+                              .opaque(0.25, iReallyMeanIt: true),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: AnymeXImage(
+                        imageUrl: imageUrl,
+                        width: cardW,
+                        height: posterH,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                  if (topLeftCloverText != null &&
+                      topLeftCloverText.isNotEmpty)
+                    Positioned(
+                      top: 6,
+                      left: 6,
+                      child: M3EShapeContainer(
+                        kind: getAppAccentShapeKind(),
+                        width: 28,
+                        height: 28,
+                        color: theme.primary,
+                        child: Center(
+                          child: AnymeXText(
+                            topLeftCloverText,
+                            size: 9.5,
+                            variant: TextVariant.bold,
+                            color: theme.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (topRightPill != null && topRightPill.isNotEmpty)
+                    Positioned(
+                      top: 6,
+                      right: 6,
+                      child: CardOverlayPill(
+                        text: topRightPill,
+                        fontSize: 9,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 7, vertical: 3),
+                        backgroundColor: theme.surfaceContainerHighest
+                            .opaque(0.88, iReallyMeanIt: true),
+                        textColor: theme.onSurface,
+                      ),
+                    ),
+                  if (bottomLeftPill != null && bottomLeftPill.isNotEmpty)
+                    Positioned(
+                      bottom: 6,
+                      left: 6,
+                      right: 36,
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: CardOverlayPill(
+                          text: bottomLeftPill,
+                          fontSize: 8.5,
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          backgroundColor: theme.secondaryContainer
+                              .opaque(0.92, iReallyMeanIt: true),
+                          textColor: theme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    bottom: 6,
+                    right: 6,
+                    child: M3EShapeContainer(
+                      kind: getAppAccentShapeKind(),
+                      width: 26,
+                      height: 26,
+                      color: theme.surfaceContainerLowest
+                          .opaque(0.92, iReallyMeanIt: true),
+                      child: Center(
+                        child: Icon(
+                          bottomRightIcon,
+                          size: 14,
+                          color: theme.primary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 6),
+            AnymeXText(
+              title,
+              size: 11.5,
+              variant: TextVariant.bold,
+              maxLines: 4,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _openMediaDetails(BuildContext context, Media item) {
+    final tag =
+        '${item.id}-${widget.isCharacter ? 'char' : 'staff'}-sheet';
+    final isManga = item.type.toUpperCase() == 'MANGA';
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(
+        builder: (_) => isManga
+            ? MangaDetailsPage(media: item, tag: tag)
+            : AnimeDetailsPage(media: item, tag: tag),
+      ),
     );
   }
 
@@ -1481,22 +1711,24 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
 
     if (!hasSpoiler && !hasLinks) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 4.0),
+        padding: const EdgeInsets.only(bottom: 8.0),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              width: 140,
-              child: AnymeXText("$label:",
-                size: 14,
-                variant: TextVariant.bold,
-                color: Theme.of(context).colorScheme.primary,
+              width: 120,
+              child: AnymeXText(
+                label,
+                size: 13,
+                variant: TextVariant.semiBold,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: AnymeXText(value,
-                size: 14,
+              child: AnymeXText(
+                value,
+                size: 13,
                 maxLines: 10,
                 variant: TextVariant.semiBold,
                 color: Theme.of(context).colorScheme.onSurface,

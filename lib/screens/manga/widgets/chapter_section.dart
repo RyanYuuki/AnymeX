@@ -11,6 +11,8 @@ import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.da
 import 'package:anymex/screens/manga/widgets/chapter_list_builder.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
@@ -151,7 +153,7 @@ class ChapterSection extends StatelessWidget {
             onWrongTitleMapped: (manga) async {
               controller.chapterList.clear();
               await controller.fetchSourceDetailsFromMedia(
-                Media.froDMedia(manga, (anilistData as Media).mediaType),
+                Media.froXMedia(manga, (anilistData as Media).mediaType),
               );
             },
           ),
@@ -198,7 +200,7 @@ class ChapterSection extends StatelessWidget {
                 (manga) async {
                   controller.chapterList.clear();
                   await controller.fetchSourceDetailsFromMedia(
-                    Media.froDMedia(manga, media.mediaType),
+                    Media.froXMedia(manga, media.mediaType),
                   );
                 },
                 isManga: !isNovel,
@@ -215,6 +217,12 @@ class ChapterSection extends StatelessWidget {
         anilistData: anilistData is Media ? anilistData : null,
         selectedScanlatorIndex: controller.selectedScanlatorIndex,
         onSettingsTap: () => _showChapterSettingsDialog(context),
+        onChapterOpened: (chapter) {
+          if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
+            Get.find<MediaDetailsController>(tag: tag)
+                .bumpCurrentContentProgress(chapter.number?.toInt() ?? 0);
+          }
+        },
       );
     });
   }
@@ -260,40 +268,44 @@ class ChapterSection extends StatelessWidget {
                   size: 14,
                 ),
                 const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: context.l10n.compact,
-                    subtitle: context.l10n.simpleCompactListView,
-                    isSelected: settings.chapterStyle == 'compact',
-                    onTap: () {
-                      settings.chapterStyle = 'compact';
-                    },
+                for (final theme in MediaEntryTileTheme.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ProviderOptionTile(
+                      title: theme.displayName,
+                      subtitle: theme.description,
+                      isSelected: MediaEntryTileTheme.fromId(
+                            settings.chapterStyle,
+                          ) ==
+                          theme,
+                      onTap: () {
+                        settings.chapterStyle = theme.name;
+                      },
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: context.l10n.detailedClassic,
-                    subtitle:
-                        context.l10n.fullWidthDetailedCardsWithProgress,
-                    isSelected: settings.chapterStyle == 'detailed',
-                    onTap: () {
-                      settings.chapterStyle = 'detailed';
-                    },
+                if (MediaEntryTileTheme.fromId(settings.chapterStyle) !=
+                    MediaEntryTileTheme.grid) ...[
+                  const SizedBox(height: 8),
+                  const AnymeXText(
+                    'Detail Mode',
+                    variant: TextVariant.bold,
+                    size: 14,
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: context.l10n.grid,
-                    subtitle: context.l10n.compactGridOfChapterNumbers,
-                    isSelected: settings.chapterStyle == 'grid',
-                    onTap: () {
-                      settings.chapterStyle = 'grid';
+                  const SizedBox(height: 8),
+                  AnymeXSelectableGrid<MediaEntryTileMode>(
+                    selectedValue: MediaEntryTileMode.fromId(
+                      settings.entryTileMode,
+                    ),
+                    itemHeight: 40,
+                    onSelected: (mode) {
+                      settings.entryTileMode = mode.name;
                     },
+                    items: [
+                      for (final mode in MediaEntryTileMode.values)
+                        AnymeXGridItem(value: mode, label: mode.displayName),
+                    ],
                   ),
-                ),
+                ],
               ],
             ),
           ),

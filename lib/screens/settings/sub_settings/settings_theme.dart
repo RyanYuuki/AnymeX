@@ -8,6 +8,7 @@ import 'package:anymex/screens/settings/sub_settings/settings_fonts.dart';
 import 'package:anymex/utils/liquid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/seasonal_effects_overlay.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
@@ -331,8 +332,27 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   Widget _buildWallpaperTab() {
     return Obx(() {
-      return AnymeXSectionBuilder(
-        title: context.l10n.wallpaper,
+      return Column(
+        children: [
+          AnymeXSectionBuilder(
+            title: 'Seasonal Effects',
+            children: [
+              AnymeXTile.pills<SeasonalEffectMode>(
+                icon: Icons.ac_unit_rounded,
+                title: 'Seasonal Effect',
+                subtitle: 'Ambient particle overlay across the app',
+                value: SeasonalEffectMode.fromIndex(settings.seasonalEffect),
+                options: SeasonalEffectMode.values,
+                optionLabelTransformer: (m) => m.label,
+                wrap: true,
+                expand: false,
+                onChanged: (m) => settings.seasonalEffect = m.index,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          AnymeXSectionBuilder(
+            title: context.l10n.wallpaper,
         children: [
           AnymeXTile.toggle(
             icon: HugeIcons.strokeRoundedBlur,
@@ -369,6 +389,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
               onTap: () => Liquid.clearLiquidBackground(),
             ),
           ],
+        ],
+          ),
         ],
       );
     });

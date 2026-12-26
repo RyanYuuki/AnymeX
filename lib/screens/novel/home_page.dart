@@ -60,8 +60,11 @@ class _NovelHomePageState extends State<NovelHomePage> {
                 SizedBox(height: statusBarHeight + appBarHeight),
                 const SizedBox(height: 10),
                 Obx(() {
-                  if (serviceHandler.serviceType.value ==
-                      ServicesType.offline) {
+                  final currentService = serviceHandler.serviceType.value;
+                  if (currentService == ServicesType.offline ||
+                      currentService == ServicesType.mangabaka ||
+                      currentService == ServicesType.mangaupdates ||
+                      currentService == ServicesType.kitsu) {
                     return Column(
                       children: serviceHandler.novelWidgets(context),
                     );

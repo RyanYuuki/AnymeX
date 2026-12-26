@@ -2,7 +2,9 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
+import 'package:anymex/screens/downloads/services/novel_downloader.dart';
 import 'package:anymex/screens/novel/details/controller/details_controller.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/animation/slide_scale.dart';
@@ -97,6 +99,8 @@ class ChapterListItem extends StatelessWidget {
                 const SizedBox(width: 15),
                 _buildChapterInfo(context, savedChaps),
                 const Spacer(),
+                _buildDownloadButton(context),
+                const SizedBox(width: 6),
                 _buildReadButton(context),
               ],
             ),
@@ -104,6 +108,73 @@ class ChapterListItem extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Widget _buildDownloadButton(BuildContext context) {
+    final source = controller.activeSource.value;
+    final media = controller.media.value;
+    final extName = source?.name ?? chapter.sourceName ?? 'Novel';
+    final isDownloading = false.obs;
+    final isDownloaded = false.obs;
+
+    NovelDownloader.isChapterDownloaded(
+      extensionName: extName,
+      mediaTitle: media.title,
+      chapter: chapter,
+    ).then((exists) => isDownloaded.value = exists);
+
+    if (source == null || (chapter.link?.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
+
+    return Obx(() {
+      if (isDownloading.value) {
+        return const SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+      return IconButton(
+        visualDensity: VisualDensity.compact,
+        icon: Icon(
+          isDownloaded.value
+              ? Icons.download_done_rounded
+              : Icons.download_rounded,
+          size: 20,
+          color: isDownloaded.value
+              ? context.colors.primary
+              : context.colors.onSurfaceVariant,
+        ),
+        onPressed: () async {
+          isDownloading.value = true;
+          try {
+            final saved = await NovelDownloader.downloadChapter(
+              source: source,
+              media: media.toOfflineMedia(),
+              chapter: chapter,
+              extensionName: extName,
+            );
+            isDownloaded.value = saved != null;
+            if (saved != null) {
+              snackBar('Downloaded ${chapter.title ?? 'chapter'}');
+            } else {
+              errorSnackBar('Could not download chapter');
+            }
+          } catch (e) {
+            errorSnackBar('Download failed: $e');
+          } finally {
+            isDownloading.value = false;
+          }
+        },
+      );
+    });
   }
 
   Widget _buildChapterProgress(BuildContext context, Chapter savedChap) {

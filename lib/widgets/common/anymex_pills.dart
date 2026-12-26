@@ -3,7 +3,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 
-enum PillStyle { connective, standalone, expressive }
+enum PillStyle { connective, standalone, expressive, expressiveAlt }
 
 class PillItem {
   final String label;
@@ -76,7 +76,7 @@ class AnymeXPills extends StatelessWidget {
       gap ??
       switch (style) {
         PillStyle.connective => 3.0,
-        PillStyle.expressive => 6.0,
+        PillStyle.expressive || PillStyle.expressiveAlt => 6.0,
         PillStyle.standalone => 8.0,
       };
 
@@ -84,7 +84,7 @@ class AnymeXPills extends StatelessWidget {
     if (style == PillStyle.standalone) {
       return BorderRadius.circular(outerRadius);
     }
-    if (style == PillStyle.expressive) {
+    if (style == PillStyle.expressive || style == PillStyle.expressiveAlt) {
       return BorderRadius.circular(outerRadius == 16.0 ? 12.0 : outerRadius);
     }
 

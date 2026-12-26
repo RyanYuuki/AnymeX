@@ -1,31 +1,31 @@
 import 'dart:io';
 
-import 'package:anymex/l10n/l10n_extension.dart';
-import 'package:anymex/services/crash_detector.dart';
-import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
-import 'package:anymex/widgets/common/custom_tiles.dart';
-import 'package:anymex/utils/function.dart';
-import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/common/anymex_scaffold.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/non_widgets/snackbar.dart';
-import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
-import 'package:anymex_extension_runtime_bridge/Extensions/Extensions.dart';
-import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
-import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_addons.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
+import 'package:anymex/services/crash_detector.dart';
+import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/custom_tiles.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
+import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
+import 'package:anymex_extension_runtime_bridge/Extensions/Extensions.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
 
 class SettingsExtensions extends StatefulWidget {
   final Function()? onSave;
@@ -41,6 +41,8 @@ class SettingsExtensions extends StatefulWidget {
 }
 
 class _SettingsExtensionsState extends State<SettingsExtensions> {
+  static const Cubic _springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+
   final em = Get.find<ExtensionManager>();
   final controller = Get.find<SourceController>();
 
@@ -54,10 +56,22 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   final Map<String, bool> _deleting = {};
 
   static List<({String label, IconData icon, ItemType type})> get _typeTabs => [
-    (label: Get.context!.l10n.anime, icon: Icons.movie_creation_outlined, type: ItemType.anime),
-    (label: Get.context!.l10n.manga, icon: Icons.menu_book_outlined, type: ItemType.manga),
-    (label: Get.context!.l10n.novel, icon: Icons.auto_stories_outlined, type: ItemType.novel),
-  ];
+        (
+          label: Get.context!.l10n.anime,
+          icon: Icons.movie_creation_outlined,
+          type: ItemType.anime,
+        ),
+        (
+          label: Get.context!.l10n.manga,
+          icon: Icons.menu_book_outlined,
+          type: ItemType.manga,
+        ),
+        (
+          label: Get.context!.l10n.novel,
+          icon: Icons.auto_stories_outlined,
+          type: ItemType.novel,
+        ),
+      ];
 
   List<Map<String, dynamic>> get _displayManagers {
     final List<Map<String, dynamic>> list = [];
@@ -169,46 +183,113 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     final colors = context.colors;
     final fallbackIcon = _managerIcon(name);
 
-    final iconContent = (iconUrl != null && iconUrl.isNotEmpty)
-        ? ClipRRect(
-            borderRadius: BorderRadius.circular(6.multiplyRoundness()),
-            child: AnymeXImage(
-              imageUrl: iconUrl,
-              width: 22,
-              height: 22,
-              fit: BoxFit.cover,
-              radius: 6.multiplyRoundness(),
-            ),
-          )
-        : Icon(fallbackIcon, size: 16, color: colors.primary);
-
     return Container(
-      width: 32,
-      height: 32,
+      width: 40,
+      height: 40,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withOpacity(0.4),
-        borderRadius: BorderRadius.circular(10.multiplyRoundness()),
-        border: Border.all(
-          color: colors.outlineVariant.withOpacity(0.25),
-          width: 0.8,
-        ),
+        color: colors.surfaceContainerHighest.opaque(0.55, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(14),
       ),
-      child: iconContent,
+      clipBehavior: Clip.antiAlias,
+      child: (iconUrl != null && iconUrl.isNotEmpty)
+          ? AnymeXImage(
+              imageUrl: iconUrl,
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+              radius: 8,
+            )
+          : Icon(fallbackIcon, size: 20, color: colors.primary),
     );
   }
 
-  Future<void> _addRepos(
+  Widget _buildConnectivePillPair({
+    required String left,
+    required String right,
+    Color? leftBackground,
+    Color? leftForeground,
+  }) {
+    final colors = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: leftBackground ??
+                colors.primary.opaque(0.18, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(12),
+              right: Radius.circular(4),
+            ),
+          ),
+          child: AnymeXText(
+            left,
+            size: 11,
+            variant: TextVariant.bold,
+            color: leftForeground ?? colors.primary,
+          ),
+        ),
+        const SizedBox(width: 2),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest
+                .opaque(0.7, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(4),
+              right: Radius.circular(12),
+            ),
+          ),
+          child: AnymeXText(
+            right,
+            size: 11,
+            variant: TextVariant.semiBold,
+            color: colors.onSurface,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Future<({int added, int duplicates})> _addRepos(
       ItemType type, List<String> urls, Extension activeManager) async {
-    await em.addRepos(urls, type, activeManager.id);
+    final existingUrls = activeManager
+        .getReposRx(type)
+        .value
+        .map((r) => r.url.trim())
+        .toSet();
+    final trimmed =
+        urls.map((u) => u.trim()).where((u) => u.isNotEmpty).toList();
+    final duplicates = trimmed
+        .where((u) => existingUrls.any((e) => Extension.isMatchingRepoUrl(e, u)))
+        .length;
+    final toAdd = trimmed
+        .where(
+            (u) => !existingUrls.any((e) => Extension.isMatchingRepoUrl(e, u)))
+        .toList();
+
+    if (toAdd.isEmpty) {
+      return (added: 0, duplicates: duplicates);
+    }
+
+    final before = activeManager.getReposRx(type).value.length;
+    await em.addRepos(toAdd, type, activeManager.id);
+    activeManager.getReposRx(type).refresh();
     widget.onSave?.call();
     if (mounted) setState(() {});
+    final after = activeManager.getReposRx(type).value.length;
+    return (
+      added: (after - before).clamp(0, toAdd.length),
+      duplicates: duplicates,
+    );
   }
 
   void _confirmRemoveRepo(Repo repo, ItemType type) {
     AnymeXDialog(
       title: 'Remove Repository',
-      message: 'Are you sure you want to remove "${_path(repo.url)}"?',
+      message: 'Are you sure you want to remove "${_readableRepoName(repo.url)}"?',
       confirmText: context.l10n.remove,
       cancelText: context.l10n.cancel,
       onConfirm: () => _removeRepo(repo, type),
@@ -232,15 +313,28 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withOpacity(0.5),
+      barrierColor: Colors.black.withValues(alpha: 0.5),
       builder: (_) => _AddRepoDialog(
         type: _tab,
         manager: targetManager,
         colors: context.colors,
         onAdd: (urls) async {
-          await _addRepos(_tab, urls, targetManager);
-          if (mounted) {
-            snackBar(context.l10n.reposAddedCount(urls.length));
+          try {
+            final result = await _addRepos(_tab, urls, targetManager);
+            if (!mounted) return;
+            if (result.added > 0) {
+              snackBar(context.l10n.reposAddedCount(result.added));
+            } else if (result.duplicates > 0) {
+              snackBar(result.duplicates == 1
+                  ? 'Repository already added.'
+                  : 'Repositories already added.');
+            } else {
+              snackBar('Could not save repository. Check the URL and try again.');
+            }
+          } catch (e) {
+            if (mounted) {
+              snackBar('Failed to add repository: $e');
+            }
           }
         },
       ),
@@ -268,6 +362,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final hPad = isDesktop ? 24.0 : 16.0;
 
@@ -282,11 +377,18 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
           children: [
             AnymeXHeader(
               title: context.l10n.extensions,
-              action: IconButton(
-                onPressed: () =>
-                    navigate(() => const SettingsExtensionManager()),
-                icon: const Icon(Icons.settings_rounded),
-                tooltip: context.l10n.extensionManager,
+              action: Material(
+                color: colors.surfaceContainerHighest
+                    .opaque(0.55, iReallyMeanIt: true),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: IconButton(
+                  onPressed: () =>
+                      navigate(() => const SettingsExtensionManager()),
+                  icon: Icon(Icons.settings_rounded,
+                      size: 20, color: colors.onSurface),
+                  tooltip: context.l10n.extensionManager,
+                ),
               ),
             ),
             const SizedBox(height: 10),
@@ -318,16 +420,15 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                 padding: EdgeInsets.symmetric(horizontal: hPad),
                 child: Obx(() {
                   final settings = Get.find<Settings>();
-                  return AnymeXSectionBuilder(
-                    children: [
-                      AnymeXTile.toggle(
-                        icon: Icons.alternate_email_rounded,
-                        title: context.l10n.showRepoCreatorBadge,
-                        subtitle: context.l10n.showRepoCreatorBadgeDesc,
-                        value: settings.showExtensionRepoBadge.value,
-                        onChanged: settings.saveShowExtensionRepoBadge,
-                      ),
-                    ],
+                  return AnymeXTile.toggle(
+                    icon: Icons.alternate_email_rounded,
+                    title: context.l10n.showRepoCreatorBadge,
+                    subtitle: context.l10n.showRepoCreatorBadgeDesc,
+                    value: settings.showExtensionRepoBadge.value,
+                    onChanged: settings.saveShowExtensionRepoBadge,
+                    borderRadius: BorderRadius.circular(22),
+                    backgroundColor: colors.surfaceContainerHighest
+                        .opaque(0.25, iReallyMeanIt: true),
                   );
                 }),
               ),
@@ -335,7 +436,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
               _buildBody(hPad),
             ] else
               Padding(
-                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 32),
+                padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 40),
                 child: const SettingsAddons(embedded: true),
               ),
           ],
@@ -362,20 +463,19 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
   }
 
   Widget _buildBody(double hPad) {
-    final allManagers = _displayManagers;
     final supportedManagers =
-        allManagers.where((m) => _managerSupports(m, _tab)).toList();
+        _displayManagers.where((m) => _managerSupports(m, _tab)).toList();
 
     if (supportedManagers.isEmpty) {
       return _buildEmptyTypeState();
     }
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 40),
+      padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 14),
       child: Column(
-        children: supportedManagers
-            .map((entry) => _buildManagerInsetGroup(entry))
-            .toList(),
+        children: [
+          for (final entry in supportedManagers) _buildManagerCard(entry),
+        ],
       ),
     );
   }
@@ -384,45 +484,52 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     final colors = context.colors;
     final tabInfo = _typeTabs.firstWhere((t) => t.type == _tab);
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 32),
+      padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 32),
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(20.multiplyRoundness()),
-                border:
-                    Border.all(color: colors.outlineVariant.withOpacity(0.3)),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color:
+                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: colors.primary.opaque(0.14, iReallyMeanIt: true),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(tabInfo.icon, size: 26, color: colors.primary),
               ),
-              child:
-                  Icon(tabInfo.icon, size: 30, color: colors.onSurfaceVariant),
-            ),
-            const SizedBox(height: 16),
-            AnymeXText(
-              context.l10n.noManagersAvailable(tabInfo.label),
-              variant: TextVariant.bold,
-              size: 15,
-              color: colors.onSurface,
-            ),
-            const SizedBox(height: 6),
-            AnymeXText(
-              context.l10n.noExtensionManagersCurrentlySupport(tabInfo.label.toLowerCase()),
-              variant: TextVariant.regular,
-              size: 12.5,
-              textAlign: TextAlign.center,
-              color: colors.onSurfaceVariant,
-            ),
-          ],
+              const SizedBox(height: 14),
+              AnymeXText(
+                context.l10n.noManagersAvailable(tabInfo.label),
+                variant: TextVariant.bold,
+                size: 15,
+                color: colors.onSurface,
+              ),
+              const SizedBox(height: 6),
+              AnymeXText(
+                context.l10n
+                    .noExtensionManagersCurrentlySupport(tabInfo.label.toLowerCase()),
+                variant: TextVariant.regular,
+                size: 12.5,
+                textAlign: TextAlign.center,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildManagerInsetGroup(Map<String, dynamic> entry) {
+  Widget _buildManagerCard(Map<String, dynamic> entry) {
     final colors = context.colors;
     final name = entry['name'] as String;
     final bool isMock = entry['isMock'] as bool;
@@ -431,57 +538,51 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
 
     if (isMock) {
       return Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Row(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color:
+                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
                   _buildManagerIcon(name, iconUrl),
-                  const SizedBox(width: 8),
-                  AnymeXText(
-                    name,
-                    variant: TextVariant.bold,
-                    size: 13.5,
-                    color: colors.onSurface,
-                  ),
-                  const Spacer(),
-                  if (!_isPluginInstalled)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: colors.errorContainer.withOpacity(0.2),
-                        borderRadius:
-                            BorderRadius.circular(8.multiplyRoundness()),
-                        border:
-                            Border.all(color: colors.error.withOpacity(0.25)),
-                      ),
-                      child: AnymeXText(
-                        context.l10n.pluginRequired,
-                        variant: TextVariant.bold,
-                        size: 10,
-                        color: colors.error,
-                      ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AnymeXText(
+                          name,
+                          variant: TextVariant.bold,
+                          size: 15.5,
+                          color: colors.onSurface,
+                        ),
+                        if (!_isPluginInstalled) ...[
+                          const SizedBox(height: 4),
+                          _buildConnectivePillPair(
+                            left: context.l10n.pluginRequired,
+                            right: context.l10n.settingsUnavailable,
+                            leftBackground:
+                                colors.tertiary.opaque(0.2, iReallyMeanIt: true),
+                            leftForeground: colors.tertiary,
+                          ),
+                        ],
+                      ],
                     ),
+                  ),
                 ],
               ),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(18.multiplyRoundness()),
-                border: Border.all(
-                  color: colors.outlineVariant.withOpacity(0.35),
-                  width: 1,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _buildMockManagerContent(entry, name),
-            ),
-          ],
+              const SizedBox(height: 14),
+              _buildMockManagerContent(name),
+            ],
+          ),
         ),
       );
     }
@@ -493,227 +594,142 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     return Obx(() {
       final repos = manager.getReposRx(_tab).value;
       return Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
-              child: Row(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color:
+                colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
                   _buildManagerIcon(name, iconUrl),
-                  const SizedBox(width: 8),
-                  AnymeXText(
-                    name,
-                    variant: TextVariant.bold,
-                    size: 13.5,
-                    color: colors.onSurface,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: AnymeXText(
+                      name,
+                      variant: TextVariant.bold,
+                      size: 15.5,
+                      color: colors.onSurface,
+                    ),
                   ),
-                  const Spacer(),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest.withOpacity(0.4),
-                      borderRadius:
-                          BorderRadius.circular(8.multiplyRoundness()),
-                      border: Border.all(
-                          color: colors.outlineVariant.withOpacity(0.25)),
+                      color: colors.surfaceContainerHighest
+                          .opaque(0.7, iReallyMeanIt: true),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: AnymeXText(
-                      '${repos.length} installed',
+                      '${repos.length} ${repos.length == 1 ? context.l10n.settingsRepoSingular : context.l10n.settingsRepoPlural}',
+                      size: 11,
                       variant: TextVariant.semiBold,
-                      size: 10,
-                      color: colors.onSurfaceVariant,
+                      color: colors.onSurface,
                     ),
                   ),
                 ],
               ),
-            ),
-            Container(
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerLow.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(18.multiplyRoundness()),
-                border: Border.all(
-                  color: colors.outlineVariant.withOpacity(0.35),
-                  width: 1,
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: _buildRealManagerContent(manager, repos),
-            ),
-          ],
+              const SizedBox(height: 14),
+              _buildRealManagerContent(manager, repos),
+            ],
+          ),
         ),
       );
     });
   }
 
-  Widget _buildMockManagerContent(Map<String, dynamic> entry, String name) {
+  Widget _buildMockManagerContent(String name) {
     final colors = context.colors;
 
     if (!_isPluginInstalled) {
-      return Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.warning_amber_rounded,
-                    size: 18, color: colors.error),
-                const SizedBox(width: 8),
-                AnymeXText(
-                  context.l10n.runtimePluginRequired,
-                  variant: TextVariant.bold,
-                  size: 13,
-                  color: colors.onSurface,
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            AnymeXText(
-              context.l10n.toUseRepositoriesAndExtensions(name),
-              variant: TextVariant.regular,
-              size: 12,
-              color: colors.onSurfaceVariant,
-            ),
-            const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => navigate(() => const SettingsExtensionManager()),
-              icon: const Icon(Icons.download_rounded, size: 16),
-              label: AnymeXText(context.l10n.openPluginDownloader,
-                variant: TextVariant.bold,
-                size: 12,
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.primary,
-                foregroundColor: colors.onPrimary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10.multiplyRoundness()),
-                ),
-              ),
-            ),
-          ],
-        ),
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            context.l10n.toUseRepositoriesAndExtensions(name),
+            variant: TextVariant.regular,
+            size: 12.5,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          _buildActionPillButton(
+            label: context.l10n.openPluginDownloader,
+            icon: Icons.download_rounded,
+            background: colors.primary,
+            foreground: colors.onPrimary,
+            onTap: () => navigate(() => const SettingsExtensionManager()),
+          ),
+        ],
       );
     }
 
     return Obx(() {
       if (Platform.isAndroid && CrashDetector.isBridgeBlocked.value) {
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.shield_outlined, size: 18, color: colors.error),
-                  const SizedBox(width: 8),
-                  AnymeXText(
-                    context.l10n.runtimeHostDisabledCrashDetected,
-                    variant: TextVariant.bold,
-                    size: 13,
-                    color: colors.onSurface,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              AnymeXText(
-                context.l10n.runtimeHostCrashDesc,
-                variant: TextVariant.regular,
-                size: 12,
-                color: colors.onSurfaceVariant,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => CrashDetector.restoreAndRetryRuntimeHost(),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: AnymeXText(context.l10n.enableAndRetry,
-                    variant: TextVariant.bold, size: 12),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.multiplyRoundness()),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      if (AnymeXRuntimeBridge.controller.error.value.isNotEmpty) {
-        return Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(Icons.error_outline_rounded,
-                      size: 18, color: colors.error),
-                  const SizedBox(width: 8),
-                  AnymeXText(
-                    context.l10n.runtimeError,
-                    variant: TextVariant.bold,
-                    size: 13,
-                    color: colors.onSurface,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              AnymeXText(
-                AnymeXRuntimeBridge.controller.error.value,
-                variant: TextVariant.regular,
-                size: 12,
-                color: colors.error,
-              ),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => AnymeXRuntimeBridge.checkAndInitialize(),
-                icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: AnymeXText(context.l10n.actionRetry,
-                    variant: TextVariant.bold, size: 12),
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10.multiplyRoundness()),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      }
-
-      return Padding(
-        padding: const EdgeInsets.all(20),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 16,
-              height: 16,
-              child: CircularProgressIndicator(
-                  strokeWidth: 2, color: colors.primary),
-            ),
-            const SizedBox(width: 10),
             AnymeXText(
-              context.l10n.startingExtensionRuntime,
+              context.l10n.runtimeHostCrashDesc,
               variant: TextVariant.regular,
               size: 12.5,
               color: colors.onSurfaceVariant,
             ),
+            const SizedBox(height: 12),
+            _buildActionPillButton(
+              label: context.l10n.enableAndRetry,
+              icon: Icons.refresh_rounded,
+              background: colors.primary,
+              foreground: colors.onPrimary,
+              onTap: () => CrashDetector.restoreAndRetryRuntimeHost(),
+            ),
           ],
-        ),
+        );
+      }
+
+      if (AnymeXRuntimeBridge.controller.error.value.isNotEmpty) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AnymeXText(
+              AnymeXRuntimeBridge.controller.error.value,
+              variant: TextVariant.regular,
+              size: 12,
+              color: colors.error,
+            ),
+            const SizedBox(height: 12),
+            _buildActionPillButton(
+              label: context.l10n.actionRetry,
+              icon: Icons.refresh_rounded,
+              background: colors.primary,
+              foreground: colors.onPrimary,
+              onTap: () => AnymeXRuntimeBridge.checkAndInitialize(),
+            ),
+          ],
+        );
+      }
+
+      return Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const SizedBox(
+            width: 18,
+            height: 18,
+            child: AnymeXProgressIndicator(),
+          ),
+          const SizedBox(width: 10),
+          AnymeXText(
+            context.l10n.startingExtensionRuntime,
+            variant: TextVariant.regular,
+            size: 12.5,
+            color: colors.onSurfaceVariant,
+          ),
+        ],
       );
     });
   }
@@ -724,20 +740,26 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     return Column(
       children: [
         if (repos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHighest
+                  .opaque(0.32, iReallyMeanIt: true),
+              borderRadius: BorderRadius.circular(16),
+            ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
                   Icons.layers_clear_outlined,
-                  size: 20,
-                  color: colors.onSurfaceVariant.withOpacity(0.5),
+                  size: 18,
+                  color: colors.onSurfaceVariant,
                 ),
                 const SizedBox(width: 8),
                 AnymeXText(
                   context.l10n.noRepositoriesAddedYet,
-                  variant: TextVariant.regular,
+                  variant: TextVariant.semiBold,
                   size: 12.5,
                   color: colors.onSurfaceVariant,
                 ),
@@ -745,56 +767,170 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
             ),
           )
         else
-          ...repos.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final repo = entry.value;
-            final k = '${repo.url}_${_tab.name}';
-            final isDeleting = _deleting[k] == true;
-
-            return Column(
-              children: [
-                if (idx > 0)
-                  Divider(
-                    height: 1,
-                    indent: 52,
-                    endIndent: 12,
-                    color: colors.outlineVariant.withOpacity(0.2),
-                  ),
-                _buildRepoCell(repo, isDeleting),
-              ],
-            );
-          }),
-        Divider(
-          height: 1,
-          color: colors.outlineVariant.withOpacity(0.25),
-        ),
-        ClipRRect(
-          borderRadius: BorderRadius.vertical(
-            bottom: Radius.circular(18.multiplyRoundness()),
-          ),
-          child: InkWell(
-            onTap: () => _openAddDialog(manager),
-            borderRadius: BorderRadius.vertical(
-              bottom: Radius.circular(18.multiplyRoundness()),
+          AnymeXTileBuilder<Repo>(
+            items: repos,
+            isSelection: false,
+            showChevron: (_) => false,
+            maxLines: 1,
+            autoResize: false,
+            getTitle: (repo) => _readableRepoName(repo.url),
+            getSubtitle: (repo) => _host(repo.url) ?? '',
+            getLeading: (repo) {
+              final iconUrl = Extension.resolveRepoIconUrl(
+                repo.url,
+                explicitIconUrl: repo.iconUrl,
+              );
+              return Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest
+                      .opaque(0.55, iReallyMeanIt: true),
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: iconUrl != null
+                    ? AnymeXImage(
+                        imageUrl: iconUrl,
+                        width: 36,
+                        height: 36,
+                        radius: 11,
+                      )
+                    : Icon(
+                        Icons.storage_rounded,
+                        size: 18,
+                        color: colors.onSurfaceVariant,
+                      ),
+              );
+            },
+            getTrailing: (repo) => _buildGroupedActionButtons(
+              repo: repo,
+              isDeleting: _deleting['${repo.url}_${_tab.name}'] == true,
             ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.add_rounded,
-                    size: 17,
-                    color: colors.primary,
-                  ),
-                  const SizedBox(width: 6),
-                  AnymeXText(
-                    context.l10n.addRepositoryTo(manager.name),
+            onItemPressed: (repo) {
+              Clipboard.setData(ClipboardData(text: repo.url));
+              snackBar(context.l10n.urlCopiedToClipboard);
+            },
+          ),
+        const SizedBox(height: 12),
+        _buildActionPillButton(
+          label: context.l10n.addRepositoryTo(manager.name),
+          icon: Icons.add_rounded,
+          background: colors.primary.opaque(0.16, iReallyMeanIt: true),
+          foreground: colors.primary,
+          onTap: () => _openAddDialog(manager),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildActionPillButton({
+    required String label,
+    required IconData icon,
+    required Color background,
+    required Color foreground,
+    required VoidCallback onTap,
+  }) {
+    bool isPressed = false;
+    return StatefulBuilder(
+      builder: (context, setBtnState) => GestureDetector(
+        onTapDown: (_) => setBtnState(() => isPressed = true),
+        onTapUp: (_) => setBtnState(() => isPressed = false),
+        onTapCancel: () => setBtnState(() => isPressed = false),
+        onTap: onTap,
+        child: AnimatedScale(
+          scale: isPressed ? 0.96 : 1.0,
+          duration: Duration(milliseconds: isPressed ? 90 : 340),
+          curve: isPressed ? Curves.easeOutCubic : _springCurve,
+          child: Container(
+            width: double.infinity,
+            height: 44,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: AnymeXText(
+                    label,
                     variant: TextVariant.bold,
-                    size: 12.5,
-                    color: colors.primary,
+                    size: 13,
+                    color: foreground,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGroupedActionButtons({
+    required Repo repo,
+    required bool isDeleting,
+  }) {
+    final colors = context.colors;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Tooltip(
+          message: context.l10n.settingsCopyUrl,
+          child: Material(
+            color: colors.surfaceContainerHighest
+                .opaque(0.65, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(14),
+              right: Radius.circular(4),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                Clipboard.setData(ClipboardData(text: repo.url));
+                snackBar(context.l10n.urlCopiedToClipboard);
+              },
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: Icon(Icons.copy_rounded, size: 16, color: colors.onSurface),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2),
+        Tooltip(
+          message: context.l10n.remove,
+          child: Material(
+            color: colors.tertiary.opaque(0.22, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(4),
+              right: Radius.circular(14),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: isDeleting ? null : () => _confirmRemoveRepo(repo, _tab),
+              child: SizedBox(
+                width: 36,
+                height: 36,
+                child: isDeleting
+                    ? Padding(
+                        padding: const EdgeInsets.all(10),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: colors.tertiary,
+                        ),
+                      )
+                    : Icon(
+                        Icons.delete_outline_rounded,
+                        size: 17,
+                        color: colors.tertiary,
+                      ),
               ),
             ),
           ),
@@ -803,115 +939,19 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     );
   }
 
-  Widget _buildRepoCell(Repo repo, bool isDeleting) {
-    final colors = context.colors;
-    final host = _host(repo.url);
-    final iconUrl =
-        Extension.resolveRepoIconUrl(repo.url, explicitIconUrl: repo.iconUrl);
-
-    return AnimatedOpacity(
-      opacity: isDeleting ? 0.4 : 1.0,
-      duration: const Duration(milliseconds: 200),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 32,
-              height: 32,
-              decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest.withOpacity(0.4),
-                borderRadius: BorderRadius.circular(8.multiplyRoundness()),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: iconUrl != null
-                  ? AnymeXImage(
-                      imageUrl: iconUrl,
-                      width: 32,
-                      height: 32,
-                      radius: 8.multiplyRoundness(),
-                    )
-                  : Icon(
-                      Icons.storage_rounded,
-                      size: 16,
-                      color: colors.onSurfaceVariant,
-                    ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnymeXText(
-                    _path(repo.url),
-                    variant: TextVariant.semiBold,
-                    size: 12,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'monospace',
-                      color: colors.onSurface,
-                    ),
-                  ),
-                  if (host != null) ...[
-                    const SizedBox(height: 2),
-                    AnymeXText(
-                      host,
-                      variant: TextVariant.regular,
-                      size: 10.5,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            _iconBtn(Icons.copy_rounded, colors.onSurfaceVariant, 'Copy URL',
-                () {
-              Clipboard.setData(ClipboardData(text: repo.url));
-              snackBar(context.l10n.urlCopiedToClipboard);
-            }),
-            const SizedBox(width: 2),
-            if (isDeleting)
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.error,
-                  ),
-                ),
-              )
-            else
-              _iconBtn(Icons.delete_outline_rounded, colors.error, 'Remove',
-                  () => _confirmRemoveRepo(repo, _tab)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _iconBtn(
-          IconData icon, Color color, String tooltip, VoidCallback onTap) =>
-      Tooltip(
-        message: tooltip,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(8.multiplyRoundness()),
-          child: Padding(
-            padding: const EdgeInsets.all(7),
-            child: Icon(icon, size: 17, color: color),
-          ),
-        ),
-      );
-
-  String _path(String url) {
+  String _readableRepoName(String url) {
     try {
-      final p = Uri.parse(url).path;
-      return p.isEmpty ? url : p;
+      final segments = Uri.parse(url)
+          .pathSegments
+          .where((s) => s.trim().isNotEmpty)
+          .toList();
+      if (segments.length >= 2) {
+        return '${segments[0]}/${segments[1]}';
+      }
+      if (segments.isNotEmpty) {
+        return segments.first;
+      }
+      return url;
     } catch (_) {
       return url;
     }
@@ -987,16 +1027,12 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
   @override
   Widget build(BuildContext context) {
     final c = widget.colors;
-    final icon = switch (widget.type) {
-      ItemType.anime => Icons.movie_creation_outlined,
-      ItemType.manga => Icons.menu_book_outlined,
-      _ => Icons.auto_stories_outlined,
-    };
-    final label = widget.type.name.capitalizeFirst!;
+    final label = widget.type.name.capitalizeFirst ?? widget.type.name;
 
     return AnymeXDialog(
       title: context.l10n.addRepository,
-      confirmText: _loading ? context.l10n.addingEllipsis : context.l10n.addRepository,
+      confirmText:
+          _loading ? context.l10n.addingEllipsis : context.l10n.addRepository,
       onConfirm: _loading ? () {} : _submit,
       isConfirmEnabled: !_loading,
       forceAction: _loading,
@@ -1007,84 +1043,80 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 38,
-                height: 38,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: c.primaryContainer,
-                  borderRadius: BorderRadius.circular(10),
+                  color: c.primary.opaque(0.18, iReallyMeanIt: true),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(12),
+                    right: Radius.circular(4),
+                  ),
                 ),
-                child: Icon(icon, size: 18, color: c.onPrimaryContainer),
+                child: AnymeXText(
+                  widget.manager.name,
+                  variant: TextVariant.bold,
+                  size: 11.5,
+                  color: c.primary,
+                ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    AnymeXText(
-                      '${widget.manager.name} • $label',
-                      variant: TextVariant.bold,
-                      size: 13,
-                      color: c.onSurface,
-                    ),
-                    const SizedBox(height: 2),
-                    AnymeXText(
-                      context.l10n.enterOneOrMoreRepository,
-                      variant: TextVariant.regular,
-                      size: 11,
-                      color: c.onSurfaceVariant,
-                    ),
-                  ],
+              const SizedBox(width: 2),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: c.surfaceContainerHighest
+                      .opaque(0.7, iReallyMeanIt: true),
+                  borderRadius: const BorderRadius.horizontal(
+                    left: Radius.circular(4),
+                    right: Radius.circular(12),
+                  ),
+                ),
+                child: AnymeXText(
+                  label,
+                  variant: TextVariant.semiBold,
+                  size: 11.5,
+                  color: c.onSurface,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           AnymeXText(
-            context.l10n.repositoryUrlUpper,
-            variant: TextVariant.bold,
-            size: 10,
-            style: TextStyle(
-              letterSpacing: 1.1,
-              color: c.onSurfaceVariant,
-            ),
+            context.l10n.enterOneOrMoreRepository,
+            variant: TextVariant.regular,
+            size: 12,
+            color: c.onSurfaceVariant,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           TextField(
             controller: _ctrl,
             enabled: !_loading,
             autofocus: true,
-            maxLines: 2,
+            maxLines: 3,
             minLines: 1,
             style: TextStyle(
               fontSize: 12.5,
               fontFamily: 'monospace',
               color: c.onSurface,
-              height: 1.5,
+              height: 1.45,
             ),
             decoration: InputDecoration(
               hintText: 'https://raw.githubusercontent.com/...',
               hintStyle: TextStyle(
                 fontSize: 12,
-                color: c.onSurfaceVariant.withOpacity(0.6),
-                height: 1.5,
+                color: c.onSurfaceVariant.opaque(0.65, iReallyMeanIt: true),
               ),
-              contentPadding: const EdgeInsets.all(14),
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               filled: true,
-              fillColor: c.surfaceContainer,
+              fillColor:
+                  c.surfaceContainerHighest.opaque(0.55, iReallyMeanIt: true),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(16),
                 borderSide: BorderSide.none,
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide:
-                    BorderSide(color: c.outlineVariant.withOpacity(0.6)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(color: c.primary, width: 1.5),
               ),
             ),
           ),
@@ -1093,20 +1125,19 @@ class _AddRepoDialogState extends State<_AddRepoDialog> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: c.primary,
-                  ),
+                const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: AnymeXProgressIndicator(),
                 ),
                 const SizedBox(width: 12),
-                AnymeXText(
-                  context.l10n.addingRepositoryFetchingExtensions,
-                  variant: TextVariant.regular,
-                  size: 12,
-                  color: c.onSurfaceVariant,
+                Flexible(
+                  child: AnymeXText(
+                    context.l10n.addingRepositoryFetchingExtensions,
+                    variant: TextVariant.regular,
+                    size: 12,
+                    color: c.onSurfaceVariant,
+                  ),
                 ),
               ],
             ),

@@ -55,36 +55,49 @@ class AnilistAuth extends GetxController {
       Rx<Map<String, List<TrackedMedia>>>({});
   final RxList<String> profileAnimeCustomLists = <String>[].obs;
   final RxList<String> profileMangaCustomLists = <String>[].obs;
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
   final RxBool hasProfileCustomListsLoaded = false.obs;
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
   AnilistUserSettings? cachedSettings;
   AnilistSettingsMetadata? cachedMetadata;
 
-  String formatScore(double? rawScore) {
+  String formatScore(double? rawScore, {bool isPoint100 = false}) {
     if (rawScore == null || rawScore == 0) return '0.0';
     final format = (isLoggedIn.value ? cachedSettings?.scoreFormat : null) ?? 'POINT_10_DECIMAL';
+    final score100 = isPoint100
+        ? rawScore
+        : (rawScore <= 10.0 ? rawScore * 10.0 : rawScore);
+    final score10 = isPoint100
+        ? rawScore / 10.0
+        : (rawScore > 10.0 ? rawScore / 10.0 : rawScore);
     switch (format) {
       case 'POINT_100':
-        final val = rawScore <= 10.0 ? rawScore * 10.0 : rawScore;
-        return val.round().toString();
+        return score100.round().toString();
       case 'POINT_10_DECIMAL':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
       case 'POINT_10':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.round().toString();
+        return score10.round().toString();
       case 'POINT_5':
-        final val = rawScore > 10.0 ? rawScore / 20.0 : rawScore / 2.0;
-        return val.round().toString();
+        return (score10 / 2.0).round().toString();
       case 'POINT_3':
-        final val = rawScore > 10.0 ? rawScore : rawScore * 10.0;
-        if (val >= 75) return ':)';
-        if (val >= 35) return ':|';
+        if (score100 >= 75) return ':)';
+        if (score100 >= 35) return ':|';
         return ':(';
       default:
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
     }
   }
 
@@ -2134,9 +2147,11 @@ class AnilistAuth extends GetxController {
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) return;
 
-    if (profileData.value.id == null) {
-      await fetchUserProfile();
-    }
+    _beginUserListsLoad();
+    try {
+      if (profileData.value.id == null) {
+        await fetchUserProfile();
+      }
     final userId = profileData.value.id;
     if (userId == null) return;
 
@@ -2323,6 +2338,9 @@ class AnilistAuth extends GetxController {
       Logger.i('Batched user lists failed, falling back: $e');
       await fetchUserAnimeList(force: force);
       await fetchUserMangaList(force: force);
+    }
+    } finally {
+      _endUserListsLoad();
     }
   }
 
@@ -2556,7 +2574,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Failed to delete media with list ID $listId (entryId: $entryId)');
-        Logger.i('${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to delete media: $e');
@@ -2606,6 +2623,8 @@ class AnilistAuth extends GetxController {
     DateTime? completedAt,
     bool? isPrivate,
     List<String>? customLists,
+    int? repeat,
+    String? notes,
     bool crossSync = true,
   }) async {
     if (Get.isRegistered<Settings>() &&
@@ -2618,11 +2637,13 @@ class AnilistAuth extends GetxController {
     }
 
     const String mutation = '''
-  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String]) {
-    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists) {
+  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String], \$repeat: Int, \$notes: String) {
+    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists, repeat: \$repeat, notes: \$notes) {
       id
       status
       progress
+      repeat
+      notes
       score(format: POINT_100)
       startedAt { year month day }
       completedAt { year month day }
@@ -2653,6 +2674,12 @@ class AnilistAuth extends GetxController {
       }
       if (progress != null) {
         variables['progress'] = progress;
+      }
+      if (repeat != null) {
+        variables['repeat'] = repeat;
+      }
+      if (notes != null) {
+        variables['notes'] = notes;
       }
       if (startedAt != null) {
         variables['startedAt'] = {
@@ -2748,7 +2775,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Update failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to update media: $e');
@@ -2894,7 +2920,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Fetch failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to load manga list: $e');
@@ -2948,14 +2973,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Anime status updated successfully: ${response.body}');
+        Logger.i('Anime status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update anime status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating anime status: $e');
@@ -3009,14 +3033,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Manga status updated successfully: ${response.body}');
+        Logger.i('Manga status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update manga status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating manga status: $e');

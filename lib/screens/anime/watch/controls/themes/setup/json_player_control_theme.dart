@@ -1225,10 +1225,8 @@ class ThemeRenderer {
         break;
       case 'torrent':
       case 'torrent_files':
-        if (controller.isTorrentStream.value) {
-          controller.isTorrentFilesPaneOpened.value =
-              !controller.isTorrentFilesPaneOpened.value;
-        }
+        controller.isEpisodePaneOpened.value =
+            !controller.isEpisodePaneOpened.value;
         break;
       case 'sync_subs':
         if (!controller.isNativePlayer) {

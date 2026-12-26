@@ -11,6 +11,8 @@ import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/novel/reader/utils/novel_block_parser.dart';
+
+import 'package:anymex/screens/downloads/services/novel_downloader.dart';
 import 'package:anymex/services/local_library/local_archive_service.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/services/volume_key_handler.dart';
@@ -411,7 +413,16 @@ class NovelReaderController extends GetxController {
         ch.sourceName == 'local') {
       data = await LocalArchiveService.readLocalNovelChapterContent(ch);
     } else {
-      data = await source?.methods.getNovelContent(ch.title ?? '', link);
+      final localPath = await NovelDownloader.getLocalChapterPath(
+        extensionName: source?.name ?? ch.sourceName ?? 'Novel',
+        mediaTitle: media.title,
+        chapter: ch,
+      );
+      if (localPath != null) {
+        data = await File(localPath).readAsString();
+      } else {
+        data = await source?.methods.getNovelContent(ch.title ?? '', link);
+      }
     }
     if (data != null && data.isNotEmpty && link.isNotEmpty) {
       if (_chapterHtmlCache.length >= 4) {

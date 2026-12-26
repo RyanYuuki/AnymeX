@@ -2,9 +2,13 @@ import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
+import 'package:anymex/controllers/services/kitsu/kitsu_service.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
+import 'package:anymex/controllers/services/mangabaka/mangabaka_service.dart';
+import 'package:anymex/controllers/services/mangaupdates/mangaupdates_service.dart';
 import 'package:anymex/controllers/services/offline/offline_media_service.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
+import 'package:anymex/controllers/services/trakt/trakt_service.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
@@ -17,17 +21,193 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+class ServiceProfileCapabilities {
+  final bool supportsProfileBanner;
+  final bool supportsProfileAbout;
+  final bool supportsStats;
+  final bool supportsFavorites;
+  final bool supportsActivityFeed;
+  final bool supportsPostActivity;
+  final bool supportsLikes;
+  final bool supportsSocialGraph;
+  final bool supportsFollowWrite;
+  final bool supportsPublicUserLookup;
+
+  const ServiceProfileCapabilities({
+    this.supportsProfileBanner = false,
+    this.supportsProfileAbout = false,
+    this.supportsStats = false,
+    this.supportsFavorites = false,
+    this.supportsActivityFeed = false,
+    this.supportsPostActivity = false,
+    this.supportsLikes = false,
+    this.supportsSocialGraph = false,
+    this.supportsFollowWrite = false,
+    this.supportsPublicUserLookup = false,
+  });
+
+  bool get hasProfilePage => supportsStats || supportsProfileAbout || supportsActivityFeed;
+}
+
 enum ServicesType {
   anilist,
   mal,
   simkl,
+  trakt,
+  mangabaka,
+  mangaupdates,
+  kitsu,
   extensions,
   offline;
 
   bool get isMal => this == ServicesType.mal;
   bool get isAL => this == ServicesType.anilist;
   bool get isSimkl => this == ServicesType.simkl;
+  bool get isTrakt => this == ServicesType.trakt;
+  bool get isMangaBaka => this == ServicesType.mangabaka;
+  bool get isMangaUpdates => this == ServicesType.mangaupdates;
+  bool get isKitsu => this == ServicesType.kitsu;
+
+  static const commentumServices = <ServicesType>[
+    anilist,
+    mal,
+    simkl,
+    trakt,
+    mangabaka,
+    mangaupdates,
+    kitsu,
+  ];
   bool get isOffline => this == ServicesType.offline;
+  bool get supportsAnime =>
+      this != ServicesType.mangabaka && this != ServicesType.mangaupdates;
+  bool get supportsManga =>
+      this != ServicesType.simkl && this != ServicesType.trakt;
+  bool get supportsNovel =>
+      this == ServicesType.extensions ||
+      this == ServicesType.offline ||
+      this == ServicesType.mangabaka ||
+      this == ServicesType.mangaupdates ||
+      this == ServicesType.anilist ||
+      this == ServicesType.kitsu;
+
+  ServiceProfileCapabilities get profileCapabilities {
+    switch (this) {
+      case ServicesType.anilist:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: true,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.kitsu:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: true,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.trakt:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: false,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: false,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.mal:
+        return const ServiceProfileCapabilities(
+          supportsStats: true,
+        );
+      case ServicesType.simkl:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+        );
+      case ServicesType.mangabaka:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsActivityFeed: true,
+          supportsLikes: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.mangaupdates:
+        return const ServiceProfileCapabilities(
+          supportsStats: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.extensions:
+      case ServicesType.offline:
+        return const ServiceProfileCapabilities();
+    }
+  }
+
+  String get displayName {
+    switch (this) {
+      case ServicesType.anilist:
+        return 'AniList';
+      case ServicesType.mal:
+        return 'MyAnimeList';
+      case ServicesType.simkl:
+        return 'Simkl';
+      case ServicesType.trakt:
+        return 'Trakt';
+      case ServicesType.mangabaka:
+        return 'MangaBaka';
+      case ServicesType.mangaupdates:
+        return 'MangaUpdates';
+      case ServicesType.kitsu:
+        return 'Kitsu';
+      case ServicesType.extensions:
+        return 'Extensions';
+      case ServicesType.offline:
+        return 'Media';
+    }
+  }
+
+  String? get iconAsset {
+    switch (this) {
+      case ServicesType.anilist:
+        return 'assets/images/anilist-icon.png';
+      case ServicesType.mal:
+        return 'assets/images/mal-icon.png';
+      case ServicesType.simkl:
+        return 'assets/images/simkl-icon.png';
+      case ServicesType.trakt:
+        return 'assets/images/trakt-icon.png';
+      case ServicesType.mangabaka:
+        return 'assets/images/mangabaka-icon.png';
+      case ServicesType.mangaupdates:
+        return 'assets/images/mangaupdates-icon.png';
+      case ServicesType.kitsu:
+        return 'assets/images/kitsu-icon.png';
+      case ServicesType.extensions:
+      case ServicesType.offline:
+        return null;
+    }
+  }
+
+  bool get tintIcon => this != ServicesType.mangabaka;
 
   BaseService get service {
     switch (this) {
@@ -37,6 +217,14 @@ enum ServicesType {
         return Get.find<MalService>();
       case ServicesType.simkl:
         return Get.find<SimklService>();
+      case ServicesType.trakt:
+        return Get.find<TraktService>();
+      case ServicesType.mangabaka:
+        return Get.find<MangaBakaService>();
+      case ServicesType.mangaupdates:
+        return Get.find<MangaUpdatesService>();
+      case ServicesType.kitsu:
+        return Get.find<KitsuService>();
       case ServicesType.extensions:
         return Get.find<SourceController>();
       case ServicesType.offline:
@@ -52,6 +240,14 @@ enum ServicesType {
         return Get.find<MalService>();
       case ServicesType.simkl:
         return Get.find<SimklService>();
+      case ServicesType.trakt:
+        return Get.find<TraktService>();
+      case ServicesType.mangabaka:
+        return Get.find<MangaBakaService>();
+      case ServicesType.mangaupdates:
+        return Get.find<MangaUpdatesService>();
+      case ServicesType.kitsu:
+        return Get.find<KitsuService>();
       default:
         return Get.find<AnilistData>();
     }
@@ -65,6 +261,10 @@ class ServiceHandler extends GetxController {
   final anilistService = Get.find<AnilistData>();
   final malService = Get.find<MalService>();
   final simklService = Get.find<SimklService>();
+  final traktService = Get.find<TraktService>();
+  final mangabakaService = Get.find<MangaBakaService>();
+  final mangaupdatesService = Get.find<MangaUpdatesService>();
+  final kitsuService = Get.find<KitsuService>();
   final extensionService = Get.find<SourceController>();
   final offlineService = Get.find<OfflineMediaService>();
 
@@ -76,6 +276,14 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.trakt:
+        return traktService;
+      case ServicesType.mangabaka:
+        return mangabakaService;
+      case ServicesType.mangaupdates:
+        return mangaupdatesService;
+      case ServicesType.kitsu:
+        return kitsuService;
       case ServicesType.extensions:
         return extensionService;
       case ServicesType.offline:
@@ -91,6 +299,14 @@ class ServiceHandler extends GetxController {
         return malService;
       case ServicesType.simkl:
         return simklService;
+      case ServicesType.trakt:
+        return traktService;
+      case ServicesType.mangabaka:
+        return mangabakaService;
+      case ServicesType.mangaupdates:
+        return mangaupdatesService;
+      case ServicesType.kitsu:
+        return kitsuService;
       default:
         return anilistService;
     }

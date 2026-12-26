@@ -226,12 +226,24 @@ class _WatchiumPageState extends State<WatchiumPage> {
     }
   }
 
+  String? _hostSelectedServerId(WatchiumRoomState? roomState) {
+    if (roomState == null) return null;
+    final hostMatches =
+        roomState.members.where((m) => m.userId == roomState.hostUserId);
+    if (hostMatches.isEmpty) return null;
+    return hostMatches.first.selectedServerId;
+  }
+
   void _handleJoinSuccess(String code) {
     snackBar(context.l10n.joinedRoom(code.toString()));
     final roomState = _watchium.roomState.value;
     final content = roomState?.content;
     if (content != null && content.availableServers.isNotEmpty) {
-      showWatchiumServerSheet(context: context, content: content);
+      openWatchiumContentDirectly(
+        context: context,
+        content: content,
+        preferredServerId: _hostSelectedServerId(roomState),
+      );
     }
   }
 
@@ -967,9 +979,11 @@ class _WatchiumPageState extends State<WatchiumPage> {
                     !_watchium.isHost.value)
                   TextButton.icon(
                     onPressed: () {
-                      showWatchiumServerSheet(
-                          context: context,
-                          content: roomState.content!);
+                      openWatchiumContentDirectly(
+                        context: context,
+                        content: roomState.content!,
+                        preferredServerId: _hostSelectedServerId(roomState),
+                      );
                     },
                     icon: const Icon(Icons.play_arrow, size: 16),
                     label: AnymeXText(context.l10n.playerPlay),

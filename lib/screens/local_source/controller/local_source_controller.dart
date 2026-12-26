@@ -10,7 +10,7 @@ import 'package:anymex/screens/local_source/model/detail_result.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
-import 'package:anymex_extension_runtime_bridge/Models/DEpisode.dart';
+import 'package:anymex_extension_runtime_bridge/Models/XEpisode.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as d;
 import 'package:device_info_plus/device_info_plus.dart';
@@ -535,7 +535,7 @@ class LocalSourceController extends GetxController
   }
 
   RxBool isSearching = false.obs;
-  RxList<d.DMedia?> searchResults = <d.DMedia?>[].obs;
+  RxList<d.XMedia?> searchResults = <d.XMedia?>[].obs;
 
   Future<void> search(String query) async {
     selectedVideos.value = [];
@@ -553,7 +553,7 @@ class LocalSourceController extends GetxController
     isSearching.value = false;
   }
 
-  Future<void> onSearchResultTap(d.DMedia? searchResult) async {
+  Future<void> onSearchResultTap(d.XMedia? searchResult) async {
     isLoadingMedia.value = true;
     final supportsTmdb = searchResult!.url!.contains('tmdb');
     if (supportsTmdb) {
@@ -569,7 +569,7 @@ class LocalSourceController extends GetxController
       }
     } else {
       final data = await selectedSource.value!.methods.getDetail(searchResult);
-      selectedMedia.value = DetailResult.froDMedia(data);
+      selectedMedia.value = DetailResult.froXMedia(data);
     }
 
     isLoadingMedia.value = false;
@@ -583,7 +583,7 @@ class LocalSourceController extends GetxController
 
     try {
       final data = await selectedSource.value!.methods.getVideoList(
-          DEpisode(episodeNumber: episode.title, url: episode.id));
+          XEpisode(episodeNumber: episode.title, url: episode.id));
 
       Logger.i(data.length.toString());
       if (data.isNotEmpty) {

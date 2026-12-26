@@ -56,7 +56,7 @@ class _SettingsCommonState extends State<SettingsCommon> {
                       badge: AnymeXBadge.newBadge(context),
                       subtitle:
                           '${localeController.currentLanguageNativeName} (${localeController.currentLanguageName})',
-                      onTap: () => _showLanguageDialog(context),
+                      onTap: () => showAppLanguageDialog(context),
                     );
                   }),
                   AnymeXTile(
@@ -172,34 +172,36 @@ class _SettingsCommonState extends State<SettingsCommon> {
     );
   }
 
-  void _showLanguageDialog(BuildContext context) {
-    final localeController = Get.find<LocaleController>();
-    showDialog(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AnymeXDialog(
-            title: context.l10n.labelLanguage,
-            showCancelButton: false,
-            confirmText: context.l10n.actionClose,
-            onConfirm: () {},
-            contentWidget: AnymeXTileBuilder<LanguageOption>(
-              items: LocaleController.supportedLanguages,
-              isSelected: (opt) =>
-                  opt.locale.languageCode ==
-                  localeController.currentLocale.value.languageCode,
-              isRadio: true,
-              getTitle: (opt) => opt.nativeName,
-              getSubtitle: (opt) => opt.name,
-              onItemPressed: (opt) {
-                localeController.changeLocale(opt.locale);
-                setDialogState(() {});
-                Navigator.pop(context);
-              },
-            ),
-          );
-        },
-      ),
-    );
-  }
+}
+
+void showAppLanguageDialog(BuildContext context, {VoidCallback? onChanged}) {
+  final localeController = Get.find<LocaleController>();
+  showDialog(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setDialogState) {
+        return AnymeXDialog(
+          title: context.l10n.labelLanguage,
+          showCancelButton: false,
+          confirmText: context.l10n.actionClose,
+          onConfirm: () {},
+          contentWidget: AnymeXTileBuilder<LanguageOption>(
+            items: LocaleController.supportedLanguages,
+            isSelected: (opt) =>
+                opt.locale.languageCode ==
+                localeController.currentLocale.value.languageCode,
+            isRadio: true,
+            getTitle: (opt) => opt.nativeName,
+            getSubtitle: (opt) => opt.name,
+            onItemPressed: (opt) {
+              localeController.changeLocale(opt.locale);
+              setDialogState(() {});
+              onChanged?.call();
+              Navigator.pop(context);
+            },
+          ),
+        );
+      },
+    ),
+  );
 }

@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/leaderboard_entry.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
@@ -15,6 +16,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class LeaderboardSheet extends StatefulWidget {
   const LeaderboardSheet({super.key});
@@ -98,65 +101,92 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       height: MediaQuery.of(context).size.height * 0.8,
       child: Column(
         children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Center(
             child: AnymeXContainer(
-              width: 42,
-              height: 4.5,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-              radius: 3,
+              width: 40,
+              height: 4,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
+              radius: 2,
             ),
           ),
-          const SizedBox(height: 14),
-
-          // Header Bar
+          const SizedBox(height: 16),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Row(
               children: [
-                AnymeXContainer(
-                  padding: const EdgeInsets.all(8),
-                  color: colorScheme.primary.withValues(alpha: 0.15),
-                  shape: BoxShape.circle,
-                  child: Icon(Icons.emoji_events_rounded,
-                      color: colorScheme.primary, size: 22),
+                M3EShapeContainer(
+                  kind: getAppAccentShapeKind(),
+                  width: 46,
+                  height: 46,
+                  color: colorScheme.primaryContainer,
+                  child: Center(
+                    child: Icon(
+                      Icons.emoji_events_rounded,
+                      color: colorScheme.onPrimaryContainer,
+                      size: 22,
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnymeXText(
                         context.l10n.communityLeaderboard,
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: colorScheme.onSurface,
-                        ),
+                        size: 19,
+                        variant: TextVariant.bold,
+                        color: colorScheme.onSurface,
                       ),
+                      const SizedBox(height: 2),
                       AnymeXText(
                         context.l10n.topCommentersPointsRanking,
-                        size: 11.5,
+                        size: 12,
                         color: colorScheme.onSurfaceVariant,
                       ),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
-                  onPressed: _isLoading ? null : _fetchLeaderboard,
-                  tooltip: context.l10n.refresh,
+                Material(
+                  color: colorScheme.surfaceContainerHighest,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _isLoading ? null : _fetchLeaderboard,
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Icon(
+                        Icons.refresh_rounded,
+                        size: 19,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: colorScheme.surfaceContainerHighest,
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.pop(context),
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 19,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 12),
-          Divider(
-              height: 1,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.2)),
-
-          // Content
+          const SizedBox(height: 14),
           Expanded(
             child: _isLoading
                 ? const Center(
@@ -181,20 +211,20 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                         ),
                       )
                     : ListView.separated(
-                        padding:
-                            const EdgeInsets.fromLTRB(16, 12, 16, 80),
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
                         itemCount: _entries.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: 8),
+                        separatorBuilder: (_, __) => const SizedBox(height: 3),
                         itemBuilder: (context, index) {
                           final entry = _entries[index];
                           return _buildLeaderboardTile(
-                              context, entry, index);
+                            context,
+                            entry,
+                            index,
+                            _entries.length,
+                          );
                         },
                       ),
           ),
-
-          // Bottom Current User Rank Bar (if available)
           if (_currentUserEntry != null)
             Obx(() {
               final renderNameplate =
@@ -206,112 +236,125 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                       _currentUserEntry!.nameplateTheme!)
                   : null;
 
-              return AnymeXContainer(
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHigh,
-                  image: nameplateImg != null
-                      ? DecorationImage(
-                          image: CachedNetworkImageProvider(nameplateImg),
-                          fit: BoxFit.cover,
-                        )
-                      : null,
-                  boxShadow: [
-                    BoxShadow(
-                      color: colorScheme.shadow.withValues(alpha: 0.15),
-                      blurRadius: 8,
-                      offset: const Offset(0, -2),
+              return SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: colorScheme.primaryContainer
+                          .withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(22),
+                      image: nameplateImg != null
+                          ? DecorationImage(
+                              image: CachedNetworkImageProvider(nameplateImg),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
                     ),
-                  ],
-                ),
-                child: AnymeXContainer(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 20, vertical: 12),
-                  color: nameplateImg != null
-                      ? Colors.black.withOpacity(0.55)
-                      : Colors.transparent,
-                  child: SafeArea(
-                    top: false,
-                    child: Row(
-                      children: [
-                        AnymeXContainer(
-                          width: 32,
-                          height: 32,
-                          color: colorScheme.primary.withValues(alpha: 0.18),
-                          shape: BoxShape.circle,
-                          alignment: Alignment.center,
-                          child: Builder(
-                            builder: (context) {
-                              final myRank = '#${_currentUserEntry!.rank}';
-                              return AnymeXText(
-                                myRank,
-                                variant: TextVariant.bold,
-                                size: myRank.length > 5
-                                    ? 9.0
-                                    : myRank.length > 4
-                                        ? 10.0
-                                        : 12,
-                                color: colorScheme.primary,
-                                maxLines: 1,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        AnymeXDecoratedAvatar(
-                          avatarUrl: _currentUserEntry!.avatarUrl,
-                          decorationUrl: _currentUserEntry!.avatarDecoration,
-                          size: 34,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: AnymeXText(
-                                      context.l10n.youWithName(_currentUserEntry!.username),
-                                      variant: TextVariant.bold,
-                                      size: 13,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  if (_currentUserEntry!.badges != null && _currentUserEntry!.badges!.isNotEmpty) ...[
-                                    const SizedBox(width: 6),
-                                    DiscordBadgesRow(badges: _currentUserEntry!.badges, size: 14.0),
-                                  ],
-                                ],
-                              ),
-                              AnymeXText(
-                                context.l10n.pts(_currentUserEntry!.tierEmoji, _currentUserEntry!.tierLabel, _currentUserEntry!.displayPoints),
-                                size: 11,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_currentUserEntry!.currentStreak > 0)
+                    clipBehavior: Clip.antiAlias,
+                    child: AnymeXContainer(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 12),
+                      color: nameplateImg != null
+                          ? Colors.black.withValues(alpha: 0.55)
+                          : Colors.transparent,
+                      child: Row(
+                        children: [
                           AnymeXContainer(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            color: Colors.orange.withValues(alpha: 0.15),
-                            radius: 8,
-                            child: Row(
-                              children: [
-                                const AnymeXText('🔥', size: 11),
-                                const SizedBox(width: 3),
-                                AnymeXText(
-                                  '${_currentUserEntry!.currentStreak}d',
+                            width: 34,
+                            height: 34,
+                            color: colorScheme.primary.withValues(alpha: 0.2),
+                            shape: BoxShape.circle,
+                            alignment: Alignment.center,
+                            child: Builder(
+                              builder: (context) {
+                                final myRank = '#${_currentUserEntry!.rank}';
+                                return AnymeXText(
+                                  myRank,
                                   variant: TextVariant.bold,
-                                  size: 11,
-                                  color: Colors.orange,
+                                  size: myRank.length > 5
+                                      ? 9.0
+                                      : myRank.length > 4
+                                          ? 10.0
+                                          : 12,
+                                  color: colorScheme.onPrimaryContainer,
+                                  maxLines: 1,
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          AnymeXDecoratedAvatar(
+                            avatarUrl: _currentUserEntry!.avatarUrl,
+                            decorationUrl:
+                                _currentUserEntry!.avatarDecoration,
+                            size: 36,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: AnymeXText(
+                                        context.l10n.youWithName(
+                                            _currentUserEntry!.username),
+                                        variant: TextVariant.bold,
+                                        size: 13.5,
+                                        color: colorScheme.onPrimaryContainer,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (_currentUserEntry!.badges != null &&
+                                        _currentUserEntry!
+                                            .badges!.isNotEmpty) ...[
+                                      const SizedBox(width: 6),
+                                      DiscordBadgesRow(
+                                        badges: _currentUserEntry!.badges,
+                                        size: 14.0,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                AnymeXText(
+                                  context.l10n.pts(
+                                    _currentUserEntry!.tierEmoji,
+                                    _currentUserEntry!.tierLabel,
+                                    _currentUserEntry!.displayPoints,
+                                  ),
+                                  size: 11.5,
+                                  color: colorScheme.onPrimaryContainer
+                                      .withValues(alpha: 0.78),
                                 ),
                               ],
                             ),
                           ),
-                      ],
+                          if (_currentUserEntry!.currentStreak > 0)
+                            AnymeXContainer(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 9, vertical: 5),
+                              color: Colors.orange.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(999),
+                              child: Row(
+                                children: [
+                                  const AnymeXText('🔥', size: 11),
+                                  const SizedBox(width: 3),
+                                  AnymeXText(
+                                    '${_currentUserEntry!.currentStreak}d',
+                                    variant: TextVariant.bold,
+                                    size: 11,
+                                    color: Colors.orange,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -322,24 +365,47 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
     );
   }
 
-  Widget _buildLeaderboardTile(BuildContext context, LeaderboardEntry entry, int index) {
+  BorderRadius _tileRadiusFor(int index, int total) {
+    if (total <= 1) return BorderRadius.circular(22);
+    if (index == 0) {
+      return const BorderRadius.vertical(
+        top: Radius.circular(22),
+        bottom: Radius.circular(6),
+      );
+    }
+    if (index == total - 1) {
+      return const BorderRadius.vertical(
+        top: Radius.circular(6),
+        bottom: Radius.circular(22),
+      );
+    }
+    return BorderRadius.circular(6);
+  }
+
+  Widget _buildLeaderboardTile(
+    BuildContext context,
+    LeaderboardEntry entry,
+    int index,
+    int total,
+  ) {
     final colorScheme = Theme.of(context).colorScheme;
     final isTop3 = index < 3;
+    final tileRadius = _tileRadiusFor(index, total);
 
     Color rankColor;
     Color? rankBgColor;
     String rankBadge;
 
     if (index == 0) {
-      rankColor = const Color(0xFFFFD700); // Gold
+      rankColor = const Color(0xFFFFD700);
       rankBgColor = const Color(0xFFFFD700).withValues(alpha: 0.15);
       rankBadge = '🥇';
     } else if (index == 1) {
-      rankColor = const Color(0xFFC0C0C0); // Silver
+      rankColor = const Color(0xFFC0C0C0);
       rankBgColor = const Color(0xFFC0C0C0).withValues(alpha: 0.15);
       rankBadge = '🥈';
     } else if (index == 2) {
-      rankColor = const Color(0xFFCD7F32); // Bronze
+      rankColor = const Color(0xFFCD7F32);
       rankBgColor = const Color(0xFFCD7F32).withValues(alpha: 0.15);
       rankBadge = '🥉';
     } else {
@@ -361,30 +427,22 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       return Material(
         color: Colors.transparent,
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: tileRadius,
           onTap: () => _onUserTapped(entry),
           child: AnymeXContainer(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: tileRadius,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: isMyEntry
-                  ? colorScheme.primary.withValues(alpha: 0.1)
-                  : colorScheme.surfaceContainerHigh.withValues(alpha: 0.6),
+                  ? colorScheme.primary.withValues(alpha: 0.12)
+                  : colorScheme.surfaceContainerHigh.withValues(alpha: 0.65),
               image: nameplateImg != null
                   ? DecorationImage(
                       image: CachedNetworkImageProvider(nameplateImg),
                       fit: BoxFit.cover,
                     )
                   : null,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: isMyEntry
-                    ? colorScheme.primary.withValues(alpha: 0.4)
-                    : isTop3
-                        ? rankColor.withValues(alpha: 0.3)
-                        : colorScheme.outlineVariant.withValues(alpha: 0.12),
-                width: isTop3 || isMyEntry ? 1.2 : 0.8,
-              ),
+              borderRadius: tileRadius,
             ),
             child: AnymeXContainer(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
@@ -445,8 +503,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                               const SizedBox(width: 6),
                               DiscordBadgesRow(
                                   badges: entry.badges, size: 14.0),
-                            ] else if (entry.role != null &&
-                                entry.role != 'user') ...[
+                            ] else if (entry.role.hasModRole) ...[
                               const SizedBox(width: 6),
                               AnymeXContainer(
                                 padding: const EdgeInsets.symmetric(

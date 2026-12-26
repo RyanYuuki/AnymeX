@@ -20,16 +20,15 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
-import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/watchium/watchium_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:iconsax/iconsax.dart';
 
 class SettingsSheet extends StatelessWidget {
@@ -50,32 +49,34 @@ class SettingsSheet extends StatelessWidget {
     final services = [
       {
         'type': ServicesType.anilist,
-        'name': "AniList",
-        'icon': 'anilist-icon.png',
         'desc': 'Track anime & manga'
       },
       {
         'type': ServicesType.mal,
-        'name': "MyAnimeList",
-        'icon': 'mal-icon.png',
         'desc': 'The largest database of anime & manga'
       },
       {
         'type': ServicesType.simkl,
-        'name': "Simkl",
-        'icon': 'simkl-icon.png',
         'desc': 'Track movies, series & anime'
       },
       {
+        'type': ServicesType.trakt,
+        'desc': 'Track movies & TV shows'
+      },
+      {
+        'type': ServicesType.mangabaka,
+        'desc': 'Track manga, manhwa, manhua & novels'
+      },
+      {
+        'type': ServicesType.kitsu,
+        'desc': 'Track anime, manga & novels'
+      },
+      {
         'type': ServicesType.extensions,
-        'name': "Extensions",
-        'icon': null,
         'desc': 'Third-party community plugins'
       },
       {
         'type': ServicesType.offline,
-        'name': context.l10n.media,
-        'icon': null,
         'desc': context.l10n.offlineMode,
       },
     ];
@@ -109,86 +110,81 @@ class SettingsSheet extends StatelessWidget {
 
           final isFirst = index == 0;
           final isLast = index == services.length - 1;
-          final double topRadius = isFirst ? 16 : 4;
-          final double bottomRadius = isLast ? 16 : 4;
-          final radius = BorderRadius.vertical(
-            top: Radius.circular(topRadius),
-            bottom: Radius.circular(bottomRadius),
-          );
-
+          final radius = isSelected
+              ? BorderRadius.circular(28)
+              : BorderRadius.vertical(
+                  top: Radius.circular(isFirst ? 18 : 4),
+                  bottom: Radius.circular(isLast ? 18 : 4),
+                );
+          final type = service['type'] as ServicesType;
+          final iconAsset = type.iconAsset;
+          final fgColor = isSelected
+              ? colors.onPrimaryContainer
+              : colors.onSurface;
           return Padding(
-            padding: const EdgeInsets.only(bottom: 2),
+            padding: EdgeInsets.only(
+              top: isSelected && !isFirst ? 4 : 0,
+              bottom: isLast ? 0 : (isSelected ? 6 : 2),
+            ),
             child: AnymeXTile(
               style: TileStyle.modern,
               borderRadius: radius,
               backgroundColor: isSelected
-                  ? colors.surfaceContainerHighest.opaque(0.65, iReallyMeanIt: true)
+                  ? colors.primaryContainer
                   : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-              leading: service['icon'] != null
+              leading: iconAsset != null
                   ? Image.asset(
-                      'assets/images/${service['icon']}',
+                      iconAsset,
                       width: 22,
                       height: 22,
-                      color: Colors.white,
+                      color: type.tintIcon ? fgColor : null,
                     )
                   : Icon(
-                      service['type'] == ServicesType.offline
+                      type == ServicesType.offline
                           ? Icons.folder_copy_outlined
                           : Icons.extension_rounded,
                       size: 22,
-                      color: Colors.white,
+                      color: fgColor,
                     ),
-              title: service['name'] as String,
+              title: type == ServicesType.offline
+                  ? context.l10n.media
+                  : type.displayName,
               subtitle: service['desc'] as String,
+              titleStyle: TextStyle(color: fgColor),
+              subtitleStyle: TextStyle(
+                color: fgColor.opaque(0.75, iReallyMeanIt: true),
+              ),
               showChevron: false,
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    icon: Icon(
-                      Icons.settings_outlined,
-                      size: 20,
-                      color: colors.onSurface.opaque(0.75, iReallyMeanIt: true),
-                    ),
-                    tooltip: context.l10n.serviceSettings,
-                    onPressed: () {
-                      final type = service['type'] as ServicesType;
-                      Get.back();
-                      switch (type) {
-                        case ServicesType.anilist:
-                          navigate(() => const SettingsServices(initialTab: 1));
-                        case ServicesType.mal:
-                          navigate(() => const SettingsServices(initialTab: 2));
-                        case ServicesType.simkl:
-                          navigate(() => const SettingsServices(initialTab: 3));
-                        case ServicesType.extensions:
-                          navigate(() => const SettingsExtensions());
-                        case ServicesType.offline:
-                          navigate(() => const LocalLibraryPage());
-                      }
-                    },
-                  ),
-                  if (isSelected)
-                    Container(
-                      width: 22,
-                      height: 22,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: colors.primary,
-                      ),
-                      child: Icon(
-                        Icons.check,
-                        size: 14,
-                        color: colors.onPrimary,
-                      ),
-                    )
-                  else
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      size: 20,
-                      color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
-                    ),
-                ],
+              trailing: IconButton(
+                icon: Icon(
+                  Icons.settings_outlined,
+                  size: 20,
+                  color: fgColor.opaque(0.85, iReallyMeanIt: true),
+                ),
+                tooltip: context.l10n.serviceSettings,
+                onPressed: () {
+                  Get.back();
+                  switch (type) {
+                    case ServicesType.anilist:
+                      navigate(() => const SettingsServices(initialTab: 1));
+                    case ServicesType.mal:
+                      navigate(() => const SettingsServices(initialTab: 2));
+                    case ServicesType.simkl:
+                      navigate(() => const SettingsServices(initialTab: 3));
+                    case ServicesType.trakt:
+                      navigate(() => const SettingsServices(initialTab: 4));
+                    case ServicesType.mangabaka:
+                      navigate(() => const SettingsServices(initialTab: 5));
+                    case ServicesType.mangaupdates:
+                      navigate(() => const SettingsServices(initialTab: 6));
+                    case ServicesType.kitsu:
+                      navigate(() => const SettingsServices(initialTab: 7));
+                    case ServicesType.extensions:
+                      navigate(() => const SettingsExtensions());
+                    case ServicesType.offline:
+                      navigate(() => const LocalLibraryPage());
+                  }
+                },
               ),
               onTap: () {
                 serviceHandler.changeService(
@@ -211,7 +207,7 @@ class SettingsSheet extends StatelessWidget {
       children: [
         _buildHeroHeader(context),
         const SizedBox(height: 14),
-        _buildQuickStatusCard(context),
+        _buildQuickActionButtons(context),
         const SizedBox(height: 14),
         _buildTileGroup(context),
       ],
@@ -220,260 +216,364 @@ class SettingsSheet extends StatelessWidget {
 
   Widget _buildHeroHeader(BuildContext context) {
     final colors = context.colors;
+    final currentService = serviceHandler.serviceType.value;
     final isLoggedIn = serviceHandler.isLoggedIn.value;
     final userName = serviceHandler.profileData.value.name ?? 'Guest';
     final avatar = serviceHandler.profileData.value.avatar;
+    final canAuth = currentService != ServicesType.extensions &&
+        currentService != ServicesType.offline;
+    final canOpenProfile =
+        isLoggedIn && currentService.profileCapabilities.hasProfilePage;
+
+    return Material(
+      color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(
+          color: colors.outlineVariant.opaque(0.22, iReallyMeanIt: true),
+          width: 0.8,
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: canOpenProfile
+            ? () {
+                Get.back();
+                navigate(() => const ProfilePage());
+              }
+            : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isLoggedIn
+                        ? colors.primary.opaque(0.65, iReallyMeanIt: true)
+                        : colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
+                    width: 1.8,
+                  ),
+                ),
+                child: ClipOval(
+                  child: isLoggedIn && avatar != null && avatar.isNotEmpty
+                      ? AnymeXImage(
+                          fit: BoxFit.cover,
+                          width: 40,
+                          height: 40,
+                          radius: 0,
+                          imageUrl: avatar,
+                        )
+                      : ColoredBox(
+                          color: colors.surfaceContainerHighest
+                              .opaque(0.7, iReallyMeanIt: true),
+                          child: Center(
+                            child: Icon(
+                              Icons.person_rounded,
+                              color: colors.onSurfaceVariant,
+                              size: 22,
+                            ),
+                          ),
+                        ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnymeXText(
+                      userName,
+                      size: 16,
+                      variant: TextVariant.bold,
+                      color: colors.onSurface,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (canOpenProfile) ...[
+                      const SizedBox(height: 1),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnymeXText(
+                            context.l10n.viewProfile,
+                            size: 11.5,
+                            variant: TextVariant.regular,
+                            color: colors.onSurfaceVariant,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 14,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Obx(() {
+                int unread = 0;
+                if (Get.isRegistered<AnilistAuth>()) {
+                  unread += Get.find<AnilistAuth>().unreadAnilistCount.value;
+                }
+                if (Get.isRegistered<CommentumService>()) {
+                  unread += Get.find<CommentumService>()
+                      .unreadNotificationCount
+                      .value;
+                }
+                final notifRadius = canAuth
+                    ? const BorderRadius.horizontal(
+                        left: Radius.circular(16),
+                        right: Radius.circular(6),
+                      )
+                    : BorderRadius.circular(16);
+                return AnymeXBadge(
+                  label: unread > 99 ? '99+' : '$unread',
+                  visible: unread > 0,
+                  backgroundColor: colors.error,
+                  offset: const Offset(-4, -4),
+                  child: Material(
+                    color: colors.surfaceContainerHighest
+                        .opaque(0.7, iReallyMeanIt: true),
+                    borderRadius: notifRadius,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.pop(context);
+                        if (!Get.isRegistered<NotificationController>()) {
+                          Get.put(NotificationController());
+                        } else {
+                          final controller =
+                              Get.find<NotificationController>();
+                          if (controller.anilistNotifications.isEmpty) {
+                            controller.loadAnilistNotifications();
+                          }
+                        }
+                        Get.to(() => const NotificationScreen());
+                      },
+                      borderRadius: notifRadius,
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(
+                          Iconsax.notification,
+                          size: 17,
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              if (canAuth) ...[
+                const SizedBox(width: 4),
+                Tooltip(
+                  message:
+                      isLoggedIn ? context.l10n.logoutAction : context.l10n.login,
+                  child: Material(
+                    color: isLoggedIn
+                        ? colors.tertiaryContainer
+                        : colors.primaryContainer,
+                    borderRadius: const BorderRadius.horizontal(
+                      left: Radius.circular(6),
+                      right: Radius.circular(16),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        if (isLoggedIn) {
+                          serviceHandler.logout();
+                        } else {
+                          await serviceHandler.login(context);
+                        }
+                        Get.back();
+                      },
+                      borderRadius: const BorderRadius.horizontal(
+                        left: Radius.circular(6),
+                        right: Radius.circular(16),
+                      ),
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(
+                          isLoggedIn
+                              ? Icons.logout_rounded
+                              : Icons.login_rounded,
+                          size: 17,
+                          color: isLoggedIn
+                              ? colors.onTertiaryContainer
+                              : colors.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+        ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuickActionButtons(BuildContext context) {
+    final colors = context.colors;
+    final currentService = serviceHandler.serviceType.value;
+    final showExtensions = (Platform.isAndroid || Platform.isIOS) ||
+        (kDebugMode &&
+            (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
+    final extensionCount =
+        Get.find<SourceController>().extensionUpdatesCount.value;
+
+    final buttons = <({
+      String label,
+      Widget icon,
+      VoidCallback onTap,
+      bool isPrimary,
+      int badgeCount,
+    })>[
+      (
+        label: currentService == ServicesType.offline
+            ? context.l10n.media
+            : currentService.displayName,
+        icon: currentService.iconAsset != null
+            ? Image.asset(
+                currentService.iconAsset!,
+                width: 20,
+                height: 20,
+                color: currentService.tintIcon
+                    ? colors.onPrimaryContainer
+                    : null,
+              )
+            : Icon(
+                currentService == ServicesType.offline
+                    ? Icons.folder_copy_outlined
+                    : HugeIcons.strokeRoundedAiSetting,
+                size: 20,
+                color: colors.onPrimaryContainer,
+              ),
+        onTap: () {
+          Get.back();
+          showServiceSelector(context);
+        },
+        isPrimary: true,
+        badgeCount: 0,
+      ),
+      if (showExtensions)
+        (
+          label: context.l10n.navExtensions,
+          icon: Icon(
+            Icons.extension_rounded,
+            size: 20,
+            color: colors.primary,
+          ),
+          onTap: () {
+            Get.back();
+            navigate(() => const ExtensionScreen());
+          },
+          isPrimary: false,
+          badgeCount: extensionCount,
+        ),
+      (
+        label: context.l10n.labelDownloads,
+        icon: Icon(
+          HugeIcons.strokeRoundedDownload04,
+          size: 20,
+          color: colors.primary,
+        ),
+        onTap: () {
+          Get.back();
+          navigate(() => const DownloadScreen());
+        },
+        isPrimary: false,
+        badgeCount: 0,
+      ),
+    ];
 
     return Row(
       children: [
-        GestureDetector(
-          onTap: isLoggedIn &&
-                  serviceHandler.serviceType.value == ServicesType.anilist
-              ? () {
-                  Get.back();
-                  navigate(() => const ProfilePage());
-                }
-              : null,
-          child: Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-            ),
-            child: Center(
-              child: isLoggedIn && avatar != null && avatar.isNotEmpty
-                  ? ClipRRect(
-                      borderRadius: BorderRadius.circular(50),
-                      child: AnymeXImage(
-                        fit: BoxFit.cover,
-                        width: 44,
-                        height: 44,
-                        radius: 0,
-                        imageUrl: avatar,
-                      ),
-                    )
-                  : Icon(
-                      Icons.person_outline_rounded,
-                      color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
-                      size: 24,
-                    ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnymeXText(
-                userName,
-                size: 19,
-                variant: TextVariant.bold,
-                color: colors.onSurface,
-              ),
-              const SizedBox(height: 4),
-              if (serviceHandler.serviceType.value != ServicesType.extensions)
-                AnymexOnTap(
-                  onTap: () async {
-                    if (isLoggedIn) {
-                      serviceHandler.logout();
-                    } else {
-                      await serviceHandler.login(context);
-                    }
-                    Get.back();
-                  },
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isLoggedIn ? Icons.logout_rounded : Icons.login_rounded,
-                        size: 13,
-                        color: isLoggedIn ? colors.error : colors.primary,
-                      ),
-                      const SizedBox(width: 5),
-                      AnymeXText(
-                        isLoggedIn ? context.l10n.logoutAction : context.l10n.login,
-                        size: 12,
-                        variant: TextVariant.semiBold,
-                        color: isLoggedIn ? colors.error : colors.primary,
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ),
-        AnymexOnTap(
-          onTap: () {
-            Navigator.pop(context);
-            if (!Get.isRegistered<NotificationController>()) {
-              Get.put(NotificationController());
-            } else {
-              final controller = Get.find<NotificationController>();
-              if (controller.anilistNotifications.isEmpty) {
-                controller.loadAnilistNotifications();
-              }
-            }
-            Get.to(() => const NotificationScreen());
-          },
-          child: Obx(() {
-            int unread = 0;
-            if (Get.isRegistered<AnilistAuth>()) {
-              unread += Get.find<AnilistAuth>().unreadAnilistCount.value;
-            }
-            if (Get.isRegistered<CommentumService>()) {
-              unread +=
-                  Get.find<CommentumService>().unreadNotificationCount.value;
-            }
-            return Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Container(
-                  width: 38,
-                  height: 38,
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Icon(
-                      Iconsax.notification,
-                      size: 17,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ),
-                if (unread > 0)
-                  Positioned(
-                    right: -2,
-                    top: -2,
-                    child: Container(
+        for (var i = 0; i < buttons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 4),
+          Expanded(
+            child: Builder(
+              builder: (context) {
+                final btn = buttons[i];
+                final isFirst = i == 0;
+                final isLast = i == buttons.length - 1;
+                final radius = BorderRadius.horizontal(
+                  left: Radius.circular(isFirst ? 20 : 6),
+                  right: Radius.circular(isLast ? 20 : 6),
+                );
+                final bgColor = btn.isPrimary
+                    ? colors.primaryContainer
+                    : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true);
+                final fgColor = btn.isPrimary
+                    ? colors.onPrimaryContainer
+                    : colors.onSurface;
+
+                return Material(
+                  color: bgColor,
+                  borderRadius: radius,
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: btn.onTap,
+                    borderRadius: radius,
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(
-                        color: colors.error,
-                        borderRadius: BorderRadius.circular(10),
+                        horizontal: 8,
+                        vertical: 14,
                       ),
-                      constraints:
-                          const BoxConstraints(minWidth: 16, minHeight: 16),
-                      child: Text(
-                        unread > 99 ? '99+' : '$unread',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          height: 1.2,
-                        ),
-                        textAlign: TextAlign.center,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AnymeXBadge(
+                            label: '${btn.badgeCount}',
+                            visible: btn.badgeCount > 0,
+                            backgroundColor: colors.error,
+                            offset: const Offset(-6, -6),
+                            child: btn.icon,
+                          ),
+                          const SizedBox(height: 6),
+                          AnymeXText(
+                            btn.label,
+                            size: 12,
+                            variant: TextVariant.semiBold,
+                            color: fgColor,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
                       ),
                     ),
                   ),
-              ],
-            );
-          }),
-        ),
+                );
+              },
+            ),
+          ),
+        ],
       ],
     );
   }
 
-  Widget _buildQuickStatusCard(BuildContext context) {
-    final colors = context.colors;
-    final currentService = serviceHandler.serviceType.value.name.toUpperCase();
-    final isLoggedIn = serviceHandler.isLoggedIn.value;
-
-    return AnymeXTile(
-      icon: HugeIcons.strokeRoundedAiSetting,
-      title: currentService,
-      subtitle: context.l10n.currentProvider,
-      borderRadius: BorderRadius.circular(16),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: isLoggedIn
-                  ? colors.primary.opaque(0.15, iReallyMeanIt: true)
-                  : colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: AnymeXText(
-              isLoggedIn ? 'Active' : 'Guest',
-              size: 10,
-              variant: TextVariant.bold,
-              color: isLoggedIn
-                  ? colors.primary
-                  : colors.onSurface.opaque(0.6, iReallyMeanIt: true),
-            ),
-          ),
-          const SizedBox(width: 6),
-        ],
-      ),
-      onTap: () {
-        Get.back();
-        showServiceSelector(context);
-      },
-    );
-  }
-
   Widget _buildTileGroup(BuildContext context) {
-    final colors = context.colors;
-    final extensionCount =
-        Get.find<SourceController>().extensionUpdatesCount.value;
-
     return AnymeXSectionBuilder(
       margin: EdgeInsets.zero,
       children: [
-        if (serviceHandler.isLoggedIn.value &&
-            serviceHandler.serviceType.value == ServicesType.anilist)
-          AnymeXTile(
-            icon: IconlyLight.profile,
-            title: context.l10n.viewProfile,
-            subtitle: context.l10n.profileStatsUserActivities,
-            onTap: () {
-              Get.back();
-              navigate(() => const ProfilePage());
-            },
-          ),
-        if ((Platform.isAndroid || Platform.isIOS) ||
-            (kDebugMode &&
-                (Platform.isWindows || Platform.isMacOS || Platform.isLinux)))
-          AnymeXTile(
-            icon: Icons.extension_rounded,
-            title: context.l10n.navExtensions,
-            subtitle: context.l10n.manageSourcesPlugins,
-            trailing: extensionCount > 0
-                ? Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: colors.error,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: AnymeXText(
-                      context.l10n.updates(extensionCount.toString()),
-                      size: 11,
-                      variant: TextVariant.bold,
-                      color: colors.onError,
-                    ),
-                  )
-                : null,
-            onTap: () {
-              Get.back();
-              navigate(() => const ExtensionScreen());
-            },
-          ),
-        AnymeXTile(
-          icon: HugeIcons.strokeRoundedDownload04,
-          title: context.l10n.labelDownloads,
-          subtitle: context.l10n.savedOfflineEpisodesChapters,
-          onTap: () {
-            Get.back();
-            navigate(() => const DownloadScreen());
-          },
-        ),
         AnymeXTile(
           icon: Iconsax.document_download,
           title: context.l10n.localMedia,

@@ -51,6 +51,7 @@ class ActiveDownloadTask {
   String? filePath;
   String? errorMessage;
   List<t.Track>? subtitles;
+  List<t.Track>? audios;
   List<hive.Video>? availableServers;
   OfflineMedia? media;
 
@@ -68,6 +69,7 @@ class ActiveDownloadTask {
     this.filePath,
     this.errorMessage,
     this.subtitles,
+    this.audios,
     this.availableServers,
     this.media,
   });
@@ -86,6 +88,7 @@ class ActiveDownloadTask {
         'filePath': filePath,
         'errorMessage': errorMessage,
         'subtitles': subtitles?.map((t) => t.toJson()).toList(),
+        if (audios != null) 'audios': audios!.map((t) => t.toJson()).toList(),
         if (media != null) 'media': media!.toJson(),
       };
 
@@ -107,6 +110,9 @@ class ActiveDownloadTask {
         subtitles: (json['subtitles'] as List<dynamic>?)
             ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
             .toList(),
+        audios: (json['audios'] as List<dynamic>?)
+            ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
+            .toList(),
         media: json['media'] != null
             ? OfflineMedia.fromJson(json['media'] as Map<String, dynamic>)
             : null,
@@ -115,7 +121,7 @@ class ActiveDownloadTask {
   String get episodeDisplayId {
     final title = episode.title;
     if (title != null && title.isNotEmpty) {
-      return Get.context!.l10n.epDotTitle('${episode.number}', title);
+      return Get.context!.l10n.epDotTitle(episode.number, title);
     }
     return 'Episode ${episode.number}';
   }
@@ -128,6 +134,7 @@ class DownloadedEpisodeMeta {
   final String filePath;
   final String? quality;
   final List<t.Track>? subtitles;
+  final List<t.Track>? audios;
 
   const DownloadedEpisodeMeta({
     required this.episode,
@@ -136,6 +143,7 @@ class DownloadedEpisodeMeta {
     required this.filePath,
     this.quality,
     this.subtitles,
+    this.audios,
   });
 
   Map<String, dynamic> toJson({String? rootPath}) => {
@@ -154,6 +162,15 @@ class DownloadedEpisodeMeta {
                   ).toJson()
                 : sub.toJson())
             .toList(),
+        if (audios != null)
+          'audios': audios!
+              .map((audio) => rootPath != null && audio.file != null
+                  ? t.Track(
+                      file: DownloadPaths.toRelativePath(audio.file!, rootPath),
+                      label: audio.label,
+                    ).toJson()
+                  : audio.toJson())
+              .toList(),
       };
 
   factory DownloadedEpisodeMeta.fromJson(
@@ -177,6 +194,19 @@ class DownloadedEpisodeMeta {
                 : sub)
             .toList()
         : rawSubs;
+    final rawAudios = (json['audios'] as List<dynamic>?)
+        ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final resolvedAudios = (rootPath != null && rawAudios != null)
+        ? rawAudios
+            .map((audio) => audio.file != null && audio.file!.isNotEmpty
+                ? t.Track(
+                    file: DownloadPaths.toAbsolutePath(audio.file!, rootPath),
+                    label: audio.label,
+                  )
+                : audio)
+            .toList()
+        : rawAudios;
     return DownloadedEpisodeMeta(
       episode: Episode.fromJson(json['episode'] as Map<String, dynamic>),
       fileName: json['fileName'] as String? ?? '',
@@ -184,6 +214,7 @@ class DownloadedEpisodeMeta {
       filePath: resolvedPath,
       quality: json['quality'] as String?,
       subtitles: resolvedSubs,
+      audios: resolvedAudios,
     );
   }
 

@@ -21,7 +21,6 @@ import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_together_popup.dart';
 import 'package:anymex/widgets/watchium/watchium_live_overlays.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/sync_subs_popup.dart';
-import 'package:anymex/screens/anime/watch/controls/widgets/torrent_files_popup.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_settings_pane.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:anymex/screens/anime/widgets/media_indicator.dart';
@@ -65,6 +64,7 @@ class WatchScreen extends StatefulWidget {
   final anymex.Media anilistData;
   final List<model.Video> episodeTracks;
   final bool shouldTrack;
+  final ActiveServerStream? activeServerStream;
   const WatchScreen({
     super.key,
     required this.episodeSrc,
@@ -73,6 +73,7 @@ class WatchScreen extends StatefulWidget {
     required this.anilistData,
     required this.episodeTracks,
     this.shouldTrack = true,
+    this.activeServerStream,
   });
 
   @override
@@ -92,7 +93,8 @@ class _WatchScreenState extends State<WatchScreen> {
         widget.episodeList,
         widget.anilistData,
         widget.episodeTracks,
-        shouldTrack: widget.shouldTrack));
+        shouldTrack: widget.shouldTrack,
+        activeServerStream: widget.activeServerStream));
     _initWatchiumSync();
     final settings = Get.find<Settings>();
     if (settings.usePosterColor &&
@@ -301,13 +303,6 @@ class _WatchScreenState extends State<WatchScreen> {
                       bottom: 0,
                       left: 0,
                       child: WatchTogetherPopup(controller: controller),
-                    ),
-                    Positioned(
-                      right: 0,
-                      top: 0,
-                      bottom: 0,
-                      left: 0,
-                      child: TorrentFilesPopup(controller: controller),
                     ),
                     Positioned(
                       right: 0,

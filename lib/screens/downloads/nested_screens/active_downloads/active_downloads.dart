@@ -860,7 +860,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
       return;
     }
 
-    final deEpisode = DEpisode(
+    final deEpisode = XEpisode(
       episodeNumber: task.episode.number,
       url: task.episode.link,
       sortMap: task.episode.sortMap.isEmpty ? null : task.episode.sortMap,

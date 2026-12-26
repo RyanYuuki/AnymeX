@@ -47,7 +47,6 @@ class _HomePageState extends State<HomePage> {
 
       if (serviceHandler.isLoggedIn.value ||
           serviceHandler.animeList.isNotEmpty) {
-        final now = DateTime.now();
         for (final item in serviceHandler.animeList) {
           if (item.type?.toUpperCase() == 'MANGA' || item.id == null) continue;
           final watched = item.effectiveProgress;
@@ -66,7 +65,7 @@ class _HomePageState extends State<HomePage> {
               status == 'REPEATING' ||
               status == 'REWATCHING';
 
-          if (!isWatching || latestReleased <= watched) {
+          if (!isWatching || latestReleased <= 0 || latestReleased < watched) {
             continue;
           }
 
@@ -77,18 +76,6 @@ class _HomePageState extends State<HomePage> {
             itemEndDate: item.endDate,
             mediaStatus: item.mediaStatus,
           );
-
-          final mediaStatus = item.mediaStatus?.toUpperCase();
-          final isStillAiring = mediaStatus == 'RELEASING' ||
-              mediaStatus == 'AIRING' ||
-              item.nextAiringEpisode != null;
-
-          if (!isStillAiring) {
-            if (releaseDate == null ||
-                now.isAfter(releaseDate.add(const Duration(days: 7)))) {
-              continue;
-            }
-          }
 
           entries.add((media, watched, latestReleased, releaseDate));
         }
@@ -111,7 +98,7 @@ class _HomePageState extends State<HomePage> {
       final horizontalPadding = isDesktop ? 24.0 : 20.0;
 
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10.0),
+        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 10.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -216,19 +203,23 @@ class _HomePageState extends State<HomePage> {
     required Settings settings,
   }) {
     final baseWidgets = serviceHandler.homeWidgets(context);
-    final isOffline = serviceHandler.serviceType.value == ServicesType.offline;
+    final serviceType = serviceHandler.serviceType.value;
+    final isOffline = serviceType == ServicesType.offline;
     final localSections = <Widget>[
-      if (!isOffline) _buildNewEpisodesSection(),
+      if (serviceType.supportsAnime && !isOffline) _buildNewEpisodesSection(),
       _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
     if (isOffline) {
       insertionIndex = baseWidgets.length;
-    } else if (serviceHandler.serviceType.value == ServicesType.simkl) {
+    } else if (serviceType == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
+    } else if (serviceType == ServicesType.mangabaka ||
+        serviceType == ServicesType.mangaupdates) {
+      insertionIndex = baseWidgets.length;
     } else if (!serviceHandler.isLoggedIn.value ||
-        serviceHandler.serviceType.value == ServicesType.extensions) {
+        serviceType == ServicesType.extensions) {
       insertionIndex = 0;
     } else {
       insertionIndex = 2;
@@ -315,7 +306,9 @@ class _HomePageState extends State<HomePage> {
 
     return RefreshIndicator(
       onRefresh: () {
-        if (serviceHandler.serviceType.value != ServicesType.offline &&
+        final currentService = serviceHandler.serviceType.value;
+        if (currentService != ServicesType.offline &&
+            currentService != ServicesType.extensions &&
             !serviceHandler.isLoggedIn.value) {
           snackBar(context.l10n.wWhatAreYouDoingStep, duration: 1200);
         }

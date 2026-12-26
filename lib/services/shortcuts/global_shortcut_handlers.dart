@@ -46,11 +46,15 @@ VoidCallback registerGlobalShortcutHandlers() {
     switch (handler.serviceType.value) {
       case ServicesType.anilist:
       case ServicesType.mal:
+      case ServicesType.mangabaka:
+      case ServicesType.mangaupdates:
+      case ServicesType.kitsu:
         navigate(() => AnilistMangaList(
               data: handler.mangaList.toList().removeDupes(),
             ));
         return;
       case ServicesType.simkl:
+      case ServicesType.trakt:
         navigate(() => AnimeList(
               data: handler.mangaList.toList().removeDupes(),
               title: 'Shows',

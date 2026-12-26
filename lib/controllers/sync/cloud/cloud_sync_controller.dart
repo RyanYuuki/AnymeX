@@ -9,7 +9,6 @@ import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/key_value.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
 import 'package:anymex/database/isar_models/media_stats.dart';
-import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/main.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/utils/logger.dart';
@@ -913,6 +912,22 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
     });
   }
 
+  Map<String, int> _loadClearedHistoryMap() {
+    final raw = CloudSyncKeys.clearedHistoryIds.get<String>('');
+    final map = <String, int>{};
+    if (raw.isEmpty) return map;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        decoded.forEach((k, v) {
+          final ts = v is num ? v.toInt() : int.tryParse(v.toString());
+          if (ts != null) map[k.toString()] = ts;
+        });
+      }
+    } catch (_) {}
+    return map;
+  }
+
   Future<void> _mergeMediaList(
       List<OfflineMedia> remoteList, int mediaTypeIndex) async {
     final localList = await isar.offlineMedias
@@ -921,23 +936,26 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
         .findAll();
 
     final localMap = {for (final m in localList) m.mediaId: m};
+    final clearedHistory = _loadClearedHistoryMap();
 
     for (final remoteMedia in remoteList) {
       final key = remoteMedia.mediaId;
       if (key == null) continue;
+      final clearedAt = clearedHistory['$mediaTypeIndex:$key'];
+      final remoteEpTime = remoteMedia.currentEpisode?.lastWatchedTime ?? 0;
+      final remoteChTime = remoteMedia.currentChapter?.lastReadTime ?? 0;
+      final skipRemoteHistory =
+          clearedAt != null && remoteEpTime <= clearedAt && remoteChTime <= clearedAt;
 
       if (!localMap.containsKey(key)) {
-        // Item exists on remote but not locally -> Add to local library
+        if (skipRemoteHistory) continue;
         await isar.offlineMedias.put(remoteMedia);
       } else {
-        // Item exists in both -> Merge history / progress
         final local = localMap[key]!;
         bool modified = false;
 
-        // Episode progress comparison
-        if (remoteMedia.currentEpisode != null) {
-          final remoteWatched =
-              remoteMedia.currentEpisode?.lastWatchedTime ?? 0;
+        if (!skipRemoteHistory && remoteMedia.currentEpisode != null) {
+          final remoteWatched = remoteEpTime;
           final localWatched = local.currentEpisode?.lastWatchedTime ?? 0;
 
           if (remoteWatched > localWatched) {
@@ -946,10 +964,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
           }
         }
 
-        // Chapter progress comparison
-        if (remoteMedia.currentChapter != null) {
-          final remoteChapterTime =
-              remoteMedia.currentChapter?.lastReadTime ?? 0;
+        if (!skipRemoteHistory && remoteMedia.currentChapter != null) {
+          final remoteChapterTime = remoteChTime;
           final localChapterTime =
               local.currentChapter?.lastReadTime ?? 0;
 
@@ -985,8 +1001,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
           }
         }
 
-        // Merge watched episodes (checkmarks)
-        if (remoteMedia.watchedEpisodes != null &&
+        if (!skipRemoteHistory &&
+            remoteMedia.watchedEpisodes != null &&
             remoteMedia.watchedEpisodes!.isNotEmpty) {
           final existingWatchedNumbers =
               local.watchedEpisodes?.map((e) => e.number).toSet() ?? <String>{};
@@ -1002,8 +1018,8 @@ class CloudSyncController extends GetxController with WidgetsBindingObserver {
           }
         }
 
-        // Merge read chapters (checkmarks)
-        if (remoteMedia.readChapters != null &&
+        if (!skipRemoteHistory &&
+            remoteMedia.readChapters != null &&
             remoteMedia.readChapters!.isNotEmpty) {
           final existingReadNumbers =
               local.readChapters?.map((c) => c.number).toSet() ?? <String>{};

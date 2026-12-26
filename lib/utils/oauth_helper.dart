@@ -1,13 +1,33 @@
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 
 class OauthHelper {
+  static Completer<String>? _pendingCallbackCompleter;
+  static String? _pendingCallbackScheme;
+
+  static bool tryCompleteCallback(Uri uri) {
+    final completer = _pendingCallbackCompleter;
+    final scheme = _pendingCallbackScheme;
+    if (completer == null || completer.isCompleted) return false;
+    if (scheme != null && uri.scheme.toLowerCase() != scheme.toLowerCase()) {
+      return false;
+    }
+    completer.complete(uri.toString());
+    _pendingCallbackCompleter = null;
+    _pendingCallbackScheme = null;
+    return true;
+  }
+
   static Future<String?> authenticate({
     required BuildContext context,
     required String url,
@@ -16,8 +36,8 @@ class OauthHelper {
   }) async {
     final isDesktop =
         Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-    final supportsWebView = isDesktop ||
-        (!forceWebAuth && (Platform.isAndroid || Platform.isIOS));
+    final supportsWebView =
+        !forceWebAuth && (isDesktop || Platform.isAndroid || Platform.isIOS);
 
     if (supportsWebView) {
       try {
@@ -37,22 +57,53 @@ class OauthHelper {
       }
     }
 
+    final callbackCompleter = Completer<String>();
+    _pendingCallbackCompleter = callbackCompleter;
+    _pendingCallbackScheme = callbackUrlScheme;
+
     try {
-      final result = await FlutterWebAuth2.authenticate(
+      if (isDesktop) {
+        final launched = await launchUrlString(
+          url,
+          mode: LaunchMode.externalApplication,
+        );
+        if (!launched) return null;
+        final result = await callbackCompleter.future.timeout(
+          const Duration(minutes: 5),
+          onTimeout: () => '',
+        );
+        return result.isNotEmpty ? result : null;
+      }
+
+      final webAuthFuture = FlutterWebAuth2.authenticate(
         url: url,
         callbackUrlScheme: callbackUrlScheme,
-      );
+      ).catchError((Object e) {
+        debugPrint('FlutterWebAuth2 error: $e');
+        return '';
+      });
+
+      final result = await Future.any<String>([
+        webAuthFuture.then((value) {
+          if (value.isNotEmpty) return value;
+          return callbackCompleter.future.timeout(
+            const Duration(minutes: 5),
+            onTimeout: () => '',
+          );
+        }),
+        callbackCompleter.future,
+      ]);
+
       if (result.isNotEmpty) {
         return result;
       }
     } catch (e) {
-      debugPrint('FlutterWebAuth2 error: $e');
-    }
-
-    try {
-      await launchUrlString(url, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('launchUrlString error: $e');
+      debugPrint('OAuth external browser error: $e');
+    } finally {
+      if (identical(_pendingCallbackCompleter, callbackCompleter)) {
+        _pendingCallbackCompleter = null;
+        _pendingCallbackScheme = null;
+      }
     }
 
     return null;
@@ -115,25 +166,91 @@ class _OauthWebViewPageState extends State<OauthWebViewPage> {
     return false;
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final isWindows = Platform.isWindows;
-    return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(kToolbarHeight + (isWindows ? 40.0 : 0.0)),
-        child: Padding(
-          padding: EdgeInsets.only(top: isWindows ? 40.0 : 0.0),
-          child: AppBar(
-            title: AnymeXText(Get.context!.l10n.signIn),
-            leading: IconButton(
-              icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
-            ),
+  Widget _buildFrostedPill(
+    BuildContext context, {
+    required BorderRadius borderRadius,
+    required Widget child,
+    EdgeInsetsGeometry? padding,
+    double? width,
+    double? height,
+  }) {
+    final colors = context.colors;
+    return ClipRRect(
+      borderRadius: borderRadius,
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        child: Container(
+          width: width,
+          height: height,
+          padding: padding,
+          decoration: BoxDecoration(
+            color: colors.surfaceContainerHighest
+                .opaque(0.55, iReallyMeanIt: true),
+            borderRadius: borderRadius,
+            border: AnymeXBorder.boxBorder(context),
           ),
+          child: child,
         ),
       ),
-      body: WebViewWidget(
-        controller: _controller,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final topPad = MediaQuery.paddingOf(context).top;
+
+    return Scaffold(
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(top: topPad + 64),
+              child: WebViewWidget(
+                controller: _controller,
+              ),
+            ),
+          ),
+          Positioned(
+            top: topPad + 12,
+            left: 16,
+            right: 16,
+            child: Row(
+              children: [
+                _buildFrostedPill(
+                  context,
+                  width: 40,
+                  height: 40,
+                  borderRadius: BorderRadius.circular(20),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => Navigator.pop(context),
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: 16,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                _buildFrostedPill(
+                  context,
+                  height: 40,
+                  borderRadius: BorderRadius.circular(20),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Center(
+                    child: AnymeXText(
+                      Get.context!.l10n.signIn,
+                      variant: TextVariant.semiBold,
+                      size: 14,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

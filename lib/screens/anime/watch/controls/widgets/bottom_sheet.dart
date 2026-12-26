@@ -4,7 +4,7 @@ import 'dart:ui';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
-import 'package:anymex/screens/anime/widgets/episode/styles/compact_style.dart';
+import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -674,13 +674,15 @@ class PlayerBottomSheets {
             }
           }
 
-          return CompactEpisodeWidget(
-            episode: episode,
-            isSelected: isSelected,
-            isWatched: isWatched,
-            progress: progress,
-            media: controller.anilistData,
-            onTap: () => controller.changeEpisode(episode),
+          return EpisodeStyleRegistry.activeStyle.builder(
+            context,
+            episode,
+            isSelected,
+            isWatched,
+            progress,
+            controller.anilistData,
+            () => controller.changeEpisode(episode),
+            null,
           );
         },
       ),

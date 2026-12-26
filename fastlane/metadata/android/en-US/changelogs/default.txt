@@ -1,25 +1,38 @@
 ### 🌟 Features
--  remaining time toggle + orientation lock when lock mode is on by @RyanYuuki
--  new player engine (airplay, ios pip)  avplayer for ios, exo player for android by @RyanYuuki
--  optional blur control for sheets and dialog by @RyanYuuki
--  before and after full screen preview for shaders and colors by @RyanYuuki
--  full dns support for bridge as well by @RyanYuuki
--  more translations by @maxcodl
+-  add local image attachments and improve KLIPY picker (#711) by @Shebyyy
+-  add pdf, md, and fb2 support for novels and clean chapter names by @RyanYuuki
+-  clean up offline home, refresh, and default tabs by @RyanYuuki
+-  improve add local entry page, tabs, and picked file saving by @RyanYuuki
+-  add tracker service keyboard shortcuts by @Shebyyy
+-  customizable keyboard shortcuts for desktop by @Shebyyy
+-  separate AniList background notifications toggle and tap navigation (#678) by @Shebyyy
+-  add translation support for synopses, cast & profile bios, and comments (#681) by @Shebyyy
+-  add cross-platform auto backup (#682) by @Shebyyy
+-  redesign selection tiles with expressive grouping, animations, and tab icon support by @RyanYuuki
+-  add unified Service Settings with customizable home lists, carousels, and title overrides by @RyanYuuki
+-  Redesigned Extension Testing page and updated Extension Settings tab bar by @RyanYuuki
+-  Added expressive spring pill animations and more compact tab bars by @RyanYuuki
+-  Redesigned Search page with new filter pane, trending searches, and floating controls by @RyanYuuki
+-  background AniList notifications via WorkManager and AlarmManager (#674) by @Shebyyy
 
 ### 🔧 Bug Fixes & Improvements
--  keyboard closing issue fix by @RyanYuuki
--  fixed black lines between images by @RyanYuuki
--  fixed dc rpc issues by @RyanYuuki
--  fixed scanlator index mismatching issue on chapter section by @RyanYuuki
--  fixed heart icon not updating immediately by @RyanYuuki
+-  keep picked files after adding a new local entry by @RyanYuuki
+-  show right chapter progress and book icon for novel cards by @RyanYuuki
+-  Fixed desktop titlebar spacing and refreshed reader, player, and extension headers by @RyanYuuki
+-  fixed bridge resetting every boot by @RyanYuuki
 
-### 🎨 Style Changes
--  improved ui of episode tiles of all styles by @RyanYuuki
+### 🔧 Refactors
+-  streamline Settings screen by merging related categories by @RyanYuuki
+
+### 🚀 Performance Improvements
+-  Cached filter metadata and reduced redundant AniList API requests by @RyanYuuki
 
 ### 🧹 Chores & Documentation
--  bump version to v3.2.2 (patch release) by @RyanYuuki
--  update bridge plugin ref by @RyanYuuki
--  ran dart fix by @RyanYuuki
+-  bump version to v3.2.3 (patch release) by @RyanYuuki
+-  sync anymex_extension_runtime_bridge to f6bc2c by @RyanYuuki
+-  analyzer speedup by @RyanYuuki
+-  plugin ref update by @RyanYuuki
+-  UI polish across media details, profiles, cards, and dependencies by @RyanYuuki
 -  update sideloading source by @ghost
 
  

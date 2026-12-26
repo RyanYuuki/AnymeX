@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/comments/comments_db.dart';
 import 'package:anymex/database/comments/model/comment.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -197,8 +198,15 @@ class CommentSectionController extends GetxController
   }
 
   void updateProgress(int progress) {
+    if (progress == initialProgress) return;
+    final previousAutoTag = getAutoProgressTag(media, initialProgress);
     initialProgress = progress;
-    setEpisode(progress);
+    final currentTag = tagController.value.text.trim();
+    // Keep a tag the user picked or typed; only refresh the auto chapter tag.
+    final shouldRefreshTag =
+        currentTag.isEmpty || currentTag.startsWith(previousAutoTag);
+    selectedEpisode.value = progress < 1 ? 1 : progress;
+    if (shouldRefreshTag) _syncTag();
   }
 
   final RxBool isModerator = false.obs;
@@ -278,22 +286,16 @@ class CommentSectionController extends GetxController
     }
 
     try {
-      isModerator.value = await commentumService.isModerator();
-      isAdmin.value = await commentumService.isAdmin();
-      isSuperAdmin.value = await commentumService.isSuperAdmin();
-
-      if (isSuperAdmin.value) {
-        final rawRole = commentumService.currentUserRole.value;
-        currentUserRole.value = rawRole == 'owner' ? 'owner' : 'super_admin';
-      } else if (isAdmin.value) {
-        currentUserRole.value = 'admin';
-      } else if (isModerator.value) {
-        currentUserRole.value = 'moderator';
-      } else {
-        currentUserRole.value = 'user';
-      }
+      final role = await commentumService.getUserRole();
+      currentUserRole.value = role;
+      isModerator.value = isModeratorRole(role);
+      isAdmin.value = isAdminRole(role);
+      isSuperAdmin.value = isSuperAdminRole(role);
     } catch (_) {
       currentUserRole.value = 'user';
+      isModerator.value = false;
+      isAdmin.value = false;
+      isSuperAdmin.value = false;
     }
   }
 
@@ -946,11 +948,11 @@ class CommentSectionController extends GetxController
     if (comment.userId == profile.id?.toString()) {
       return true;
     }
-    return isModerator.value || isAdmin.value;
+    return canModerate();
   }
 
   bool canModerate() {
-    return isModerator.value || isAdmin.value || isSuperAdmin.value;
+    return isModerator.value;
   }
 
   bool canManageUsers() {

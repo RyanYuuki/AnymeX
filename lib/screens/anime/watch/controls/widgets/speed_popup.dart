@@ -6,6 +6,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
@@ -50,17 +51,30 @@ class _SpeedPopupContent extends StatefulWidget {
   State<_SpeedPopupContent> createState() => _SpeedPopupContentState();
 }
 
+const List<double> defaultPlaybackSpeedPresets = [
+  0.25,
+  0.5,
+  0.75,
+  1.0,
+  1.25,
+  1.5,
+  1.75,
+  2.0,
+];
+
+List<double> loadPlaybackSpeedPresets() {
+  final saved =
+      KvHelper.get<List<dynamic>>('custom_playback_speeds', defaultVal: []);
+  if (saved.isNotEmpty) {
+    final speeds = saved.map((e) => (e as num).toDouble()).toSet().toList()
+      ..sort();
+    return speeds;
+  }
+  return List<double>.from(defaultPlaybackSpeedPresets);
+}
+
 class _SpeedPopupContentState extends State<_SpeedPopupContent> {
-  static const List<double> _defaultSpeeds = [
-    0.25,
-    0.5,
-    0.75,
-    1.0,
-    1.25,
-    1.5,
-    1.75,
-    2.0,
-  ];
+  static const List<double> _defaultSpeeds = defaultPlaybackSpeedPresets;
 
   late List<double> _speedChips;
   late double _currentSpeed;
@@ -71,13 +85,7 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
   void initState() {
     super.initState();
     _currentSpeed = widget.controller.playbackSpeed.value;
-    final saved =
-        KvHelper.get<List<dynamic>>('custom_playback_speeds', defaultVal: []);
-    if (saved.isNotEmpty) {
-      _speedChips = saved.map((e) => (e as num).toDouble()).toList();
-    } else {
-      _speedChips = List<double>.from(_defaultSpeeds);
-    }
+    _speedChips = loadPlaybackSpeedPresets();
     if (!_speedChips.contains(_currentSpeed)) {
       _speedChips.add(_currentSpeed);
       _speedChips.sort();
@@ -396,77 +404,54 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
           ],
         ),
         const SizedBox(height: 10),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 4,
-            crossAxisSpacing: 8,
-            mainAxisSpacing: 8,
-            mainAxisExtent: 52,
+        AnymeXSelectableGrid<double>(
+          columns: 4,
+          spacing: 8,
+          runSpacing: 8,
+          itemHeight: 50,
+          unselectedRadius: 14,
+          selectedRadius: 999,
+          selectedValue: _speedChips.firstWhereOrNull(
+            (s) => (_currentSpeed - s).abs() < 0.001,
           ),
-          itemCount: _speedChips.length,
-          itemBuilder: (context, index) {
-            final speed = _speedChips[index];
-            final isActive = (_currentSpeed - speed).abs() < 0.001;
-            final canDelete = _speedChips.length > 1;
-
-            return InkWell(
-              onTap: () => _setSpeed(speed),
-              onLongPress: canDelete ? () => _removeChip(speed) : null,
-              borderRadius: BorderRadius.circular(isActive ? 20 : 14),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                decoration: BoxDecoration(
-                  color: isActive
-                      ? cs.primary
-                      : cs.surfaceContainer.withValues(alpha: 0.45),
-                  borderRadius: BorderRadius.circular(isActive ? 20 : 14),
-                  border: Border.all(
-                    color: isActive
-                        ? cs.primary
-                        : cs.outlineVariant.withValues(alpha: 0.18),
-                    width: isActive ? 1.5 : 1,
-                  ),
-                  boxShadow: isActive
-                      ? [
-                          BoxShadow(
-                            color: cs.primary.withValues(alpha: 0.28),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ]
-                      : null,
-                ),
-                alignment: Alignment.center,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    AnymeXText.semiBold(
-                      _fmt(speed),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: isActive ? cs.onPrimary : cs.onSurface,
-                      ),
-                    ),
-                    if (canDelete &&
-                        !isActive &&
-                        !_defaultSpeeds.contains(speed)) ...[
-                      const SizedBox(width: 2),
-                      GestureDetector(
-                        onTap: () => _removeChip(speed),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 13,
-                          color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+          onSelected: _setSpeed,
+          items: [
+            for (final speed in _speedChips)
+              AnymeXGridItem<double>(
+                value: speed,
+                label: _fmt(speed),
+                onLongPress:
+                    _speedChips.length > 1 ? () => _removeChip(speed) : null,
+                childBuilder: (context, isActive) {
+                  final canDelete = _speedChips.length > 1 &&
+                      !isActive &&
+                      !_defaultSpeeds.contains(speed);
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      AnymeXText.semiBold(
+                        _fmt(speed),
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: isActive ? cs.onPrimary : cs.onSurface,
                         ),
                       ),
+                      if (canDelete) ...[
+                        const SizedBox(width: 2),
+                        GestureDetector(
+                          onTap: () => _removeChip(speed),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 13,
+                            color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  );
+                },
               ),
-            );
-          },
+          ],
         ),
       ],
     );

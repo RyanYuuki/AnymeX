@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
@@ -85,28 +86,32 @@ class NovelTopControls extends StatelessWidget {
   Widget _buildMobileBar(BuildContext context) {
     return Row(
       children: [
-        _buildIconButton(
-          context,
-          width: 52,
-          height: 64,
-          radius: 26,
-          backgroundColor: context.colors.surfaceContainerHigh,
-          iconColor: context.colors.onSurface,
-          icon: Icons.arrow_back_ios_new_rounded,
+        AnymeXShape(
+          size: 56,
+          color: context.colors.surfaceContainerHigh,
           onTap: () => Get.back(),
+          child: Center(
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 20,
+              color: context.colors.onSurface,
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         _buildMobileChapterPill(context),
         const SizedBox(width: 8),
-        _buildIconButton(
-          context,
-          width: 52,
-          height: 64,
-          radius: 18,
-          backgroundColor: context.colors.primaryContainer,
-          iconColor: context.colors.onPrimaryContainer,
-          icon: Icons.tune_rounded,
+        AnymeXShape(
+          size: 56,
+          color: context.colors.primaryContainer,
           onTap: () => controller.toggleSettings(),
+          child: Center(
+            child: Icon(
+              Icons.tune_rounded,
+              size: 20,
+              color: context.colors.onPrimaryContainer,
+            ),
+          ),
         ),
       ],
     );
@@ -123,15 +128,17 @@ class NovelTopControls extends StatelessWidget {
 
     return Row(
       children: [
-        _buildIconButton(
-          context,
-          width: 48,
-          height: 48,
-          radius: 24,
-          backgroundColor: context.colors.surfaceContainerHigh,
-          iconColor: context.colors.onSurface,
-          icon: Icons.arrow_back_ios_new_rounded,
+        AnymeXShape(
+          size: 48,
+          color: context.colors.surfaceContainerHigh,
           onTap: () => Get.back(),
+          child: Center(
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: 20,
+              color: context.colors.onSurface,
+            ),
+          ),
         ),
         const SizedBox(width: 8),
         Expanded(
@@ -190,19 +197,21 @@ class NovelTopControls extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 8),
-        _buildIconButton(
-          context,
-          width: 48,
-          height: 48,
-          radius: controller.showSettings.value ? 16 : 24,
-          backgroundColor: controller.showSettings.value
+        AnymeXShape(
+          size: 48,
+          color: controller.showSettings.value
               ? context.colors.primaryContainer
               : context.colors.surfaceContainerHigh,
-          iconColor: controller.showSettings.value
-              ? context.colors.onPrimaryContainer
-              : context.colors.onSurface,
-          icon: Icons.tune_rounded,
           onTap: () => controller.toggleSettings(),
+          child: Center(
+            child: Icon(
+              Icons.tune_rounded,
+              size: 20,
+              color: controller.showSettings.value
+                  ? context.colors.onPrimaryContainer
+                  : context.colors.onSurface,
+            ),
+          ),
         ),
       ],
     );

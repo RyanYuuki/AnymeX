@@ -29,6 +29,9 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
   final bool lazy;
   final TileStyle? style;
   final M3EShapeKind? iconShape;
+  final Color? selectedBackgroundColor;
+  final Color? selectedForegroundColor;
+  final Color? selectedSubtitleColor;
 
   final List<Widget>? headerChildren;
   final List<Widget>? children;
@@ -59,6 +62,9 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
     this.lazy = false,
     this.style,
     this.iconShape,
+    this.selectedBackgroundColor,
+    this.selectedForegroundColor,
+    this.selectedSubtitleColor,
     this.headerChildren,
     this.children,
     this.footerChildren,
@@ -121,9 +127,19 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
         }
 
         final bg = on
-            ? colors.primary.opaque(0.18, iReallyMeanIt: true)
+            ? (selectedBackgroundColor ??
+                colors.primary.opaque(0.18, iReallyMeanIt: true))
             : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true);
-        final fg = on ? colors.primary : colors.onSurface;
+        final fg = on
+            ? (selectedForegroundColor ?? colors.primary)
+            : colors.onSurface;
+        final subFg = on
+            ? (selectedSubtitleColor ??
+                (selectedForegroundColor != null
+                    ? selectedForegroundColor!
+                        .opaque(0.82, iReallyMeanIt: true)
+                    : colors.onSurfaceVariant))
+            : colors.onSurfaceVariant;
         final subtitle = getSubtitle?.call(item);
         final subtitleWidget = getSubtitleWidget?.call(item);
         final icon = getIcon?.call(item);
@@ -163,7 +179,11 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
                         height: 38,
                         decoration: BoxDecoration(
                           color: on
-                              ? colors.primary.opaque(0.22, iReallyMeanIt: true)
+                              ? (selectedForegroundColor != null
+                                  ? selectedForegroundColor!
+                                      .opaque(0.2, iReallyMeanIt: true)
+                                  : colors.primary
+                                      .opaque(0.22, iReallyMeanIt: true))
                               : colors.surfaceContainerHighest
                                   .opaque(0.55, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(on ? 19 : 10),
@@ -174,7 +194,8 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
                                 icon,
                                 size: 20,
                                 color: on
-                                    ? colors.primary
+                                    ? (selectedForegroundColor ??
+                                        colors.primary)
                                     : colors.onSurfaceVariant,
                               ),
                         ),
@@ -202,7 +223,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
                             AnymeXText(
                               subtitle,
                               size: 13,
-                              color: colors.onSurfaceVariant,
+                              color: subFg,
                               maxLines: maxLines ?? 2,
                               autoResize: autoResize,
                             ),
@@ -233,11 +254,15 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
                         width: 26,
                         height: 26,
                         decoration: BoxDecoration(
-                          color: on ? colors.primary : Colors.transparent,
+                          color: on
+                              ? (selectedForegroundColor ?? colors.primary)
+                              : Colors.transparent,
                           borderRadius: BorderRadius.circular(8),
                           border: Border.all(
                             width: 2,
-                            color: on ? colors.primary : colors.outline,
+                            color: on
+                                ? (selectedForegroundColor ?? colors.primary)
+                                : colors.outline,
                           ),
                         ),
                         child: Center(
@@ -252,7 +277,8 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
                               child: Icon(
                                 Icons.check_rounded,
                                 size: 18,
-                                color: colors.onPrimary,
+                                color: selectedBackgroundColor ??
+                                    colors.onPrimary,
                               ),
                             ),
                           ),
@@ -416,6 +442,7 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
               title: getTitle(item),
               subtitle: getSubtitle?.call(item),
               icon: getIcon?.call(item),
+              leading: getLeading?.call(item),
               value: checked,
               onChanged: (_) => onItemPressed(item),
               titleStyle: getTitleStyle?.call(item),
@@ -431,20 +458,17 @@ class AnymeXTileBuilder<T> extends StatelessWidget {
         return listView;
       }
 
-      return Container(
-        margin: EdgeInsets.zero,
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      return Material(
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(18.0),
-          border: Border.all(
+          side: BorderSide(
             color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
             width: 0.8,
           ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(18.0),
-          child: listView,
-        ),
+        clipBehavior: Clip.antiAlias,
+        child: listView,
       );
     }
 

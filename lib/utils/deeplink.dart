@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/services/anilist/compatibility_controller.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -11,6 +12,7 @@ import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/profile/compatibility/compatibility_result_page.dart';
 import 'package:anymex/screens/watchium/watchium_page.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/widgets/watchium/watchium_server_sheet.dart';
@@ -25,12 +27,63 @@ import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class Deeplink {
+  static Future<bool> _tryResolveExtensionUrl(Uri uri) async {
+    if (!Get.isRegistered<SourceController>()) return false;
+    final sc = Get.find<SourceController>();
+    final rawUrl = uri.toString();
+    final candidates = <({Source source, ItemType type})>[
+      for (final s in sc.installedExtensions)
+        (source: s, type: ItemType.anime),
+      for (final s in sc.installedMangaExtensions)
+        (source: s, type: ItemType.manga),
+      for (final s in sc.installedNovelExtensions)
+        (source: s, type: ItemType.novel),
+    ];
+    for (final entry in candidates) {
+      final baseUrl = entry.source.baseUrl ?? '';
+      if (baseUrl.isEmpty) continue;
+      final baseHost = Uri.tryParse(baseUrl)?.host.toLowerCase() ?? '';
+      if (baseHost.isEmpty || !uri.host.toLowerCase().contains(baseHost)) {
+        continue;
+      }
+      try {
+        final resolved = await entry.source.methods.resolveUrl(rawUrl);
+        if (resolved == null) continue;
+        final media = entry.type == ItemType.anime
+            ? Media.froXMedia(resolved, entry.type)
+            : Media.fromDManga(resolved, entry.type);
+        media.sourceId = entry.source.id;
+        media.sourceName = entry.source.name;
+        if (entry.type == ItemType.manga) {
+          sc.setActiveSource(entry.source);
+          navigate(
+            () => MangaDetailsPage(
+              media: media,
+              tag: '${media.id}-resolved',
+            ),
+          );
+        } else {
+          sc.setActiveSource(entry.source);
+          navigate(
+            () => AnimeDetailsPage(
+              media: media,
+              tag: '${media.id}-resolved',
+            ),
+          );
+        }
+        return true;
+      } catch (_) {}
+    }
+    return false;
+  }
+
   static Future<void> handleDeepLink(Uri uri) async {
     print("HANDLING DEEEPLIINK => ${uri.toString()}");
 
     if (uri.host == 'callback' ||
         uri.path.contains('callback') ||
         uri.queryParameters.containsKey('code')) {
+      OauthHelper.tryCompleteCallback(uri);
       return;
     }
 
@@ -72,6 +125,11 @@ class Deeplink {
     if (mediaTarget != null) {
       _openMediaTarget(mediaTarget);
       return;
+    }
+
+    if (uri.scheme == 'http' || uri.scheme == 'https') {
+      final resolved = await _tryResolveExtensionUrl(uri);
+      if (resolved) return;
     }
 
     if (extensionManager == null ||
@@ -652,7 +710,15 @@ class Deeplink {
       final rs = watchium.roomState.value;
       final content = rs?.content;
       if (content != null && content.availableServers.isNotEmpty && Get.context != null) {
-        showWatchiumServerSheet(context: Get.context!, content: content);
+        final hostMatches =
+            rs!.members.where((m) => m.userId == rs.hostUserId);
+        final preferredServerId =
+            hostMatches.isNotEmpty ? hostMatches.first.selectedServerId : null;
+        openWatchiumContentDirectly(
+          context: Get.context!,
+          content: content,
+          preferredServerId: preferredServerId,
+        );
       }
     }
   }

@@ -1202,7 +1202,7 @@
   "addToWhitelist": "Add to Whitelist",
   "removeFromWhitelist": "Remove from Whitelist",
   "cost": "Cost",
-  "yourBalance": "Your balance",
+  "yourBalance": "Your Balance:",
   "equip": "Equip",
   "buyAndEquip": "Buy & Equip",
   "buy": "Buy",
@@ -1788,7 +1788,6 @@
   "youHaveUnsentTextClosingNowWillLose": "You have unsent text. Closing now will lose your status.",
   "youNeedModeratorPermissionsToAccess": "You need moderator permissions to access this panel",
   "youreUpLate": "You're up late",
-  "yourBalance": "Your Balance:",
   "yourPrivacyIsImportant": "Your privacy is important:",
   "yourReasonHasBeenRemoved": "Your reason has been removed.",
   "yourRecommendation": "Your Recommendation",
@@ -4151,7 +4150,7 @@
   "seekPreview": "Seek Preview",
   "showThumbnailScrubbingPreviewWhileSeeking": "Show thumbnail scrubbing preview while seeking",
   "linearWavy": "Linear Wavy",
-  "defaultM3": "Default M3",
+  "defaultM3": "Default",
   "capsule": "Capsule",
   "noLogsToCopy": "No logs to copy",
   "logsCopiedToClipboard": "Logs copied to clipboard",
@@ -9195,5 +9194,179 @@
   "selectChapter": "Select chapter",
   "enterEpisodeNumber": "Episode number",
   "enterChapterNumber": "Chapter number",
-  "invalidNumber": "Enter a valid number"
+  "invalidNumber": "Enter a valid number",
+  "appLogs": "App Logs",
+  "logcatAdb": "Logcat (ADB)",
+  "clearLogcatBuffer": "Clear logcat buffer",
+  "startLiveLogcat": "Start live logcat",
+  "pauseLiveLogcat": "Pause live logcat",
+  "logcatSystemWide": "System-wide logcat",
+  "logcatOwnProcess": "Own-process logcat",
+  "logcatReadingFullBuffer": "Reading full Android log buffer (PID {pid})",
+  "@logcatReadingFullBuffer": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "logcatOwnProcessLimited": "Android limits apps to their own log lines (PID {pid})",
+  "@logcatOwnProcessLimited": {
+    "placeholders": {
+      "pid": {
+        "type": "int"
+      }
+    }
+  },
+  "logcatGrantTitle": "Full system logcat (READ_LOGS)",
+  "logcatGrantExplanation": "Android blocks third-party apps from reading other apps' logcat by default. AnymeX can read its own real logcat lines right now. To see the full system-wide buffer (all apps, system_server, crash tombstones), grant READ_LOGS once with ADB root or Shizuku:",
+  "logcatGrantAlternative": "Alternative: enable Shizuku (wireless debugging) and grant READ_LOGS to com.ryan.anymex from a shell as root/shell. Restart AnymeX after granting.",
+  "copyCommand": "Copy command",
+  "copyAdbCommandToClipboard": "Copy the ADB command to clipboard",
+  "developerOptions": "Developer options",
+  "openAndroidDeveloperSettings": "Open Android developer settings",
+  "savedLogcatFile": "Saved logcat file",
+  "savedLogcatFileSubtitle": "Tap to copy the path of the on-disk logcat archive",
+  "clearSavedLogcatFile": "Clear saved logcat file",
+  "clearSavedLogcatFileSubtitle": "Delete the on-disk logcat archive",
+  "logcatFilePathCopied": "Logcat file path copied",
+  "savedLogcatFileCleared": "Saved logcat file cleared",
+  "adbCommandCopied": "ADB command copied",
+  "couldNotOpenDeveloperOptions": "Could not open Developer options",
+  "logcatLineCopied": "Logcat line copied",
+  "logcatShareFailed": "Failed to share logcat: {error}",
+  "@logcatShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "logcatNoMatch": "No logcat lines match the current filter",
+  "logcatNoLines": "No logcat lines read. Try refreshing or checking permissions.",
+  "logcatBufferCleared": "Logcat buffer cleared",
+  "logcatClearFailed": "Could not clear logcat: {error}",
+  "@logcatClearFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "onboardingTagline": "Track your anime, manga, novels, movies & series in one place.",
+  "onboardingColorTheme": "Color theme",
+  "onboardingCustomPalette": "Custom palette",
+  "onboardingDynamicColor": "Dynamic color",
+  "onboardingAmoledTitle": "Pure black (AMOLED)",
+  "onboardingAmoledSubtitle": "Use true black backgrounds in dark mode",
+  "onboardingTrackerEyebrow": "Tracker",
+  "onboardingChooseServiceTitle": "Choose your service",
+  "onboardingChooseServiceSubtitle": "Sync your lists and progress with your favorite tracker, or stay local without an account.",
+  "onboardingLocalOnly": "Local Only",
+  "onboardingAccountConnected": "Account connected",
+  "onboardingSignInOptional": "Sign in now (optional)",
+  "onboardingSwitchTrackersLater": "You can always connect or switch trackers later.",
+  "onboardingPersonalizeEyebrow": "Personalize",
+  "onboardingWhatDoYouTrackTitle": "What do you track?",
+  "onboardingWhatDoYouTrackSubtitle": "We will tailor your home buttons and navigation tabs to match.",
+  "onboardingAnimeSubtitle": "Episodes, airing schedule & lists",
+  "onboardingMangaSubtitle": "Chapters, volumes & reading progress",
+  "onboardingNovelsSubtitle": "Light novels & web novels",
+  "onboardingMoviesSeries": "Movies & Series",
+  "onboardingMoviesSeriesSubtitle": "Shows, seasons & films",
+  "onboardingTileStyle": "Tile style",
+  "onboardingRestoreBackup": "Restore from backup",
+  "onboardingRestoreBackupSubtitle": "Already used AnymeX? Bring your settings back",
+  "onboardingFinalStep": "Final step",
+  "onboardingPermissionsTitle": "Permissions & links",
+  "onboardingPermissionsSubtitle": "Grant optional permissions for local backups, app updates, and faster sign-in.",
+  "onboardingStorageSubtitle": "Save local library data and backups",
+  "onboardingInstallSubtitle": "Allow installing app updates",
+  "onboardingLinksSubtitle": "Handle account sign-in callbacks and deep links",
+  "listEditorStarted": "Started",
+  "listEditorMarkAll": "Mark all",
+  "listEditorAllDone": "All done",
+  "listEditorRemainingLeft": "{count} left",
+  "@listEditorRemainingLeft": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "listEditorTimesRewatched": "Times rewatched",
+  "listEditorTimesReread": "Times reread",
+  "listEditorNewList": "New list",
+  "listEditorNotesHint": "Where you left off, thoughts...",
+  "listEditorEpisodesWatched": "Episodes watched",
+  "listEditorChaptersRead": "Chapters read",
+  "settingsRepoSingular": "repo",
+  "settingsRepoPlural": "repos",
+  "settingsUnavailable": "Unavailable",
+  "settingsCopyUrl": "Copy URL",
+  "cardData": "Card Data",
+  "dataDensity": "Data Density",
+  "quickPresetsOrCustomizeEachFieldBelow": "Quick presets or customize each field below",
+  "minimal": "Minimal",
+  "balanced": "Balanced",
+  "detailed": "Detailed",
+  "visibleFields": "Visible Fields",
+  "chooseWhichDetailsAppearOnCards": "Choose which details appear on cards",
+  "airingStatus": "Airing Status",
+  "ratingPosition": "Rating Position",
+  "chooseWhereTheScoreBadgeAppearsOnCards": "Choose where the score badge appears on cards",
+  "topLeft": "Top Left",
+  "topRight": "Top Right",
+  "progressFormat": "Progress Format",
+  "chooseHowWatchedOrReadProgressIsDisplayed": "Choose how watched or read progress is displayed",
+  "currentTotal": "Current / Total",
+  "currentReleasedTotal": "Current / Released / Total",
+  "remaining": "Remaining",
+  "discordOAuthSubtitle": "Official Discord OAuth2 sign-in",
+  "discordLoginWithToken": "Login with Token",
+  "discordTokenLoginSubtitle": "WebView token login",
+  "serviceNoRecentActivity": "No recent activity found.",
+  "serviceNewKitsuPost": "New Kitsu Post",
+  "servicePostCreated": "Post created",
+  "servicePostFailed": "Failed to create post",
+  "servicePostDeleted": "Post deleted",
+  "serviceWriteComment": "Write a comment...",
+  "serviceCommentPosted": "Comment posted",
+  "servicePostAction": "Post",
+  "serviceFavoritesTitle": "Favorites",
+  "serviceStacksTitle": "Stacks",
+  "serviceSeriesCount": "{count} series",
+  "@serviceSeriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceNoRelationFound": "No {relation} found.",
+  "@serviceNoRelationFound": {
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceFollowersTab": "Followers",
+  "serviceFriendsTab": "Friends",
+  "serviceFollowedUser": "Followed {name}",
+  "@serviceFollowedUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceUnfollowedUser": "Unfollowed {name}",
+  "@serviceUnfollowedUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

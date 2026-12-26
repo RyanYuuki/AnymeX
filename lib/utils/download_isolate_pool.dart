@@ -29,8 +29,10 @@ class PageUrl {
 class TsInfo {
   final String url;
   final String name;
+  final Uint8List? key;
+  final Uint8List? iv;
 
-  TsInfo({required this.url, required this.name});
+  TsInfo({required this.url, required this.name, this.key, this.iv});
 }
 
 class DownloadProgress {
@@ -605,6 +607,18 @@ Future<int> _downloadFile(
               'HTTP ${res.statusCode} downloading ${pageUrl.url}',
             );
           }
+          if (itemType == ItemType.manga) {
+            final contentType =
+                (res.headers['content-type'] ?? '').toLowerCase();
+            final isBadType = contentType.contains('text/html') ||
+                contentType.contains('application/json') ||
+                contentType.contains('text/plain');
+            if (isBadType || res.bodyBytes.length < 32) {
+              throw DownloadPoolException(
+                'Invalid image response (${contentType.isEmpty ? "unknown" : contentType}) for ${pageUrl.url}',
+              );
+            }
+          }
           return res;
         },
         3,
@@ -798,15 +812,17 @@ Future<int> _downloadSegment(
       }
     }, 2, tag: ts.name);
 
-    if (params.key != null) {
+    final segKey = ts.key ?? params.key;
+    final segIv = ts.iv ?? params.iv;
+    if (segKey != null) {
       final bytes = await file.readAsBytes();
       final indexStr = ts.name.split('TS_').last;
       final index = int.parse(indexStr);
       final decrypted = _aesDecrypt(
         (params.mediaSequence ?? 1) + (index - 1),
         bytes,
-        params.key!,
-        iv: params.iv,
+        segKey,
+        iv: segIv,
       );
       await file.writeAsBytes(decrypted);
     }

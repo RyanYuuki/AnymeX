@@ -7,29 +7,8 @@ import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
 import 'package:anymex/widgets/common/navbar/navbar_styles.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
-class NavItem {
-  final IconData selectedIcon;
-  final IconData unselectedIcon;
-  final String label;
-  final double? iconSize;
-  final Function(int n) onTap;
-  final Widget? altIcon;
-  final List<NavItem>? subItems;
-  final bool isSelected;
-  final Widget? subWidget;
-
-  const NavItem({
-    required this.selectedIcon,
-    required this.unselectedIcon,
-    required this.label,
-    this.iconSize,
-    this.altIcon,
-    required this.onTap,
-    this.subItems,
-    this.isSelected = false,
-    this.subWidget,
-  });
-}
+export 'package:anymex/widgets/common/navbar/navbar_registry.dart'
+    show NavItem, NavBarCollapseController;
 
 class ResponsiveNavBar extends StatefulWidget {
   final bool isDesktop;
@@ -37,6 +16,7 @@ class ResponsiveNavBar extends StatefulWidget {
   final List<NavItem> items;
   final EdgeInsets? margin;
   final BorderRadius? borderRadius;
+  final NavBarCollapseController? collapseController;
 
   const ResponsiveNavBar({
     super.key,
@@ -45,6 +25,7 @@ class ResponsiveNavBar extends StatefulWidget {
     required this.items,
     this.margin,
     this.borderRadius,
+    this.collapseController,
   });
 
   @override
@@ -65,6 +46,7 @@ class _ResponsiveNavBarState extends State<ResponsiveNavBar> {
         isDesktop: widget.isDesktop,
         margin: widget.margin,
         borderRadius: widget.borderRadius,
+        collapseController: widget.collapseController,
       ),
     );
   }

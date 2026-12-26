@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math';
 
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
@@ -16,6 +17,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 const _animeStandardOrder = [
@@ -128,9 +130,35 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   Future<void> _fetchList() async {
-    final anilistAuth = Get.find<AnilistAuth>();
-    final data =
-        await anilistAuth.fetchUserMediaList(widget.userId, widget.type);
+    final handler = Get.find<ServiceHandler>();
+    final serviceType = handler.serviceType.value;
+    Map<String, List<TrackedMedia>> data;
+
+    if (serviceType.isAL) {
+      final anilistAuth = Get.find<AnilistAuth>();
+      data = await anilistAuth.fetchUserMediaList(widget.userId, widget.type);
+    } else {
+      final source = widget.type == 'ANIME'
+          ? handler.onlineService.animeList
+          : handler.onlineService.mangaList;
+      data = <String, List<TrackedMedia>>{};
+      for (final item in source) {
+        final rawStatus = (item.watchingStatus ?? '').toUpperCase();
+        final bucket = switch (rawStatus) {
+          'CURRENT' => widget.type == 'ANIME' ? 'Watching' : 'Reading',
+          'COMPLETED' => 'Completed',
+          'PAUSED' => 'Paused',
+          'DROPPED' => 'Dropped',
+          'PLANNING' => 'Planning',
+          'REPEATING' => widget.type == 'ANIME' ? 'Rewatching' : 'Rereading',
+          _ => 'All',
+        };
+        data.putIfAbsent(bucket, () => []).add(item);
+      }
+      if (source.isNotEmpty) {
+        data['All'] = source.toList();
+      }
+    }
 
     final trackedById = <String, TrackedMedia>{};
     for (final list in data.values) {
@@ -600,10 +628,10 @@ class _UserMediaListPageState extends State<UserMediaListPage>
             ),
                         IconButton(
               onPressed: () => _showGenreFilter(context),
-              icon: Badge(
-                isLabelVisible: _selectedGenres.isNotEmpty,
-                label: AnymeXText('${_selectedGenres.length}',
-                    style: const TextStyle(fontSize: 9)),
+              icon: AnymeXBadge(
+                visible: _selectedGenres.isNotEmpty,
+                label: '${_selectedGenres.length}',
+                offset: const Offset(-6, -6),
                 child: const Icon(Iconsax.filter, size: 20),
               ),
               tooltip: context.l10n.filterGenres,
