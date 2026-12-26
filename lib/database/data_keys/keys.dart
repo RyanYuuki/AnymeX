@@ -380,6 +380,7 @@ enum UISettingsKeys {
   enableImmersiveMode,
   navBarStyle,
   navBarCollapseAnimation,
+  seasonalEffect,
   tileStyle,
   tileIconShape,
   nestedHeaderBackOutside,

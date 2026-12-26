@@ -239,6 +239,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
                   ((availableWidth - spacing * (cols - 1)) / cols)
                       .clamp(120.0, 320.0);
 
+              final fullRowWidth = itemWidth * cols + spacing * (cols - 1);
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: Wrap(
@@ -246,8 +247,15 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
                   spacing: spacing,
                   runSpacing: 10,
                   children: [
-                    for (final btn in buttons)
-                      SizedBox(width: itemWidth, child: btn),
+                    for (int i = 0; i < buttons.length; i++)
+                      SizedBox(
+                        width: (cols == 2 &&
+                                buttons.length.isOdd &&
+                                i == buttons.length - 1)
+                            ? fullRowWidth
+                            : itemWidth,
+                        child: buttons[i],
+                      ),
                   ],
                 ),
               );

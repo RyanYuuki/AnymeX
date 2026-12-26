@@ -59,6 +59,7 @@ import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
 import 'package:anymex/widgets/header/header.dart' show showLibrarySortSheet;
 import 'package:anymex/widgets/common/home_continue_button.dart';
+import 'package:anymex/widgets/common/seasonal_effects_overlay.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/services/fcm_service.dart'
     hide firebaseMessagingBackgroundHandler;
@@ -552,12 +553,14 @@ class _MainAppState extends State<MainApp> {
                         right: 0,
                         child: AnymeXTitleBar.titleBar(),
                       ),
+                      const SeasonalEffectsOverlay(),
                       const FpsMeter(),
                     ],
                   )
                 : Stack(
                     children: [
                       child,
+                      const SeasonalEffectsOverlay(),
                       const FpsMeter(),
                     ],
                   );

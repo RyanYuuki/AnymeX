@@ -747,6 +747,12 @@ class Settings extends GetxController {
     UISettingsKeys.navBarCollapseAnimation.set(value);
   }
 
+  int get seasonalEffect => _getUISetting((s) => s.seasonalEffect);
+  set seasonalEffect(int value) {
+    uiSettings.update((s) => s?.seasonalEffect = value);
+    UISettingsKeys.seasonalEffect.set(value);
+  }
+
   int get tileStyle => _getUISetting((s) => s.tileStyle);
   set tileStyle(int value) {
     uiSettings.update((s) => s?.tileStyle = value);
