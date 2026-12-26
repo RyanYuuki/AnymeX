@@ -181,11 +181,13 @@ AnymeX is designed to be fully compliant with the Digital Millennium Copyright A
 
 ## Privacy Statement
 AnymeX prioritizes your privacy and does not collect or store personal information on our servers. Here's how your data is handled:
-- **Authentication Tokens**: AnymeX uses authentication tokens to connect to AniList, MyAnimeList, and Simkl APIs for tracking functionality. These tokens are stored securely on your device only and are never transmitted to or stored on our servers.
-- **Third-Party Services**: Authentication and data processing are handled by the APIs of AniList, MyAnimeList, and Simkl. AnymeX does not access, store, or process your login credentials or personal information beyond facilitating these API connections. Please review the privacy policies of these services:
+- **Authentication Tokens**: AnymeX uses authentication tokens to connect to AniList, MyAnimeList, Simkl, and Trakt APIs for tracking functionality. These tokens are stored securely on your device only and are never transmitted to or stored on our servers.
+- **Third-Party Services**: Authentication and data processing are handled by the APIs of AniList, MyAnimeList, Simkl, and Trakt. AnymeX does not access, store, or process your login credentials or personal information beyond facilitating these API connections. Please review the privacy policies of these services:
   - [AniList Privacy Policy](https://anilist.co/terms)
   - [MyAnimeList Privacy Policy](https://myanimelist.net/about/privacy_policy)
   - [Simkl Privacy Policy](https://simkl.com/privacy/)
+  - [Trakt Privacy Policy](https://trakt.tv/privacy)
+- **Trakt Data & Disconnection**: When you sign in with Trakt, AnymeX sends only OAuth 2.0 PKCE authorization/refresh tokens, media search queries, watchlist additions/removals, and watched movie/show/episode history updates initiated by you. To disconnect Trakt at any time, open AnymeX → **Settings → Services** (or the **Profile / Settings** sheet) and tap **Logout** on Trakt to delete the stored token from your device, and optionally revoke AnymeX on Trakt's [Authorized Applications](https://trakt.tv/oauth/authorized_applications) page.
 - **Supplementary Data Services**: AnymeX integrates with additional third-party services (LiveChart, AnimeSchedule, MangaBaka API, MangaUpdates, Chiaki, AnimeThemes, AniSkip, Sprout Anime Recommender, Kuroiru, Google Books, OpenLibrary, and Dictionary API) solely to retrieve informational data such as metadata, schedules, news, recommendations, and word definitions. AnymeX does not transmit personal data to these services beyond what is technically necessary for the data request (e.g., a media ID or search query). Please review the privacy policies of each respective service for further information.
 - **Watch Together (Watchium)**: When using the Watch Together feature, your platform user ID, username, and avatar URL are transmitted to Watchium for room functionality (sync, chat, member management). Chat messages you send are stored by Watchium for the duration of the room session. AnymeX does not transmit your authentication tokens, passwords, IP address, or video playback URLs to Watchium.
 - **No Interaction with Streaming Platforms**: AnymeX does not integrate with or store data related to streaming platforms like Crunchyroll, Funimation, Netflix, Hulu, or HIDIVE. Any interaction with these platforms is outside the scope of AnymeX and subject to their respective privacy policies.
@@ -195,7 +197,7 @@ We implement industry-standard security measures to ensure authentication tokens
 
 ## Disclaimer
 AnymeX is provided "as is" without warranties of any kind, express or implied, including but not limited to warranties of merchantability, fitness for a particular purpose, or non-infringement. The Developer makes no representations or warranties regarding:
-- The accuracy, availability, or reliability of third-party services (AniList, MyAnimeList, Simkl, LiveChart, AnimeSchedule, MangaBaka API, MangaUpdates, Chiaki, AnimeThemes, AniSkip, Sprout Anime Recommender, Kuroiru, Google Books, OpenLibrary, Dictionary API) or licensed streaming platforms (e.g., Crunchyroll, Funimation, Netflix, Hulu, HIDIVE).
+- The accuracy, availability, or reliability of third-party services (AniList, MyAnimeList, Simkl, Trakt, LiveChart, AnimeSchedule, MangaBaka API, MangaUpdates, Chiaki, AnimeThemes, AniSkip, Sprout Anime Recommender, Kuroiru, Google Books, OpenLibrary, Dictionary API) or licensed streaming platforms (e.g., Crunchyroll, Funimation, Netflix, Hulu, HIDIVE).
 - The legality, suitability, or copyright status of content accessed through third-party services, repositories, modules, or extensions.
 - The uninterrupted or error-free operation of AnymeX.
 
@@ -207,7 +209,7 @@ The Developer disclaims all liability for:
 Users are solely responsible for directing legal concerns, including DMCA claims, to the relevant third-party services, repositories, or module creators, not AnymeX or the Developer.
 
 ## Your Rights
-Under applicable data protection laws (e.g., GDPR, CCPA), you may have rights to access, modify, or request deletion of data associated with your use of third-party services. As AnymeX does not store personal data on our servers, any such requests should be directed to AniList, MyAnimeList, or Simkl, as applicable. For assistance or inquiries about AnymeX, contact the Developer (details below).
+Under applicable data protection laws (e.g., GDPR, CCPA), you may have rights to access, modify, or request deletion of data associated with your use of third-party services. As AnymeX does not store personal data on our servers, any such requests should be directed to AniList, MyAnimeList, Simkl, or Trakt, as applicable. For assistance or inquiries about AnymeX, contact the Developer (details below).
 
 ## Intellectual Property
 AnymeX is licensed under the MIT License. See the [LICENSE](https://github.com/RyanYuuki/AnymeX/blob/main/LICENSE.md) file for details. AnymeX does not own, claim ownership of, or facilitate access to any content provided by AniList, MyAnimeList, Simkl, or licensed streaming platforms like Crunchyroll, Funimation, Netflix, Hulu, or HIDIVE. All content accessed through these services is subject to the respective terms, policies, and copyright protections of those services.
