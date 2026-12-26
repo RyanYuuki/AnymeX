@@ -30,7 +30,7 @@ ThemeData lightMode = ThemeData(
     bodyMedium: TextStyle(color: Colors.black),
     titleLarge: TextStyle(
         color: Colors.black, fontWeight: FontWeight.bold, fontSize: 24),
-    bodySmall: TextStyle(color: Colors.white, fontSize: 12),
+    bodySmall: TextStyle(color: Colors.black87, fontSize: 12),
   ),
   inputDecorationTheme: InputDecorationTheme(
     filled: true,

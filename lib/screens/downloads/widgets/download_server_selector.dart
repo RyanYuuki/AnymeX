@@ -1,6 +1,10 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
+import 'dart:io';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_download_dialog.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
@@ -232,6 +236,45 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     snackBar(
       Get.context!.l10n.downloadingEpisodesCount(widget.episodes.length),
       title: Get.context!.l10n.downloadStarted,
+    );
+  }
+
+  Future<void> _startYtDlpDownload() async {
+    if (_selectedQuality.value == null || widget.episodes.isEmpty) return;
+    if (_cancelToken != null) {
+      widget.source.cancelRequest(_cancelToken!);
+    }
+    final selectedVideo = _servers
+        .firstWhereOrNull((v) => v.quality == _selectedQuality.value);
+    final videoUrl = selectedVideo?.url ?? selectedVideo?.originalUrl ?? '';
+    if (videoUrl.trim().isEmpty) return;
+
+    final firstEp = widget.episodes.first;
+    final title = widget.media.name ?? 'Anime';
+    if (!mounted) return;
+    final rootCtx = Get.key.currentContext ?? context;
+    Navigator.pop(context, true);
+
+    final svcIndex = widget.media.serviceIndex;
+    final svcName = (svcIndex != null &&
+            svcIndex >= 0 &&
+            svcIndex < ServicesType.values.length)
+        ? ServicesType.values[svcIndex].name
+        : null;
+
+    await YtDlpDownloadDialog.show(
+      rootCtx,
+      animeTitle: title,
+      episodeNumber: firstEp.number,
+      streamUrl: videoUrl,
+      headers: selectedVideo?.headers,
+      subtitles: selectedVideo?.subtitles,
+      isHardSubStream: selectedVideo != null &&
+          YtDlpDownloaderService.isHardSubStream(selectedVideo),
+      posterUrl: widget.media.poster,
+      mediaId: widget.media.mediaId,
+      idMal: widget.media.idMal,
+      serviceType: svcName,
     );
   }
 
@@ -665,6 +708,53 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
               ),
             ),
               ),
+              if (Platform.isWindows && widget.episodes.length == 1) ...[
+                const SizedBox(height: 8),
+                AnymexOnTap(
+                  onTap: canDownload ? _startYtDlpDownload : null,
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        vertical: 11, horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceContainerHigh
+                          .opaque(canDownload ? 0.85 : 0.4),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: theme.primary
+                            .opaque(canDownload ? 0.45 : 0.15),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.terminal_rounded,
+                          size: 17,
+                          color: canDownload
+                              ? theme.primary
+                              : theme.onSurface.opaque(0.35),
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: AnymeXText(
+                            canDownload
+                                ? 'AnymeX Downloader (MKV) · ${_selectedQuality.value}'
+                                : 'Waiting for stream...',
+                            size: 13,
+                            variant: TextVariant.semiBold,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            color: canDownload
+                                ? theme.primary
+                                : theme.onSurface.opaque(0.35),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -220,12 +220,17 @@ class AnymeXScaffold extends StatelessWidget {
             )
           : ch;
 
-      if (disabled || isOled) {
+      final brightnessFactor = Get.find<ThemeController>().themeBrightness;
+      final oledBg = ThemeController.applyBrightnessToColor(
+        theme.brightness == Brightness.dark ? Colors.black : Colors.white,
+        theme.brightness,
+        brightnessFactor,
+      );
+
+      if (disabled) {
         return Container(
           color: isOled
-              ? (theme.brightness == Brightness.dark
-                  ? Colors.black
-                  : Colors.white)
+              ? oledBg
               : isTabScreen
                   ? Colors.transparent
                   : theme.surface,
@@ -241,6 +246,7 @@ class AnymeXScaffold extends StatelessWidget {
           context: context,
           theme: theme,
           isOled: isOled,
+          brightnessFactor: brightnessFactor,
           child: themedCh,
         );
       } else {
@@ -248,7 +254,7 @@ class AnymeXScaffold extends StatelessWidget {
           children: [
             Positioned.fill(
               child: Container(
-                color: isOled ? Colors.black : theme.surface,
+                color: isOled ? oledBg : theme.surface,
               ),
             ),
             if (!settings.disableGradient && !isOled)
@@ -291,8 +297,10 @@ class AnymeXScaffold extends StatelessWidget {
     required BuildContext context,
     required ColorScheme theme,
     required bool isOled,
+    required double brightnessFactor,
     required Widget child,
   }) {
+    final isDark = theme.brightness == Brightness.dark;
     final hasCustomBg =
         _liquidBgExists(settingsController.liquidBackgroundPath);
     final imagePath = hasCustomBg
@@ -300,12 +308,59 @@ class AnymeXScaffold extends StatelessWidget {
         : 'assets/images/bg_glass.png';
 
     final fallbackColor = isOled
-        ? (theme.brightness == Brightness.dark ? Colors.black : Colors.white)
+        ? ThemeController.applyBrightnessToColor(
+            isDark ? Colors.black : Colors.white,
+            theme.brightness,
+            brightnessFactor,
+          )
         : theme.surface;
 
     final Color? tintColor = settingsController.retainOriginalColor
         ? null
-        : theme.primary.opaque(0.6);
+        : theme.primary.withValues(alpha: isDark ? 0.6 : 0.35);
+
+    Color? brightnessScrim;
+    if ((brightnessFactor - 1.0).abs() >= 0.001) {
+      if (isDark) {
+        if (brightnessFactor < 1.0) {
+          brightnessScrim = Colors.black.withValues(
+            alpha: ((1.0 - brightnessFactor) / 0.5).clamp(0.0, 1.0) * 0.65,
+          );
+        } else {
+          brightnessScrim = Colors.white.withValues(
+            alpha: ((brightnessFactor - 1.0) / 0.5).clamp(0.0, 1.0) * 0.20,
+          );
+        }
+      } else {
+        if (brightnessFactor < 1.0) {
+          brightnessScrim = Colors.black.withValues(
+            alpha: ((1.0 - brightnessFactor) / 0.5).clamp(0.0, 1.0) * 0.30,
+          );
+        } else {
+          brightnessScrim = Colors.white.withValues(
+            alpha: ((brightnessFactor - 1.0) / 0.5).clamp(0.0, 1.0) * 0.55,
+          );
+        }
+      }
+    }
+
+    Widget bgLayer = _buildCachedColorFilteredImage(
+      context: context,
+      imagePath: imagePath,
+      color: isDark ? tintColor : (hasCustomBg ? tintColor : null),
+    );
+
+    if (!isDark && !hasCustomBg) {
+      bgLayer = ColorFiltered(
+        colorFilter: const ColorFilter.matrix(<double>[
+          -1, 0, 0, 0, 255,
+          0, -1, 0, 0, 255,
+          0, 0, -1, 0, 255,
+          0, 0, 0, 1, 0,
+        ]),
+        child: bgLayer,
+      );
+    }
 
     return Container(
       color: fallbackColor,
@@ -316,15 +371,21 @@ class AnymeXScaffold extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  _buildCachedColorFilteredImage(
-                    context: context,
-                    imagePath: imagePath,
-                    color: tintColor,
-                  ),
-                  if (theme.brightness == Brightness.light)
+                  bgLayer,
+                  if (!isDark &&
+                      !hasCustomBg &&
+                      !settingsController.retainOriginalColor)
                     ColoredBox(
-                      color: theme.surface.opaque(0.84, iReallyMeanIt: true),
+                      color: theme.primary.withValues(alpha: 0.14),
                     ),
+                  if (!isDark)
+                    ColoredBox(
+                      color: theme.surface.withValues(
+                        alpha: hasCustomBg ? 0.65 : 0.45,
+                      ),
+                    ),
+                  if (brightnessScrim != null)
+                    ColoredBox(color: brightnessScrim),
                 ],
               ),
             ),
@@ -492,14 +553,14 @@ class AnymeXScaffold extends StatelessWidget {
     required Alignment begin,
     required Alignment end,
   }) {
-    final isLight = theme.brightness == Brightness.light;
+    final isDark = theme.brightness == Brightness.dark;
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              theme.surface.opaque(isLight ? 0.92 : 0.3),
-              theme.primary.opaque(isLight ? 0.14 : 0.4),
+              theme.surface.withValues(alpha: isDark ? 0.3 : 0.0),
+              theme.primary.withValues(alpha: isDark ? 0.4 : 0.14),
             ],
             begin: begin,
             end: end,

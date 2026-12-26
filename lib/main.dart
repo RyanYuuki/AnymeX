@@ -32,6 +32,9 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/sync/offline_sync_queue_service.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_floating_indicator.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/ui/greeting.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -40,6 +43,8 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:anymex/firebase_options.dart';
 import 'package:anymex/screens/anime/home_page.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
+import 'package:anymex/screens/downloads/download_screen.dart';
+import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/screens/extensions/ExtensionScreen.dart';
 import 'package:anymex/screens/home_page.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
@@ -47,6 +52,7 @@ import 'package:anymex/screens/library/my_library.dart';
 import 'package:anymex/screens/library/history_page.dart';
 import 'package:anymex/screens/library/local/local_library_page.dart';
 import 'package:anymex/screens/search/search_view.dart';
+import 'package:anymex/screens/settings/settings.dart';
 import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/services/shortcuts/global_shortcut_handlers.dart';
@@ -358,6 +364,8 @@ void _initializeGetxController() {
   register('GistSyncController', () => Get.put(GistSyncController(), permanent: true));
   register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
   register('DownloadController', () => Get.put(DownloadController(), permanent: true));
+  register('YtDlpDownloaderService', () => Get.put(YtDlpDownloaderService(), permanent: true));
+  register('OfflineSyncQueueService', () => Get.put(OfflineSyncQueueService(), permanent: true));
   register('NotificationService', () => Get.put(NotificationService(), permanent: true));
   register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
   register('NotificationController', () => Get.put(NotificationController(), permanent: true));
@@ -563,6 +571,7 @@ class _MainAppState extends State<MainApp> {
                         child: AnymeXTitleBar.titleBar(),
                       ),
                       const FpsMeter(),
+                      if (Platform.isWindows) const YtDlpFloatingIndicator(),
                     ],
                   )
                 : Stack(
@@ -1051,9 +1060,7 @@ class _FilterScreenState extends State<FilterScreen> {
     final settings = Get.find<Settings>();
     return Scaffold(
       extendBody: true,
-      backgroundColor: Get.find<ThemeController>().isOled
-          ? Colors.black
-          : Colors.transparent,
+      backgroundColor: Colors.transparent,
       body: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1065,88 +1072,184 @@ class _FilterScreenState extends State<FilterScreen> {
                 authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
             final navRailWidth = settings.navBarStyle >= 2 ? 132.0 : 120.0;
-            final validIndex = _selectedIndex.clamp(0, navTabs.length);
+            final validIndex = _selectedIndex.clamp(0, navTabs.length + 1);
 
             return SizedBox(
                 width: navRailWidth,
-                child: ListView(
+                child: Column(
                   children: [
-                    ResponsiveNavBar(
-                      isDesktop: true,
-                      currentIndex: validIndex,
-                      margin: const EdgeInsets.fromLTRB(12, 18, 12, 10),
-                      items: [
-                        NavItem(
-                            unselectedIcon: IconlyBold.profile,
-                            selectedIcon: IconlyBold.profile,
-                            onTap: (index) {
-                              return SettingsSheet.show(context);
-                            },
-                            label: context.l10n.navProfile,
-                            altIcon: Obx(() {
-                              final count = Get.find<SourceController>()
-                                  .extensionUpdatesCount
-                                  .value;
-                              int unread = 0;
-                              try {
-                                if (Get.isRegistered<AnilistAuth>()) {
-                                  unread += Get.find<AnilistAuth>()
-                                      .unreadAnilistCount
-                                      .value;
-                                }
-                              } catch (_) {}
-                              try {
-                                if (Get.isRegistered<CommentumService>()) {
-                                  unread += Get.find<CommentumService>()
-                                      .unreadNotificationCount
-                                      .value;
-                                }
-                              } catch (_) {}
-                              final avatar = CircleAvatar(
-                                  radius: 21,
-                                  backgroundColor: Theme.of(context)
+                    Expanded(
+                      child: ListView(
+                        children: [
+                          ResponsiveNavBar(
+                            isDesktop: true,
+                            currentIndex: validIndex,
+                            margin: const EdgeInsets.fromLTRB(12, 18, 12, 10),
+                            items: [
+                              NavItem(
+                                  unselectedIcon: IconlyBold.profile,
+                                  selectedIcon: IconlyBold.profile,
+                                  onTap: (index) {
+                                    return SettingsSheet.show(context);
+                                  },
+                                  label: context.l10n.navProfile,
+                                  altIcon: Obx(() {
+                                    final count = Get.find<SourceController>()
+                                        .extensionUpdatesCount
+                                        .value;
+                                    int unread = 0;
+                                    try {
+                                      if (Get.isRegistered<AnilistAuth>()) {
+                                        unread += Get.find<AnilistAuth>()
+                                            .unreadAnilistCount
+                                            .value;
+                                      }
+                                    } catch (_) {}
+                                    try {
+                                      if (Get.isRegistered<CommentumService>()) {
+                                        unread += Get.find<CommentumService>()
+                                            .unreadNotificationCount
+                                            .value;
+                                      }
+                                    } catch (_) {}
+                                    final avatar = CircleAvatar(
+                                        radius: 21,
+                                        backgroundColor: Theme.of(context)
+                                            .colorScheme
+                                            .surfaceContainer
+                                            .withValues(alpha: 0.3),
+                                        child: authService.isLoggedIn.value
+                                            ? ClipRRect(
+                                                borderRadius:
+                                                    BorderRadius.circular(21),
+                                                child: AnymeXImage(
+                                                    width: 40,
+                                                    height: 40,
+                                                    fit: BoxFit.cover,
+                                                    radius: 0,
+                                                    imageUrl: authService
+                                                            .profileData
+                                                            .value
+                                                            .avatar ??
+                                                        ''),
+                                              )
+                                            : const Icon(
+                                                IconlyBold.profile,
+                                                size: 22,
+                                              ));
+                                    if (unread > 0) {
+                                      return AnymeXBadge(
+                                        label: unread > 99 ? '99+' : '$unread',
+                                        backgroundColor:
+                                            Theme.of(context).colorScheme.error,
+                                        offset: const Offset(-4, -4),
+                                        child: avatar,
+                                      );
+                                    }
+                                    if (count > 0) {
+                                      return AnymeXBadge(
+                                        label: count.toString(),
+                                        offset: const Offset(-4, -4),
+                                        child: avatar,
+                                      );
+                                    }
+                                    return avatar;
+                                  })),
+                              for (final tab in navTabs)
+                                _getNavItemForTab(tab, isSimkl, _onItemTapped,
+                                    isDesktop: true),
+                              NavItem(
+                                unselectedIcon: HugeIcons.strokeRoundedDownload04,
+                                selectedIcon: HugeIcons.strokeRoundedDownload04,
+                                onTap: _onItemTapped,
+                                label: context.l10n.labelDownloads,
+                                altIcon: Obx(() {
+                                  int active = 0;
+                                  if (Get.isRegistered<YtDlpDownloaderService>()) {
+                                    active += Get.find<YtDlpDownloaderService>()
+                                        .activeCount;
+                                  }
+                                  if (Get.isRegistered<DownloadController>()) {
+                                    final dc = Get.find<DownloadController>();
+                                    active += dc.activeTasks
+                                        .where((t) =>
+                                            t.status ==
+                                            DownloadStatus.downloading)
+                                        .length;
+                                    active += dc.activeMangaTasks
+                                        .where((t) =>
+                                            t.status ==
+                                            MangaDownloadStatus.downloading)
+                                        .length;
+                                  }
+                                  final downloadsIdx = navTabs.length + 1;
+                                  final isSelected = validIndex == downloadsIdx;
+                                  final icon = Icon(
+                                    HugeIcons.strokeRoundedDownload04,
+                                    size: 24,
+                                    color: isSelected
+                                        ? Theme.of(context).colorScheme.primary
+                                        : Theme.of(context)
+                                            .colorScheme
+                                            .onSurface
+                                            .withValues(alpha: 0.5),
+                                  );
+                                  if (active <= 0) return icon;
+                                  return AnymeXBadge(
+                                    label: active > 99 ? '99+' : '$active',
+                                    offset: const Offset(4, -4),
+                                    child: icon,
+                                  );
+                                }),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 18, top: 4),
+                      child: Tooltip(
+                        message: context.l10n.settings,
+                        child: Material(
+                          color: Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () => navigate(() => const SettingsPage()),
+                            child: Container(
+                              width: 52,
+                              height: 52,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .surfaceContainer
+                                    .withValues(
+                                      alpha: Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? 0.45
+                                          : 0.85,
+                                    ),
+                                border: Border.all(
+                                  color: Theme.of(context)
                                       .colorScheme
-                                      .surfaceContainer
-                                      .withValues(alpha: 0.3),
-                                  child: authService.isLoggedIn.value
-                                      ? ClipRRect(
-                                          borderRadius:
-                                              BorderRadius.circular(21),
-                                          child: AnymeXImage(
-                                              width: 40,
-                                              height: 40,
-                                              fit: BoxFit.cover,
-                                              radius: 0,
-                                              imageUrl: authService.profileData
-                                                      .value.avatar ??
-                                                  ''),
-                                        )
-                                      : const Icon(
-                                          IconlyBold.profile,
-                                          size: 22,
-                                        ));
-                              if (unread > 0) {
-                                return AnymeXBadge(
-                                  label: unread > 99 ? '99+' : '$unread',
-                                  backgroundColor:
-                                      Theme.of(context).colorScheme.error,
-                                  offset: const Offset(-4, -4),
-                                  child: avatar,
-                                );
-                              }
-                              if (count > 0) {
-                                return AnymeXBadge(
-                                  label: count.toString(),
-                                  offset: const Offset(-4, -4),
-                                  child: avatar,
-                                );
-                              }
-                              return avatar;
-                            })),
-                        for (final tab in navTabs)
-                          _getNavItemForTab(tab, isSimkl, _onItemTapped,
-                              isDesktop: true),
-                      ],
+                                      .onSurface
+                                      .withValues(alpha: 0.12),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.settings_outlined,
+                                size: 24,
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurface
+                                    .withValues(alpha: 0.72),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ));
@@ -1157,6 +1260,7 @@ class _FilterScreenState extends State<FilterScreen> {
               final desktopRoutes = [
                 const SizedBox.shrink(),
                 for (final tab in navTabs) _getWidgetForTab(tab),
+                const DownloadScreen(isTabScreen: true),
               ];
               final validIndex =
                   _selectedIndex.clamp(0, desktopRoutes.length - 1);

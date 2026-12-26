@@ -11,10 +11,18 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/screens/anime/widgets/episode_range.dart';
 import 'package:anymex/screens/manga/widgets/scanlators_ranges.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/downloads/nested_screens/active_downloads/active_downloads.dart';
+import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/downloads/widgets/download_server_selector.dart';
 import 'package:anymex/screens/downloads/widgets/downloaded_media_view.dart';
+import 'package:anymex/screens/downloads/widgets/fix_match_dialog.dart';
+import 'package:anymex/screens/downloads/widgets/local_download_folder_view.dart';
 import 'package:anymex/screens/downloads/widgets/manga_chapter_download_confirm.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_downloads.dart';
+import 'package:anymex/services/media_tools/external_tools_service.dart';
+import 'package:anymex/services/media_tools/local_folder_metadata_service.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/screens/search/widgets/search_view_kit.dart';
 import 'package:anymex/utils/function.dart';
@@ -42,6 +50,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:window_manager/window_manager.dart';
 import 'package:anymex/database/database.dart';
+import 'package:path/path.dart' as p;
 import 'dart:io';
 
 Widget _buildDynamicTabBar({
@@ -71,14 +80,21 @@ Widget _buildDynamicTabBar({
 }
 
 class DownloadScreen extends StatefulWidget {
-  const DownloadScreen({super.key});
+  final bool isTabScreen;
+  final int initialTab;
+
+  const DownloadScreen({
+    super.key,
+    this.isTabScreen = false,
+    this.initialTab = 0,
+  });
 
   @override
   State<DownloadScreen> createState() => _DownloadScreenState();
 }
 
 class _DownloadScreenState extends State<DownloadScreen> {
-  int _currentTab = 0;
+  late int _currentTab;
   int _mediaTypeFilter = 0;
   final searchController = Get.put(DownloadSearchController());
 
@@ -86,12 +102,87 @@ class _DownloadScreenState extends State<DownloadScreen> {
   bool _isCheckingPermissions = true;
   bool _hasDownloadDir = false;
 
+  // Local AnymeX Downloader library scan state (Windows).
+  List<LocalDownloadFolder> _localFolders = const [];
+  bool _isScanningLocal = false;
+  String? _localScanError;
+  String _downloaderDirPath = '';
+  Worker? _scanRevisionWorker;
+
+  // Search and sort controls for Downloaded Media.
+  final TextEditingController _downloadedSearchCtrl = TextEditingController();
+  String _downloadedQuery = '';
+  String _downloadedSort = 'recent';
+
   Settings get _settings => Get.find<Settings>();
 
   @override
   void initState() {
     super.initState();
+    _currentTab = widget.initialTab.clamp(0, 2);
     _checkPermissions();
+    if (Platform.isWindows) {
+      final svc = YtDlpDownloaderService.to;
+      _scanRevisionWorker = debounce<int>(
+        svc.downloadedScanRevision,
+        (_) => unawaited(_scanLocalDownloads()),
+        time: const Duration(milliseconds: 400),
+      );
+      unawaited(LocalFolderMetadataService.to.ensureLoaded());
+      unawaited(_scanLocalDownloads());
+    }
+  }
+
+  @override
+  void dispose() {
+    _scanRevisionWorker?.dispose();
+    _downloadedSearchCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _scanLocalDownloads({bool forceRetryMisses = false}) async {
+    if (!Platform.isWindows) return;
+    if (mounted) {
+      setState(() {
+        _isScanningLocal = true;
+        _localScanError = null;
+      });
+    }
+    try {
+      final dir = await ExternalToolsService.resolveYtDlpDownloadsDir();
+      final res = await YtDlpDownloaderService.to.scanAllYtDlpDownloads();
+      if (!mounted) return;
+      setState(() {
+        _downloaderDirPath = dir.path;
+        _localFolders = res.folders;
+        _localScanError = res.error;
+        _isScanningLocal = false;
+      });
+      unawaited(LocalFolderMetadataService.to.refreshAll(
+        res.folders,
+        forceRetryMisses: forceRetryMisses,
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _localScanError = 'Could not scan downloads folder: $e';
+        _isScanningLocal = false;
+      });
+    }
+  }
+
+  Future<void> _pickAnymeXDownloaderFolder() async {
+    final result = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Choose AnymeX Downloader Folder',
+      initialDirectory:
+          _downloaderDirPath.isNotEmpty ? _downloaderDirPath : null,
+    );
+    if (result != null && result.trim().isNotEmpty && mounted) {
+      final trimmed = result.trim();
+      DownloadKeys.ytDlpDownloadsPath.set(trimmed);
+      _settings.saveYtDlpDownloadsPath(trimmed);
+      await _scanLocalDownloads();
+    }
   }
 
   Future<void> _checkPermissions() async {
@@ -161,17 +252,36 @@ class _DownloadScreenState extends State<DownloadScreen> {
   Widget build(BuildContext context) {
     final theme = context.colors;
     return AnymeXScaffold(
+        isTabScreen: widget.isTabScreen,
         body: Column(
       children: [
         NestedHeader(
           title: context.l10n.downloads,
-          action: IconButton(
-            onPressed: () => navigate(() => const ActiveDownloads()),
-            icon: Icon(
-              HugeIcons.strokeRoundedDownload04,
-              color: theme.primary,
-              size: 20,
-            ),
+          disablePrefix: widget.isTabScreen,
+          action: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (Platform.isWindows)
+                IconButton(
+                  tooltip: 'Refresh local downloads',
+                  onPressed: () =>
+                      _scanLocalDownloads(forceRetryMisses: true),
+                  icon: Icon(
+                    Icons.refresh_rounded,
+                    color: theme.onSurface.opaque(0.8),
+                    size: 20,
+                  ),
+                ),
+              IconButton(
+                tooltip: 'Download settings',
+                onPressed: () => navigate(() => const SettingsDownloads()),
+                icon: Icon(
+                  Icons.tune_rounded,
+                  color: theme.primary,
+                  size: 20,
+                ),
+              ),
+            ],
           ),
         ),
         if (_isCheckingPermissions)
@@ -180,7 +290,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
           )
         else if (!_isPermissionsGranted)
           Expanded(child: _buildPermissionRoadblock(theme))
-        else if (!_hasDownloadDir)
+        else if (!_hasDownloadDir && !Platform.isWindows)
           Expanded(child: _buildDirectoryPickerGate(theme))
         else ...[
           const SizedBox(height: 16),
@@ -195,9 +305,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   type: 0
                 ),
                 (
+                  label: 'Queue',
+                  icon: Icons.downloading_rounded,
+                  type: 1
+                ),
+                (
                   label: context.l10n.newDownload,
                   icon: HugeIcons.strokeRoundedAdd01,
-                  type: 1
+                  type: 2
                 ),
               ],
               currentTab: _currentTab,
@@ -210,7 +325,11 @@ class _DownloadScreenState extends State<DownloadScreen> {
               index: _currentTab,
               children: [
                 _buildMyDownloadsTab(context),
-                _buildNewDownloadTab(context),
+                _buildQueueTab(context),
+                if (!_hasDownloadDir && Platform.isWindows)
+                  _buildDirectoryPickerGate(theme)
+                else
+                  _buildNewDownloadTab(context),
               ],
             ),
           ),
@@ -406,10 +525,69 @@ class _DownloadScreenState extends State<DownloadScreen> {
     final theme = context.colors;
     final controller = Get.find<DownloadController>();
     return Obx(() {
+      final metaSvc =
+          Platform.isWindows ? LocalFolderMetadataService.to : null;
+      metaSvc?.revision.value;
+      final resolvingCovers = metaSvc?.isResolving.value ?? false;
+
       final allMedia = controller.downloadedMedia;
-      final media = _mediaTypeFilter == 0
+      final mediaRaw = _mediaTypeFilter == 0
           ? allMedia.where((m) => m.mediaType == 'Anime').toList()
           : allMedia.where((m) => m.mediaType == 'Manga').toList();
+
+      final builtInKeys = mediaRaw
+          .map((m) => YtDlpDownloaderService.extractTitleKey(m.folderName))
+          .toSet();
+      final showLocalFolders = Platform.isWindows && _mediaTypeFilter == 0;
+      final rawLocalFolders = showLocalFolders
+          ? _localFolders
+              .where((f) => !builtInKeys.contains(
+                    YtDlpDownloaderService.extractTitleKey(f.title),
+                  ))
+              .toList()
+          : const <LocalDownloadFolder>[];
+
+      final queryLower = _downloadedQuery.trim().toLowerCase();
+      final hasAnyRaw = rawLocalFolders.isNotEmpty || mediaRaw.isNotEmpty;
+
+      final localFolders = queryLower.isEmpty
+          ? List<LocalDownloadFolder>.from(rawLocalFolders)
+          : rawLocalFolders.where((f) {
+              final title =
+                  (metaSvc?.getDisplayTitle(f) ?? f.title).toLowerCase();
+              return title.contains(queryLower) ||
+                  f.title.toLowerCase().contains(queryLower);
+            }).toList();
+
+      final media = queryLower.isEmpty
+          ? mediaRaw
+          : mediaRaw
+              .where((m) => m.folderName.toLowerCase().contains(queryLower))
+              .toList();
+
+      if (showLocalFolders) {
+        switch (_downloadedSort) {
+          case 'title':
+            localFolders.sort((a, b) => (metaSvc?.getDisplayTitle(a) ?? a.title)
+                .toLowerCase()
+                .compareTo(
+                    (metaSvc?.getDisplayTitle(b) ?? b.title).toLowerCase()));
+            break;
+          case 'size':
+            localFolders.sort((a, b) => b.totalBytes.compareTo(a.totalBytes));
+            break;
+          case 'episodes':
+            localFolders
+                .sort((a, b) => b.episodes.length.compareTo(a.episodes.length));
+            break;
+          default:
+            localFolders.sort(
+                (a, b) => b.latestModifiedMs.compareTo(a.latestModifiedMs));
+            break;
+        }
+      }
+
+      final totalItems = localFolders.length + media.length;
 
       return Column(
         children: [
@@ -439,51 +617,1006 @@ class _DownloadScreenState extends State<DownloadScreen> {
               onChanged: (v) => setState(() => _mediaTypeFilter = v),
             ),
           ),
+          if (showLocalFolders) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: theme.surfaceContainer.opaque(0.35),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: theme.outline.opaque(0.12)),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.folder_outlined,
+                        size: 16, color: theme.onSurface.opaque(0.7)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          AnymeXText(
+                            'AnymeX Downloader Folder',
+                            size: 11,
+                            color: theme.onSurface.opaque(0.55),
+                          ),
+                          AnymeXText(
+                            _downloaderDirPath.isEmpty
+                                ? 'Loading folder path...'
+                                : _downloaderDirPath,
+                            size: 12,
+                            variant: TextVariant.semiBold,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _pickAnymeXDownloaderFolder,
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        foregroundColor: theme.primary,
+                      ),
+                      child: const Text('Change'),
+                    ),
+                    if (_downloaderDirPath.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Open folder in Explorer',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () =>
+                            ExternalToolsService.openFolderInExplorer(
+                          _downloaderDirPath,
+                        ),
+                        icon: Icon(
+                          Icons.open_in_new_rounded,
+                          size: 16,
+                          color: theme.onSurface.opaque(0.75),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          if (showLocalFolders && hasAnyRaw) ...[
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 38,
+                      child: TextField(
+                        controller: _downloadedSearchCtrl,
+                        onChanged: (v) =>
+                            setState(() => _downloadedQuery = v),
+                        style: const TextStyle(fontSize: 13),
+                        decoration: InputDecoration(
+                          hintText: 'Filter downloaded series...',
+                          hintStyle: TextStyle(
+                            fontSize: 12.5,
+                            color: theme.onSurface.opaque(0.5),
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 17,
+                            color: theme.onSurface.opaque(0.6),
+                          ),
+                          suffixIcon: _downloadedQuery.isNotEmpty
+                              ? IconButton(
+                                  tooltip: 'Clear filter',
+                                  icon: const Icon(Icons.close_rounded,
+                                      size: 16),
+                                  onPressed: () {
+                                    _downloadedSearchCtrl.clear();
+                                    setState(() => _downloadedQuery = '');
+                                  },
+                                )
+                              : null,
+                          isDense: true,
+                          filled: true,
+                          fillColor: theme.surfaceContainer.opaque(0.35),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 0),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide:
+                                BorderSide(color: theme.outline.opaque(0.14)),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            borderSide:
+                                BorderSide(color: theme.outline.opaque(0.14)),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Container(
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceContainer.opaque(0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: theme.outline.opaque(0.14)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: _downloadedSort,
+                        isDense: true,
+                        dropdownColor: theme.surfaceContainerHigh,
+                        icon: Icon(
+                          Icons.sort_rounded,
+                          size: 16,
+                          color: theme.onSurface.opaque(0.75),
+                        ),
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: theme.onSurface.opaque(0.9),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                              value: 'recent', child: Text('Recent')),
+                          DropdownMenuItem(
+                              value: 'title', child: Text('A to Z')),
+                          DropdownMenuItem(
+                              value: 'size', child: Text('Largest')),
+                          DropdownMenuItem(
+                              value: 'episodes', child: Text('Most eps')),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) {
+                            setState(() => _downloadedSort = v);
+                          }
+                        },
+                      ),
+                    ),
+                  ),
+                  if (resolvingCovers) ...[
+                    const SizedBox(width: 10),
+                    const Tooltip(
+                      message: 'Fetching series covers',
+                      child: SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Expanded(
             child: _mediaTypeFilter == 2
                 ? _buildDownloadedNovelsView(theme)
-                : media.isEmpty
-                ? _buildEmptyState(
-                    theme: theme,
-                    icon: _mediaTypeFilter == 0
-                        ? HugeIcons.strokeRoundedFolderLibrary
-                        : HugeIcons.strokeRoundedBookOpen01,
-                    message: _mediaTypeFilter == 0
-                        ? context.l10n.noDownloadedAnime
-                        : context.l10n.noDownloadedManga,
-                    subtitle: _mediaTypeFilter == 0
-                        ? context.l10n.downloadedEpisodesAppearHere
-                        : context.l10n.downloadedChaptersAppearHere,
-                  )
-                : Builder(builder: (ctx) {
-                    final screenWidth = MediaQuery.of(ctx).size.width;
-                    final crossCount = getResponsiveCrossAxisVal(screenWidth,
-                        itemWidth: screenWidth > 600 ? 200 : 150);
-                    return GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: crossCount,
-                        crossAxisSpacing: 10,
-                        mainAxisSpacing: 10,
-                        childAspectRatio: 2 / 3,
-                      ),
-                      itemCount: media.length,
-                      itemBuilder: (context, index) {
-                        final item = media[index];
-                        return _buildMediaCard(
-                          context: context,
-                          meta: item,
-                          onTap: () => navigate(
-                              () => DownloadedMediaView(summary: item)),
-                        );
-                      },
-                    );
-                  }),
+                : showLocalFolders && _isScanningLocal && totalItems == 0
+                    ? Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const CircularProgressIndicator(),
+                            const SizedBox(height: 12),
+                            AnymeXText(
+                              'Scanning downloads folder...',
+                              size: 13,
+                              color: theme.onSurface.opaque(0.65),
+                            ),
+                          ],
+                        ),
+                      )
+                    : showLocalFolders &&
+                            _localScanError != null &&
+                            totalItems == 0
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(Icons.folder_off_outlined,
+                                      size: 48, color: theme.error),
+                                  const SizedBox(height: 12),
+                                  AnymeXText(
+                                    _localScanError!,
+                                    textAlign: TextAlign.center,
+                                    size: 13,
+                                    color: theme.onSurface.opaque(0.75),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  ElevatedButton.icon(
+                                    onPressed: _scanLocalDownloads,
+                                    icon: const Icon(Icons.refresh_rounded,
+                                        size: 16),
+                                    label: const Text('Retry'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : totalItems == 0 && hasAnyRaw && queryLower.isNotEmpty
+                            ? Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.search_off_rounded,
+                                        size: 44,
+                                        color: theme.onSurface.opaque(0.35)),
+                                    const SizedBox(height: 10),
+                                    AnymeXText(
+                                      'No series match "$_downloadedQuery".',
+                                      size: 13.5,
+                                      color: theme.onSurface.opaque(0.7),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    TextButton(
+                                      onPressed: () {
+                                        _downloadedSearchCtrl.clear();
+                                        setState(() => _downloadedQuery = '');
+                                      },
+                                      child: const Text('Clear filter'),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : totalItems == 0
+                                ? _buildEmptyState(
+                                    theme: theme,
+                                    icon: _mediaTypeFilter == 0
+                                        ? HugeIcons.strokeRoundedFolderLibrary
+                                        : HugeIcons.strokeRoundedBookOpen01,
+                                    message: _mediaTypeFilter == 0
+                                        ? context.l10n.noDownloadedAnime
+                                        : context.l10n.noDownloadedManga,
+                                    subtitle: _mediaTypeFilter == 0
+                                        ? 'Download episodes from an anime page with AnymeX Downloader, or pick a different folder above.'
+                                        : context.l10n.downloadedChaptersAppearHere,
+                                  )
+                                : Builder(builder: (ctx) {
+                                    final screenWidth =
+                                        MediaQuery.of(ctx).size.width;
+                                    final crossCount =
+                                        getResponsiveCrossAxisVal(screenWidth,
+                                            itemWidth:
+                                                screenWidth > 600 ? 200 : 150);
+                                    return GridView.builder(
+                                      padding: const EdgeInsets.fromLTRB(
+                                          16, 8, 16, 80),
+                                      gridDelegate:
+                                          SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: crossCount,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                        childAspectRatio: 2 / 3,
+                                      ),
+                                      itemCount: totalItems,
+                                      itemBuilder: (context, index) {
+                                        if (index < localFolders.length) {
+                                          final folder = localFolders[index];
+                                          return _buildLocalFolderCard(
+                                            context: context,
+                                            folder: folder,
+                                            onTap: () async {
+                                              await navigate(
+                                                () => LocalDownloadFolderView(
+                                                  folder: folder,
+                                                ),
+                                              );
+                                              if (mounted) {
+                                                unawaited(
+                                                    _scanLocalDownloads());
+                                              }
+                                            },
+                                          );
+                                        }
+                                        final item =
+                                            media[index - localFolders.length];
+                                        return _buildMediaCard(
+                                          context: context,
+                                          meta: item,
+                                          onTap: () => navigate(() =>
+                                              DownloadedMediaView(
+                                                  summary: item)),
+                                        );
+                                      },
+                                    );
+                                  }),
           ),
         ],
       );
     });
+  }
+
+  Future<void> _showLocalFolderMenu({
+    required BuildContext context,
+    required Offset globalPosition,
+    required LocalDownloadFolder folder,
+    required LocalFolderMetadata? meta,
+  }) async {
+    final svc = LocalFolderMetadataService.to;
+    final navMedia =
+        meta != null ? svc.buildMediaForNavigation(folder, meta) : null;
+
+    final selected = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(
+        globalPosition.dx,
+        globalPosition.dy,
+        globalPosition.dx,
+        globalPosition.dy,
+      ),
+      items: [
+        const PopupMenuItem(
+          value: 'fix',
+          child: Row(
+            children: [
+              Icon(Icons.image_search_rounded, size: 18),
+              SizedBox(width: 10),
+              Text('Fix match / cover'),
+            ],
+          ),
+        ),
+        const PopupMenuItem(
+          value: 'local_image',
+          child: Row(
+            children: [
+              Icon(Icons.photo_outlined, size: 18),
+              SizedBox(width: 10),
+              Text('Pick local image'),
+            ],
+          ),
+        ),
+        if (navMedia != null)
+          const PopupMenuItem(
+            value: 'series_page',
+            child: Row(
+              children: [
+                Icon(Icons.open_in_new_rounded, size: 18),
+                SizedBox(width: 10),
+                Text('Open series page'),
+              ],
+            ),
+          ),
+        const PopupMenuItem(
+          value: 'explorer',
+          child: Row(
+            children: [
+              Icon(Icons.folder_open_rounded, size: 18),
+              SizedBox(width: 10),
+              Text('Open in Explorer'),
+            ],
+          ),
+        ),
+        if (meta != null)
+          const PopupMenuItem(
+            value: 'reset',
+            child: Row(
+              children: [
+                Icon(Icons.refresh_rounded, size: 18),
+                SizedBox(width: 10),
+                Text('Reset match'),
+              ],
+            ),
+          ),
+      ],
+    );
+
+    if (!mounted || !context.mounted || selected == null) return;
+    switch (selected) {
+      case 'fix':
+        await FixMatchDialog.show(context, folder: folder, existing: meta);
+        break;
+      case 'local_image':
+        final picked = await FilePicker.platform.pickFiles(
+          dialogTitle: 'Choose Series Cover Image',
+          type: FileType.image,
+        );
+        final path = picked?.files.single.path;
+        if (path != null && path.trim().isNotEmpty) {
+          await svc.applyLocalImage(folder.folderPath, path);
+        }
+        break;
+      case 'series_page':
+        if (navMedia != null) {
+          await navigate(() => AnimeDetailsPage(
+                media: navMedia,
+                tag: 'local_dl_${navMedia.id}',
+              ));
+        }
+        break;
+      case 'explorer':
+        ExternalToolsService.openFolderInExplorer(folder.folderPath);
+        break;
+      case 'reset':
+        await svc.clearMatch(folder);
+        break;
+    }
+  }
+
+  Widget _buildLocalFolderCard({
+    required BuildContext context,
+    required LocalDownloadFolder folder,
+    required VoidCallback onTap,
+  }) {
+    final theme = context.colors;
+    final svc = LocalFolderMetadataService.to;
+    final meta = svc.getMetadataSync(folder.folderPath);
+    final cover = meta?.effectiveImage;
+    final displayTitle = svc.getDisplayTitle(folder);
+    final formatLabel = svc.summarizeFormat(folder);
+    final watchedInfo = svc.getWatchedInfo(folder, meta);
+    final sizeText = YtDlpDownloaderService.formatBytes(folder.totalBytes);
+    final epCount = folder.episodes.length;
+    final progressTotal = (watchedInfo?.total != null &&
+            watchedInfo!.total! > 0)
+        ? watchedInfo.total!
+        : epCount;
+    final progressValue = watchedInfo != null && progressTotal > 0
+        ? (watchedInfo.watched / progressTotal).clamp(0.0, 1.0)
+        : 0.0;
+
+    return GestureDetector(
+      onSecondaryTapUp: (details) => _showLocalFolderMenu(
+        context: context,
+        globalPosition: details.globalPosition,
+        folder: folder,
+        meta: meta,
+      ),
+      child: AnymexOnTap(
+        onTap: onTap,
+        child: Container(
+          decoration: BoxDecoration(
+            color: theme.surfaceContainer.opaque(0.3),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: theme.outline.opaque(0.15)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(15)),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (cover != null)
+                        AnymeXImage(
+                          imageUrl: cover,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          radius: 0,
+                        )
+                      else
+                        Container(
+                          width: double.infinity,
+                          color: theme.surfaceContainerHighest.opaque(0.35),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.folder_rounded,
+                                size: 46,
+                                color: theme.primary.opaque(0.85),
+                              ),
+                              const SizedBox(height: 6),
+                              AnymeXText(
+                                sizeText,
+                                size: 11.5,
+                                color: theme.onSurface.opaque(0.65),
+                              ),
+                            ],
+                          ),
+                        ),
+                      if (cover != null)
+                        Positioned(
+                          top: 8,
+                          left: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 7, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: Colors.black.withOpacity(0.72),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              sizeText,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ),
+                      Positioned(
+                        top: 6,
+                        right: 6,
+                        child: Material(
+                          color: Colors.black.withOpacity(0.55),
+                          borderRadius: BorderRadius.circular(8),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTapDown: (details) => _showLocalFolderMenu(
+                              context: context,
+                              globalPosition: details.globalPosition,
+                              folder: folder,
+                              meta: meta,
+                            ),
+                            child: const Tooltip(
+                              message: 'Match and folder options',
+                              child: Padding(
+                                padding: EdgeInsets.all(4),
+                                child: Icon(
+                                  Icons.more_vert_rounded,
+                                  size: 16,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (watchedInfo != null && watchedInfo.watched > 0)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: Container(
+                            height: 3.5,
+                            color: Colors.black.withOpacity(0.5),
+                            alignment: Alignment.centerLeft,
+                            child: FractionallySizedBox(
+                              widthFactor: progressValue,
+                              child: Container(color: theme.primary),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnymeXText(
+                      displayTitle,
+                      variant: TextVariant.semiBold,
+                      size: 13,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    AnymeXText(
+                      formatLabel,
+                      size: 10.5,
+                      color: theme.onSurface.opaque(0.62),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 5),
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: theme.surfaceContainerHighest.opaque(0.45),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: AnymeXText(
+                            '$epCount ${epCount == 1 ? 'ep' : 'eps'}',
+                            size: 11,
+                            variant: TextVariant.semiBold,
+                            color: theme.onSurface.opaque(0.88),
+                          ),
+                        ),
+                        if (watchedInfo != null &&
+                            watchedInfo.watched > 0) ...[
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: AnymeXText(
+                              watchedInfo.total != null
+                                  ? '${watchedInfo.watched}/${watchedInfo.total}'
+                                  : '${watchedInfo.watched} seen',
+                              size: 11,
+                              color: theme.onSurface.opaque(0.65),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQueueTab(BuildContext context) {
+    final theme = context.colors;
+    final builtIn = Get.find<DownloadController>();
+    final downloader =
+        Platform.isWindows ? YtDlpDownloaderService.to : null;
+
+    return Obx(() {
+      final downloaderTasks = downloader?.tasks ?? const <YtDlpTask>[];
+      final animeTasks = builtIn.activeTasks;
+      final mangaTasks = builtIn.activeMangaTasks;
+      final totalCount =
+          downloaderTasks.length + animeTasks.length + mangaTasks.length;
+
+      final hasFinishedDownloader = downloaderTasks.any(
+        (t) => t.status.value != YtDlpTaskStatus.downloading,
+      );
+
+      double totalBuiltInSpeed = 0.0;
+      for (final t in animeTasks) {
+        if (t.status == DownloadStatus.downloading) {
+          totalBuiltInSpeed += builtIn.getTaskSpeed(t.taskId);
+        }
+      }
+      for (final t in mangaTasks) {
+        if (t.status == MangaDownloadStatus.downloading) {
+          totalBuiltInSpeed += builtIn.getTaskSpeed(t.taskId);
+        }
+      }
+
+      if (totalCount == 0) {
+        return Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  HugeIcons.strokeRoundedDownload04,
+                  size: 56,
+                  color: theme.onSurface.opaque(0.2),
+                ),
+                const SizedBox(height: 14),
+                AnymeXText(
+                  'No active downloads',
+                  variant: TextVariant.semiBold,
+                  size: 16,
+                  color: theme.onSurface.opaque(0.75),
+                ),
+                const SizedBox(height: 6),
+                AnymeXText(
+                  'Downloads started with AnymeX Downloader or the built-in downloader appear here with live progress.',
+                  textAlign: TextAlign.center,
+                  size: 12.5,
+                  color: theme.onSurface.opaque(0.5),
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _currentTab = 2),
+                  icon: const Icon(Icons.add_rounded, size: 18),
+                  label: const Text('New Download'),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
+
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 80),
+        children: [
+          if (downloaderTasks.isNotEmpty) ...[
+            Row(
+              children: [
+                Expanded(
+                  child: AnymeXText(
+                    'AnymeX Downloader (${downloaderTasks.length})',
+                    variant: TextVariant.bold,
+                    size: 14,
+                  ),
+                ),
+                if (hasFinishedDownloader)
+                  TextButton(
+                    onPressed: downloader!.clearFinished,
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                    ),
+                    child: const Text('Clear Done'),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final task in downloaderTasks)
+              _buildAnymeXDownloaderTaskRow(theme, downloader!, task),
+          ],
+          if (animeTasks.isNotEmpty || mangaTasks.isNotEmpty) ...[
+            if (downloaderTasks.isNotEmpty) const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: AnymeXText(
+                    'Built-in Downloads (${animeTasks.length + mangaTasks.length})',
+                    variant: TextVariant.bold,
+                    size: 14,
+                  ),
+                ),
+                if (totalBuiltInSpeed > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: AnymeXText(
+                      DownloadController.formatSpeed(totalBuiltInSpeed),
+                      size: 11.5,
+                      color: theme.primary,
+                      variant: TextVariant.semiBold,
+                    ),
+                  ),
+                TextButton(
+                  onPressed: () => navigate(() => const ActiveDownloads()),
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  child: const Text('Manage'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            for (final t in animeTasks)
+              _buildBuiltInTaskRow(
+                theme: theme,
+                controller: builtIn,
+                taskId: t.taskId,
+                title: '${t.mediaTitle} (EP ${t.episode.number})',
+                subtitle: t.extensionName,
+                progress: t.progress,
+                status: t.status,
+              ),
+            for (final t in mangaTasks)
+              _buildBuiltInTaskRow(
+                theme: theme,
+                controller: builtIn,
+                taskId: t.taskId,
+                title: '${t.mediaTitle} (CH ${t.chapter.number})',
+                subtitle: t.extensionName,
+                progress: t.progress,
+                status: switch (t.status) {
+                  MangaDownloadStatus.queued => DownloadStatus.queued,
+                  MangaDownloadStatus.fetchingPages =>
+                    DownloadStatus.fetchingServer,
+                  MangaDownloadStatus.downloading => DownloadStatus.downloading,
+                  MangaDownloadStatus.completed => DownloadStatus.completed,
+                  MangaDownloadStatus.failed => DownloadStatus.failed,
+                  MangaDownloadStatus.cancelled => DownloadStatus.cancelled,
+                  MangaDownloadStatus.paused => DownloadStatus.paused,
+                },
+              ),
+          ],
+        ],
+      );
+    });
+  }
+
+  Widget _buildAnymeXDownloaderTaskRow(
+    ColorScheme theme,
+    YtDlpDownloaderService service,
+    YtDlpTask task,
+  ) {
+    return Obx(() {
+      final st = task.status.value;
+      final pct = task.progress.value;
+      final spd = task.speed.value;
+      final eta = task.eta.value;
+
+      final Color statusColor = switch (st) {
+        YtDlpTaskStatus.downloading => theme.primary,
+        YtDlpTaskStatus.completed => Colors.green.shade400,
+        YtDlpTaskStatus.failed => theme.error,
+        YtDlpTaskStatus.cancelled => theme.onSurface.opaque(0.55),
+      };
+
+      final String detailText = switch (st) {
+        YtDlpTaskStatus.downloading => task.statusNote.value.isNotEmpty
+            ? task.statusNote.value
+            : [
+                '${pct.toStringAsFixed(1)}%',
+                if (task.fragInfo.value.isNotEmpty) task.fragInfo.value,
+                if (spd.isNotEmpty) spd,
+                if (eta.isNotEmpty) 'ETA $eta',
+                '-N ${task.currentConnections}',
+              ].join(' · '),
+        YtDlpTaskStatus.completed => 'Completed',
+        YtDlpTaskStatus.failed => task.errorMessage.value.isNotEmpty
+            ? task.errorMessage.value
+            : 'Download failed',
+        YtDlpTaskStatus.cancelled => 'Cancelled',
+      };
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: theme.surfaceContainer.opaque(0.35),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: theme.outline.opaque(0.12)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: AnymeXText(
+                    '${task.title} (EP ${task.episodeNumber})',
+                    size: 13.5,
+                    variant: TextVariant.semiBold,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                if (st == YtDlpTaskStatus.downloading)
+                  IconButton(
+                    tooltip: 'Cancel download',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => service.cancelTask(task.id),
+                    icon: Icon(Icons.close_rounded,
+                        size: 18, color: theme.onSurface.opaque(0.75)),
+                  )
+                else if (st == YtDlpTaskStatus.failed ||
+                    st == YtDlpTaskStatus.cancelled)
+                  TextButton.icon(
+                    onPressed: () => service.retryTask(task),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: theme.primary,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 15),
+                    label: const Text('Retry'),
+                  )
+                else if (st == YtDlpTaskStatus.completed)
+                  TextButton.icon(
+                    onPressed: () => ExternalToolsService.openFolderInExplorer(
+                      File(task.outputPath).existsSync()
+                          ? task.outputPath
+                          : p.dirname(task.outputPath),
+                    ),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      foregroundColor: theme.primary,
+                    ),
+                    icon: const Icon(Icons.folder_open_rounded, size: 15),
+                    label: const Text('Open'),
+                  ),
+              ],
+            ),
+            if (st == YtDlpTaskStatus.downloading) ...[
+              const SizedBox(height: 6),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: pct > 0 ? pct / 100.0 : null,
+                  minHeight: 4,
+                  backgroundColor: theme.surfaceContainerHighest.opaque(0.45),
+                  color: theme.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+            ] else
+              const SizedBox(height: 2),
+            AnymeXText(
+              detailText,
+              size: 11.5,
+              color: statusColor,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      );
+    });
+  }
+
+  Widget _buildBuiltInTaskRow({
+    required ColorScheme theme,
+    required DownloadController controller,
+    required String taskId,
+    required String title,
+    required String subtitle,
+    required double progress,
+    required DownloadStatus status,
+  }) {
+    final isDownloading = status == DownloadStatus.downloading;
+    final isPaused = status == DownloadStatus.paused;
+    final speed = isDownloading ? controller.getTaskSpeed(taskId) : 0.0;
+    final statusLabel = switch (status) {
+      DownloadStatus.queued => 'Queued',
+      DownloadStatus.fetchingServer => 'Fetching server...',
+      DownloadStatus.awaitingServerSelection => 'Select server',
+      DownloadStatus.downloading =>
+        '${(progress * 100).toStringAsFixed(0)}%${speed > 0 ? ' · ${DownloadController.formatSpeed(speed)}' : ''}',
+      DownloadStatus.paused => 'Paused (${(progress * 100).toStringAsFixed(0)}%)',
+      DownloadStatus.completed => 'Completed',
+      DownloadStatus.failed => 'Failed',
+      DownloadStatus.cancelled => 'Cancelled',
+    };
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.surfaceContainer.opaque(0.35),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.outline.opaque(0.12)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnymeXText(
+                      title,
+                      size: 13.5,
+                      variant: TextVariant.semiBold,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    AnymeXText(
+                      '$subtitle · $statusLabel',
+                      size: 11.5,
+                      color: theme.onSurface.opaque(0.65),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              if (isDownloading)
+                IconButton(
+                  tooltip: 'Pause',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => controller.pauseDownload(taskId),
+                  icon: Icon(Icons.pause_rounded, size: 18, color: theme.primary),
+                )
+              else if (isPaused)
+                IconButton(
+                  tooltip: 'Resume',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => controller.resumeDownload(taskId),
+                  icon: Icon(Icons.play_arrow_rounded,
+                      size: 18, color: theme.primary),
+                ),
+            ],
+          ),
+          if (isDownloading || isPaused) ...[
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: progress > 0 ? progress.clamp(0.0, 1.0) : null,
+                minHeight: 4,
+                backgroundColor: theme.surfaceContainerHighest.opaque(0.45),
+                color: isPaused ? theme.onSurface.opaque(0.4) : theme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildMediaCard({

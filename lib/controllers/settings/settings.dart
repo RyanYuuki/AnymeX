@@ -163,6 +163,16 @@ class Settings extends GetxController {
   RxInt downloadChunks = 1.obs;
   RxInt hlsParallelSegments = 3.obs;
   RxBool enableJxlCompression = false.obs;
+  RxString ffmpegPath = ''.obs;
+  RxString ytDlpPath = ''.obs;
+  RxString clipsPath = ''.obs;
+  RxString ytDlpDownloadsPath = ''.obs;
+  RxBool ytDlpEmbedSubs = true.obs;
+  RxBool ytDlpCreateAnimeFolder = true.obs;
+  RxString ytDlpContainerFormat = 'mkv'.obs;
+  RxString ytDlpSubMode = 'separate'.obs;
+  RxString ytDlpAudioPref = 'auto'.obs;
+  RxInt ytDlpConnections = 4.obs;
 
   RxBool isTV = false.obs;
   RxBool enableSeekPreview = true.obs;
@@ -257,6 +267,18 @@ class Settings extends GetxController {
     hlsParallelSegments.value = DownloadKeys.hlsParallelSegments.get<int>(3);
     enableJxlCompression.value =
         DownloadKeys.enableJxlCompression.get<bool>(false);
+    ffmpegPath.value = DownloadKeys.ffmpegPath.get<String>("");
+    ytDlpPath.value = DownloadKeys.ytDlpPath.get<String>("");
+    clipsPath.value = DownloadKeys.clipsPath.get<String>("");
+    ytDlpDownloadsPath.value = DownloadKeys.ytDlpDownloadsPath.get<String>("");
+    ytDlpEmbedSubs.value = DownloadKeys.ytDlpEmbedSubs.get<bool>(true);
+    ytDlpCreateAnimeFolder.value =
+        DownloadKeys.ytDlpCreateAnimeFolder.get<bool>(true);
+    ytDlpContainerFormat.value =
+        DownloadKeys.ytDlpContainerFormat.get<String>('mkv');
+    ytDlpSubMode.value = DownloadKeys.ytDlpSubMode.get<String>('separate');
+    ytDlpAudioPref.value = DownloadKeys.ytDlpAudioPref.get<String>('auto');
+    ytDlpConnections.value = DownloadKeys.ytDlpConnections.get<int>(4);
 
     bridgeMode.value = PluginKeys.bridgeMode.get<String>(_defaultBridgeMode);
     _updateBridgeDispatcher();
@@ -446,6 +468,60 @@ class Settings extends GetxController {
   void saveDownloadPath(String value) {
     downloadPath.value = value;
     DownloadKeys.downloadPath.set(value);
+  }
+
+  void saveFfmpegPath(String value) {
+    ffmpegPath.value = value;
+    DownloadKeys.ffmpegPath.set(value);
+  }
+
+  void saveYtDlpPath(String value) {
+    ytDlpPath.value = value;
+    DownloadKeys.ytDlpPath.set(value);
+  }
+
+  void saveClipsPath(String value) {
+    clipsPath.value = value;
+    DownloadKeys.clipsPath.set(value);
+  }
+
+  void saveYtDlpDownloadsPath(String value) {
+    ytDlpDownloadsPath.value = value;
+    DownloadKeys.ytDlpDownloadsPath.set(value);
+  }
+
+  void saveYtDlpEmbedSubs(bool value) {
+    ytDlpEmbedSubs.value = value;
+    DownloadKeys.ytDlpEmbedSubs.set(value);
+  }
+
+  void saveYtDlpCreateAnimeFolder(bool value) {
+    ytDlpCreateAnimeFolder.value = value;
+    DownloadKeys.ytDlpCreateAnimeFolder.set(value);
+  }
+
+  void saveYtDlpContainerFormat(String value) {
+    ytDlpContainerFormat.value = value;
+    DownloadKeys.ytDlpContainerFormat.set(value);
+  }
+
+  void saveYtDlpSubMode(String value) {
+    ytDlpSubMode.value = value;
+    DownloadKeys.ytDlpSubMode.set(value);
+    ytDlpEmbedSubs.value = value != 'none';
+    DownloadKeys.ytDlpEmbedSubs.set(value != 'none');
+  }
+
+  void saveYtDlpAudioPref(String value) {
+    final normalized = (value == 'sub' || value == 'dub') ? value : 'auto';
+    ytDlpAudioPref.value = normalized;
+    DownloadKeys.ytDlpAudioPref.set(normalized);
+  }
+
+  void saveYtDlpConnections(int value) {
+    final clamped = value.clamp(1, 64);
+    ytDlpConnections.value = clamped;
+    DownloadKeys.ytDlpConnections.set(clamped);
   }
 
   void saveConcurrentDownloads(int value) {
