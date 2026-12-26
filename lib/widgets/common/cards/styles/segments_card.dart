@@ -72,6 +72,15 @@ class SegmentsCard extends CarouselCard {
     final pillInset = (10.0 * s).clamp(6.0, 10.0);
     final badgeSize = (46.0 * s).clamp(32.0, 48.0);
     final inset = (8.0 * s).clamp(5.0, 10.0);
+    final hasKnownTotal = progress.total != null && progress.total! > 0;
+    final totalSegments = hasKnownTotal
+        ? progress.total!.clamp(1, 14)
+        : (isPersonal ? 10 : 0);
+    final filledSegments = (showProgress && hasKnownTotal)
+        ? (progress.ratio * totalSegments)
+            .round()
+            .clamp(progress.ratio > 0 ? 1 : 0, totalSegments)
+        : 0;
 
     return Container(
       width: cardW,
@@ -139,11 +148,26 @@ class SegmentsCard extends CarouselCard {
                         CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (showProgress && isPersonal) ...[
+                  if (showProgress && isPersonal && totalSegments > 0) ...[
                     const SizedBox(height: 6),
-                    CardProgressBar(
-                      progress: progress,
-                      height: 6,
+                    Row(
+                      children: [
+                        for (var i = 0; i < totalSegments; i++) ...[
+                          if (i > 0) const SizedBox(width: 3),
+                          Expanded(
+                            child: Container(
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: i < filledSegments
+                                    ? colors.primary
+                                    : colors.surfaceContainerHighest
+                                        .opaque(0.75, iReallyMeanIt: true),
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                   if (metaSubtitle.isNotEmpty) ...[
