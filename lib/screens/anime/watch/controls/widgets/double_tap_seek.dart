@@ -14,6 +14,7 @@ import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/double_tap_pause.dart';
 
 class DoubleTapSeekWidget extends StatefulWidget {
   final PlayerController controller;
@@ -30,6 +31,7 @@ class DoubleTapSeekWidget extends StatefulWidget {
 class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     with TickerProviderStateMixin {
   late final Settings _settings;
+  late final DoubleTapPauseHandler _doubleTapPause;
   int _leftTapCount = 0;
   int _rightTapCount = 0;
   Timer? _leftHideTimer;
@@ -86,6 +88,16 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   void initState() {
     super.initState();
     _settings = Get.find<Settings>();
+    _doubleTapPause = DoubleTapPauseHandler(
+      isEnabled: () => _settings.doubleTapToPause,
+      canPause: () =>
+          !widget.controller.isLocked.value && !_isFollowMode(),
+      onPause: () {
+        HapticFeedback.lightImpact();
+        widget.controller.togglePlayPause(showUi: false);
+      },
+      onCommitSingleTap: _commitSingleTap,
+    );
     _playerFocusNode = FocusNode(debugLabel: 'PlayerKeyboardShortcuts');
     _registerShortcuts();
     _speedAnimationController = AnimationController(
@@ -149,6 +161,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _leftTapTimer?.cancel();
     _rightTapTimer?.cancel();
     _dragSeekThrottleTimer?.cancel();
+    _doubleTapPause.dispose();
     _speedAnimationController.dispose();
     _glowAnimationController.dispose();
     _chevronAnimationController.dispose();
@@ -920,6 +933,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   void _onLeftTap(TapDownDetails details) {
+    if (_doubleTapPause.consumeTap()) return;
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
@@ -945,6 +959,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   void _onRightTap(TapDownDetails details) {
+    if (_doubleTapPause.consumeTap()) return;
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
@@ -970,6 +985,11 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   void _handleSingleTap() {
+    if (_doubleTapPause.consumeTap()) return;
+    _commitSingleTap();
+  }
+
+  void _commitSingleTap() {
     _cancelAllTapTimers();
     if (_isDragging || _isHorizontalDragging || _isHolding || _longPressStarted) {
       return;

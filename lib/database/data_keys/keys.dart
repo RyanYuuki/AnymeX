@@ -345,6 +345,7 @@ enum PlayerSettingsKeys {
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
   pauseOnPaneOpen,
+  doubleTapToPause,
 }
 
 enum UISettingsKeys {

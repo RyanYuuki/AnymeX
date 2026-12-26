@@ -1278,6 +1278,13 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                 value: settings.enableSlideToSeek,
                 onChanged: (val) => settings.enableSlideToSeek = val,
               ),
+              AnymeXTile.toggle(
+                icon: Icons.touch_app_rounded,
+                title: context.l10n.doubleTapToPause,
+                subtitle: context.l10n.doubleTapToPauseDescription,
+                value: settings.doubleTapToPause,
+                onChanged: (val) => settings.doubleTapToPause = val,
+              ),
               AnymeXTile.slider(
                 value: settings.seekDuration.toDouble(),
                 max: 50,

@@ -2807,9 +2807,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _applySubtitleTrack(track);
   }
 
-  void togglePlayPause() {
+  /// Toggles playback. Pass [showUi]: false for gestures such as
+  /// double-tap-to-pause, which must not reveal the player hub/controls —
+  /// that would cover the subtitles the user is trying to read.
+  void togglePlayPause({bool showUi = true}) {
     _basePlayer.playOrPause();
-    onUserInteraction();
+    if (showUi) onUserInteraction();
   }
 
   void toggleMute() {

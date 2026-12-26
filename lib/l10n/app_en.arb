@@ -638,6 +638,9 @@
   "done2": "Done",
   "doubleCurrentSpeedOnHold": "Double Current Speed on Hold",
   "doubleCurrentSpeedOnHoldDescription": "Hold speeds up to twice your current playback speed instead of a fixed 2x",
+  "doubleTapToPause": "DoubleTap to Pause",
+  "doubleTapToPauseDescription":
+      "Double tap anywhere on the player to play/pause instead of seeking",
   "doubletapToSeek": "DoubleTap to Seek",
   "downgradeOrSwitchToASpecific": "Downgrade or switch to a specific plugin version",
   "download": "Download",

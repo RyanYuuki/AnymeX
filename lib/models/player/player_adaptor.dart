@@ -43,6 +43,7 @@ class PlayerSettings {
   bool useMediaSession;
   bool relativeHoldSpeed;
   bool pauseOnPaneOpen;
+  bool doubleTapToPause;
 
   PlayerSettings({
     this.speed = 1.0,
@@ -87,6 +88,7 @@ class PlayerSettings {
     this.useMediaSession = false,
     this.relativeHoldSpeed = false,
     this.pauseOnPaneOpen = true,
+    this.doubleTapToPause = false,
   });
 
   factory PlayerSettings.fromDB() {
@@ -179,6 +181,8 @@ class PlayerSettings {
           .get<bool>(defaults.relativeHoldSpeed),
       pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
           .get<bool>(defaults.pauseOnPaneOpen),
+      doubleTapToPause: PlayerSettingsKeys.doubleTapToPause
+          .get<bool>(defaults.doubleTapToPause),
     );
   }
 }
