@@ -195,7 +195,8 @@ class FavoritesSection extends StatelessWidget {
     bool isAnime,
   ) {
     final mediaId = item.id;
-    final mediaTag = item.title ?? 'fav-${item.id}';
+    final mediaTag =
+        'profile_fav_${isAnime ? 'anime' : 'manga'}_${mediaId ?? item.title ?? 'unknown'}';
     final media = mediaId == null
         ? null
         : Media(
