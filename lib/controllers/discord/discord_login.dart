@@ -36,7 +36,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
         if (token.indexOf('Bearer ') === 0) {
           token = token.substring(7).trim();
         }
-        if (token.length < 25 || token === 'null' || token === 'undefined') return;
+        if (!/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/.test(token)) return;
         window.__discordToken = token;
         try {
           if (window.onTokenFound && window.onTokenFound.postMessage) {
@@ -294,7 +294,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
     if (token.startsWith('Bearer ')) {
       token = token.substring(7).trim();
     }
-    if (token.isEmpty || token == 'null' || token == 'undefined' || token.length < 25) return;
+    if (!RegExp(r'^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$').hasMatch(token)) return;
     _tokenExtracted = true;
     _pollingTimer?.cancel();
     widget.onTokenExtracted(token);
