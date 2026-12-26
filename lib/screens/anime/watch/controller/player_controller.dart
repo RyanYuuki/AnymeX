@@ -21,9 +21,11 @@ import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
+import 'package:anymex/database/isar_models/track.dart' as track_model;
 import 'package:anymex/database/isar_models/video.dart' as model;
 import 'package:anymex/models/Media/media.dart' as anymex;
 import 'package:anymex/models/player/player_adaptor.dart';
+import 'package:anymex/screens/anime/watch/controller/next_episode_preloader.dart';
 import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
 import 'package:anymex/utils/external_player.dart';
 import 'package:anymex/utils/pip_controller.dart';
@@ -53,6 +55,11 @@ import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/subtitle_pre_translator.dart';
 import 'package:anymex/utils/subtitle_translator.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/clip_popup.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_download_dialog.dart';
+import 'package:anymex/services/media_tools/clip_recorder_service.dart';
+import 'package:anymex/services/media_tools/external_tools_service.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -399,6 +406,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final Rx<bool> isSpeedPaneOpened = false.obs;
   final Rx<bool> isWatchTogetherPaneOpened = false.obs;
   final RxBool isTorrentStream = false.obs;
+  final RxnDouble clipStartSec = RxnDouble();
+  final RxnDouble clipEndSec = RxnDouble();
   final Rx<TorrentInfo?> currentTorrentInfo = Rx<TorrentInfo?>(null);
   final Rx<TorrentFileStat?> currentTorrentFile = Rx<TorrentFileStat?>(null);
   final RxBool canGoForward = false.obs;
@@ -502,20 +511,73 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   Future<void> applySavedShader(dynamic nativePlayer) async {
     final shadersEnabled = PlayerUiKeys.shadersEnabled.get<bool>(false);
-    if (!shadersEnabled) return;
+    final denoiseMode = PlayerShaders.getSelectedDenoiseMode();
+    final extraUpscaler = PlayerShaders.getSelectedExtraUpscaler();
+    final krig = PlayerShaders.getSelectedKrigBilateral();
+    final ssim = PlayerShaders.getSelectedSSimDownscaler();
+    final hasExtra = PlayerShaders.hasAnyExtraShaderActive(
+      denoiseMode: denoiseMode,
+      extraUpscaler: extraUpscaler,
+      krigBilateral: krig,
+      ssimDownscaler: ssim,
+    );
+    if (!shadersEnabled && !hasExtra) return;
 
     final shadersDownloaded = await PlayerShaders.areShadersDownloaded();
     if (!shadersDownloaded) return;
 
-    final savedShader = PlayerUiKeys.selectedShader.get<String>('');
-    if (savedShader.isEmpty || savedShader == 'Default') return;
+    final savedShader =
+        shadersEnabled ? PlayerUiKeys.selectedShader.get<String>('') : '';
+    final effectiveShader =
+        (savedShader.isEmpty || savedShader == 'Default') ? 'Default' : savedShader;
+    if (effectiveShader == 'Default' && !hasExtra) return;
     try {
-      await PlayerShaders.setShaders(nativePlayer, savedShader);
-      activeShaderName.value = savedShader;
-      Logger.i('Auto-applied saved shader: $savedShader');
+      await PlayerShaders.setShaders(
+        nativePlayer,
+        effectiveShader,
+        denoiseMode: denoiseMode,
+        extraUpscaler: extraUpscaler,
+        krigBilateral: krig,
+        ssimDownscaler: ssim,
+      );
+      activeShaderName.value =
+          extraUpscaler != 'off' ? PlayerShaders.getExtraUpscalerTitle(extraUpscaler) : effectiveShader;
+      Logger.i(
+        'Auto-applied shader: $effectiveShader (extra: $extraUpscaler, denoise: $denoiseMode, krig: $krig, ssim: $ssim)',
+      );
     } catch (e) {
       Logger.e('Failed to auto-apply shader: $e');
     }
+  }
+
+  Future<void> reapplyShaderPipeline() async {
+    if (_basePlayer is! MediaKitPlayer) return;
+    final shadersEnabled = PlayerUiKeys.shadersEnabled.get<bool>(false);
+    final savedShader =
+        shadersEnabled ? PlayerUiKeys.selectedShader.get<String>('') : '';
+    final effectiveShader =
+        (savedShader.isEmpty || savedShader == 'Default') ? 'Default' : savedShader;
+    final extraUpscaler = PlayerShaders.getSelectedExtraUpscaler();
+    final nativePlayer = (_basePlayer as MediaKitPlayer).nativePlayer;
+    try {
+      await PlayerShaders.setShaders(
+        nativePlayer,
+        effectiveShader,
+        denoiseMode: PlayerShaders.getSelectedDenoiseMode(),
+        extraUpscaler: extraUpscaler,
+        krigBilateral: PlayerShaders.getSelectedKrigBilateral(),
+        ssimDownscaler: PlayerShaders.getSelectedSSimDownscaler(),
+      );
+      activeShaderName.value =
+          extraUpscaler != 'off' ? PlayerShaders.getExtraUpscalerTitle(extraUpscaler) : effectiveShader;
+    } catch (e) {
+      Logger.e('Failed to reapply shader pipeline: $e');
+    }
+  }
+
+  Future<void> applyDenoiseMode(String mode) async {
+    PlayerUiKeys.shaderDenoiseMode.set(mode);
+    await reapplyShaderPipeline();
   }
 
   Future<void> applyShader(String shaderName) async {
@@ -580,6 +642,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   bool _persistentListenersInitialized = false;
   final RxBool _isReloadingPlayer = false.obs;
   bool _activeUseLibass = false;
+  bool _isControllerClosed = false;
+  PreloadedEpisode? _preloadedNextEpisode;
+  String? _preloadingEpisodeKey;
+  Future<void>? _preloadFuture;
 
   @override
   void onInit() {
@@ -599,6 +665,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _initDatabaseVars();
     _initOrientations();
+    if (Platform.isWindows &&
+        AnymeXTitleBar.isSupported &&
+        !AnymeXTitleBar.isFullScreen.value) {
+      unawaited(AnymeXTitleBar.setFullScreen(true));
+    }
     selectedAudioChannelLayout.value =
         PlayerKeys.audioChannelLayout.get<String>('auto');
     _activeUseLibass = PlayerKeys.useLibass.get<bool>(false);
@@ -887,6 +958,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   @override
   void onClose() {
+    _isControllerClosed = true;
+    _clearPreloadedNextEpisode();
     if (isPreview) {
       super.onClose();
       return;
@@ -1723,6 +1796,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         _updateSkipUiState();
         _handleAutoSkip();
       }
+      _maybePreloadNextEpisode(pos);
       final now = DateTime.now();
       if (_lastMediaSessionPositionUpdate == null ||
           now.difference(_lastMediaSessionPositionUpdate!) >=
@@ -2209,21 +2283,50 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
+    var showedLoader = false;
     try {
-      PlayerBottomSheets.showLoader();
+      final requestedKey = NextEpisodePreloadHelper.buildKey(episode);
+      if (_preloadingEpisodeKey == requestedKey && _preloadFuture != null) {
+        PlayerBottomSheets.showLoader();
+        showedLoader = true;
+        await _preloadFuture;
+      }
 
-      final data = await sourceController.activeSource.value!.methods
-          .getVideoList(d.XEpisode(
-        episodeNumber: episode.number.toString(),
-        url: episode.link,
-        sortMap: episode.sortMap.isEmpty ? null : episode.sortMap,
-      ));
+      List<model.Video> resolvedTracks;
+      model.Video matched;
 
-      if (data.isEmpty) {
-        PlayerBottomSheets.hideLoader();
-        snackBar(Get.context!.l10n.noServersFoundForThisEpisode);
-        isEpisodePaneOpened.value = true;
-        return;
+      if (NextEpisodePreloadHelper.canUseFor(_preloadedNextEpisode, episode)) {
+        final preloaded = _preloadedNextEpisode!;
+        _clearPreloadedNextEpisode();
+        resolvedTracks = preloaded.tracks;
+        matched = preloaded.matchedVideo;
+        Logger.i('Using preloaded next episode: EP ${episode.number}');
+      } else {
+        _clearPreloadedNextEpisode();
+        if (!showedLoader) {
+          PlayerBottomSheets.showLoader();
+          showedLoader = true;
+        }
+
+        final data = await sourceController.activeSource.value!.methods
+            .getVideoList(d.XEpisode(
+          episodeNumber: episode.number.toString(),
+          url: episode.link,
+          sortMap: episode.sortMap.isEmpty ? null : episode.sortMap,
+        ));
+
+        if (data.isEmpty) {
+          if (showedLoader) {
+            PlayerBottomSheets.hideLoader();
+            showedLoader = false;
+          }
+          snackBar(Get.context!.l10n.noServersFoundForThisEpisode);
+          isEpisodePaneOpened.value = true;
+          return;
+        }
+
+        resolvedTracks = data.map((e) => model.Video.fromVideo(e)).toList();
+        matched = _findBestMatchingTrack(resolvedTracks, selectedVideo.value);
       }
 
       resetListeners();
@@ -2238,10 +2341,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _hasAutoSelectedPreferredSub = false;
       selectedSubsTrack.value = null;
 
-      episodeTracks.value = data.map((e) => model.Video.fromVideo(e)).toList();
-
-      final previousTrack = selectedVideo.value;
-      final matched = _findBestMatchingTrack(episodeTracks, previousTrack);
+      episodeTracks.value = resolvedTracks;
 
       selectedVideo.value = matched;
       _extractSubtitles();
@@ -2270,10 +2370,91 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     } catch (e) {
       snackBar(Get.context!.l10n.failedToLoadEpisodeCheckYour);
     } finally {
-      PlayerBottomSheets.hideLoader();
+      if (showedLoader) {
+        PlayerBottomSheets.hideLoader();
+      }
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       updateNavigatorState();
     }
+  }
+
+  Episode? _resolveNextEpisodeTarget() {
+    if (playerSettings.autoSkipFiller) {
+      final currentIndex = currentEpisodeIndex;
+      for (int i = currentIndex + 1; i < episodeList.length; i++) {
+        if (episodeList[i].filler != true) return episodeList[i];
+      }
+    }
+    return nextEpisode;
+  }
+
+  void _clearPreloadedNextEpisode() {
+    _preloadedNextEpisode = null;
+    _preloadingEpisodeKey = null;
+    _preloadFuture = null;
+  }
+
+  void _maybePreloadNextEpisode(Duration position) {
+    if (_isControllerClosed || _isReloadingPlayer.value) return;
+    if (sourceController.activeSource.value == null) return;
+    final target = _resolveNextEpisodeTarget();
+    if (!NextEpisodePreloadHelper.shouldTriggerPreload(
+      position: position,
+      duration: episodeDuration.value,
+      isPlaying: isPlaying.value,
+      isOffline: isOffline.value,
+      target: target,
+      preloadingKey: _preloadingEpisodeKey,
+      preloaded: _preloadedNextEpisode,
+    )) {
+      return;
+    }
+
+    final targetEpisode = target!;
+    final targetKey = NextEpisodePreloadHelper.buildKey(targetEpisode);
+    final source = sourceController.activeSource.value!;
+    final previousTrack = selectedVideo.value;
+    _preloadingEpisodeKey = targetKey;
+    Logger.i('Preloading next episode in background: EP ${targetEpisode.number}');
+
+    final future = () async {
+      try {
+        final data = await source.methods.getVideoList(d.XEpisode(
+          episodeNumber: targetEpisode.number.toString(),
+          url: targetEpisode.link,
+          sortMap: targetEpisode.sortMap.isEmpty ? null : targetEpisode.sortMap,
+        ));
+        if (_isControllerClosed || _preloadingEpisodeKey != targetKey) return;
+        if (data.isEmpty) {
+          Logger.d('Preload returned no servers for EP ${targetEpisode.number}');
+          return;
+        }
+        final tracks = data.map((e) => model.Video.fromVideo(e)).toList();
+        final matched = _findBestMatchingTrack(tracks, previousTrack);
+        _preloadedNextEpisode = PreloadedEpisode(
+          key: targetKey,
+          episode: targetEpisode,
+          tracks: tracks,
+          matchedVideo: matched,
+          fetchedAt: DateTime.now(),
+        );
+        Logger.i('Next episode preloaded cleanly: EP ${targetEpisode.number}');
+        final matchedUrl = matched.url ?? '';
+        if (matchedUrl.isNotEmpty) {
+          unawaited(
+            NextEpisodePreloadHelper.warmUpStream(matchedUrl, matched.headers),
+          );
+        }
+      } catch (e) {
+        Logger.d('Background preload failed for EP ${targetEpisode.number}: $e');
+      } finally {
+        if (_preloadingEpisodeKey == targetKey) {
+          _preloadingEpisodeKey = null;
+          _preloadFuture = null;
+        }
+      }
+    }();
+    _preloadFuture = future;
   }
 
   model.Video _findBestMatchingTrack(
@@ -3477,6 +3658,152 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     } else {
       snackBar(context.l10n.colorProfilesOnlyAvailableWithMediakit);
     }
+  }
+
+  void markClipIn() {
+    final posSec = currentPosition.value.inMilliseconds / 1000.0;
+    clipStartSec.value = posSec;
+    if (clipEndSec.value != null && clipEndSec.value! <= posSec) {
+      clipEndSec.value = null;
+    }
+    ExternalToolsService.showActionToast(
+      title: 'Clip IN Set',
+      message: ExternalToolsService.formatTimestamp(posSec),
+      icon: Icons.first_page_rounded,
+      duration: const Duration(seconds: 2),
+    );
+  }
+
+  void markClipOut() {
+    final posSec = currentPosition.value.inMilliseconds / 1000.0;
+    final start = clipStartSec.value;
+    if (start != null && posSec <= start) {
+      ExternalToolsService.showActionToast(
+        title: 'Clip OUT Invalid',
+        message: 'OUT must be after IN (${ExternalToolsService.formatTimestamp(start)}).',
+        icon: Icons.warning_amber_rounded,
+        iconColor: Colors.amberAccent,
+        duration: const Duration(seconds: 3),
+      );
+      return;
+    }
+    clipEndSec.value = posSec;
+    final msg = start != null
+        ? '${ExternalToolsService.formatTimestamp(start)} → '
+            '${ExternalToolsService.formatTimestamp(posSec)} '
+            '(${(posSec - start).toStringAsFixed(0)}s)'
+        : ExternalToolsService.formatTimestamp(posSec);
+    ExternalToolsService.showActionToast(
+      title: 'Clip OUT Set',
+      message: msg,
+      icon: Icons.last_page_rounded,
+      duration: const Duration(seconds: 3),
+    );
+  }
+
+  void clearClipRange() {
+    clipStartSec.value = null;
+    clipEndSec.value = null;
+  }
+
+  ClipSubtitleSource resolveActiveClipSubtitle() {
+    final extFile = selectedExternalSub.value.file?.trim() ?? '';
+    if (extFile.isNotEmpty) {
+      return ClipSubtitleSource(
+        externalPathOrUrl: extFile,
+        label: selectedExternalSub.value.label ?? 'External Subtitle',
+      );
+    }
+    final emb = selectedSubsTrack.value;
+    if (emb != null && emb.id != 'no' && emb.id != 'auto') {
+      final parsedIdx = int.tryParse(emb.id);
+      return ClipSubtitleSource(
+        embeddedIndex: parsedIdx != null && parsedIdx > 0 ? parsedIdx - 1 : 0,
+        label: emb.title ?? emb.language ?? 'Subtitle ${emb.id}',
+      );
+    }
+    return const ClipSubtitleSource(label: 'None');
+  }
+
+  Future<void> openClipDialog(BuildContext context) async {
+    await ClipPopup.show(context, this);
+  }
+
+  Future<void> downloadCurrentEpisodeWithYtDlp({
+    BuildContext? context,
+    bool? embedEnglishSubs,
+  }) async {
+    final url = isOffline.value
+        ? (offlineVideoPath ?? selectedVideo.value?.url ?? '')
+        : (selectedVideo.value?.url ?? '');
+    if (url.trim().isEmpty) {
+      ExternalToolsService.showActionToast(
+        title: 'Download Failed',
+        message: 'No active stream URL found.',
+        icon: Icons.error_outline_rounded,
+        iconColor: Colors.redAccent,
+      );
+      return;
+    }
+    final title = anilistData.title.isNotEmpty
+        ? anilistData.title
+        : (itemName ?? folderName ?? 'Anime');
+    final allSubs = <track_model.Track>[
+      ...?selectedVideo.value?.subtitles,
+      ...externalSubs.value,
+    ];
+    final seen = <String>{};
+    final uniqueSubs = <track_model.Track>[];
+    for (final s in allSubs) {
+      final f = (s.file ?? '').trim();
+      if (f.isNotEmpty && seen.add(f)) {
+        uniqueSubs.add(s);
+      }
+    }
+    final activeSub = (selectedExternalSub.value.file ?? '').trim().isNotEmpty
+        ? selectedExternalSub.value
+        : null;
+
+    final isHardStream = selectedVideo.value != null &&
+        YtDlpDownloaderService.isHardSubStream(selectedVideo.value!);
+
+    final poster = anilistData.largePoster != '?' &&
+            anilistData.largePoster.isNotEmpty
+        ? anilistData.largePoster
+        : anilistData.poster;
+
+    if (context != null && context.mounted) {
+      await YtDlpDownloadDialog.show(
+        context,
+        animeTitle: title,
+        episodeNumber: currentEpisode.value.number,
+        streamUrl: url,
+        headers: selectedVideo.value?.headers,
+        subtitles: uniqueSubs,
+        initialSubtitle: activeSub,
+        isHardSubStream: isHardStream,
+        posterUrl: poster,
+        mediaId: anilistData.id,
+        idMal: anilistData.idMal,
+        serviceType: anilistData.serviceType.name,
+      );
+      return;
+    }
+
+    await YtDlpDownloaderService.to.downloadEpisode(
+      animeTitle: title,
+      episodeNumber: currentEpisode.value.number,
+      streamUrl: url,
+      headers: selectedVideo.value?.headers,
+      embedEnglishSubs: embedEnglishSubs,
+      alreadyHardSubbed: isHardStream,
+      externalSubtitles: uniqueSubs,
+      preferredSubtitle: activeSub,
+      posterUrl: poster,
+      mediaId: anilistData.id,
+      idMal: anilistData.idMal,
+      serviceType: anilistData.serviceType.name,
+    );
   }
 
   void toggleVideoFit() {

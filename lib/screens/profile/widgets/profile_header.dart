@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/sync/offline_sync_queue_service.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
@@ -342,6 +343,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                         },
                                       ),
                                     ],
+                                    const _OfflineSyncBadge(),
                                     if (user.createdAt != null) ...[
                                       Container(
                                         padding: const EdgeInsets.symmetric(
@@ -659,6 +661,12 @@ class MobileProfileHeaderSliver extends StatelessWidget {
         ),
       ),
       actions: [
+        const Center(
+          child: Padding(
+            padding: EdgeInsets.only(right: 4),
+            child: _OfflineSyncBadge(compact: true),
+          ),
+        ),
         if (commentum != null)
           Container(
             margin: EdgeInsets.only(
@@ -1053,5 +1061,96 @@ class MobileProfileHeaderSliver extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _OfflineSyncBadge extends StatelessWidget {
+  final bool compact;
+
+  const _OfflineSyncBadge({this.compact = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final queue = OfflineSyncQueueService.to;
+    return Obx(() {
+      final pending = queue.entries.length;
+      if (pending == 0) return const SizedBox.shrink();
+      final syncing = queue.isSyncing.value;
+      final conflicts =
+          queue.entries.where((e) => e.conflictNote != null).length;
+
+      return Container(
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 8 : 10,
+          vertical: 4,
+        ),
+        decoration: BoxDecoration(
+          color: conflicts > 0
+              ? Colors.amber.withValues(alpha: 0.25)
+              : Colors.black.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: conflicts > 0
+                ? Colors.amberAccent.withValues(alpha: 0.6)
+                : Colors.white24,
+            width: 0.8,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (syncing)
+              const SizedBox(
+                width: 11,
+                height: 11,
+                child: CircularProgressIndicator(
+                  strokeWidth: 1.6,
+                  color: Colors.white,
+                ),
+              )
+            else
+              Icon(
+                conflicts > 0
+                    ? Icons.sync_problem_rounded
+                    : Icons.cloud_upload_outlined,
+                size: 12,
+                color: conflicts > 0 ? Colors.amberAccent : Colors.white70,
+              ),
+            const SizedBox(width: 5),
+            AnymeXText(
+              '$pending pending sync',
+              style: const TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: Colors.white,
+              ),
+            ),
+            if (!syncing) ...[
+              const SizedBox(width: 6),
+              InkWell(
+                onTap: () => queue.syncNow(),
+                borderRadius: BorderRadius.circular(10),
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Text(
+                    'Sync Now',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    });
   }
 }

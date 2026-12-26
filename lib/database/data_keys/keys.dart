@@ -65,6 +65,7 @@ enum ThemeKeys {
   customHexColor,
   customLogos,
   selectedCustomLogoId,
+  themeBrightness,
 }
 
 enum PlayerKeys {
@@ -92,6 +93,10 @@ enum PlayerUiKeys {
   selectedShaderLegacy,
   selectedProfile,
   shadersEnabled,
+  shaderDenoiseMode,
+  shaderExtraUpscaler,
+  shaderKrigBilateral,
+  shaderSSimDownscaler,
   cacheDays,
   useMpvConf,
   brightnessGestureWidth,
@@ -429,6 +434,17 @@ enum DownloadKeys {
   enableJxlCompression,
   hasSeenDownloadGuide,
   hideAnimeFromGallery,
+  ffmpegPath,
+  ytDlpPath,
+  clipsPath,
+  ytDlpDownloadsPath,
+  ytDlpEmbedSubs,
+  ytDlpCreateAnimeFolder,
+  ytDlpContainerFormat,
+  ytDlpSubMode,
+  ytDlpAudioPref,
+  ytDlpConnections,
+  linkedLocalFolders,
 }
 
 enum DiscordRpcKeys {

@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
@@ -20,6 +21,9 @@ import 'package:anymex/screens/anime/widgets/track_dialog.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/screens/downloads/widgets/download_server_selector.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_batch_download_dialog.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_downloads_panel.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/screens/downloads/widgets/downloaded_watch_page.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
@@ -41,6 +45,7 @@ import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -579,8 +584,32 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
               ? widget.episodeList.first.title ?? ''
               : '');
       final extName = sourceController.activeSource.value?.name ?? '';
-      final downloadedEpisodes =
+      final builtInDownloaded =
           downloadController.getDownloadedEpisodes(extName, mediaTitle);
+      final downloadedEpisodes = <DownloadedEpisodeMeta>[
+        ...builtInDownloaded,
+      ];
+      if (Platform.isWindows) {
+        final ytDlpSvc = YtDlpDownloaderService.to;
+        ytDlpSvc.downloadedScanRevision.value;
+        final ytDownloaded = ytDlpSvc.getYtDlpDownloadedEpisodes(
+          mediaTitle,
+          knownEpisodes: widget.episodeList,
+        );
+        final existingPaths = downloadedEpisodes
+            .map((e) => e.filePath.toLowerCase())
+            .toSet();
+        for (final ytItem in ytDownloaded) {
+          if (!existingPaths.contains(ytItem.filePath.toLowerCase())) {
+            downloadedEpisodes.add(ytItem);
+          }
+        }
+        downloadedEpisodes.sort((a, b) {
+          final an = double.tryParse(a.episode.number) ?? 999999;
+          final bn = double.tryParse(b.episode.number) ?? 999999;
+          return an.compareTo(bn);
+        });
+      }
       final isDownloadedTab = !_isLocalMedia && selectedViewTab.value == 1;
 
       final chunkedEpisodes = _cachedChunkedEpisodes;
@@ -611,10 +640,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
             if (isDownloadedTab)
               if (downloadedEpisodes.isEmpty)
                 SliverToBoxAdapter(
-                  child: _buildDownloadedEmptyState(context),
+                  child: _buildDownloadedEmptyState(context, mediaTitle),
                 )
-              else if (currentStyle.isGrid)
-                SliverGrid.builder(
+              else ...[
+                if (Platform.isWindows)
+                  SliverToBoxAdapter(
+                    child: _buildLinkedFolderBar(context, mediaTitle),
+                  ),
+                if (currentStyle.isGrid)
+                  SliverGrid.builder(
                   gridDelegate: buildMediaEntryGridDelegate(context),
                   itemCount: downloadedEpisodes.length,
                   itemBuilder: (context, index) {
@@ -689,7 +723,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       ),
                     ).animatePop(index: index);
                   },
-                )
+                ),
+              ]
             else if (currentStyle.isGrid)
               SliverGrid.builder(
                 gridDelegate: buildMediaEntryGridDelegate(context),
@@ -781,8 +816,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           ),
           if (isDownloadedTab)
             if (downloadedEpisodes.isEmpty)
-              _buildDownloadedEmptyState(context)
-            else
+              _buildDownloadedEmptyState(context, mediaTitle)
+            else ...[
+              if (Platform.isWindows)
+                _buildLinkedFolderBar(context, mediaTitle),
               ListView.builder(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
@@ -824,7 +861,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     ),
                   ).animatePop(index: index);
                 },
-              )
+              ),
+            ]
           else
             ListView.builder(
               padding: EdgeInsets.zero,
@@ -1422,7 +1460,73 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     );
   }
 
-  Widget _buildDownloadedEmptyState(BuildContext context) {
+  Future<void> _pickAndLinkLocalFolder(
+    BuildContext context,
+    String mediaTitle,
+  ) async {
+    final svc = YtDlpDownloaderService.to;
+    final current = svc.getLinkedFolderForAnime(mediaTitle) ??
+        DownloadKeys.ytDlpDownloadsPath.get<String>('').trim();
+    final picked = await FilePicker.platform.getDirectoryPath(
+      dialogTitle: 'Point to Local Folder for $mediaTitle',
+      initialDirectory: current.isNotEmpty ? current : null,
+    );
+    if (picked != null && picked.trim().isNotEmpty) {
+      svc.setLinkedFolderForAnime(mediaTitle, picked.trim());
+    }
+  }
+
+  Widget _buildLinkedFolderBar(BuildContext context, String mediaTitle) {
+    final svc = YtDlpDownloaderService.to;
+    final linked = svc.getLinkedFolderForAnime(mediaTitle);
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Icon(
+            linked != null ? Icons.folder_rounded : Icons.folder_open_outlined,
+            size: 15,
+            color: colors.onSurface.opaque(0.6),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: AnymeXText(
+              linked ?? 'Auto-matched from downloads folder',
+              size: 11.5,
+              color: colors.onSurface.opaque(0.6),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          TextButton(
+            onPressed: () => _pickAndLinkLocalFolder(context, mediaTitle),
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+            ),
+            child: Text(linked != null ? 'Change Folder' : 'Link Folder'),
+          ),
+          if (linked != null)
+            IconButton(
+              tooltip: 'Unlink folder (use auto-match)',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => svc.unlinkFolderForAnime(mediaTitle),
+              icon: Icon(
+                Icons.link_off_rounded,
+                size: 16,
+                color: colors.onSurface.opaque(0.6),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDownloadedEmptyState(BuildContext context, String mediaTitle) {
+    final linked = Platform.isWindows
+        ? YtDlpDownloaderService.to.getLinkedFolderForAnime(mediaTitle)
+        : null;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 16),
       child: Center(
@@ -1436,25 +1540,60 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
             ),
             const SizedBox(height: 12),
             AnymeXText(
-              context.l10n.noDownloadedEpisodesFoundForThis,
+              linked != null
+                  ? 'No .mkv or .mp4 files found in:\n$linked'
+                  : context.l10n.noDownloadedEpisodesFoundForThis,
               size: 14,
               variant: TextVariant.semiBold,
+              textAlign: TextAlign.center,
               color: context.colors.onSurface.opaque(0.7),
             ),
             const SizedBox(height: 16),
-            AnymeXContainerButton(
-              onTap: () => selectedViewTab.value = 0,
-              radius: 12,
-              color: context.colors.primary,
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: AnymeXText(
-                  context.l10n.switchToOnline,
-                  color: context.colors.onPrimary,
-                  variant: TextVariant.bold,
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              alignment: WrapAlignment.center,
+              children: [
+                if (Platform.isWindows)
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        _pickAndLinkLocalFolder(context, mediaTitle),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: context.colors.primary,
+                      side: BorderSide(
+                        color: context.colors.primary.opaque(0.55),
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.folder_open_rounded, size: 17),
+                    label: Text(
+                      linked != null ? 'Change Folder' : 'Link Local Folder',
+                    ),
+                  ),
+                if (linked != null && Platform.isWindows)
+                  TextButton.icon(
+                    onPressed: () => YtDlpDownloaderService.to
+                        .unlinkFolderForAnime(mediaTitle),
+                    icon: const Icon(Icons.link_off_rounded, size: 16),
+                    label: const Text('Unlink'),
+                  ),
+                AnymeXContainerButton(
+                  onTap: () => selectedViewTab.value = 0,
+                  radius: 12,
+                  color: context.colors.primary,
+                  child: Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    child: AnymeXText(
+                      context.l10n.switchToOnline,
+                      color: context.colors.onPrimary,
+                      variant: TextVariant.bold,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ],
         ),
@@ -1628,7 +1767,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
             ),
           );
         case DownloadItemStatus.notDownloaded:
-          return Tooltip(
+          final builtInButton = Tooltip(
             message: context.l10n.downloadEpisode,
             child: Material(
               color: Colors.transparent,
@@ -1663,6 +1802,142 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                 ),
               ),
             ),
+          );
+          if (!Platform.isWindows) return builtInButton;
+          final ytDlpTask =
+              YtDlpDownloaderService.to.findTaskForEpisode(mediaTitle, episode.number);
+          final ytWidget = ytDlpTask == null
+              ? Tooltip(
+                  message: 'AnymeX Downloader (MKV)',
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        final activeSrc = sourceController.activeSource.value;
+                        if (activeSrc != null) {
+                          DownloadServerSelector.show(
+                            context,
+                            episodes: [episode],
+                            source: activeSrc,
+                            media: _getOfflineMedia(mediaTitle),
+                          );
+                        }
+                      },
+                      child: Container(
+                        clipBehavior: Clip.antiAlias,
+                        width: 32,
+                        height: 32,
+                        decoration: AnymeXBorder.decoration(
+                          context,
+                          color: colors.primary.opaque(0.14, iReallyMeanIt: true),
+                          radius: 10,
+                        ),
+                        child: Icon(
+                          Icons.bolt_rounded,
+                          color: colors.primary,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              : Obx(() {
+                  final st = ytDlpTask.status.value;
+                  final pct = ytDlpTask.progress.value;
+                  if (st == YtDlpTaskStatus.downloading) {
+                    return Tooltip(
+                      message:
+                          'AnymeX Downloader: ${pct.toStringAsFixed(1)}% (tap to view)',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => YtDlpDownloadsPanel.show(context),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: AnymeXBorder.decoration(
+                            context,
+                            color: colors.primary.opaque(0.16, iReallyMeanIt: true),
+                            radius: 10,
+                          ),
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              SizedBox(
+                                width: 22,
+                                height: 22,
+                                child: CircularProgressIndicator(
+                                  value: pct > 0 ? pct / 100.0 : null,
+                                  strokeWidth: 2,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              Text(
+                                '${pct.toInt()}',
+                                style: TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.bold,
+                                  color: colors.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  if (st == YtDlpTaskStatus.completed) {
+                    return Tooltip(
+                      message: 'Downloaded via AnymeX Downloader (tap to view)',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () => YtDlpDownloadsPanel.show(context),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: AnymeXBorder.decoration(
+                            context,
+                            color: Colors.greenAccent.withValues(alpha: 0.16),
+                            radius: 10,
+                          ),
+                          child: const Icon(
+                            Icons.check_rounded,
+                            color: Colors.greenAccent,
+                            size: 16,
+                          ),
+                        ),
+                      ),
+                    );
+                  }
+                  return Tooltip(
+                    message: 'AnymeX Downloader failed (tap to retry / view)',
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => YtDlpDownloadsPanel.show(context),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: AnymeXBorder.decoration(
+                          context,
+                          color: colors.error.opaque(0.16, iReallyMeanIt: true),
+                          radius: 10,
+                        ),
+                        child: Icon(
+                          Icons.refresh_rounded,
+                          color: colors.error,
+                          size: 16,
+                        ),
+                      ),
+                    ),
+                  );
+                });
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ytWidget,
+              const SizedBox(width: 6),
+              builtInButton,
+            ],
           );
       }
     });
@@ -1735,12 +2010,16 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       ),
     );
     if (confirm == true) {
-      await downloadController.deleteEpisode(
-        extName,
-        mediaTitle,
-        epMeta.episode.number,
-        epMeta.episode.sortMap,
-      );
+      if (YtDlpDownloaderService.isAnymeXDownloaderQuality(epMeta.quality)) {
+        await YtDlpDownloaderService.to.deleteLocalYtDlpFile(epMeta.filePath);
+      } else {
+        await downloadController.deleteEpisode(
+          extName,
+          mediaTitle,
+          epMeta.episode.number,
+          epMeta.episode.sortMap,
+        );
+      }
     }
   }
 
@@ -1785,6 +2064,32 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     }).toList();
 
     final options = <_BatchOption>[
+      if (Platform.isWindows)
+        (
+          title: 'Season / Range Slider (AnymeX Downloader)',
+          subtitle:
+              'Pick EP range, Sub/Dub, Sep/Soft/Hard subs, MKV/MP4 & -N speed (${widget.episodeList.length} eps)',
+          icon: Icons.bolt_rounded,
+          enabled: widget.episodeList.isNotEmpty,
+          onTap: () {
+            final meta = widget.anilistData;
+            final poster = meta == null
+                ? null
+                : (meta.largePoster != '?' && meta.largePoster.isNotEmpty
+                    ? meta.largePoster
+                    : meta.poster);
+            YtDlpBatchDownloadDialog.show(
+              context,
+              animeTitle: mediaTitle,
+              episodes: widget.episodeList,
+              source: activeSrc,
+              posterUrl: poster,
+              mediaId: meta?.id,
+              idMal: meta?.idMal,
+              serviceType: meta?.serviceType.name,
+            );
+          },
+        ),
       (
         title: context.l10n.downloadUnwatchedEpisodes,
         subtitle: context.l10n.episodes2(unwatched.length.toString()),
