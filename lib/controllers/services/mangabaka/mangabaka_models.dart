@@ -8,6 +8,12 @@ class MangaBakaModels {
   static String extractCoverUrl(dynamic cover) {
     if (cover is String) return cover;
     if (cover is Map) {
+      final template = cover['url_template']?.toString();
+      if (template != null && template.isNotEmpty) {
+        return template
+            .replaceAll('{width}', '360')
+            .replaceAll('{format}', 'jpg');
+      }
       final x350 = cover['x350'];
       if (x350 is Map) {
         final v = x350['x2'] ?? x350['x1'];
@@ -43,6 +49,27 @@ class MangaBakaModels {
     if (romanized.isNotEmpty) return romanized;
     final native = json['native_title']?.toString().trim() ?? '';
     if (native.isNotEmpty) return native;
+    final titles = json['titles'];
+    if (titles is List && titles.isNotEmpty) {
+      String? enPrimary;
+      String? anyPrimary;
+      String? firstTitle;
+      for (final item in titles) {
+        if (item is! Map) continue;
+        final t = item['title']?.toString().trim() ?? '';
+        if (t.isEmpty) continue;
+        firstTitle ??= t;
+        final isPrimary = item['is_primary'] == true;
+        final lang = item['language']?.toString().toLowerCase() ?? '';
+        if (isPrimary) {
+          anyPrimary ??= t;
+          if (lang == 'en') {
+            enPrimary ??= t;
+          }
+        }
+      }
+      return enPrimary ?? anyPrimary ?? firstTitle ?? 'Unknown';
+    }
     return 'Unknown';
   }
 
