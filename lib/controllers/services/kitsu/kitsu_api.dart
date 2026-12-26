@@ -375,6 +375,276 @@ class KitsuApi {
     return res != null;
   }
 
+  Future<Profile?> fetchUserById(String userId) async {
+    final json = await _request(
+      'GET',
+      '/users/$userId',
+      useCache: true,
+    );
+    final data = json?['data'] as Map<String, dynamic>?;
+    if (data == null) return null;
+    return KitsuModels.profileFromUserResource(data);
+  }
+
+  Future<List<Map<String, dynamic>>> fetchUserStats(String userId) async {
+    final json = await _request(
+      'GET',
+      '/users/$userId/stats',
+      useCache: true,
+    );
+    final data = json?['data'] as List<dynamic>?;
+    if (data == null) return const [];
+    return data.whereType<Map<String, dynamic>>().toList();
+  }
+
+  Future<Map<String, dynamic>?> fetchUserFavorites(
+    String userId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    return await _request(
+      'GET',
+      '/favorites',
+      queryParameters: {
+        'filter[userId]': userId,
+        'include': 'item',
+        'page[limit]': '$limit',
+        'page[offset]': '$offset',
+      },
+      useCache: true,
+    );
+  }
+
+  Future<Map<String, dynamic>?> fetchUserPosts(
+    String userId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    return await _request(
+      'GET',
+      '/posts',
+      queryParameters: {
+        'filter[userId]': userId,
+        'include': 'user,targetUser,media',
+        'sort': '-createdAt',
+        'page[limit]': '$limit',
+        'page[offset]': '$offset',
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> createPost({
+    required String userId,
+    required String content,
+    bool nsfw = false,
+    bool spoiler = false,
+  }) async {
+    return await _request(
+      'POST',
+      '/posts',
+      body: {
+        'data': {
+          'type': 'posts',
+          'attributes': {
+            'content': content,
+            'nsfw': nsfw,
+            'spoiler': spoiler,
+          },
+          'relationships': {
+            'user': {
+              'data': {'type': 'users', 'id': userId},
+            },
+          },
+        },
+      },
+      requiresAuth: true,
+    );
+  }
+
+  Future<bool> deletePost(String postId) async {
+    final res = await _request(
+      'DELETE',
+      '/posts/$postId',
+      requiresAuth: true,
+    );
+    return res != null;
+  }
+
+  Future<Map<String, dynamic>?> fetchPostComments(
+    String postId, {
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    return await _request(
+      'GET',
+      '/comments',
+      queryParameters: {
+        'filter[postId]': postId,
+        'include': 'user',
+        'page[limit]': '$limit',
+        'page[offset]': '$offset',
+      },
+    );
+  }
+
+  Future<Map<String, dynamic>?> createComment({
+    required String userId,
+    required String postId,
+    required String content,
+  }) async {
+    return await _request(
+      'POST',
+      '/comments',
+      body: {
+        'data': {
+          'type': 'comments',
+          'attributes': {'content': content},
+          'relationships': {
+            'user': {
+              'data': {'type': 'users', 'id': userId},
+            },
+            'post': {
+              'data': {'type': 'posts', 'id': postId},
+            },
+          },
+        },
+      },
+      requiresAuth: true,
+    );
+  }
+
+  Future<bool> deleteComment(String commentId) async {
+    final res = await _request(
+      'DELETE',
+      '/comments/$commentId',
+      requiresAuth: true,
+    );
+    return res != null;
+  }
+
+  Future<String?> likePost({
+    required String userId,
+    required String postId,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/post-likes',
+      body: {
+        'data': {
+          'type': 'postLikes',
+          'attributes': {},
+          'relationships': {
+            'user': {
+              'data': {'type': 'users', 'id': userId},
+            },
+            'post': {
+              'data': {'type': 'posts', 'id': postId},
+            },
+          },
+        },
+      },
+      requiresAuth: true,
+    );
+    return (res?['data'] as Map<String, dynamic>?)?['id']?.toString();
+  }
+
+  Future<bool> unlikePost(String postLikeId) async {
+    final res = await _request(
+      'DELETE',
+      '/post-likes/$postLikeId',
+      requiresAuth: true,
+    );
+    return res != null;
+  }
+
+  Future<String?> likeComment({
+    required String userId,
+    required String commentId,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/comment-likes',
+      body: {
+        'data': {
+          'type': 'commentLikes',
+          'attributes': {},
+          'relationships': {
+            'user': {
+              'data': {'type': 'users', 'id': userId},
+            },
+            'comment': {
+              'data': {'type': 'comments', 'id': commentId},
+            },
+          },
+        },
+      },
+      requiresAuth: true,
+    );
+    return (res?['data'] as Map<String, dynamic>?)?['id']?.toString();
+  }
+
+  Future<bool> unlikeComment(String commentLikeId) async {
+    final res = await _request(
+      'DELETE',
+      '/comment-likes/$commentLikeId',
+      requiresAuth: true,
+    );
+    return res != null;
+  }
+
+  Future<Map<String, dynamic>?> fetchFollows(
+    String userId, {
+    required bool byFollower,
+    int limit = 20,
+    int offset = 0,
+  }) async {
+    return await _request(
+      'GET',
+      '/follows',
+      queryParameters: {
+        if (byFollower) 'filter[follower]': userId else 'filter[followed]': userId,
+        'include': byFollower ? 'followed' : 'follower',
+        'page[limit]': '$limit',
+        'page[offset]': '$offset',
+      },
+    );
+  }
+
+  Future<String?> followUser({
+    required String currentUserId,
+    required String targetUserId,
+  }) async {
+    final res = await _request(
+      'POST',
+      '/follows',
+      body: {
+        'data': {
+          'type': 'follows',
+          'attributes': {},
+          'relationships': {
+            'follower': {
+              'data': {'type': 'users', 'id': currentUserId},
+            },
+            'followed': {
+              'data': {'type': 'users', 'id': targetUserId},
+            },
+          },
+        },
+      },
+      requiresAuth: true,
+    );
+    return (res?['data'] as Map<String, dynamic>?)?['id']?.toString();
+  }
+
+  Future<bool> unfollowUser(String followId) async {
+    final res = await _request(
+      'DELETE',
+      '/follows/$followId',
+      requiresAuth: true,
+    );
+    return res != null;
+  }
+
   void clearCache() {
     _cache.clear();
   }

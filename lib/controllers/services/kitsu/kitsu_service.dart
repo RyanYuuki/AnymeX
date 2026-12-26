@@ -11,6 +11,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/Service/profile_stats_builder.dart';
 import 'package:anymex/models/Service/base_service.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/screens/library/online/anime_list.dart';
@@ -647,6 +648,21 @@ class KitsuService extends GetxController
       ]);
       animeList.assignAll(results[0]);
       mangaList.assignAll(results[1]);
+      final current = profileData.value;
+      profileData.value = Profile(
+        id: current.id,
+        name: current.name,
+        userName: current.userName,
+        avatar: current.avatar,
+        cover: current.cover,
+        about: current.about,
+        stats: ProfileStatsBuilder.fromLists(
+          animeList: results[0],
+          mangaList: results[1],
+          baseAnime: current.stats?.animeStats,
+          baseManga: current.stats?.mangaStats,
+        ),
+      );
     } finally {
       isUserListsLoading.value = false;
     }

@@ -21,6 +21,34 @@ import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+class ServiceProfileCapabilities {
+  final bool supportsProfileBanner;
+  final bool supportsProfileAbout;
+  final bool supportsStats;
+  final bool supportsFavorites;
+  final bool supportsActivityFeed;
+  final bool supportsPostActivity;
+  final bool supportsLikes;
+  final bool supportsSocialGraph;
+  final bool supportsFollowWrite;
+  final bool supportsPublicUserLookup;
+
+  const ServiceProfileCapabilities({
+    this.supportsProfileBanner = false,
+    this.supportsProfileAbout = false,
+    this.supportsStats = false,
+    this.supportsFavorites = false,
+    this.supportsActivityFeed = false,
+    this.supportsPostActivity = false,
+    this.supportsLikes = false,
+    this.supportsSocialGraph = false,
+    this.supportsFollowWrite = false,
+    this.supportsPublicUserLookup = false,
+  });
+
+  bool get hasProfilePage => supportsStats || supportsProfileAbout || supportsActivityFeed;
+}
+
 enum ServicesType {
   anilist,
   mal,
@@ -61,6 +89,78 @@ enum ServicesType {
       this == ServicesType.mangaupdates ||
       this == ServicesType.anilist ||
       this == ServicesType.kitsu;
+
+  ServiceProfileCapabilities get profileCapabilities {
+    switch (this) {
+      case ServicesType.anilist:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: true,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.kitsu:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: true,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.trakt:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: false,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+          supportsActivityFeed: true,
+          supportsPostActivity: false,
+          supportsLikes: true,
+          supportsSocialGraph: true,
+          supportsFollowWrite: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.mal:
+        return const ServiceProfileCapabilities(
+          supportsStats: true,
+        );
+      case ServicesType.simkl:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsFavorites: true,
+        );
+      case ServicesType.mangabaka:
+        return const ServiceProfileCapabilities(
+          supportsProfileBanner: true,
+          supportsProfileAbout: true,
+          supportsStats: true,
+          supportsActivityFeed: true,
+          supportsLikes: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.mangaupdates:
+        return const ServiceProfileCapabilities(
+          supportsStats: true,
+          supportsPublicUserLookup: true,
+        );
+      case ServicesType.extensions:
+      case ServicesType.offline:
+        return const ServiceProfileCapabilities();
+    }
+  }
 
   String get displayName {
     switch (this) {

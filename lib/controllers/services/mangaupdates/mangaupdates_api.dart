@@ -162,6 +162,16 @@ class MangaUpdatesApi {
     return profile;
   }
 
+  Future<Profile?> fetchMemberProfile(String userId) async {
+    final json = await _request('GET', '/members/$userId', useCache: true);
+    if (json == null) return null;
+    return MangaUpdatesModels.profileFromJson(json);
+  }
+
+  Future<Map<String, dynamic>?> fetchPublicListStats(String userId) async {
+    return await _request('GET', '/lists/public/$userId/stats', useCache: true);
+  }
+
   Future<List<TrackedMedia>> fetchAllLists({
     String? userName,
     String? userAvatar,

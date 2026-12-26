@@ -9321,5 +9321,49 @@
   "remaining": "Remaining",
   "discordOAuthSubtitle": "Official Discord OAuth2 sign-in",
   "discordLoginWithToken": "Login with Token",
-  "discordTokenLoginSubtitle": "WebView token login"
+  "discordTokenLoginSubtitle": "WebView token login",
+  "serviceNoRecentActivity": "No recent activity found.",
+  "serviceNewKitsuPost": "New Kitsu Post",
+  "servicePostCreated": "Post created",
+  "servicePostFailed": "Failed to create post",
+  "servicePostDeleted": "Post deleted",
+  "serviceWriteComment": "Write a comment...",
+  "serviceCommentPosted": "Comment posted",
+  "servicePostAction": "Post",
+  "serviceFavoritesTitle": "Favorites",
+  "serviceStacksTitle": "Stacks",
+  "serviceSeriesCount": "{count} series",
+  "@serviceSeriesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "serviceNoRelationFound": "No {relation} found.",
+  "@serviceNoRelationFound": {
+    "placeholders": {
+      "relation": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceFollowersTab": "Followers",
+  "serviceFriendsTab": "Friends",
+  "serviceFollowedUser": "Followed {name}",
+  "@serviceFollowedUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "serviceUnfollowedUser": "Unfollowed {name}",
+  "@serviceUnfollowedUser": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  }
 }

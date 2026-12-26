@@ -22,7 +22,7 @@ class MangaBakaAuth {
   static const String revokeEndpoint =
       'https://mangabaka.org/auth/oauth2/revoke';
   static const String scopes =
-      'openid profile library.read library.write offline_access';
+      'openid profile library.read library.write stack.read offline_access';
 
   static const String _accessTokenKey = 'mangabaka_access_token';
   static const String _refreshTokenKey = 'mangabaka_refresh_token';
