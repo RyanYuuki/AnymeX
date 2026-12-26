@@ -61,13 +61,11 @@ class HaloCard extends CarouselCard {
     final cardW = config.cardWidth(desktop, 3);
     final s = cardW / 208.0;
     final bottomH = config.getBottomHeight(3, desktop);
-    final progress = parseCardProgress(itemData, variant, type);
-    final showProgress = hasCardUserProgress(variant, progress);
-    final score = shouldHideCardScore()
-        ? null
-        : resolveOverlayScore(itemData, variant, type);
-    final overlayLabel =
-        showProgress ? '' : buildCardMetaSubtitle(itemData, variant, type, progress);
+    final resolved = resolveCardData(itemData, variant, type);
+    final progress = resolved.progress;
+    final showProgress = resolved.showProgress;
+    final score = resolved.score;
+    final overlayLabel = showProgress ? '' : resolved.metaText;
     final ringSize = (44.0 * s).clamp(32.0, 46.0);
     final cloverSize = ringSize - (9.0 * s).clamp(6.0, 10.0);
     final posterR = (24.0 * s).clamp(16.0, 24.0);
@@ -201,6 +199,17 @@ class HaloCard extends CarouselCard {
                         CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (resolved.subtitleText.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    CardProgressText(
+                      resolved.subtitleText,
+                      size: (12.0 * s).clamp(9.5, 12.5),
+                      color: colors.onSurfaceVariant,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ],
               ),
             ),

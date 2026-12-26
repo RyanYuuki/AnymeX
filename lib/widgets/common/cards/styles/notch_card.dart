@@ -61,12 +61,11 @@ class NotchCard extends CarouselCard {
     final cardW = config.cardWidth(desktop, 2);
     final s = cardW / 208.0;
     final bottomH = config.getBottomHeight(2, desktop);
-    final progress = parseCardProgress(itemData, variant, type);
-    final showProgress = hasCardUserProgress(variant, progress);
-    final score = resolveOverlayScore(itemData, variant, type);
-    final shortProgress = progress.shortLabel();
-    final metaSubtitle =
-        buildCardMetaSubtitle(itemData, variant, type, progress);
+    final resolved = resolveCardData(itemData, variant, type);
+    final progress = resolved.progress;
+    final showProgress = resolved.showProgress;
+    final score = resolved.score;
+    final subtitle = resolved.subtitleText;
     final radius = (28.0 * s).clamp(18.0, 28.0);
     final notchBox = (72.0 * s).clamp(50.0, 74.0);
     final innerR = (32.0 * s).clamp(20.0, 32.0);
@@ -88,7 +87,7 @@ class NotchCard extends CarouselCard {
                 ClipPath(
                   clipper: _NotchPosterClipper(
                     outerRadius: radius,
-                    notchSize: variant == DataVariant.staff ? 0 : notchBox,
+                    notchSize: notchBox,
                     innerRadius: innerR,
                     filletRadius: fillet,
                   ),
@@ -115,8 +114,7 @@ class NotchCard extends CarouselCard {
                     ],
                   ),
                 ),
-                if (variant != DataVariant.staff)
-                  Positioned(
+                Positioned(
                     right: 0,
                     bottom: 0,
                     child: M3EShapeContainer(
@@ -125,10 +123,9 @@ class NotchCard extends CarouselCard {
                     height: btnSize,
                     color: colors.primary,
                     child: Center(
-                      child: Icon(
-                        type == ItemType.anime
-                            ? Icons.play_arrow_rounded
-                            : Icons.menu_book_rounded,
+                      child: CardMediaIcon(
+                        isAnime: type == ItemType.anime,
+                        filled: true,
                         size: (28.0 * s).clamp(20.0, 30.0),
                         color: colors.onPrimary,
                       ),
@@ -153,21 +150,18 @@ class NotchCard extends CarouselCard {
                         CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (showProgress && shortProgress.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    LinearProgressIndicator(
-                      value: progress.ratio > 0 ? progress.ratio : 0.0,
-                      year2023: false,
-                      minHeight: 6,
-                      color: colors.primary,
-                      backgroundColor: colors.surfaceContainerHighest
-                          .opaque(0.75, iReallyMeanIt: true),
+                  if (showProgress && resolved.progressLabel.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    CardProgressBar(
+                      progress: progress,
+                      height: 6,
                     ),
-                  ] else if (metaSubtitle.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    AnymeXText(
-                      metaSubtitle,
-                      size: (12.5 * s).clamp(10.0, 13.0),
+                  ],
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    CardProgressText(
+                      subtitle,
+                      size: (12.0 * s).clamp(9.5, 12.5),
                       color: colors.onSurfaceVariant,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

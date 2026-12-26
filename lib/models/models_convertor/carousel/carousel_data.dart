@@ -22,6 +22,11 @@ class CarouselData {
   int? malUserId;
   String? author;
   String? reason;
+  int? progress;
+  int? releasedCount;
+  int? totalCount;
+  String? mediaFormat;
+  String? mediaStatus;
 
   CarouselData({
     this.id,
@@ -42,6 +47,11 @@ class CarouselData {
     this.malUserId,
     this.author,
     this.reason,
+    this.progress,
+    this.releasedCount,
+    this.totalCount,
+    this.mediaFormat,
+    this.mediaStatus,
   });
 
   String get displayImage {

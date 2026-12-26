@@ -34,7 +34,11 @@ double getGridCardAspectRatio({
   final styleIdx = settingsController.cardStyle;
   final config = settingsController.customCardStyle;
   final extraHeight = MediaCardRegistry.getExtraHeightByIndex(styleIdx, desktop);
-  final posterHeight = columnWidth / config.ratioValue;
+  final posterHeight = (styleIdx == 6 &&
+          config.aspectRatio == '2:3' &&
+          !config.isLandscape)
+      ? columnWidth * (desktop ? (215.0 / 175.0) : (162.0 / 140.0))
+      : columnWidth / config.ratioValue;
   final cellHeight = posterHeight + extraHeight;
   return columnWidth / cellHeight;
 }

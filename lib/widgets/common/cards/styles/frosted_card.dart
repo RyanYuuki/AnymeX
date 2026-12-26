@@ -62,19 +62,12 @@ class FrostedCard extends CarouselCard {
     final config = settingsController.customCardStyle;
     final cardW = config.cardWidth(desktop, 1);
     final s = cardW / 208.0;
-    final progress = parseCardProgress(itemData, variant, type);
-    final showProgress = hasCardUserProgress(variant, progress);
-    final score = resolveOverlayScore(itemData, variant, type);
-    final shortProgress = progress.shortLabel();
-    final topBadgeText =
-        buildCardTopChipText(itemData, variant, type, progress);
-    final metaSubtitle = buildCardMetaSubtitle(
-      itemData,
-      variant,
-      type,
-      progress,
-      excludeText: topBadgeText,
-    );
+    final resolved = resolveCardData(itemData, variant, type);
+    final progress = resolved.progress;
+    final showProgress = resolved.showProgress;
+    final score = resolved.score;
+    final topBadgeText = resolved.topOverlayText;
+    final metaSubtitle = showProgress ? resolved.metaText : '';
     final radius = (28.0 * s).clamp(18.0, 28.0);
     final inset = (12.0 * s).clamp(8.0, 12.0);
     final barInset = (8.0 * s).clamp(6.0, 8.0);
@@ -151,19 +144,18 @@ class FrostedCard extends CarouselCard {
                               CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                           overflow: TextOverflow.ellipsis,
                         ),
-                        if (showProgress && shortProgress.isNotEmpty) ...[
+                        if (showProgress && resolved.progressLabel.isNotEmpty) ...[
                           SizedBox(height: (8.0 * s).clamp(5.0, 8.0)),
-                          LinearProgressIndicator(
-                            value: progress.ratio > 0 ? progress.ratio : 0.0,
-                            year2023: false,
-                            minHeight: 4,
-                            color: colors.primary,
-                            backgroundColor: colors.onSurface
+                          CardProgressBar(
+                            progress: progress,
+                            height: 5,
+                            trackColor: colors.onSurface
                                 .opaque(0.24, iReallyMeanIt: true),
                           ),
-                        ] else if (metaSubtitle.isNotEmpty) ...[
+                        ],
+                        if (metaSubtitle.isNotEmpty) ...[
                           SizedBox(height: (4.0 * s).clamp(2.0, 4.0)),
-                          AnymeXText(
+                          CardProgressText(
                             metaSubtitle,
                             size: (12.0 * s).clamp(9.5, 12.5),
                             variant: TextVariant.semiBold,

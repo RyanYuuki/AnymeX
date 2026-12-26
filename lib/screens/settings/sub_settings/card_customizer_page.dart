@@ -48,6 +48,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     'Floating',
     'Segmented',
     'Ticket',
+    'Legacy',
   ];
 
   @override
@@ -105,42 +106,108 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         variant: DataVariant.anilist,
         type: ItemType.anime,
         extra: '8 | 12',
+        progress: 8,
+        released: 12,
+        total: 12,
+        format: 'TV',
         userScore: '90',
+        source: null as String?,
         releasing: false,
       ),
       (
         variant: DataVariant.anilist,
         type: ItemType.manga,
         extra: '84 | ?',
+        progress: 84,
+        released: 92,
+        total: null as int?,
+        format: 'MANGA',
         userScore: '85',
-        releasing: true,
-      ),
-      (
-        variant: DataVariant.anilist,
-        type: ItemType.anime,
-        extra: '1050 | 1100',
-        userScore: null,
+        source: null as String?,
         releasing: true,
       ),
       (
         variant: DataVariant.regular,
         type: ItemType.anime,
-        extra: '12',
-        userScore: null,
+        extra: '8.6',
+        progress: null as int?,
+        released: null as int?,
+        total: 12,
+        format: 'TV',
+        userScore: null as String?,
+        source: null as String?,
         releasing: true,
       ),
       (
-        variant: DataVariant.regular,
-        type: ItemType.manga,
-        extra: '24',
-        userScore: null,
+        variant: DataVariant.recommendation,
+        type: ItemType.anime,
+        extra: '8.4',
+        progress: null as int?,
+        released: null as int?,
+        total: 24,
+        format: 'TV',
+        userScore: null as String?,
+        source: null as String?,
         releasing: false,
       ),
       (
         variant: DataVariant.relation,
         type: ItemType.anime,
         extra: 'SEQUEL',
-        userScore: null,
+        progress: null as int?,
+        released: null as int?,
+        total: null as int?,
+        format: 'TV',
+        userScore: null as String?,
+        source: null as String?,
+        releasing: false,
+      ),
+      (
+        variant: DataVariant.underrated,
+        type: ItemType.anime,
+        extra: '8.9',
+        progress: null as int?,
+        released: null as int?,
+        total: 12,
+        format: 'OVA',
+        userScore: null as String?,
+        source: null as String?,
+        releasing: false,
+      ),
+      (
+        variant: DataVariant.extension,
+        type: ItemType.anime,
+        extra: 'SUB',
+        progress: null as int?,
+        released: null as int?,
+        total: null as int?,
+        format: 'TV',
+        userScore: null as String?,
+        source: 'Gogoanime',
+        releasing: true,
+      ),
+      (
+        variant: DataVariant.offline,
+        type: ItemType.anime,
+        extra: '4 | 12',
+        progress: 4,
+        released: 12,
+        total: 12,
+        format: 'TV',
+        userScore: null as String?,
+        source: 'Local',
+        releasing: false,
+      ),
+      (
+        variant: DataVariant.library,
+        type: ItemType.manga,
+        extra: '12',
+        progress: 12,
+        released: null as int?,
+        total: 24,
+        format: 'MANGA',
+        userScore: null as String?,
+        source: '12',
         releasing: false,
       ),
     ];
@@ -161,7 +228,11 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
           extraData: cfg.extra,
           userScore: cfg.userScore,
           rating: item.rating ?? '8.5',
-          source: item.source,
+          progress: cfg.progress,
+          releasedCount: cfg.released,
+          totalCount: cfg.total,
+          mediaFormat: cfg.format,
+          source: cfg.source ?? item.source,
           args: item.args,
           servicesType: item.servicesType,
           releasing: cfg.releasing,
@@ -177,6 +248,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         'Floating' => 3,
         'Segmented' => 4,
         'Ticket' => 5,
+        'Legacy' => 6,
         _ => 0,
       };
 
@@ -187,6 +259,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
         3 => 'Floating',
         4 => 'Segmented',
         5 => 'Ticket',
+        6 => 'Legacy',
         _ => 'Default',
       };
 
@@ -223,6 +296,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               const SizedBox(height: 20),
               _buildStylesSection(),
               const SizedBox(height: 20),
+              _buildDataSection(),
+              const SizedBox(height: 20),
               _buildSizingSection(),
             ],
           ),
@@ -233,7 +308,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
 
   Widget _buildLivePreview(bool desktop) {
     return Obx(() {
-      final styleIdx = settings.cardStyle.clamp(0, 5);
+      final styleIdx = settings.cardStyle.clamp(0, 6);
       final config = settings.cardCustomization;
       final previewHeight = config.getCardHeight(styleIdx, desktop) + 15;
       final activeStyleName = _styleNameFromIndex(styleIdx);
@@ -376,14 +451,26 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               wrap: true,
               pillStyle: PillStyle.expressiveAlt,
             ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildDataSection() {
+    return Obx(() {
+      final config = settings.cardCustomization;
+      final l10n = context.l10n;
+
+      return AnymeXSectionBuilder(
+        title: l10n.cardData,
+        children: [
           AnymeXTile.pills<int>(
             icon: Iconsax.textalign_left,
-            title: context.l10n.titleLines,
-            subtitle: context.l10n.maximumNumberOfTitleLinesDisplayed,
+            title: l10n.titleLines,
+            subtitle: l10n.maximumNumberOfTitleLinesDisplayed,
             value: config.titleLines,
             options: const [1, 2, 3],
-            optionLabelTransformer: (lines) =>
-                context.l10n.linesCount(lines),
+            optionLabelTransformer: (lines) => l10n.linesCount(lines),
             onChanged: (val) {
               _update((c) => c.copyWith(titleLines: val));
             },
@@ -393,8 +480,8 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
           ),
           AnymeXTile.pills<String>(
             icon: Iconsax.star,
-            title: 'Rating Position',
-            subtitle: 'Choose where the rating badge appears on cards',
+            title: l10n.ratingPosition,
+            subtitle: l10n.chooseWhereTheScoreBadgeAppearsOnCards,
             value: config.ratingPosition,
             options: const [
               'top_left',
@@ -404,11 +491,11 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
               'hidden',
             ],
             optionLabelTransformer: (pos) => switch (pos) {
-              'top_left' => 'Top Left',
-              'top_right' => 'Top Right',
-              'bottom_left' => 'Bottom Left',
-              'bottom_right' => 'Bottom Right',
-              'hidden' => 'Hidden',
+              'top_left' => l10n.topLeft,
+              'top_right' => l10n.topRight,
+              'bottom_left' => l10n.bottomLeft,
+              'bottom_right' => l10n.bottomRight,
+              'hidden' => l10n.hidden,
               _ => pos,
             },
             onChanged: (val) {

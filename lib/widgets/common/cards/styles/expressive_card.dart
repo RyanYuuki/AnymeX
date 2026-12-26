@@ -61,12 +61,11 @@ class ExpressiveCard extends CarouselCard {
     final cardW = config.cardWidth(desktop, 0);
     final s = cardW / 208.0;
     final bottomH = config.getBottomHeight(0, desktop);
-    final progress = parseCardProgress(itemData, variant, type);
-    final showProgress = hasCardUserProgress(variant, progress);
-    final score = resolveOverlayScore(itemData, variant, type);
-    final subtitle = showProgress
-        ? progress.longLabel(type)
-        : buildCardMetaSubtitle(itemData, variant, type, progress);
+    final resolved = resolveCardData(itemData, variant, type);
+    final progress = resolved.progress;
+    final showProgress = resolved.showProgress;
+    final score = resolved.score;
+    final subtitle = resolved.subtitleText;
     final bigR = (40.0 * s).clamp(24.0, 42.0);
     final smallR = (16.0 * s).clamp(10.0, 18.0);
     final badgeSize = (46.0 * s).clamp(32.0, 48.0);
@@ -111,8 +110,7 @@ class ExpressiveCard extends CarouselCard {
                         bottom: inset,
                         horizontal: inset,
                       ),
-                    if (variant != DataVariant.staff)
-                      Positioned(
+                    Positioned(
                         right: (12.0 * s).clamp(8.0, 14.0),
                         bottom: (12.0 * s).clamp(8.0, 14.0),
                         child: CloverProgressPlayButton(
@@ -148,7 +146,7 @@ class ExpressiveCard extends CarouselCard {
                   ),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 3),
-                    AnymeXText(
+                    CardProgressText(
                       subtitle,
                       size: (13.5 * s).clamp(10.5, 14.0),
                       color: colors.onSurfaceVariant,

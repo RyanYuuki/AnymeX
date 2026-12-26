@@ -61,35 +61,17 @@ class SegmentsCard extends CarouselCard {
     final cardW = config.cardWidth(desktop, 4);
     final s = cardW / 208.0;
     final bottomH = config.getBottomHeight(4, desktop);
-    final progress = parseCardProgress(itemData, variant, type);
+    final resolved = resolveCardData(itemData, variant, type);
+    final progress = resolved.progress;
     final isPersonal = isPersonalListVariant(variant);
-    final showProgress = hasCardUserProgress(variant, progress);
-    final score = resolveOverlayScore(itemData, variant, type);
-    final leftLabel = isPersonal
-        ? (progress.remaining != null
-            ? progress.leftLabel()
-            : (progress.current != null
-                ? '${type == ItemType.anime ? 'Ep' : 'Ch'} ${progress.current}'
-                : ''))
-        : buildCardTopChipText(itemData, variant, type, progress);
-    final metaSubtitle = buildCardMetaSubtitle(
-      itemData,
-      variant,
-      type,
-      progress,
-      excludeText: leftLabel,
-    );
+    final showProgress = resolved.showProgress;
+    final score = resolved.score;
+    final leftLabel = resolved.topOverlayText;
+    final metaSubtitle = showProgress ? resolved.metaText : '';
     final posterR = (24.0 * s).clamp(16.0, 24.0);
     final pillInset = (10.0 * s).clamp(6.0, 10.0);
     final badgeSize = (46.0 * s).clamp(32.0, 48.0);
     final inset = (8.0 * s).clamp(5.0, 10.0);
-    final hasKnownTotal = progress.total != null && progress.total! > 0;
-    final totalSegments = hasKnownTotal
-        ? progress.total!.clamp(1, 14)
-        : (isPersonal ? 10 : 0);
-    final filledSegments = (showProgress && hasKnownTotal)
-        ? (progress.ratio * totalSegments).round().clamp(0, totalSegments)
-        : 0;
 
     return Container(
       width: cardW,
@@ -120,6 +102,8 @@ class SegmentsCard extends CarouselCard {
                       child: CardOverlayPill(
                         text: leftLabel,
                         fontSize: (12.5 * s).clamp(10.0, 13.0),
+                        backgroundColor: colors.primary,
+                        textColor: colors.onPrimary,
                         padding: EdgeInsets.symmetric(
                           horizontal: (11.0 * s).clamp(8.0, 12.0),
                           vertical: (5.5 * s).clamp(4.0, 6.0),
@@ -155,32 +139,18 @@ class SegmentsCard extends CarouselCard {
                         CardTitleMaxLinesScope.maybeOf(context) ?? config.titleLines,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  if (isPersonal && totalSegments > 0) ...[
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        for (var i = 0; i < totalSegments; i++) ...[
-                          if (i > 0) const SizedBox(width: 3),
-                          Expanded(
-                            child: Container(
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: i < filledSegments
-                                    ? colors.primary
-                                    : colors.surfaceContainerHighest
-                                        .opaque(0.75, iReallyMeanIt: true),
-                                borderRadius: BorderRadius.circular(3),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                  if (showProgress && isPersonal) ...[
+                    const SizedBox(height: 6),
+                    CardProgressBar(
+                      progress: progress,
+                      height: 6,
                     ),
-                  ] else if (metaSubtitle.isNotEmpty) ...[
-                    const SizedBox(height: 3),
-                    AnymeXText(
+                  ],
+                  if (metaSubtitle.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    CardProgressText(
                       metaSubtitle,
-                      size: (12.5 * s).clamp(10.0, 13.0),
+                      size: (12.0 * s).clamp(9.5, 12.5),
                       color: colors.onSurfaceVariant,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

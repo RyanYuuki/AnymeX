@@ -60,18 +60,9 @@ class TicketCard extends CarouselCard {
     final cardW = config.cardWidth(desktop, 5);
     final s = cardW / 208.0;
     final bottomH = config.getBottomHeight(5, desktop);
-    final progress = parseCardProgress(itemData, variant, type);
-    final score = resolveOverlayScore(itemData, variant, type);
-    final isPersonalList = isPersonalListVariant(variant);
-    final shortProgress = progress.shortLabel();
-    final epPrefix = type == ItemType.anime ? 'Ep' : 'Ch';
-    final rawBadgeCandidate = isPersonalList
-        ? (shortProgress.isNotEmpty ? '$epPrefix $shortProgress' : '')
-        : getBadgeText(itemData, variant, type).trim();
-    final rawBadge =
-        (score != null && !shouldHideCardScore() && rawBadgeCandidate == score.text)
-            ? ''
-            : rawBadgeCandidate;
+    final resolved = resolveCardData(itemData, variant, type);
+    final score = resolved.score;
+    final rawBadge = resolved.subtitleText;
     final radius = (18.0 * s).clamp(12.0, 20.0);
     final notchSize = (24.0 * s).clamp(16.0, 26.0);
     final badgeSize = (46.0 * s).clamp(32.0, 48.0);
@@ -139,7 +130,7 @@ class TicketCard extends CarouselCard {
                           ),
                           if (rawBadge.isNotEmpty) ...[
                             const SizedBox(height: 3),
-                            AnymeXText(
+                            CardProgressText(
                               rawBadge,
                               size: (12.5 * s).clamp(10.0, 13.0),
                               color: colors.onPrimaryFixed

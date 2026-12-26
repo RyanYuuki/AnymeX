@@ -54,6 +54,11 @@ extension OfflineMediaMapper on OfflineMedia {
         servicesType: ServicesType.values[serviceIndex ?? 0],
         extraData:
             (currentChapter?.number ?? currentEpisode?.number ?? 0).toString(),
+        progress: currentChapter?.number?.toInt() ??
+            int.tryParse(currentEpisode?.number ?? ''),
+        totalCount: int.tryParse(totalEpisodes ?? ''),
+        mediaFormat: format,
+        mediaStatus: status,
         releasing: status == "RELEASING");
   }
 }
@@ -79,6 +84,11 @@ extension RelationMapper on Relation {
 extension TrackedMediaMapper on TrackedMedia {
   CarouselData toCarouselData(
       {DataVariant variant = DataVariant.anilist, bool isManga = false}) {
+    final parsedCurrent = userProgress ?? int.tryParse(episodeCount ?? '');
+    final parsedReleased = int.tryParse(releasedEpisodes ?? '') ??
+        (nextAiringEpisode != null ? (nextAiringEpisode!.episode - 1) : null);
+    final parsedTotal =
+        int.tryParse(totalEpisodes ?? '') ?? int.tryParse(chapterCount ?? '');
     return CarouselData(
         id: id.toString(),
         title: displayTitle,
@@ -90,6 +100,13 @@ extension TrackedMediaMapper on TrackedMedia {
         extraData: formattedProgress,
         userScore: score,
         rating: rating,
+        progress: parsedCurrent,
+        releasedCount: (parsedReleased != null && parsedReleased > 0)
+            ? parsedReleased
+            : null,
+        totalCount: (parsedTotal != null && parsedTotal > 0) ? parsedTotal : null,
+        mediaFormat: format,
+        mediaStatus: mediaStatus,
         releasing: mediaStatus == "RELEASING");
   }
 }
@@ -97,6 +114,10 @@ extension TrackedMediaMapper on TrackedMedia {
 extension MediaMapper on Media {
   CarouselData toCarouselData(
       {DataVariant variant = DataVariant.regular, bool isManga = false}) {
+    final parsedTotal =
+        int.tryParse(totalEpisodes) ?? int.tryParse(totalChapters ?? '');
+    final parsedReleased =
+        nextAiringEpisode != null ? (nextAiringEpisode!.episode - 1) : null;
     return CarouselData(
         id: id.toString(),
         title: displayTitle,
@@ -107,6 +128,13 @@ extension MediaMapper on Media {
         poster: poster,
         cover: cover,
         extraData: rating.toString(),
+        rating: rating.toString(),
+        releasedCount: (parsedReleased != null && parsedReleased > 0)
+            ? parsedReleased
+            : null,
+        totalCount: (parsedTotal != null && parsedTotal > 0) ? parsedTotal : null,
+        mediaFormat: format,
+        mediaStatus: status,
         releasing: status == "RELEASING");
   }
 }
@@ -128,56 +156,5 @@ extension CommunityMediaMapper on CommunityMedia {
         malUserId: malUserId,
         author: author,
         reason: reason);
-  }
-}
-
-extension StaffMapper on Staff {
-  CarouselData toCarouselData(
-      {DataVariant variant = DataVariant.staff, bool isManga = false}) {
-    return CarouselData(
-      id: id?.toString() ?? '',
-      title: name ?? '',
-      romajiTitle: nativeName ?? (name ?? ''),
-      englishTitle: name ?? '',
-      poster: image ??
-          'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg',
-      servicesType: ServicesType.anilist,
-      extraData: role ?? '',
-      releasing: false,
-    );
-  }
-}
-
-extension CharacterMapper on Character {
-  CarouselData toCarouselData(
-      {DataVariant variant = DataVariant.staff, bool isManga = false}) {
-    return CarouselData(
-      id: id?.toString() ?? '',
-      title: name ?? '',
-      romajiTitle: nativeName ?? (name ?? ''),
-      englishTitle: name ?? '',
-      poster: image ??
-          'https://s4.anilist.co/file/anilistcdn/character/large/default.jpg',
-      servicesType: ServicesType.anilist,
-      extraData: media?.firstOrNull?.title ?? role ?? '',
-      releasing: false,
-    );
-  }
-}
-
-extension VoiceActorMapper on VoiceActor {
-  CarouselData toCarouselData(
-      {DataVariant variant = DataVariant.staff, bool isManga = false}) {
-    return CarouselData(
-      id: id?.toString() ?? '',
-      title: name ?? '',
-      romajiTitle: name ?? '',
-      englishTitle: name ?? '',
-      poster: image ??
-          'https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg',
-      servicesType: ServicesType.anilist,
-      extraData: language ?? '',
-      releasing: false,
-    );
   }
 }
