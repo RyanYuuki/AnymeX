@@ -55,6 +55,16 @@ Map<String, dynamic> _parseJson(String body) {
 }
 
 class AnilistData extends GetxController implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        dates: true,
+        isPrivate: true,
+        customLists: true,
+        repeat: true,
+        notes: true,
+      );
   Client get _client => NetworkManager.instance.compatibleClient;
   final api = AnilistApi();
   final anilistAuth = Get.find<AnilistAuth>();
@@ -119,9 +129,20 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   RxList<Widget> homeWidgets(BuildContext context) {
     final settings = Get.find<Settings>();
     return [
-      const StoriesRow(),
+      Obx(() => SectionRegistry.to.isEnabled(_homeScope, 'Stories')
+          ? const StoriesRow()
+          : const SizedBox.shrink()),
       if (anilistAuth.isLoggedIn.value) ...[
         Obx(() {
+          final showAnimeBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Anime List Button');
+          final showMangaBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Manga List Button');
+          final showNovelBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Novel List Button');
+          if (!showAnimeBtn && !showMangaBtn && !showNovelBtn) {
+            return const SizedBox.shrink();
+          }
           anilistAuth.animeList.value.length;
           anilistAuth.mangaList.value.length;
           return LayoutBuilder(
@@ -129,107 +150,145 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
               final isDesktop = constraints.maxWidth > 600;
               final buttonHeight = !isDesktop ? 70.0 : 90.0;
               final animeButtonMedia = _firstMediaWithCover(trendingAnimes);
-            final mangaButtonMedia = _firstMediaWithCover(trendingMangas);
-            final otherButtonMedia = _lastMediaWithCover([
-              ...popularAnimes,
-              ...popularMangas,
-              ...trendingMangas,
-              ...trendingAnimes,
-            ]);
+              final mangaButtonMedia = _firstMediaWithCover(trendingMangas);
+              final otherButtonMedia = _lastMediaWithCover([
+                ...popularAnimes,
+                ...popularMangas,
+                ...trendingMangas,
+                ...trendingAnimes,
+              ]);
 
-            final double itemWidth = isDesktop ? 300.0 : constraints.maxWidth;
+              final mangaItems = anilistAuth.mangaList
+                  .removeDupes()
+                  .where((e) => (e.type ?? '').toUpperCase() != 'NOVEL')
+                  .toList();
+              final novelItems = anilistAuth.mangaList
+                  .removeDupes()
+                  .where((e) => (e.type ?? '').toUpperCase() == 'NOVEL')
+                  .toList();
+              final novelButtonMedia = _firstMediaWithCover(
+                      trendingMangas.where((e) => e.format == 'NOVEL').toList()) ??
+                  mangaButtonMedia;
 
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 20,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: itemWidth * 2 + 15,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: ImageButton(
-                            height: buttonHeight,
-                            tagIcon: Icons.movie_filter_outlined,
-                            subText: '${anilistAuth.animeList.length} items',
-                            buttonText: context.l10n.animeList,
-                            backgroundImage: animeButtonMedia?.cover ?? '',
-                            borderRadius: 16.multiplyRadius(),
-                            onPressed: () => navigate(() => AnimeList(data: anilistAuth.animeList.removeDupes())),
-                            onLongPress: animeButtonMedia == null
-                                ? null
-                                : () => _openHomeButtonMedia(animeButtonMedia),
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: ImageButton(
-                            height: buttonHeight,
-                            tagIcon: Icons.book_outlined,
-                            subText: '${anilistAuth.mangaList.length} items',
-                            buttonText: context.l10n.mangaList,
-                            backgroundImage: mangaButtonMedia?.cover ?? '',
-                            borderRadius: 16.multiplyRadius(),
-                            onPressed: () =>
-                                navigate(() => AnilistMangaList(data: anilistAuth.mangaList.removeDupes())),
-                            onLongPress: mangaButtonMedia == null
-                                ? null
-                                : () => _openHomeButtonMedia(mangaButtonMedia),
-                          ),
-                        ),
-                      ],
-                    ),
+              final buttons = <Widget>[
+                if (showAnimeBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.movie_filter_outlined,
+                    subText: '${anilistAuth.animeList.length} items',
+                    buttonText: context.l10n.animeList,
+                    backgroundImage: animeButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () => navigate(
+                        () => AnimeList(data: anilistAuth.animeList.removeDupes())),
+                    onLongPress: animeButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(animeButtonMedia),
                   ),
-                  SizedBox(
-                    width: constraints.maxWidth > (itemWidth * 3)
-                        ? itemWidth
-                        : itemWidth * 2 + 15,
-                    child: ImageButton(
-                      height: buttonHeight,
-                      subText: Get.context!.l10n.calendarAiPicksAndMore,
-                      buttonText: context.l10n.otherUpper,
-                      borderRadius: 16.multiplyRadius(),
-                      backgroundImage: otherButtonMedia?.cover ?? '',
-                      onPressed: () =>
-                          navigate(() => const OtherFeaturesPage()),
-                      onLongPress: otherButtonMedia == null
-                          ? null
-                          : () => _openHomeButtonMedia(otherButtonMedia),
-                      imageProportion: 0.5,
-                    ),
+                if (showMangaBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.book_outlined,
+                    subText: '${mangaItems.length} items',
+                    buttonText: context.l10n.mangaList,
+                    backgroundImage: mangaButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () =>
+                        navigate(() => AnilistMangaList(data: mangaItems)),
+                    onLongPress: mangaButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(mangaButtonMedia),
                   ),
-                ],
-              ),
-            );
-          }
+                if (showNovelBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.auto_stories_outlined,
+                    subText: '${novelItems.length} items',
+                    buttonText: 'NOVEL LIST',
+                    backgroundImage: novelButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () => navigate(() => AnilistMangaList(
+                          title: context.l10n.novel,
+                          data: novelItems,
+                        )),
+                    onLongPress: novelButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(novelButtonMedia),
+                  ),
+                ImageButton(
+                  height: buttonHeight,
+                  subText: Get.context!.l10n.calendarAiPicksAndMore,
+                  buttonText: context.l10n.otherUpper,
+                  borderRadius: 16.multiplyRadius(),
+                  backgroundImage: otherButtonMedia?.cover ?? '',
+                  onPressed: () => navigate(() => const OtherFeaturesPage()),
+                  onLongPress: otherButtonMedia == null
+                      ? null
+                      : () => _openHomeButtonMedia(otherButtonMedia),
+                  imageProportion: 0.5,
+                ),
+              ];
+
+              final availableWidth =
+                  (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+              const spacing = 15.0;
+              final cols = availableWidth >= 920
+                  ? buttons.length.clamp(1, 4)
+                  : buttons.length.clamp(1, 2);
+              final itemWidth =
+                  ((availableWidth - spacing * (cols - 1)) / cols)
+                      .clamp(120.0, 320.0);
+
+              final fullRowWidth = itemWidth * cols + spacing * (cols - 1);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: spacing,
+                  runSpacing: 10,
+                  children: [
+                    for (int i = 0; i < buttons.length; i++)
+                      SizedBox(
+                        width: (cols == 2 &&
+                                buttons.length.isOdd &&
+                                i == buttons.length - 1)
+                            ? fullRowWidth
+                            : itemWidth,
+                        child: buttons[i],
+                      ),
+                  ],
+                ),
+              );
+            },
           );
         }),
         const SizedBox(height: 10),
         Obx(() {
           final acceptedLists = SectionRegistry.to
               .entriesFor(_homeScope)
-              .where((entry) => entry.enabled)
+              .where(
+                  (entry) => entry.enabled && isFilterableListLabel(entry.id))
               .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           anilistAuth.animeList.length;
           anilistAuth.mangaList.length;
+          final isListsLoading = anilistAuth.isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
+              final isMangaOrReading =
+                  e.contains("Manga") || e.contains("Reading");
+              final listData = filterListByLabel(
+                  isMangaOrReading
+                      ? anilistAuth.mangaList.removeDupes()
+                      : anilistAuth.animeList.removeDupes(),
+                  e);
               return ReusableCarousel(
-                data: filterListByLabel(
-                    e.contains("Manga") || e.contains("Reading")
-                        ? anilistAuth.mangaList.removeDupes()
-                        : anilistAuth.animeList.removeDupes(),
-                    e),
+                data: listData,
                 title: e,
                 variant: DataVariant.anilist,
-                type: e.contains("Manga") || e.contains("Reading")
-                    ? ItemType.manga
-                    : ItemType.anime,
+                isLoading: listData.isEmpty && isListsLoading,
+                type: isMangaOrReading ? ItemType.manga : ItemType.anime,
               );
             }).toList(),
           );
@@ -333,6 +392,31 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
       () => settings.carouselsFor(CarouselSection.anilistManga).toList(),
     );
 
+    registry.register(
+      scope: _homeScope,
+      id: 'Stories',
+      title: 'Stories',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Anime List Button',
+      title: 'Anime List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Manga List Button',
+      title: 'Manga List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Novel List Button',
+      title: 'Novel List Button',
+      defaultEnabled: false,
+      builder: () => const SizedBox.shrink(),
+    );
     for (final entry in settings.homePageCards.entries) {
       registry.register(
         scope: _homeScope,
@@ -2009,6 +2093,8 @@ averageScore
           completedAt: params.completedAt,
           isPrivate: params.isPrivate,
           customLists: params.customLists,
+          repeat: params.repeat,
+          notes: params.notes,
           crossSync: params.crossSync);
 
   @override

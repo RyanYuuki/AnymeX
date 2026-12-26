@@ -1076,15 +1076,27 @@ class OfflineStorageController extends GetxController {
   Episode? getWatchedEpisode(String anilistId, String episodeNumber,
       {Episode? episode}) {
     final anime = getAnimeById(anilistId);
-    if (anime?.watchedEpisodes == null) return null;
+    if (anime == null) return null;
 
-    if (episode != null) {
-      return anime!.watchedEpisodes!
-          .firstWhereOrNull((e) => e.isSameEpisode(episode));
+    if (anime.watchedEpisodes != null) {
+      if (episode != null) {
+        final bySame = anime.watchedEpisodes!
+            .firstWhereOrNull((e) => e.isSameEpisode(episode));
+        if (bySame != null) return bySame;
+      }
+      final byNum = anime.watchedEpisodes!
+          .firstWhereOrNull((e) => e.number == episodeNumber);
+      if (byNum != null) return byNum;
     }
 
-    return anime!.watchedEpisodes!
-        .firstWhereOrNull((e) => e.number == episodeNumber);
+    final current = anime.currentEpisode;
+    if (current != null &&
+        ((episode != null && current.isSameEpisode(episode)) ||
+            current.number == episodeNumber)) {
+      return current;
+    }
+
+    return null;
   }
 
   Future<void> addOrUpdateReadChapter(

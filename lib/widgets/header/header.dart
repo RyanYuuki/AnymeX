@@ -466,7 +466,6 @@ class HeaderProfileAvatar extends StatelessWidget {
             return AnymeXBadge(
               label: unread > 99 ? '99+' : '$unread',
               backgroundColor: Theme.of(context).colorScheme.error,
-              textColor: Colors.white,
               child: avatar,
             );
           }
@@ -1078,7 +1077,11 @@ class SortTile extends StatelessWidget {
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
-      child: ListTile(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         onTap: onTap,
         leading: Icon(
           icon,
@@ -1111,6 +1114,7 @@ class SortTile extends StatelessWidget {
                 ),
               )
             : null,
+      ),
       ),
     );
   }

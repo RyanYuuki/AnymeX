@@ -817,7 +817,7 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: AnymeXText('Add Replacement Rule',
+        title: const AnymeXText('Add Replacement Rule',
             size: 16, variant: TextVariant.bold),
         content: Column(
           mainAxisSize: MainAxisSize.min,

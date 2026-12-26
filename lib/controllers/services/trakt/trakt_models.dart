@@ -120,7 +120,7 @@ class TraktModels {
       episodeCount: progress.toString(),
       totalEpisodes: media.totalEpisodes,
       rating: media.rating,
-      score: userScore != null ? userScore.toStringAsFixed(1) : null,
+      score: userScore?.toStringAsFixed(1),
       userScore: userScore,
       userProgress: progress,
       watchingStatus: watchingStatus,

@@ -15,7 +15,6 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/search/source_search_page.dart';
-import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
 
 class MangaHomePage extends StatefulWidget {

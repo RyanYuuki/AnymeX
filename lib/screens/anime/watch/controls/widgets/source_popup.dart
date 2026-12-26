@@ -60,37 +60,41 @@ class _SourcePopupContent extends StatefulWidget {
 
 class _SourcePopupContentState extends State<_SourcePopupContent> {
   _QualityTab _currentTab = _QualityTab.servers;
-  final RxMap<int, _ServerTestResult> _testResults =
-      <int, _ServerTestResult>{}.obs;
-  final RxBool _isTestingAll = false.obs;
+
+  String _serverKey(model.Video server) =>
+      '${server.quality ?? ''}_${server.url ?? ''}';
 
   Future<void> _testAllServers(List<model.Video> servers) async {
-    if (_isTestingAll.value || servers.isEmpty) return;
+    final isTestingAll = widget.controller.isTestingServers;
+    final testResults = widget.controller.serverTestResults;
+    if (isTestingAll.value || servers.isEmpty) return;
 
-    _isTestingAll.value = true;
-    final initial = <int, _ServerTestResult>{};
-    for (var i = 0; i < servers.length; i++) {
-      initial[i] = (
-        state: _ServerTestState.testing,
+    isTestingAll.value = true;
+    final initial =
+        <String, ({int stateIndex, int? latencyMs, int? statusCode})>{};
+    for (final server in servers) {
+      initial[_serverKey(server)] = (
+        stateIndex: _ServerTestState.testing.index,
         latencyMs: null,
         statusCode: null,
       );
     }
-    _testResults.assignAll(initial);
+    testResults.assignAll(initial);
 
     await Future.wait([
-      for (var i = 0; i < servers.length; i++) _testSingleServer(i, servers[i]),
+      for (final server in servers) _testSingleServer(server),
     ]);
 
-    if (mounted) {
-      _isTestingAll.value = false;
-    }
+    isTestingAll.value = false;
   }
 
-  Future<void> _testSingleServer(int index, model.Video server) async {
+  Future<void> _testSingleServer(model.Video server) async {
     final result = await _probeServer(server);
-    if (!mounted) return;
-    _testResults[index] = result;
+    widget.controller.serverTestResults[_serverKey(server)] = (
+      stateIndex: result.state.index,
+      latencyMs: result.latencyMs,
+      statusCode: result.statusCode,
+    );
   }
 
   Future<_ServerTestResult> _probeServer(model.Video server) async {
@@ -177,7 +181,7 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
     ThemeData theme,
     List<model.Video> servers,
   ) {
-    final isTesting = _isTestingAll.value;
+    final isTesting = widget.controller.isTestingServers.value;
     return Material(
       color: cs.surfaceContainerHigh,
       borderRadius: BorderRadius.circular(12),
@@ -317,8 +321,24 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
       return WatchSettingsPane(
         title: context.l10n.qualitySettings,
         onClose: widget.onClose,
-        actions: _currentTab == _QualityTab.servers && servers.isNotEmpty
-            ? [_buildTestButton(cs, theme, servers)]
+        actions: _currentTab == _QualityTab.servers &&
+                (servers.isNotEmpty ||
+                    widget.controller.isServerStreamLoading.value)
+            ? [
+                if (widget.controller.isServerStreamLoading.value)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                if (servers.isNotEmpty) _buildTestButton(cs, theme, servers),
+              ]
             : null,
         tabBar: _buildTabBar(cs, theme, hasInbuilt: hasInbuilt),
         child: switch (_currentTab) {
@@ -360,7 +380,9 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
     return Obx(() {
       final servers = widget.controller.episodeTracks;
       final selectedServer = widget.controller.selectedVideo.value;
-      final resultsSnapshot = Map<int, _ServerTestResult>.from(_testResults);
+      final resultsSnapshot = Map<String, ({int stateIndex, int? latencyMs, int? statusCode})>.from(
+        widget.controller.serverTestResults,
+      );
 
       if (servers.isEmpty) {
         return _buildEmpty(
@@ -374,8 +396,14 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
           selectedItem: selectedServer,
           getTitle: (server) => server.quality ?? 'Auto',
           getSubtitleWidget: (server) {
-            final idx = servers.indexOf(server);
-            final result = idx >= 0 ? resultsSnapshot[idx] : null;
+            final raw = resultsSnapshot[_serverKey(server)];
+            final _ServerTestResult? result = raw == null
+                ? null
+                : (
+                    state: _ServerTestState.values[raw.stateIndex],
+                    latencyMs: raw.latencyMs,
+                    statusCode: raw.statusCode,
+                  );
             return Row(
               mainAxisSize: MainAxisSize.min,
               children: [

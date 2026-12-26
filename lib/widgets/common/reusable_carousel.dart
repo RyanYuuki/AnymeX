@@ -2,17 +2,15 @@ import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/models/Media/staff.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/screens/anime/details_page.dart';
-import 'package:anymex/screens/anime/widgets/character_staff_sheet.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/animation/slide_scale.dart';
+import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -33,6 +31,8 @@ class ReusableCarousel extends StatefulWidget {
   final bool isLoading;
   final Source? source;
   final void Function(dynamic item)? onItemTap;
+  final double scale;
+  final int? titleMaxLines;
 
   const ReusableCarousel({
     super.key,
@@ -43,6 +43,8 @@ class ReusableCarousel extends StatefulWidget {
     this.isLoading = false,
     this.source,
     this.onItemTap,
+    this.scale = 1.0,
+    this.titleMaxLines,
   });
 
   @override
@@ -55,29 +57,69 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
 
   @override
   Widget build(BuildContext context) {
+    final Widget content;
     if (_isEmptyOrOffline) {
-      return _buildOfflinePlaceholder();
+      content = KeyedSubtree(
+        key: const ValueKey('offline'),
+        child: _buildOfflinePlaceholder(),
+      );
+    } else if (widget.data.isEmpty && !widget.isLoading) {
+      content = const SizedBox.shrink(key: ValueKey('empty'));
+    } else {
+      content = KeyedSubtree(
+        key: ValueKey(widget.isLoading ? 'loading' : 'data'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.title.trim().isNotEmpty) ...[
+                _buildHeaderTitle(),
+                const SizedBox(height: 10),
+              ],
+              widget.isLoading
+                  ? _buildLoadingCarousel()
+                  : _buildCarouselList(),
+            ],
+          ),
+        ),
+      );
     }
 
-    if (widget.data.isEmpty && !widget.isLoading) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (widget.title.trim().isNotEmpty) ...[
-            _buildHeaderTitle(),
-            const SizedBox(height: 10),
-          ],
-          widget.isLoading
-              ? const Center(child: AnymeXProgressIndicator())
-              : _buildCarouselList(),
-        ],
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 240),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        child: content,
       ),
     );
+  }
+
+  Widget _buildLoadingCarousel() {
+    return Obx(() {
+      final cardStyleIndex = settingsController.cardStyle;
+      final isDesktop = getPlatform(context);
+      final cardW =
+          settingsController.customCardStyle.cardWidth(isDesktop, cardStyleIndex);
+      return SizedBox(
+        height: getCardHeight(cardStyleIndex, isDesktop) + 15,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.only(left: 15, right: 15, top: 5, bottom: 10),
+          itemCount: 12,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, _) => SizedBox(
+            width: cardW,
+            child: buildCardSkeleton(context),
+          ),
+        ),
+      );
+    });
   }
 
   bool get _isEmptyOrOffline =>
@@ -132,22 +174,71 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
       final cardStyleIndex = settingsController.cardStyle;
       final _ = settingsController.customCardStyle;
 
-      return SizedBox(
-        height: getCardHeight(cardStyleIndex, getPlatform(context)) + 15,
+      final s = widget.scale;
+      final isDesktop = getPlatform(context);
+      final extraLines =
+          (widget.titleMaxLines != null && widget.titleMaxLines! > 1)
+              ? (widget.titleMaxLines! - 1) * 14.0
+              : 0.0;
+      final rawCardHeight =
+          getCardHeight(cardStyleIndex, isDesktop) + extraLines;
+      final rawCardWidth =
+          settingsController.customCardStyle.cardWidth(isDesktop, cardStyleIndex) +
+              10;
+      final listHeight = (rawCardHeight + 15) * s;
+
+      final listWidget = SizedBox(
+        height: listHeight,
         child: ListView.builder(
           key: PageStorageKey<String>('carousel-${widget.title}'),
           itemCount: processedData.length,
           scrollDirection: Axis.horizontal,
           padding: const EdgeInsets.only(left: 15, top: 5, bottom: 10),
-          itemBuilder: (context, index) =>
-              _buildCarouselItem(processedData[index], enableAnimation, index),
+          itemBuilder: (context, index) => _buildCarouselItem(
+            processedData[index],
+            enableAnimation,
+            index,
+            rawCardWidth,
+            rawCardHeight,
+          ),
         ),
       );
+      if (widget.titleMaxLines != null) {
+        return CardTitleMaxLinesScope(
+          maxLines: widget.titleMaxLines!,
+          child: listWidget,
+        );
+      }
+      return listWidget;
     });
   }
 
-  Widget _buildCarouselItem(CarouselData itemData, bool enableAnimation, int index) {
+  Widget _buildCarouselItem(
+    CarouselData itemData,
+    bool enableAnimation,
+    int index,
+    double rawCardWidth,
+    double rawCardHeight,
+  ) {
     final tag = '${widget.title}-${itemData.id}-$index-$_instanceId';
+    final s = widget.scale;
+
+    final rawCard = _buildCard(itemData, tag);
+    final scaledCard = s == 1.0
+        ? rawCard
+        : SizedBox(
+            width: rawCardWidth * s,
+            height: rawCardHeight * s,
+            child: FittedBox(
+              fit: BoxFit.contain,
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: rawCardWidth,
+                height: rawCardHeight,
+                child: rawCard,
+              ),
+            ),
+          );
 
     final card = enableAnimation
         ? SlideAndScaleAnimation(
@@ -155,9 +246,9 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
             finalScale: 1.0,
             initialOffset: const Offset(1.0, 0.0),
             duration: Duration(milliseconds: getAnimationDuration()),
-            child: _buildCard(itemData, tag),
+            child: scaledCard,
           )
-        : _buildCard(itemData, tag);
+        : scaledCard;
 
     final child = AnymexOnTap(
       onTap: () {
@@ -179,10 +270,8 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   void _showPeekPopup(BuildContext context, CarouselData itemData, String tag) {
-    if (widget.variant == DataVariant.staff) return;
     final ItemType mediaType = _determineItemType(itemData);
     final media = Media.fromCarouselData(itemData, mediaType);
-    if (media.userStatus != null && media.userStatus!.isNotEmpty) return;
     MediaPeekPopup.show(context, media, mediaType, tag);
   }
 
@@ -195,23 +284,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   void _navigateToDetailsPage(CarouselData itemData, String tag) {
-    if (widget.variant == DataVariant.staff) {
-      final staffItem = widget.data.firstWhereOrNull(
-            (element) =>
-                element is Staff && element.id?.toString() == itemData.id,
-          ) ??
-          Staff(
-            id: itemData.id,
-            name: itemData.title,
-            nativeName: itemData.romajiTitle,
-            image: itemData.poster,
-            role: itemData.extraData,
-          );
-      showCharacterStaffSheet(context,
-          item: staffItem, isCharacter: false, heroTag: tag);
-      return;
-    }
-
     final controller = Get.find<SourceController>();
     final ItemType mediaType = _determineItemType(itemData);
     final media = Media.fromCarouselData(itemData, mediaType);
@@ -244,9 +316,6 @@ class _ReusableCarouselState extends State<ReusableCarousel> {
   }
 
   ItemType _determineItemType(CarouselData itemData) {
-    if (widget.variant == DataVariant.staff) {
-      return ItemType.anime;
-    }
     if (widget.variant == DataVariant.recommendation) {
       return widget.type;
     }

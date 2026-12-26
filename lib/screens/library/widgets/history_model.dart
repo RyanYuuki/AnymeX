@@ -1,6 +1,10 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -17,6 +21,7 @@ import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/m3u8_parser.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -344,7 +349,10 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
       askDialog: (ctx, id) => anime_track.showTrackingDialog(ctx, dbId: id),
     );
 
-    if (shouldTrack == null) return;
+    if (shouldTrack == null) {
+      playbackData.activeServerStream?.cancel();
+      return;
+    }
 
     navigate(() => WatchScreen(
           episodeSrc: playbackData.currentTrack,
@@ -353,6 +361,7 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
           currentEpisode: currentEpisode,
           episodeTracks: playbackData.tracks,
           shouldTrack: shouldTrack,
+          activeServerStream: playbackData.activeServerStream,
         ));
   } catch (e) {
     if (logSession.isCancelled) return;
@@ -376,10 +385,17 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
 
   if (session.isCancelled) return null;
 
-  final firstStoredTrack = tracks.isNotEmpty ? tracks.first : null;
-  final isStoredLinkValid = await _pingVideoUrl(firstStoredTrack, log: log, session: session);
+  final previousTrack = currentEpisode.currentTrack;
+  final preferredStoredTrack = _selectTrack(
+    tracks: tracks,
+    previousTrack: previousTrack,
+  );
+  final isStoredLinkValid =
+      await _pingVideoUrl(preferredStoredTrack, log: log, session: session);
 
   if (session.isCancelled) return null;
+
+  ActiveServerStream? activeServerStream;
 
   if (!isStoredLinkValid) {
     log("Saved link is expired.");
@@ -393,43 +409,135 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
       return null;
     }
 
-    final refreshedVideos = await source.methods.getVideoList(
-      XEpisode(
-        url: episodeUrl,
-        episodeNumber: currentEpisode.number,
-      ),
+    final scrapeToken =
+        'continue_${DateTime.now().millisecondsSinceEpoch}_${currentEpisode.number}_${Random().nextInt(10000)}';
+    final sourceEpisode = XEpisode(
+      url: episodeUrl,
+      episodeNumber: currentEpisode.number,
     );
 
-    if (session.isCancelled) return null;
+    final videoStream = source.methods.getVideoListStream(
+      sourceEpisode,
+      parameters: SourceParams(cancelToken: scrapeToken),
+    );
 
-    if (refreshedVideos.isEmpty) {
-      log("Source returned no stream URLs.");
-      snackBar(Get.context!.l10n.linkHasExpiredAndNoAlternative);
-      return null;
-    }
+    if (videoStream != null) {
+      final liveTracks = <local_video.Video>[].obs;
+      final isLoading = true.obs;
+      final firstMatchCompleter = Completer<local_video.Video?>();
+      final streamDoneCompleter = Completer<void>();
 
-    log("Received ${refreshedVideos.length} stream option(s).");
-    tracks = refreshedVideos
-        .map(local_video.Video.fromVideo)
-        .where((video) => (video.url ?? '').isNotEmpty)
-        .toList();
-    if (tracks.isEmpty || session.isCancelled) {
-      log("No playable URL in returned streams.");
-      snackBar(Get.context!.l10n.noPlayableStreamWasReturnedBy);
-      return null;
+      final sub = videoStream.listen(
+        (rawVideo) {
+          if (session.isCancelled) return;
+          final nextVideo = local_video.Video.fromVideo(rawVideo);
+          if ((nextVideo.url ?? '').isEmpty) return;
+          final exists = liveTracks.any(
+            (v) =>
+                v.quality == nextVideo.quality &&
+                v.originalUrl == nextVideo.originalUrl,
+          );
+          if (exists) return;
+          liveTracks.add(nextVideo);
+          if (liveTracks.length == 1) {
+            log("Received first stream option: ${nextVideo.quality ?? 'Auto'}");
+          }
+          if (!firstMatchCompleter.isCompleted &&
+              _matchesPreviousTrack(nextVideo, previousTrack)) {
+            firstMatchCompleter.complete(nextVideo);
+          }
+        },
+        onError: (Object err) {
+          isLoading.value = false;
+          if (!firstMatchCompleter.isCompleted) {
+            firstMatchCompleter.complete(null);
+          }
+          if (!streamDoneCompleter.isCompleted) {
+            streamDoneCompleter.complete();
+          }
+        },
+        onDone: () {
+          isLoading.value = false;
+          if (!firstMatchCompleter.isCompleted) {
+            firstMatchCompleter.complete(null);
+          }
+          if (!streamDoneCompleter.isCompleted) {
+            streamDoneCompleter.complete();
+          }
+        },
+      );
+
+      activeServerStream = ActiveServerStream(
+        tracks: liveTracks,
+        isLoading: isLoading,
+        subscription: sub,
+        source: source,
+        cancelToken: scrapeToken,
+      );
+
+      final matched = await firstMatchCompleter.future;
+      if (session.isCancelled) {
+        activeServerStream.cancel();
+        return null;
+      }
+
+      if (matched == null) {
+        await streamDoneCompleter.future;
+      }
+
+      if (liveTracks.isEmpty || session.isCancelled) {
+        activeServerStream.cancel();
+        log("Source returned no stream URLs.");
+        snackBar(Get.context!.l10n.linkHasExpiredAndNoAlternative);
+        return null;
+      }
+
+      tracks = liveTracks.toList();
+      if (!isLoading.value) {
+        activeServerStream = null;
+      }
+      log("Received ${tracks.length} stream option(s).");
+    } else {
+      final refreshedVideos = await source.methods.getVideoList(
+        sourceEpisode,
+        parameters: SourceParams(cancelToken: scrapeToken),
+      );
+
+      if (session.isCancelled) return null;
+
+      if (refreshedVideos.isEmpty) {
+        log("Source returned no stream URLs.");
+        snackBar(Get.context!.l10n.linkHasExpiredAndNoAlternative);
+        return null;
+      }
+
+      log("Received ${refreshedVideos.length} stream option(s).");
+      tracks = refreshedVideos
+          .map(local_video.Video.fromVideo)
+          .where((video) => (video.url ?? '').isNotEmpty)
+          .toList();
+      if (tracks.isEmpty || session.isCancelled) {
+        log("No playable URL in returned streams.");
+        snackBar(Get.context!.l10n.noPlayableStreamWasReturnedBy);
+        return null;
+      }
     }
   } else {
     log("Saved stream URL is valid.");
   }
 
-  if (session.isCancelled) return null;
+  if (session.isCancelled) {
+    activeServerStream?.cancel();
+    return null;
+  }
 
   log("Choosing best quality/track...");
   final selectedTrack = _selectTrack(
     tracks: tracks,
-    previousTrack: currentEpisode.currentTrack,
+    previousTrack: previousTrack,
   );
   if (selectedTrack == null || session.isCancelled) {
+    activeServerStream?.cancel();
     log("No playable track selected.");
     snackBar(Get.context!.l10n.noPlayableStreamAvailableForThis);
     return null;
@@ -439,7 +547,30 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
   currentEpisode.currentTrack = selectedTrack;
   log("Selected stream: ${selectedTrack.quality ?? 'Auto'}");
 
-  return _AnimePlaybackData(currentTrack: selectedTrack, tracks: tracks);
+  return _AnimePlaybackData(
+    currentTrack: selectedTrack,
+    tracks: tracks,
+    activeServerStream: activeServerStream,
+  );
+}
+
+bool _matchesPreviousTrack(
+  local_video.Video candidate,
+  local_video.Video? previousTrack,
+) {
+  if (previousTrack == null) return true;
+  if ((candidate.originalUrl ?? '').isNotEmpty &&
+      candidate.originalUrl == previousTrack.originalUrl) {
+    return true;
+  }
+  if ((candidate.url ?? '').isNotEmpty && candidate.url == previousTrack.url) {
+    return true;
+  }
+  if ((candidate.quality ?? '').isNotEmpty &&
+      candidate.quality == previousTrack.quality) {
+    return true;
+  }
+  return false;
 }
 
 local_video.Video? _selectTrack({
@@ -651,10 +782,12 @@ Future<bool> _pingUri(
 class _AnimePlaybackData {
   final local_video.Video currentTrack;
   final List<local_video.Video> tracks;
+  final ActiveServerStream? activeServerStream;
 
   const _AnimePlaybackData({
     required this.currentTrack,
     required this.tracks,
+    this.activeServerStream,
   });
 }
 
@@ -664,73 +797,97 @@ class _LoaderLogSession {
   var isCancelled = false;
 
   void show() {
+    final ctx = Get.context;
+    if (ctx == null) return;
     Get.dialog(
-      WillPopScope(
-        onWillPop: () async {
-          cancel();
-          return true;
+      PopScope(
+        canPop: true,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop && !_isClosed) {
+            isCancelled = true;
+            _isClosed = true;
+          }
         },
-        child: Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Container(
-            constraints: const BoxConstraints(maxHeight: 360),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const AnymeXProgressIndicator(),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: AnymeXText(
-                        Get.context!.l10n.preparingStream,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+        child: AnymeXDialog(
+          title: ctx.l10n.preparingStream,
+          showCancelButton: false,
+          confirmText: ctx.l10n.cancel,
+          autoDismiss: false,
+          onConfirm: cancel,
+          contentWidget: Builder(
+            builder: (dialogCtx) {
+              final colors = Theme.of(dialogCtx).colorScheme;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 14),
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: AnymeXProgressIndicator(),
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: colors.outlineVariant.withValues(alpha: 0.18),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Obx(
+                        () => ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: _logs.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (_, index) {
+                            final isLatest = index == _logs.length - 1;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    isLatest
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.check_circle_rounded,
+                                    size: 14,
+                                    color: isLatest
+                                        ? colors.primary
+                                        : colors.primary
+                                            .withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: AnymeXText(
+                                    _logs[index],
+                                    size: 13,
+                                    variant: isLatest
+                                        ? TextVariant.semiBold
+                                        : TextVariant.regular,
+                                    color: isLatest
+                                        ? colors.onSurface
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () {
-                        cancel();
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: Obx(
-                    () => ListView.builder(
-                      itemCount: _logs.length,
-                      itemBuilder: (_, index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: AnymeXText(
-                            _logs[index],
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        );
-                      },
-                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        cancel();
-                      },
-                      child: AnymeXText(Get.context!.l10n.cancel),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),

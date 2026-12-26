@@ -20,16 +20,15 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
-import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/watchium/watchium_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:iconsax/iconsax.dart';
 
 class SettingsSheet extends StatelessWidget {
@@ -345,68 +344,42 @@ class SettingsSheet extends StatelessWidget {
                         right: Radius.circular(6),
                       )
                     : BorderRadius.circular(16);
-                return Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Material(
-                      color: colors.surfaceContainerHighest
-                          .opaque(0.7, iReallyMeanIt: true),
-                      borderRadius: notifRadius,
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () {
-                          Navigator.pop(context);
-                          if (!Get.isRegistered<NotificationController>()) {
-                            Get.put(NotificationController());
-                          } else {
-                            final controller =
-                                Get.find<NotificationController>();
-                            if (controller.anilistNotifications.isEmpty) {
-                              controller.loadAnilistNotifications();
-                            }
+                return AnymeXBadge(
+                  label: unread > 99 ? '99+' : '$unread',
+                  visible: unread > 0,
+                  backgroundColor: colors.error,
+                  offset: const Offset(-4, -4),
+                  child: Material(
+                    color: colors.surfaceContainerHighest
+                        .opaque(0.7, iReallyMeanIt: true),
+                    borderRadius: notifRadius,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () {
+                        Navigator.pop(context);
+                        if (!Get.isRegistered<NotificationController>()) {
+                          Get.put(NotificationController());
+                        } else {
+                          final controller =
+                              Get.find<NotificationController>();
+                          if (controller.anilistNotifications.isEmpty) {
+                            controller.loadAnilistNotifications();
                           }
-                          Get.to(() => const NotificationScreen());
-                        },
-                        borderRadius: notifRadius,
-                        child: SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: Icon(
-                            Iconsax.notification,
-                            size: 17,
-                            color: colors.onSurface,
-                          ),
+                        }
+                        Get.to(() => const NotificationScreen());
+                      },
+                      borderRadius: notifRadius,
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(
+                          Iconsax.notification,
+                          size: 17,
+                          color: colors.onSurface,
                         ),
                       ),
                     ),
-                    if (unread > 0)
-                      Positioned(
-                        right: -3,
-                        top: -3,
-                        child: IgnorePointer(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 5, vertical: 1),
-                            decoration: BoxDecoration(
-                              color: colors.error,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            constraints:
-                                const BoxConstraints(minWidth: 16, minHeight: 16),
-                            child: Text(
-                              unread > 99 ? '99+' : '$unread',
-                              style: TextStyle(
-                                color: colors.onError,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                                height: 1.2,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
+                  ),
                 );
               }),
               if (canAuth) ...[
@@ -416,7 +389,7 @@ class SettingsSheet extends StatelessWidget {
                       isLoggedIn ? context.l10n.logoutAction : context.l10n.login,
                   child: Material(
                     color: isLoggedIn
-                        ? colors.errorContainer
+                        ? colors.tertiaryContainer
                         : colors.primaryContainer,
                     borderRadius: const BorderRadius.horizontal(
                       left: Radius.circular(6),
@@ -445,7 +418,7 @@ class SettingsSheet extends StatelessWidget {
                               : Icons.login_rounded,
                           size: 17,
                           color: isLoggedIn
-                              ? colors.onErrorContainer
+                              ? colors.onTertiaryContainer
                               : colors.onPrimaryContainer,
                         ),
                       ),
@@ -572,32 +545,12 @@ class SettingsSheet extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              btn.icon,
-                              if (btn.badgeCount > 0)
-                                Positioned(
-                                  right: -6,
-                                  top: -4,
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 4,
-                                      vertical: 1,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: colors.error,
-                                      borderRadius: BorderRadius.circular(8),
-                                    ),
-                                    child: AnymeXText(
-                                      '${btn.badgeCount}',
-                                      size: 9,
-                                      variant: TextVariant.bold,
-                                      color: colors.onError,
-                                    ),
-                                  ),
-                                ),
-                            ],
+                          AnymeXBadge(
+                            label: '${btn.badgeCount}',
+                            visible: btn.badgeCount > 0,
+                            backgroundColor: colors.error,
+                            offset: const Offset(-6, -6),
+                            child: btn.icon,
                           ),
                           const SizedBox(height: 6),
                           AnymeXText(

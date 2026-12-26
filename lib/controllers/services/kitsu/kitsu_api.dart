@@ -339,6 +339,8 @@ class KitsuApi {
     int? progress,
     double? score,
     bool? isPrivate,
+    int? repeat,
+    String? notes,
   }) async {
     final attrs = <String, dynamic>{
       if (status != null) 'status': KitsuModels.mapAppStatusToLibrary(status),
@@ -346,6 +348,8 @@ class KitsuApi {
       if (score != null)
         'ratingTwenty': score <= 0 ? null : (score * 2).round().clamp(2, 20),
       if (isPrivate != null) 'private': isPrivate,
+      if (repeat != null) 'reconsumeCount': repeat,
+      if (notes != null) 'notes': notes,
     };
     final res = await _request(
       'PATCH',

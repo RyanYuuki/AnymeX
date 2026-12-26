@@ -349,7 +349,9 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
           _currentSpeed = _holdMinSpeed;
         });
 
-        widget.controller.toggleControls(val: false);
+        if (_hadControlsBeforeHold) {
+          widget.controller.toggleControls(val: false);
+        }
 
         _setPlaybackRate(_currentSpeed, instant: true);
 
@@ -373,7 +375,11 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       });
 
       _setPlaybackRate(_previousSpeed, instant: true);
+      final restoreControls = _hadControlsBeforeHold;
       _hadControlsBeforeHold = false;
+      if (restoreControls) {
+        widget.controller.toggleControls(val: true);
+      }
 
       _speedAnimationController.reverse();
       _glowAnimationController.reset();
@@ -442,11 +448,12 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _pendingDragSeekTarget = null;
     _dragSeekDirection = 0;
     _wasPlayingBeforeSeek = widget.controller.isPlaying.value;
+    _hadControlsBeforeHold = widget.controller.showControls.value;
 
     if (_wasPlayingBeforeSeek) {
       widget.controller.pause();
     }
-    if (widget.controller.showControls.value) {
+    if (_hadControlsBeforeHold) {
       widget.controller.toggleControls(val: false);
     }
 
@@ -508,6 +515,11 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
 
     if (_wasPlayingBeforeSeek) {
       widget.controller.play();
+    }
+    final restoreControls = _hadControlsBeforeHold;
+    _hadControlsBeforeHold = false;
+    if (restoreControls) {
+      widget.controller.toggleControls(val: true);
     }
   }
 

@@ -1,5 +1,6 @@
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
@@ -324,17 +325,22 @@ class AnymeXTile extends StatelessWidget {
       trailing: Builder(
         builder: (context) {
           final primary = Theme.of(context).colorScheme.primary;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: primary.opaque(0.12, iReallyMeanIt: true),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: AnymeXText(
-              formatValue(value),
-              size: 12,
-              variant: TextVariant.semiBold,
-              color: primary,
+          final label = formatValue(value);
+          final size = label.length > 3 ? 44.0 : 38.0;
+          return M3EShapeContainer(
+            kind: M3EShapeKind.cookie9Sided,
+            width: size,
+            height: size,
+            color: primary.opaque(0.14, iReallyMeanIt: true),
+            child: Center(
+              child: AnymeXText(
+                label,
+                size: label.length > 4 ? 10.5 : 12,
+                variant: TextVariant.semiBold,
+                color: primary,
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+              ),
             ),
           );
         },
@@ -355,6 +361,141 @@ class AnymeXTile extends StatelessWidget {
                       onChanged(v);
                     },
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  factory AnymeXTile.stepper({
+    Key? key,
+    IconData? icon,
+    Widget? leading,
+    required String title,
+    String? subtitle,
+    required int value,
+    int min = 0,
+    int? max,
+    required ValueChanged<int>? onChanged,
+    Color? iconColor,
+    Color? iconBackgroundColor,
+    BorderRadius? borderRadius,
+    EdgeInsetsGeometry? padding,
+    bool enabled = true,
+    TileStyle? style,
+    Color? backgroundColor,
+    M3EShapeKind? iconShape,
+  }) {
+    return AnymeXTile(
+      key: key,
+      icon: icon,
+      leading: leading,
+      title: title,
+      subtitle: subtitle,
+      iconColor: iconColor,
+      iconBackgroundColor: iconBackgroundColor,
+      borderRadius: borderRadius,
+      padding: padding,
+      enabled: enabled,
+      showChevron: false,
+      style: style,
+      backgroundColor: backgroundColor,
+      iconShape: iconShape,
+      trailing: Builder(
+        builder: (context) {
+          final colors = context.colors;
+          final canDecrement = enabled && onChanged != null && value > min;
+          final canIncrement =
+              enabled && onChanged != null && (max == null || value < max);
+
+          Widget stepButton(IconData stepIcon, bool active, VoidCallback tap) {
+            bool pressed = false;
+            return StatefulBuilder(
+              builder: (context, setButtonState) {
+                const springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+                return GestureDetector(
+                  onTapDown: active
+                      ? (_) => setButtonState(() => pressed = true)
+                      : null,
+                  onTapUp: active
+                      ? (_) => setButtonState(() => pressed = false)
+                      : null,
+                  onTapCancel: active
+                      ? () => setButtonState(() => pressed = false)
+                      : null,
+                  onTap: active ? tap : null,
+                  child: AnimatedScale(
+                    scale: pressed ? 0.88 : 1.0,
+                    duration: Duration(milliseconds: pressed ? 90 : 320),
+                    curve: pressed ? Curves.easeOutCubic : springCurve,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? colors.primary.opaque(0.16, iReallyMeanIt: true)
+                            : colors.surfaceContainerHighest
+                                .opaque(0.35, iReallyMeanIt: true),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        stepIcon,
+                        size: 18,
+                        color: active
+                            ? colors.primary
+                            : colors.onSurfaceVariant
+                                .opaque(0.45, iReallyMeanIt: true),
+                      ),
+                    ),
+                  ),
+                );
+              },
+            );
+          }
+
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              stepButton(
+                Icons.remove_rounded,
+                canDecrement,
+                () => onChanged!(value - 1),
+              ),
+              SizedBox(
+                width: 38,
+                child: Center(
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 240),
+                    switchInCurve: const Cubic(0.34, 1.56, 0.64, 1.0),
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.72, end: 1.0)
+                            .animate(animation),
+                        child: child,
+                      ),
+                    ),
+                    child: AnymeXText(
+                      '$value',
+                      key: ValueKey<int>(value),
+                      size: 16,
+                      variant: TextVariant.bold,
+                      color: enabled
+                          ? colors.onSurface
+                          : colors.onSurface.opaque(0.4, iReallyMeanIt: true),
+                    ),
+                  ),
+                ),
+              ),
+              stepButton(
+                Icons.add_rounded,
+                canIncrement,
+                () => onChanged!(value + 1),
+              ),
+            ],
           );
         },
       ),
@@ -935,26 +1076,50 @@ Widget _buildPillsSelectorContent<T>({
     children: [
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 2),
-        child: AnymeXPills(
-          style: pillStyle,
-          expandEqually: expand,
-          wrap: expand ? false : wrap,
-          scrollable: expand ? false : !wrap,
-          items: options.map((opt) {
-            final label = optionLabelTransformer != null
-                ? optionLabelTransformer(opt)
-                : opt.toString();
-            return PillItem(
-              label: label,
-              isSelected: opt == value,
-              onTap: () {
-                if (onChanged != null) {
-                  onChanged(opt);
-                }
-              },
-            );
-          }).toList(),
-        ),
+        child: pillStyle == PillStyle.expressiveAlt
+            ? AnymeXSelectableGrid<T>(
+                wrap: expand ? false : wrap,
+                scrollable: expand ? false : !wrap,
+                columns: expand ? options.length : null,
+                spacing: 6,
+                runSpacing: 6,
+                itemHeight: 36,
+                labelSize: 12.5,
+                unselectedRadius: 12,
+                selectedRadius: 999,
+                itemPadding: const EdgeInsets.symmetric(horizontal: 14),
+                selectedValue: value,
+                onSelected: (opt) => onChanged?.call(opt),
+                items: options.map((opt) {
+                  final label = optionLabelTransformer != null
+                      ? optionLabelTransformer(opt)
+                      : opt.toString();
+                  return AnymeXGridItem<T>(
+                    value: opt,
+                    label: label,
+                  );
+                }).toList(),
+              )
+            : AnymeXPills(
+                style: pillStyle,
+                expandEqually: expand,
+                wrap: expand ? false : wrap,
+                scrollable: expand ? false : !wrap,
+                items: options.map((opt) {
+                  final label = optionLabelTransformer != null
+                      ? optionLabelTransformer(opt)
+                      : opt.toString();
+                  return PillItem(
+                    label: label,
+                    isSelected: opt == value,
+                    onTap: () {
+                      if (onChanged != null) {
+                        onChanged(opt);
+                      }
+                    },
+                  );
+                }).toList(),
+              ),
       ),
       if (currentDescription != null && currentDescription.isNotEmpty) ...[
         const SizedBox(height: 6),

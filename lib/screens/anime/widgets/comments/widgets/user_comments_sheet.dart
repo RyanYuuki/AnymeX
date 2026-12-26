@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/comments/model/comment.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
@@ -510,7 +511,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             const Color(0xFFFFD700),
             icon: Icons.leaderboard_rounded,
           ),
-        if (points.role != null && points.role != 'user')
+        if (points.role.hasModRole)
           _chip(
             context,
             points.role!.replaceAll('_', ' ').toUpperCase(),

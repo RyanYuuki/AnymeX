@@ -26,37 +26,37 @@ class PlayerControlItemMeta {
 }
 
 List<PlayerControlItemMeta> get playerControlCatalog => [
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'lock',
     name: 'Lock Controls',
     icon: Icons.lock_rounded,
     defaultSlot: 'top',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'pip',
     name: 'Picture in Picture',
     icon: Icons.picture_in_picture_rounded,
     defaultSlot: 'top',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'settings',
     name: 'Player Settings',
     icon: Icons.settings_rounded,
     defaultSlot: 'top',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'chapters',
     name: 'Chapters',
     icon: Icons.bookmarks_rounded,
     defaultSlot: 'left',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'playlist',
     name: 'Playlist',
     icon: Icons.playlist_play_rounded,
     defaultSlot: 'left',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'torrent',
     name: 'Torrent Files',
     icon: Icons.folder_zip_rounded,
@@ -68,31 +68,31 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     icon: Icons.tune_rounded,
     defaultSlot: 'right',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'source',
     name: 'Quality',
     icon: Icons.high_quality_rounded,
     defaultSlot: 'right',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'tracks',
     name: 'Subtitles',
     icon: Icons.subtitles_rounded,
     defaultSlot: 'right',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'audio',
     name: 'Audio',
     icon: Icons.volume_up_rounded,
     defaultSlot: 'right',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'sync_subs',
     name: 'Sync Subs',
     icon: Icons.sync_rounded,
     defaultSlot: 'popup',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'speed',
     name: 'Speed',
     icon: Icons.speed_rounded,
@@ -104,25 +104,25 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     icon: Icons.screen_rotation_rounded,
     defaultSlot: 'popup',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'aspect_ratio',
     name: 'Aspect Ratio',
     icon: Icons.fit_screen,
     defaultSlot: 'right',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'external_player',
     name: 'External Player',
     icon: Icons.launch_rounded,
     defaultSlot: 'popup',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'watch_together',
     name: 'Watch Together',
     icon: Icons.people_outline_rounded,
     defaultSlot: 'popup',
   ),
-  PlayerControlItemMeta(
+  const PlayerControlItemMeta(
     id: 'cast',
     name: 'Cast to Device',
     icon: Icons.cast_rounded,

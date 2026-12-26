@@ -1106,7 +1106,7 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                     title: context.l10n.bottomRight,
                     leadingIcon: Icons.align_horizontal_right_rounded,
                   ),
-                  AnymeXMenuItem(
+                  const AnymeXMenuItem(
                     value: 'popup',
                     title: 'Popup Menu',
                     leadingIcon: Icons.more_horiz_rounded,

@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui';
-import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Anilist/anilist_activity.dart';
 

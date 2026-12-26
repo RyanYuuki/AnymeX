@@ -1229,7 +1229,7 @@ class DownloadController extends GetxController {
     final active = downloading.isNotEmpty ? downloading.first : null;
     final title = active != null
         ? Get.context!.l10n
-            .mediaTitleEp(active.mediaTitle, '${active.episode.number}')
+            .mediaTitleEp(active.mediaTitle, active.episode.number)
         : Get.context!.l10n.anymexDownloads;
     final pct =
         active != null ? '${(active.progress * 100).toStringAsFixed(0)}%' : '';

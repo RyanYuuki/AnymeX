@@ -14,6 +14,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 Future<void> _handleBack() async {
   final ctx = Get.context;
@@ -26,11 +28,48 @@ Future<void> _handleBack() async {
 
 class TopControls extends StatelessWidget {
   final bool enableBlur;
+  final bool useCloverStyle;
 
   const TopControls({
     super.key,
     this.enableBlur = false,
+    this.useCloverStyle = false,
   });
+
+  Widget _buildBackButton(ThemeData theme) {
+    if (!useCloverStyle) {
+      return ControlButton(
+        icon: Icons.arrow_back_ios_rounded,
+        onPressed: () => _handleBack(),
+        tooltip: Get.context!.l10n.back,
+        isPrimary: true,
+      );
+    }
+    return Tooltip(
+      message: Get.context!.l10n.back,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => _handleBack(),
+          borderRadius: BorderRadius.circular(22),
+          child: M3EShapeContainer(
+            kind: getAppAccentShapeKind(),
+            width: 42,
+            height: 42,
+            color: theme.colorScheme.surfaceContainerHighest
+                .opaque(0.78, iReallyMeanIt: true),
+            child: Center(
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -114,12 +153,7 @@ class TopControls extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          ControlButton(
-            icon: Icons.arrow_back_ios_rounded,
-            onPressed: () => _handleBack(),
-            tooltip: Get.context!.l10n.back,
-            isPrimary: true,
-          ),
+          _buildBackButton(theme),
           const SizedBox(width: 20),
           Expanded(
             child: Column(
@@ -254,12 +288,7 @@ class TopControls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Row(
               children: [
-                ControlButton(
-                  icon: Icons.arrow_back_ios_rounded,
-                  onPressed: () => _handleBack(),
-                  tooltip: Get.context!.l10n.back,
-                  isPrimary: true,
-                ),
+                _buildBackButton(theme),
                 const SizedBox(width: 24),
                 Expanded(
                   child: Column(
@@ -421,12 +450,7 @@ class TopControls extends StatelessWidget {
         children: [
           Row(
             children: [
-              ControlButton(
-                icon: Icons.arrow_back_ios_rounded,
-                onPressed: () => _handleBack(),
-                tooltip: Get.context!.l10n.back,
-                isPrimary: true,
-              ),
+              _buildBackButton(theme),
               const Spacer(),
               Obx(() => _QualityChip(
                   videoHeight: controller.videoHeight.value, isMobile: true)),

@@ -8,6 +8,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/utils/string_extensions.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -267,13 +268,13 @@ class EpisodesPane extends StatelessWidget {
     if (currentStyle.isGrid) {
       final crossAxisCount = getResponsiveCrossAxisCount(
         context,
-        baseColumns: 1,
-        maxColumns: 2,
-        mobileItemWidth: 200,
-        tabletItemWidth: 200,
-        desktopItemWidth: 200,
+        baseColumns: 3,
+        maxColumns: 6,
+        mobileItemWidth: 76,
+        tabletItemWidth: 76,
+        desktopItemWidth: 76,
       );
-      final extent = currentStyle.id == 'minimal' ? 65.0 : 100.0;
+      const extent = 68.0;
       if (nested) {
         final rows = <Widget>[];
         for (var i = 0; i < files.length; i += crossAxisCount) {
@@ -562,19 +563,7 @@ class EpisodesPane extends StatelessWidget {
                       return GridView.builder(
                         controller: scrollController,
                         padding: const EdgeInsets.all(16),
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: getResponsiveCrossAxisCount(
-                            context,
-                            baseColumns: 1,
-                            maxColumns: 2,
-                            mobileItemWidth: 200,
-                            tabletItemWidth: 200,
-                            desktopItemWidth: 200,
-                          ),
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          mainAxisExtent: currentStyle.id == 'minimal' ? 65 : 100,
-                        ),
+                        gridDelegate: buildMediaEntryGridDelegate(context),
                         itemCount: episodes.length,
                         itemBuilder: (context, index) {
                           final episode = episodes[index];
@@ -631,8 +620,9 @@ class EpisodesPane extends StatelessWidget {
                             }
                           }
 
+                          final isLast = index == episodes.length - 1;
                           return Padding(
-                            padding: const EdgeInsets.only(bottom: 10),
+                            padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                             child: currentStyle.builder(
                               context,
                               episode,
@@ -642,6 +632,8 @@ class EpisodesPane extends StatelessWidget {
                               controller.anilistData,
                               () => controller.changeEpisode(episode),
                               null,
+                              isFirst: index == 0,
+                              isLast: isLast,
                             ),
                           );
                         },

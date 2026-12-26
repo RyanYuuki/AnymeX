@@ -3,6 +3,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:get/get.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 
@@ -92,6 +93,70 @@ class MediaModeController extends GetxController {
             : 90);
     if (threshold <= 0) return false;
     return (currentMs / totalMs) * 100.0 >= threshold;
+  }
+
+  bool hasChapterReachedReadThreshold(Chapter chapter) {
+    final total = chapter.totalPages ?? 0;
+    final page = chapter.pageNumber ?? 0;
+    if (total <= 0 || page <= 0) return false;
+    final threshold = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().markAsCompleted
+        : 90;
+    if (threshold <= 0) return false;
+    return (page / total) * 100.0 >= threshold;
+  }
+
+  List<({OfflineMedia media, ItemType type})> continueItemsFor(
+      ItemType? scope) {
+    final hideWatched = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().hideWatchedContinueWatching.value
+        : true;
+    final items = <({OfflineMedia media, ItemType type, int timestamp})>[];
+
+    if (scope == null || scope == ItemType.anime) {
+      for (final media in animeHistory) {
+        final ep = media.currentEpisode;
+        if (ep != null &&
+            (!hideWatched || !hasEpisodeReachedWatchedThreshold(ep))) {
+          items.add((
+            media: media,
+            type: ItemType.anime,
+            timestamp: ep.lastWatchedTime ?? 0,
+          ));
+        }
+      }
+    }
+
+    if (scope == null || scope == ItemType.manga) {
+      for (final media in mangaHistory) {
+        final ch = media.currentChapter;
+        if (ch != null &&
+            (!hideWatched || !hasChapterReachedReadThreshold(ch))) {
+          items.add((
+            media: media,
+            type: ItemType.manga,
+            timestamp: ch.lastReadTime ?? 0,
+          ));
+        }
+      }
+    }
+
+    if (scope == null || scope == ItemType.novel) {
+      for (final media in novelHistory) {
+        final ch = media.currentChapter;
+        if (ch != null &&
+            (!hideWatched || !hasChapterReachedReadThreshold(ch))) {
+          items.add((
+            media: media,
+            type: ItemType.novel,
+            timestamp: ch.lastReadTime ?? 0,
+          ));
+        }
+      }
+    }
+
+    items.sort((a, b) => b.timestamp.compareTo(a.timestamp));
+    return items.map((e) => (media: e.media, type: e.type)).toList();
   }
 
   List<OfflineMedia> get continueWatchingAnime {

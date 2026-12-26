@@ -9,6 +9,7 @@ class CarouselData {
   String? englishTitle;
   String? nativeTitle;
   String? poster;
+  String? cover;
   String? extraData;
   String? userScore;
   String? rating;
@@ -21,6 +22,11 @@ class CarouselData {
   int? malUserId;
   String? author;
   String? reason;
+  int? progress;
+  int? releasedCount;
+  int? totalCount;
+  String? mediaFormat;
+  String? mediaStatus;
 
   CarouselData({
     this.id,
@@ -29,6 +35,7 @@ class CarouselData {
     this.englishTitle,
     this.nativeTitle,
     this.poster,
+    this.cover,
     this.extraData,
     this.userScore,
     this.rating,
@@ -40,7 +47,22 @@ class CarouselData {
     this.malUserId,
     this.author,
     this.reason,
+    this.progress,
+    this.releasedCount,
+    this.totalCount,
+    this.mediaFormat,
+    this.mediaStatus,
   });
+
+  String get displayImage {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().cardCustomization.isLandscape &&
+        cover != null &&
+        cover!.trim().isNotEmpty) {
+      return cover!;
+    }
+    return poster ?? '';
+  }
 
   String get displayTitle {
     if (Get.isRegistered<Settings>()) {
@@ -86,6 +108,7 @@ class CarouselData {
       englishTitle: englishTitle,
       nativeTitle: nativeTitle,
       poster: poster,
+      cover: cover,
       extraData: extraData,
       userScore: userScore,
       rating: rating,

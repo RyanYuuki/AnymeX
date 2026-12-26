@@ -394,13 +394,6 @@ class _SettingsDonationState extends State<SettingsDonation> {
                 title: context.l10n.indiaUpi,
                 children: [
                   AnymeXTile(
-                    icon: Icons.account_balance_wallet_rounded,
-                    title: context.l10n.payViaAnyUpiApp,
-                    subtitle: context.l10n.tapToLaunchGpayPhonepePaytm(_upiId.toString()),
-                    trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-                    onTap: () => _handleUpiTap(context),
-                  ),
-                  AnymeXTile(
                     icon: Icons.copy_rounded,
                     title: context.l10n.copyUpiId,
                     subtitle: _upiId,

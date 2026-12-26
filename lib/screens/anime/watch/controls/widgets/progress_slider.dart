@@ -130,8 +130,10 @@ class _ProgressSliderState extends State<ProgressSlider> {
         }
       }
 
+      final isBlocked = duration <= 0 || controller.isLoadingVideo.value;
+
       return IgnorePointer(
-        ignoring: isFollowMode(),
+        ignoring: isFollowMode() || isBlocked,
         child: LayoutBuilder(
           builder: (context, constraints) {
             final scrubPos = controller.scrubbingPosition.value;
@@ -183,18 +185,22 @@ class _ProgressSliderState extends State<ProgressSlider> {
                         size: M3ESliderSize.xs,
                         wavelength: 40,
                         trackThickness: 8,
-                        thumbLength: 30,
+                        thumbLength: isBlocked ? 0 : 30,
                         amplitude: 1,
-                        enabled: true,
+                        enabled: !isBlocked,
                         semanticLabel: context.l10n.playback,
                         focusNode: _focusNode,
-                        onChanged: (double value) {
-                          controller.onScrubbingUpdate(
-                              Duration(milliseconds: value.toInt()));
-                        },
-                        onChangeEnd: (double value) {
-                          controller.onScrubbingEnd();
-                        },
+                        onChanged: isBlocked
+                            ? null
+                            : (double value) {
+                                controller.onScrubbingUpdate(
+                                    Duration(milliseconds: value.toInt()));
+                              },
+                        onChangeEnd: isBlocked
+                            ? null
+                            : (double value) {
+                                controller.onScrubbingEnd();
+                              },
                       ),
                     )
                   else if (isDefaultStyle)
@@ -204,10 +210,10 @@ class _ProgressSliderState extends State<ProgressSlider> {
                         trackHeight: 10,
                         outerRadius: 5,
                         innerRadius: 2,
-                        thumbGap: 8,
+                        thumbGap: isBlocked ? 0 : 8,
                         edgeInset: 0,
-                        thumbWidth: 4,
-                        thumbHeight: 24,
+                        thumbWidth: isBlocked ? 0 : 4,
+                        thumbHeight: isBlocked ? 0 : 24,
                         thumbCornerRadius: 2,
                         segmentGap: 4,
                         activeColor: widget.activeTrackColor,
@@ -219,27 +225,39 @@ class _ProgressSliderState extends State<ProgressSlider> {
                           ? null
                           : PlayerUtils.formatDuration(
                               Duration(milliseconds: position)),
-                      showValueIndicator: !isScrubbing,
+                      showValueIndicator: !isScrubbing && !isBlocked,
                       divisions: null,
                       focusNode: _focusNode,
                       min: 0,
                       value: clampedPosition,
                       max: maxValue,
                       secondaryTrackValue: clampedBuffer,
-                      onChangeStart: (v) {
-                        controller.onScrubbingUpdate(
-                            Duration(milliseconds: v.toInt()));
-                      },
-                      onChanged: (v) => controller
-                          .onScrubbingUpdate(Duration(milliseconds: v.toInt())),
-                      onChangeEnd: (v) {
-                        controller.onScrubbingEnd();
-                      },
+                      onChangeStart: isBlocked
+                          ? null
+                          : (v) {
+                              controller.onScrubbingUpdate(
+                                  Duration(milliseconds: v.toInt()));
+                            },
+                      onChanged: isBlocked
+                          ? null
+                          : (v) => controller.onScrubbingUpdate(
+                              Duration(milliseconds: v.toInt())),
+                      onChangeEnd: isBlocked
+                          ? null
+                          : (v) {
+                              controller.onScrubbingEnd();
+                            },
                     )
                   else
                     SliderTheme(
                       data: _getSliderTheme(colorScheme, effectiveStyle,
-                          isScrubbing: isScrubbing),
+                              isScrubbing: isScrubbing)
+                          .copyWith(
+                        thumbShape:
+                            isBlocked ? SliderComponentShape.noThumb : null,
+                        overlayShape:
+                            isBlocked ? SliderComponentShape.noOverlay : null,
+                      ),
                       child: Slider(
                         focusNode: _focusNode,
                         min: 0,
@@ -250,15 +268,21 @@ class _ProgressSliderState extends State<ProgressSlider> {
                             ? null
                             : PlayerUtils.formatDuration(
                                 Duration(milliseconds: position)),
-                        onChangeStart: (v) {
-                          controller.onScrubbingUpdate(
-                              Duration(milliseconds: v.toInt()));
-                        },
-                        onChanged: (v) => controller.onScrubbingUpdate(
-                            Duration(milliseconds: v.toInt())),
-                        onChangeEnd: (v) {
-                          controller.onScrubbingEnd();
-                        },
+                        onChangeStart: isBlocked
+                            ? null
+                            : (v) {
+                                controller.onScrubbingUpdate(
+                                    Duration(milliseconds: v.toInt()));
+                              },
+                        onChanged: isBlocked
+                            ? null
+                            : (v) => controller.onScrubbingUpdate(
+                                Duration(milliseconds: v.toInt())),
+                        onChangeEnd: isBlocked
+                            ? null
+                            : (v) {
+                                controller.onScrubbingEnd();
+                              },
                       ),
                     ),
                   if (totalDuration.inMilliseconds > 0)

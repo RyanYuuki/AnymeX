@@ -12,6 +12,7 @@ import 'package:anymex/models/custom_card_style.dart';
 import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/models/ui/ui_adaptor.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/onboarding/onboarding_screen.dart';
 import 'package:anymex/screens/onboarding/welcome_dialog.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
@@ -52,7 +53,8 @@ class Settings extends GetxController {
   final overrideSliderThemeRx = false.obs;
   final mediaIndicatorThemeRx = 'default'.obs;
   final readerControlThemeRx = 'default'.obs;
-  final chapterStyleRx = 'compact'.obs;
+  final chapterStyleRx = 'expressive'.obs;
+  final entryTileModeRx = 'detailed'.obs;
   late final Rx<CardCustomization> customCardStyleRx;
 
   CardCustomization get customCardStyle => customCardStyleRx.value;
@@ -67,7 +69,8 @@ class Settings extends GetxController {
     customCardStyle = style;
   }
 
-  void updateCustomCardStyle(CardCustomization Function(CardCustomization) update) {
+  void updateCustomCardStyle(
+      CardCustomization Function(CardCustomization) update) {
     customCardStyle = update(customCardStyleRx.value);
   }
 
@@ -146,7 +149,8 @@ class Settings extends GetxController {
   RxBool showHomeContinueWatching = true.obs;
   RxBool hideWatchedContinueWatching = true.obs;
   final Rx<Map<String, bool>> homeCustomLists = Rx<Map<String, bool>>({});
-  final Rx<Map<String, bool>> anilistHomeCustomLists = Rx<Map<String, bool>>({});
+  final Rx<Map<String, bool>> anilistHomeCustomLists =
+      Rx<Map<String, bool>>({});
   final Rx<Map<String, bool>> malHomeTagLists = Rx<Map<String, bool>>({});
   RxBool showExtensionRepoBadge = false.obs;
   RxBool showExtensionWarningBadges = true.obs;
@@ -208,7 +212,8 @@ class Settings extends GetxController {
         : 'default';
     readerControlThemeRx.value =
         ReaderKeys.readerControlTheme.get<String>('default');
-    chapterStyleRx.value = ReaderKeys.chapterStyle.get<String>('compact');
+    chapterStyleRx.value = ReaderKeys.chapterStyle.get<String>('expressive');
+    entryTileModeRx.value = PlayerUiKeys.entryTileMode.get<String>('detailed');
     progressSliderStyleRx.value =
         PlayerUiKeys.progressSliderStyle.get<String>('defaultm3');
     overrideSliderThemeRx.value =
@@ -280,14 +285,16 @@ class Settings extends GetxController {
   }
 
   void _initSeekPreviewSetting() {
-    final hasDetected = UISettingsKeys.seekPreviewFirstBootDetected.get<bool>(false);
+    final hasDetected =
+        UISettingsKeys.seekPreviewFirstBootDetected.get<bool>(false);
     if (!hasDetected) {
       final isCapable = !isTV.value;
       enableSeekPreview.value = isCapable;
       UISettingsKeys.enableSeekPreview.set(isCapable);
       UISettingsKeys.seekPreviewFirstBootDetected.set(true);
     } else {
-      enableSeekPreview.value = UISettingsKeys.enableSeekPreview.get<bool>(true);
+      enableSeekPreview.value =
+          UISettingsKeys.enableSeekPreview.get<bool>(true);
     }
   }
 
@@ -624,8 +631,8 @@ class Settings extends GetxController {
     return result;
   }
 
-  void saveAnilistHomeCustomLists(Map<String, bool> map) =>
-      _saveBoolMapPref(General.anilistHomeCustomLists, anilistHomeCustomLists, map);
+  void saveAnilistHomeCustomLists(Map<String, bool> map) => _saveBoolMapPref(
+      General.anilistHomeCustomLists, anilistHomeCustomLists, map);
 
   void saveMalHomeTagLists(Map<String, bool> map) =>
       _saveBoolMapPref(General.malHomeTagLists, malHomeTagLists, map);
@@ -660,7 +667,7 @@ class Settings extends GetxController {
 
   void showWelcomeDialog(BuildContext context) {
     if (General.isFirstTime.get<bool>(true)) {
-      showWelcomeDialogg(context);
+      OnboardingScreen.show(context);
       return;
     }
 
@@ -747,6 +754,19 @@ class Settings extends GetxController {
   set navBarStyle(int value) {
     uiSettings.update((s) => s?.navBarStyle = value);
     UISettingsKeys.navBarStyle.set(value);
+  }
+
+  bool get navBarCollapseAnimation =>
+      _getUISetting((s) => s.navBarCollapseAnimation);
+  set navBarCollapseAnimation(bool value) {
+    uiSettings.update((s) => s?.navBarCollapseAnimation = value);
+    UISettingsKeys.navBarCollapseAnimation.set(value);
+  }
+
+  int get seasonalEffect => _getUISetting((s) => s.seasonalEffect);
+  set seasonalEffect(int value) {
+    uiSettings.update((s) => s?.seasonalEffect = value);
+    UISettingsKeys.seasonalEffect.set(value);
   }
 
   int get tileStyle => _getUISetting((s) => s.tileStyle);
@@ -948,7 +968,14 @@ class Settings extends GetxController {
                         if (isDesktop) 'Extensions'
                       ]
                     : (isDesktop
-                        ? ['Home', 'Anime', 'Manga', 'Library', 'Stats', 'Extensions']
+                        ? [
+                            'Home',
+                            'Anime',
+                            'Manga',
+                            'Library',
+                            'Stats',
+                            'Extensions'
+                          ]
                         : ['Home', 'Anime', 'Manga', 'Library', 'Stats']))
                 : (isExtensionsService
                     ? [
@@ -968,13 +995,17 @@ class Settings extends GetxController {
                             'Stats',
                             'Extensions'
                           ]
-                        : ['Home', 'Discover', 'Library', 'History', 'Stats'])));
+                        : [
+                            'Home',
+                            'Discover',
+                            'Library',
+                            'History',
+                            'Stats'
+                          ])));
 
     List<String> filterTabs(List<String> tabs) {
       if (!isMangaOnlyService) return tabs;
-      return tabs
-          .where((tab) => tab != 'Anime' && tab != 'Discover')
-          .toList();
+      return tabs.where((tab) => tab != 'Anime' && tab != 'Discover').toList();
     }
 
     if (raw.isEmpty) {
@@ -1263,6 +1294,12 @@ class Settings extends GetxController {
     ReaderKeys.chapterStyle.set(value);
   }
 
+  String get entryTileMode => entryTileModeRx.value;
+  set entryTileMode(String value) {
+    entryTileModeRx.value = value;
+    PlayerUiKeys.entryTileMode.set(value);
+  }
+
   int get subtitleOutlineWidth =>
       _getPlayerSetting((s) => s.subtitleOutlineWidth);
   set subtitleOutlineWidth(int value) {
@@ -1318,15 +1355,13 @@ class Settings extends GetxController {
     PlayerSettingsKeys.enableHoldToSeek.set(value);
   }
 
-  bool get relativeHoldSpeed =>
-      _getPlayerSetting((s) => s.relativeHoldSpeed);
+  bool get relativeHoldSpeed => _getPlayerSetting((s) => s.relativeHoldSpeed);
   set relativeHoldSpeed(bool value) {
     playerSettings.update((s) => s?.relativeHoldSpeed = value);
     PlayerSettingsKeys.relativeHoldSpeed.set(value);
   }
 
-  bool get pauseOnPaneOpen =>
-      _getPlayerSetting((s) => s.pauseOnPaneOpen);
+  bool get pauseOnPaneOpen => _getPlayerSetting((s) => s.pauseOnPaneOpen);
   set pauseOnPaneOpen(bool value) {
     playerSettings.update((s) => s?.pauseOnPaneOpen = value);
     PlayerSettingsKeys.pauseOnPaneOpen.set(value);

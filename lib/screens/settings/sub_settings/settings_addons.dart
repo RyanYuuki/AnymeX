@@ -1,15 +1,16 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/common/anymex_scaffold.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_spring_transition.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class SettingsAddons extends StatefulWidget {
   final bool embedded;
@@ -25,6 +26,8 @@ class SettingsAddons extends StatefulWidget {
 }
 
 class _SettingsAddonsState extends State<SettingsAddons> {
+  static const Cubic _springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+
   late final AddonManager _addonManager;
   bool _isCheckingUpdates = false;
 
@@ -65,10 +68,11 @@ class _SettingsAddonsState extends State<SettingsAddons> {
   Future<void> _installAddon(Addon addon) async {
     try {
       await addon.install();
-      successSnackBar(Get.context!.l10n.installedSuccessfully(addon.name.toString()));
+      successSnackBar(
+          Get.context!.l10n.installedSuccessfully(addon.name.toString()));
     } catch (e) {
-      errorSnackBar(Get.context!.l10n.failedToInstall(addon.name.toString(), e.toString()));
-      print(e);
+      errorSnackBar(Get.context!.l10n
+          .failedToInstall(addon.name.toString(), e.toString()));
     }
     if (mounted) setState(() {});
   }
@@ -76,55 +80,65 @@ class _SettingsAddonsState extends State<SettingsAddons> {
   Future<void> _updateAddon(Addon addon) async {
     try {
       await addon.update();
-      successSnackBar(Get.context!.l10n.updatedSuccessfully2(addon.name.toString()));
+      successSnackBar(
+          Get.context!.l10n.updatedSuccessfully2(addon.name.toString()));
     } catch (e) {
-      errorSnackBar(Get.context!.l10n.failedToUpdate(addon.name.toString(), e.toString()));
-      print(e);
+      errorSnackBar(Get.context!.l10n
+          .failedToUpdate(addon.name.toString(), e.toString()));
     }
     if (mounted) setState(() {});
   }
 
   Future<void> _uninstallAddon(Addon addon) async {
-    showDialog<bool>(
-      context: context,
-      builder: (ctx) => AnymeXDialog(
-        title: context.l10n.uninstall2(addon.name.toString()),
-        message:
-            context.l10n.areYouSureYouWant4(addon.name),
-        confirmText: context.l10n.uninstall,
-        onConfirm: () async {
-          try {
-            await addon.uninstall();
-            snackBar(Get.context!.l10n.uninstalled(addon.name.toString()));
-          } catch (e) {
-            errorSnackBar(Get.context!.l10n.failedToUninstall(addon.name.toString(), e.toString()));
-            print(e);
-          }
-          if (mounted) setState(() {});
-        },
-      ),
+    AnymeXDialog(
+      title: context.l10n.uninstall2(addon.name.toString()),
+      message: context.l10n.areYouSureYouWant4(addon.name),
+      confirmText: context.l10n.uninstall,
+      cancelText: context.l10n.cancel,
+      onConfirm: () async {
+        try {
+          await addon.uninstall();
+          addon.installed.value = false;
+          snackBar(Get.context!.l10n.uninstalled(addon.name.toString()));
+        } catch (e) {
+          errorSnackBar(Get.context!.l10n
+              .failedToUninstall(addon.name.toString(), e.toString()));
+        }
+        if (mounted) setState(() {});
+      },
+    ).show(context);
+  }
+
+  Widget _animateSection(int index, Widget child) {
+    return AnymeXSpringTransition(
+      duration: const Duration(milliseconds: 360),
+      delay: Duration(milliseconds: 30 * index),
+      initialOffset: 16,
+      initialScale: 0.96,
+      child: child,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final colors = Theme.of(context).colorScheme;
+    final addons = _addonManager.addons;
+
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _buildInfoBanner(theme),
-        const SizedBox(height: 20),
-        AnymeXSectionBuilder(
-          title: context.l10n.availableAddOns,
-          children: _addonManager.addons.map((addon) {
-            if (addon is TorrServerAddon) {
-              return _buildTorrServerTile(context, addon, theme);
-            }
-            return _buildGenericAddonTile(context, addon, theme);
-          }).toList(),
-        ),
-        const SizedBox(height: 20),
-        _buildQuickActions(theme),
+        _animateSection(0, _buildInfoBanner(colors)),
+        const SizedBox(height: 12),
+        for (var i = 0; i < addons.length; i++) ...[
+          _animateSection(
+            i + 1,
+            addons[i] is TorrServerAddon
+                ? _buildTorrServerCard(addons[i] as TorrServerAddon, colors)
+                : _buildGenericAddonCard(addons[i], colors),
+          ),
+          const SizedBox(height: 12),
+        ],
+        _animateSection(addons.length + 1, _buildUpdateCard(colors)),
       ],
     );
 
@@ -137,6 +151,9 @@ class _SettingsAddonsState extends State<SettingsAddons> {
       headerTitle: context.l10n.addOns,
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
+          physics: const BouncingScrollPhysics(
+            parent: AlwaysScrollableScrollPhysics(),
+          ),
           padding: EdgeInsets.fromLTRB(
             16.0,
             AnymeXHeaderScope.of(ctx),
@@ -149,31 +166,28 @@ class _SettingsAddonsState extends State<SettingsAddons> {
     );
   }
 
-  Widget _buildInfoBanner(ColorScheme theme) {
+  Widget _buildInfoBanner(ColorScheme colors) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: theme.surfaceContainer.opaque(0.35),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.outlineVariant.opaque(0.3),
-        ),
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: theme.primary.opaque(0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              HugeIcons.strokeRoundedPlug01,
-              color: theme.primary,
-              size: 22,
+          M3EShapeContainer(
+            kind: M3EShapeKind.cookie9Sided,
+            width: 44,
+            height: 44,
+            color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+            child: Center(
+              child: Icon(
+                HugeIcons.strokeRoundedPlug01,
+                color: colors.primary,
+                size: 20,
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -184,16 +198,16 @@ class _SettingsAddonsState extends State<SettingsAddons> {
                 AnymeXText(
                   context.l10n.addOnExtensions,
                   variant: TextVariant.bold,
-                  size: 15,
-                  color: theme.onSurface,
+                  size: 14.5,
+                  color: colors.onSurface,
                 ),
                 const SizedBox(height: 4),
                 AnymeXText(
                   context.l10n.addOnsPowerBackgroundServicesSuch,
                   variant: TextVariant.regular,
-                  size: 13,
+                  size: 12.5,
                   maxLines: 99,
-                  color: theme.onSurfaceVariant,
+                  color: colors.onSurfaceVariant,
                 ),
               ],
             ),
@@ -203,11 +217,142 @@ class _SettingsAddonsState extends State<SettingsAddons> {
     );
   }
 
-  Widget _buildTorrServerTile(
-    BuildContext context,
-    TorrServerAddon addon,
-    ColorScheme theme,
-  ) {
+  Widget _buildConnectivePillPair({
+    required String left,
+    required String right,
+    required ColorScheme colors,
+    Color? leftBg,
+    Color? leftFg,
+    Color? rightBg,
+    Color? rightFg,
+  }) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: leftBg ?? colors.primary.opaque(0.18, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(12),
+              right: Radius.circular(4),
+            ),
+          ),
+          child: AnymeXText(
+            left,
+            size: 11,
+            variant: TextVariant.bold,
+            color: leftFg ?? colors.primary,
+          ),
+        ),
+        const SizedBox(width: 2),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: rightBg ??
+                colors.surfaceContainerHighest.opaque(0.7, iReallyMeanIt: true),
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(4),
+              right: Radius.circular(12),
+            ),
+          ),
+          child: AnymeXText(
+            right,
+            size: 11,
+            variant: TextVariant.semiBold,
+            color: rightFg ?? colors.onSurface,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDeleteButton(Addon addon, ColorScheme colors) {
+    return Tooltip(
+      message: context.l10n.uninstallName(addon.name),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => _uninstallAddon(addon),
+          child: M3EShapeContainer(
+            kind: M3EShapeKind.cookie9Sided,
+            width: 44,
+            height: 44,
+            color: colors.tertiary,
+            child: Center(
+              child: Icon(
+                Icons.delete_outline_rounded,
+                color: colors.onTertiary,
+                size: 20,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActionButton({
+    required String label,
+    required IconData icon,
+    required Color background,
+    required Color foreground,
+    required VoidCallback? onTap,
+    bool isLoading = false,
+  }) {
+    bool isPressed = false;
+    return StatefulBuilder(
+      builder: (context, setBtnState) => GestureDetector(
+        onTapDown: onTap == null ? null : (_) => setBtnState(() => isPressed = true),
+        onTapUp: onTap == null ? null : (_) => setBtnState(() => isPressed = false),
+        onTapCancel: onTap == null ? null : () => setBtnState(() => isPressed = false),
+        onTap: onTap,
+        child: AnimatedScale(
+          scale: isPressed ? 0.96 : 1.0,
+          duration: Duration(milliseconds: isPressed ? 90 : 340),
+          curve: isPressed ? Curves.easeOutCubic : _springCurve,
+          child: Container(
+            width: double.infinity,
+            height: 46,
+            decoration: BoxDecoration(
+              color: background,
+              borderRadius: BorderRadius.circular(23),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (isLoading)
+                  SizedBox(
+                    width: 17,
+                    height: 17,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: foreground,
+                    ),
+                  )
+                else
+                  Icon(icon, size: 18, color: foreground),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: AnymeXText(
+                    label,
+                    variant: TextVariant.bold,
+                    size: 13.5,
+                    color: foreground,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTorrServerCard(TorrServerAddon addon, ColorScheme colors) {
     return Obx(() {
       final isInstalled = addon.installed.value;
       final isDownloading = addon.downloading.value;
@@ -216,186 +361,120 @@ class _SettingsAddonsState extends State<SettingsAddons> {
       final isRunning = addon.isRunning;
       final port = addon.controller?.port;
 
-      return AnymeXTile(
-        icon: Icons.cloud_download_rounded,
-        title: addon.name,
-        showChevron: false,
-        subtitleWidget: Column(
+      final statusLabel = !isInstalled
+          ? context.l10n.notInstalled
+          : isRunning
+              ? '${context.l10n.addonRunning}${port != null ? ' :$port' : ''}'
+              : context.l10n.addonStopped;
+
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color:
+              colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 4),
             Row(
               children: [
-                _buildBadge(
-                  label: addon.version,
-                  color: theme.primary.opaque(0.12),
-                  textColor: theme.primary,
-                ),
-                const SizedBox(width: 8),
-                _buildStatusDot(
-                  isActive: isInstalled,
-                  activeColor: theme.primary,
-                  inactiveColor: theme.onSurfaceVariant.opaque(0.4),
-                ),
-                const SizedBox(width: 6),
-                AnymeXText(
-                  isInstalled ? context.l10n.extensionsInstalled : context.l10n.notInstalled,
-                  variant: TextVariant.semiBold,
-                  size: 12,
-                  color: isInstalled ? theme.onSurface : theme.onSurfaceVariant,
-                ),
-                if (isInstalled) ...[
-                  const SizedBox(width: 10),
-                  _buildStatusDot(
-                    isActive: isRunning,
-                    activeColor: Colors.green,
-                    inactiveColor: theme.onSurfaceVariant.opaque(0.4),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.primary.opaque(0.16, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(width: 6),
-                  AnymeXText(
-                    isRunning
-                        ? '${context.l10n.addonRunning}${port != null ? ' (:$port)' : ''}'
-                        : context.l10n.addonStopped,
-                    variant: TextVariant.semiBold,
-                    size: 12,
-                    color: isRunning ? Colors.green : theme.onSurfaceVariant,
-                  ),
-                ],
-              ],
-            ),
-          ],
-        ),
-        customContent: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (isDownloading) ...[
-              const SizedBox(height: 16),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                decoration: BoxDecoration(
-                  color: theme.surfaceContainerHighest.opaque(0.3),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: theme.outlineVariant.opaque(0.2),
+                  child: Icon(
+                    Icons.cloud_download_rounded,
+                    size: 22,
+                    color: colors.primary,
                   ),
                 ),
-                child: Column(
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            SizedBox(
-                              width: 14,
-                              height: 14,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(
-                                    theme.primary),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            AnymeXText(
-                              context.l10n.downloadingPackage,
-                              size: 12.5,
-                              variant: TextVariant.semiBold,
-                              color: theme.onSurface,
-                            ),
-                          ],
-                        ),
-                        AnymeXText(
-                          progress > 0
-                              ? '${(progress * 100).toStringAsFixed(0)}%'
-                              : context.l10n.preparingEllipsis,
-                          size: 12.5,
-                          variant: TextVariant.bold,
-                          color: theme.primary,
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: progress > 0 ? progress : null,
-                        backgroundColor:
-                            theme.surfaceContainerHighest.opaque(0.5),
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(theme.primary),
-                        minHeight: 6,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-            if (!isDownloading && !isInstalled) ...[
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => _installAddon(addon),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.primary,
-                    foregroundColor: theme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Icon(Icons.download_rounded,
-                          color: theme.onPrimary, size: 20),
-                      const SizedBox(width: 8),
                       AnymeXText(
-                        context.l10n.install(addon.name),
+                        addon.name,
                         variant: TextVariant.bold,
-                        color: theme.onPrimary,
-                        size: 15,
+                        size: 15.5,
+                        color: colors.onSurface,
+                      ),
+                      const SizedBox(height: 5),
+                      _buildConnectivePillPair(
+                        left: addon.version,
+                        right: statusLabel,
+                        colors: colors,
+                        rightBg: isInstalled && isRunning
+                            ? Colors.green.withValues(alpha: 0.2)
+                            : null,
+                        rightFg: isInstalled && isRunning
+                            ? Colors.greenAccent.shade200
+                            : null,
                       ),
                     ],
                   ),
                 ),
+                if (isInstalled && !isDownloading) ...[
+                  const SizedBox(width: 8),
+                  _buildDeleteButton(addon, colors),
+                ],
+              ],
+            ),
+            if (isDownloading) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  AnymeXText(
+                    context.l10n.downloadingPackage,
+                    size: 12.5,
+                    variant: TextVariant.semiBold,
+                    color: colors.onSurface,
+                  ),
+                  AnymeXText(
+                    progress > 0
+                        ? '${(progress * 100).toStringAsFixed(0)}%'
+                        : context.l10n.preparingEllipsis,
+                    size: 12.5,
+                    variant: TextVariant.bold,
+                    color: colors.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              AnymeXLinearIndicator(
+                value: progress > 0 ? progress : null,
+                minHeight: 4,
+                color: colors.primary,
+                backgroundColor: colors.surfaceContainerHighest
+                    .opaque(0.6, iReallyMeanIt: true),
+                waveAmplitude: 2.5,
+                wavelength: 28,
+              ),
+            ],
+            if (!isDownloading && !isInstalled) ...[
+              const SizedBox(height: 14),
+              _buildActionButton(
+                label: context.l10n.install(addon.name),
+                icon: Icons.download_rounded,
+                background: colors.primary,
+                foreground: colors.onPrimary,
+                onTap: () => _installAddon(addon),
               ),
             ],
             if (isInstalled && !isDownloading && hasUpdate) ...[
               const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => _updateAddon(addon),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.tertiary,
-                    foregroundColor: theme.onTertiary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.system_update_alt_rounded,
-                        size: 20,
-                        color: theme.onTertiary,
-                      ),
-                      const SizedBox(width: 8),
-                      AnymeXText(
-                        context.l10n.updateToLatestVersion,
-                        variant: TextVariant.bold,
-                        size: 15,
-                        color: theme.onTertiary,
-                      ),
-                    ],
-                  ),
-                ),
+              _buildActionButton(
+                label: context.l10n.updateToLatestVersion,
+                icon: Icons.system_update_alt_rounded,
+                background: colors.primary,
+                foreground: colors.onPrimary,
+                onTap: () => _updateAddon(addon),
               ),
             ],
           ],
@@ -404,104 +483,69 @@ class _SettingsAddonsState extends State<SettingsAddons> {
     });
   }
 
-  Widget _buildGenericAddonTile(
-    BuildContext context,
-    Addon addon,
-    ColorScheme theme,
-  ) {
+  Widget _buildGenericAddonCard(Addon addon, ColorScheme colors) {
     return Obx(() {
       final isInstalled = addon.installed.value;
       final isDownloading = addon.downloading.value;
 
-      return AnymeXTile(
-        icon: addon.icon,
-        title: addon.name,
-        showChevron: false,
-        subtitleWidget: Column(
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color:
+              colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(24),
+        ),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 4),
             Row(
               children: [
-                _buildStatusDot(
-                  isActive: isInstalled,
-                  activeColor: theme.primary,
-                  inactiveColor: theme.onSurfaceVariant.opaque(0.4),
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: colors.primary.opaque(0.16, iReallyMeanIt: true),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(addon.icon, size: 22, color: colors.primary),
                 ),
-                const SizedBox(width: 6),
-                AnymeXText(
-                  isInstalled ? context.l10n.extensionsInstalled : context.l10n.notInstalled,
-                  variant: TextVariant.semiBold,
-                  size: 12,
-                  color: isInstalled ? theme.onSurface : theme.onSurfaceVariant,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnymeXText(
+                        addon.name,
+                        variant: TextVariant.bold,
+                        size: 15.5,
+                        color: colors.onSurface,
+                      ),
+                      const SizedBox(height: 5),
+                      _buildConnectivePillPair(
+                        left: context.l10n.addOns,
+                        right: isInstalled
+                            ? context.l10n.extensionsInstalled
+                            : context.l10n.notInstalled,
+                        colors: colors,
+                      ),
+                    ],
+                  ),
                 ),
+                if (isInstalled && !isDownloading) ...[
+                  const SizedBox(width: 8),
+                  _buildDeleteButton(addon, colors),
+                ],
               ],
             ),
-          ],
-        ),
-        customContent: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
             if (!isDownloading && !isInstalled) ...[
               const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => _installAddon(addon),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.primary,
-                    foregroundColor: theme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    elevation: 0,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.download_rounded,
-                          color: theme.onPrimary, size: 20),
-                      const SizedBox(width: 8),
-                      AnymeXText(
-                        context.l10n.install(addon.name),
-                        variant: TextVariant.bold,
-                        color: theme.onPrimary,
-                        size: 15,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-            if (isInstalled && !isDownloading) ...[
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => _uninstallAddon(addon),
-                  style: OutlinedButton.styleFrom(
-                    side: BorderSide(color: theme.error.opaque(0.4)),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.delete_outline_rounded,
-                          color: theme.error, size: 20),
-                      const SizedBox(width: 8),
-                      AnymeXText(
-                        context.l10n.uninstallName(addon.name),
-                        variant: TextVariant.bold,
-                        color: theme.error,
-                        size: 15,
-                      ),
-                    ],
-                  ),
-                ),
+              _buildActionButton(
+                label: context.l10n.install(addon.name),
+                icon: Icons.download_rounded,
+                background: colors.primary,
+                foreground: colors.onPrimary,
+                onTap: () => _installAddon(addon),
               ),
             ],
           ],
@@ -510,62 +554,41 @@ class _SettingsAddonsState extends State<SettingsAddons> {
     });
   }
 
-  Widget _buildBadge({
-    required String label,
-    required Color color,
-    required Color textColor,
-  }) {
+  Widget _buildUpdateCard(ColorScheme colors) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(6),
+        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+        borderRadius: BorderRadius.circular(24),
       ),
-      child: AnymeXText(
-        label,
-        size: 11,
-        variant: TextVariant.bold,
-        color: textColor,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            context.l10n.checkForAddOnUpdates,
+            variant: TextVariant.bold,
+            size: 14.5,
+            color: colors.onSurface,
+          ),
+          const SizedBox(height: 3),
+          AnymeXText(
+            context.l10n.queryRemoteRepositoryForAddOn,
+            variant: TextVariant.regular,
+            size: 12,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(height: 12),
+          _buildActionButton(
+            label: context.l10n.checkForAddOnUpdates,
+            icon: Icons.refresh_rounded,
+            background: colors.primary.opaque(0.16, iReallyMeanIt: true),
+            foreground: colors.primary,
+            isLoading: _isCheckingUpdates,
+            onTap: _isCheckingUpdates ? null : _checkUpdates,
+          ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildStatusDot({
-    required bool isActive,
-    required Color activeColor,
-    required Color inactiveColor,
-  }) {
-    return Container(
-      width: 8,
-      height: 8,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: isActive ? activeColor : inactiveColor,
-      ),
-    );
-  }
-
-  Widget _buildQuickActions(ColorScheme theme) {
-    return AnymeXSectionBuilder(
-      title: context.l10n.management,
-      children: [
-        AnymeXTile(
-          icon: Icons.refresh_rounded,
-          title: context.l10n.checkForAddOnUpdates,
-          subtitle: context.l10n.queryRemoteRepositoryForAddOn,
-          trailing: _isCheckingUpdates
-              ? SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: theme.primary,
-                  ),
-                )
-              : null,
-          onTap: _isCheckingUpdates ? null : _checkUpdates,
-        ),
-      ],
     );
   }
 }

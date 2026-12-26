@@ -14,6 +14,7 @@ import 'package:anymex/screens/anime/widgets/comments/controller/comment_preload
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/screens/anime/widgets/episode_section.dart';
 import 'package:anymex/screens/manga/widgets/chapter_section.dart';
@@ -47,8 +48,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:anymex/controllers/settings/methods.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/common/home_continue_button.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:anymex/widgets/common/sliver_slide_fade_transition.dart';
 import 'package:anymex/l10n/ui_labels.dart';
@@ -88,6 +88,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   double _dragDistanceX = 0.0;
   int _lastTrackpadScrollTime = 0;
   final ScrollController _scrollController = ScrollController();
+  final NavBarCollapseController _navCollapseController =
+      NavBarCollapseController();
+  double _lastScrollOffset = 0.0;
   final ValueNotifier<bool> _showScrolledTitle = ValueNotifier(false);
 
   static final Map<String, ColorScheme> _posterSchemeCache = {};
@@ -279,10 +282,20 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   void _onScroll() {
     if (!_scrollController.hasClients) return;
+    final offset = _scrollController.offset;
     final threshold = MediaQuery.sizeOf(context).width > 700 ? 250.0 : 210.0;
-    final shouldShow = _scrollController.offset > threshold;
+    final shouldShow = offset > threshold;
     if (_showScrolledTitle.value != shouldShow) {
       _showScrolledTitle.value = shouldShow;
+    }
+    final delta = offset - _lastScrollOffset;
+    _lastScrollOffset = offset;
+    if (!settingsController.navBarCollapseAnimation) {
+      _navCollapseController.expand();
+    } else if (delta > 6 && offset > 24) {
+      _navCollapseController.collapse();
+    } else if (delta < -8 || offset <= 4) {
+      _navCollapseController.expand();
     }
   }
 
@@ -290,6 +303,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   void dispose() {
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _navCollapseController.dispose();
     _showScrolledTitle.dispose();
     _tabTransitionController.dispose();
     _mediaColorWorker?.dispose();
@@ -761,63 +775,68 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   Widget buildBottomNavBar(BuildContext context) {
     final isAnime = controller.isAnime;
 
-    NavItem navItemFor(String id) {
-      switch (id) {
-        case 'content':
-          return NavItem(
-            selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
-            unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
-            label: isAnime ? context.l10n.watch : context.l10n.read,
-            onTap: (index) => _onTabSelected(index),
-          );
-        case 'comments':
-          return NavItem(
-            selectedIcon: HugeIcons.strokeRoundedComment01,
-            unselectedIcon: HugeIcons.strokeRoundedComment02,
-            label: context.l10n.comments,
-            onTap: (index) => _onTabSelected(index),
-          );
-        case 'overview':
-        default:
-          return NavItem(
-            selectedIcon: Iconsax.info_circle5,
-            unselectedIcon: Iconsax.info_circle,
-            label: context.l10n.info,
-            onTap: (index) => _onTabSelected(index),
-          );
-      }
-    }
-
     return Obx(() {
       final tabs = _visibleTabs;
-      final navItems = tabs.map(navItemFor).toList();
       final selected = controller.selectedPage.value.clamp(0, tabs.length - 1);
-      final isContentTab = tabs[selected] == 'content';
+      final continueWidget = _buildContinueWidget(context);
       final isDesktop =
           getResponsiveValue(context, mobileValue: false, desktopValue: true);
 
-      final child = Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedSize(
-            duration: const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            child: isContentTab
-                ? _buildContinueButton(context)
-                : const SizedBox.shrink(),
+      NavItem navItemFor(String id) {
+        switch (id) {
+          case 'content':
+            return NavItem(
+              selectedIcon: isAnime ? Iconsax.play5 : Icons.menu_book_rounded,
+              unselectedIcon: isAnime ? Iconsax.play : Icons.menu_book_outlined,
+              label: isAnime ? context.l10n.watch : context.l10n.read,
+              onTap: (index) => _onTabSelected(index),
+              subWidget: continueWidget,
+              collapsibleSubWidget: continueWidget != null,
+            );
+          case 'comments':
+            return NavItem(
+              selectedIcon: HugeIcons.strokeRoundedComment01,
+              unselectedIcon: HugeIcons.strokeRoundedComment02,
+              label: context.l10n.comments,
+              onTap: (index) => _onTabSelected(index),
+            );
+          case 'overview':
+          default:
+            return NavItem(
+              selectedIcon: Iconsax.info_circle5,
+              unselectedIcon: Iconsax.info_circle,
+              label: context.l10n.info,
+              onTap: (index) => _onTabSelected(index),
+            );
+        }
+      }
+
+      final navItems = tabs.map(navItemFor).toList();
+
+      final Widget child;
+      if (navItems.length > 1) {
+        child = SafeArea(
+          child: ResponsiveNavBar(
+            isDesktop: false,
+            currentIndex: selected,
+            collapseController: _navCollapseController,
+            margin: EdgeInsets.fromLTRB(
+                32, 0, 32, settingsController.bottomNavBarMargin),
+            items: navItems,
           ),
-          if (navItems.length > 1)
-            SafeArea(
-              child: ResponsiveNavBar(
-                isDesktop: false,
-                currentIndex: selected,
-                margin: EdgeInsets.fromLTRB(
-                    32, 0, 32, settingsController.bottomNavBarMargin),
-                items: navItems,
-              ),
-            ),
-        ],
-      );
+        );
+      } else if (continueWidget != null) {
+        child = SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                32, 0, 32, settingsController.bottomNavBarMargin),
+            child: continueWidget,
+          ),
+        );
+      } else {
+        child = const SizedBox.shrink();
+      }
+
       if (isDesktop) {
         return Align(
           alignment: Alignment.bottomCenter,
@@ -969,6 +988,22 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           SliverToBoxAdapter(
             child: RepaintBoundary(
               child: Obx(() {
+                if (controller.isSecondaryLoading.value) {
+                  return _buildShimmerCarousel(context);
+                }
+                if (mediaData.staff == null || mediaData.staff!.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                return KeyedSubtree(
+                  key: const ValueKey('media_staff'),
+                  child: buildStaffSection(context, mediaData),
+                );
+              }),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: RepaintBoundary(
+              child: Obx(() {
                 if (controller.isAnilistLoading.value) {
                   return _buildShimmerCarousel(context);
                 }
@@ -979,26 +1014,6 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                     data: rels,
                     title: context.l10n.relations,
                     variant: DataVariant.relation,
-                  ).bottomSpacing(16),
-                );
-              }),
-            ),
-          ),
-          SliverToBoxAdapter(
-            child: RepaintBoundary(
-              child: Obx(() {
-                if (controller.isSecondaryLoading.value) {
-                  return _buildShimmerCarousel(context);
-                }
-                if (mediaData.staff == null || mediaData.staff!.isEmpty) {
-                  return const SizedBox.shrink();
-                }
-                return KeyedSubtree(
-                  key: const ValueKey('media_staff'),
-                  child: ReusableCarousel(
-                    data: mediaData.staff!,
-                    title: context.l10n.staff,
-                    variant: DataVariant.staff,
                   ).bottomSpacing(16),
                 );
               }),
@@ -1112,170 +1127,261 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: colorScheme.surfaceContainerHighest
                     .opaque(0.25, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color:
-                      colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
+                  color: colorScheme.onSurface
+                      .opaque(0.08, iReallyMeanIt: true),
                   width: 1,
                 ),
               ),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (media.poster.isNotEmpty)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: AnymeXImage(
-                        imageUrl: media.poster,
-                        width: 34,
-                        height: 46,
-                        fit: BoxFit.cover,
-                      ),
-                    )
-                  else
-                    AnymeXContainer(
-                      width: 34,
-                      height: 46,
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(8),
-                      child: Icon(
-                        Icons.forum_outlined,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnymeXText(
-                          media.displayTitle.isNotEmpty
-                              ? media.displayTitle
-                              : context.l10n.comments,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          size: 15,
-                          variant: TextVariant.bold,
-                          color: colorScheme.onSurface,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      if (media.poster.isNotEmpty)
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: AnymeXImage(
+                            imageUrl: media.poster,
+                            width: 40,
+                            height: 54,
+                            fit: BoxFit.cover,
+                          ),
+                        )
+                      else
+                        AnymeXContainer(
+                          width: 40,
+                          height: 54,
+                          color: colorScheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Icon(
+                            Icons.forum_outlined,
+                            size: 20,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
                         ),
-                        const SizedBox(height: 3),
-                        Row(
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AnymeXContainer(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              color:
-                                  colorScheme.primary.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(4),
-                              child: AnymeXText(
-                                formatName,
-                                size: 10,
-                                variant: TextVariant.bold,
-                                color: colorScheme.primary,
-                              ),
+                            AnymeXText(
+                              media.displayTitle.isNotEmpty
+                                  ? media.displayTitle
+                                  : context.l10n.comments,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              size: 15,
+                              variant: TextVariant.bold,
+                              color: colorScheme.onSurface,
                             ),
-                            const SizedBox(width: 8),
-                            Obx(() {
-                              final count = commentCtrl.commentCount.value;
-                              return AnymeXText(
-                                '$count ${count == 1 ? 'comment' : 'comments'}',
-                                size: 12,
-                                color: colorScheme.onSurfaceVariant,
-                              );
-                            }),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  PopupMenuButton<String>(
-                    onSelected: (sort) => commentCtrl.setSort(sort),
-                    icon: Icon(
-                      Icons.sort_rounded,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    tooltip: context.l10n.sortComments,
-                    itemBuilder: (context) => [
-                      PopupMenuItem(
-                        value: 'top',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'top')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.topComments,
-                                maxLines: null),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'newest',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'newest')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.newestFirst,
-                                maxLines: null),
-                          ],
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'oldest',
-                        child: Row(
-                          children: [
-                            if (commentCtrl.currentSort.value == 'oldest')
-                              Icon(Icons.check_rounded,
-                                  size: 18, color: colorScheme.primary)
-                            else
-                              const SizedBox(width: 18),
-                            const SizedBox(width: 8),
-                            AnymeXText(context.l10n.oldestFirst,
-                                maxLines: null),
+                            const SizedBox(height: 5),
+                            Row(
+                              children: [
+                                AnymeXContainer(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 7, vertical: 2),
+                                  color: colorScheme.primary
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                  child: AnymeXText(
+                                    formatName,
+                                    size: 10.5,
+                                    variant: TextVariant.bold,
+                                    color: colorScheme.primary,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Obx(() {
+                                  final count = commentCtrl.commentCount.value;
+                                  return AnymeXText(
+                                    '$count ${count == 1 ? 'comment' : 'comments'}',
+                                    size: 12,
+                                    variant: TextVariant.semiBold,
+                                    color: colorScheme.onSurfaceVariant,
+                                  );
+                                }),
+                              ],
+                            ),
                           ],
                         ),
                       ),
                     ],
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.emoji_events_outlined, size: 21),
-                    onPressed: () => LeaderboardSheet.show(context),
-                    tooltip: context.l10n.leaderboard,
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.assignment_outlined, size: 20),
-                    onPressed: () =>
-                        showPolicySheet(context, PolicyType.commentRules),
-                    tooltip: context.l10n.commentRules,
-                  ),
-                  Obx(() => IconButton(
-                        icon: commentCtrl.isRefreshing.value
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation<Color>(
-                                    colorScheme.onSurfaceVariant,
-                                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Obx(() {
+                        final sortOptions = [
+                          ('top', context.l10n.topComments),
+                          ('newest', context.l10n.newestFirst),
+                          ('oldest', context.l10n.oldestFirst),
+                        ];
+                        final currentSort = commentCtrl.currentSort.value;
+                        final currentLabel = sortOptions
+                            .firstWhere(
+                              (s) => s.$1 == currentSort,
+                              orElse: () => sortOptions.first,
+                            )
+                            .$2;
+                        return AnymeXPopupMenuButton<String>(
+                          title: context.l10n.sortComments,
+                          items: [
+                            for (final s in sortOptions)
+                              AnymeXMenuItem<String>(
+                                value: s.$1,
+                                title: s.$2,
+                                leadingIcon: currentSort == s.$1
+                                    ? Icons.check_rounded
+                                    : Icons.sort_rounded,
+                                color: currentSort == s.$1
+                                    ? colorScheme.primary
+                                    : null,
+                              ),
+                          ],
+                          onSelected: (sort) {
+                            if (sort != null) commentCtrl.setSort(sort);
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: colorScheme.primaryContainer
+                                  .opaque(0.4, iReallyMeanIt: true),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.sort_rounded,
+                                  size: 16,
+                                  color: colorScheme.onPrimaryContainer,
                                 ),
-                              )
-                            : const Icon(Icons.refresh_rounded, size: 20),
-                        onPressed: commentCtrl.isRefreshing.value
-                            ? null
-                            : () => commentCtrl.forceRefresh(),
-                        tooltip: context.l10n.refreshComments,
-                      )),
+                                const SizedBox(width: 5),
+                                AnymeXText(
+                                  currentLabel,
+                                  color: colorScheme.onPrimaryContainer,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                ),
+                                const SizedBox(width: 2),
+                                Icon(
+                                  Icons.keyboard_arrow_down_rounded,
+                                  size: 16,
+                                  color: colorScheme.onPrimaryContainer,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      Material(
+                        color: colorScheme.surfaceContainerHighest
+                            .opaque(0.35, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(999),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => LeaderboardSheet.show(context),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.emoji_events_outlined,
+                                  color: colorScheme.primary,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                AnymeXText(
+                                  context.l10n.leaderboard,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: colorScheme.surfaceContainerHighest
+                            .opaque(0.35, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(999),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () =>
+                              showPolicySheet(context, PolicyType.commentRules),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.assignment_outlined,
+                                  color: colorScheme.primary,
+                                  size: 16,
+                                ),
+                                const SizedBox(width: 6),
+                                AnymeXText(
+                                  context.l10n.commentRules,
+                                  size: 12,
+                                  variant: TextVariant.semiBold,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Obx(() => Material(
+                            color: colorScheme.surfaceContainerHighest
+                                .opaque(0.35, iReallyMeanIt: true),
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: commentCtrl.isRefreshing.value
+                                  ? null
+                                  : () => commentCtrl.forceRefresh(),
+                              child: SizedBox(
+                                width: 34,
+                                height: 34,
+                                child: Center(
+                                  child: commentCtrl.isRefreshing.value
+                                      ? SizedBox(
+                                          width: 15,
+                                          height: 15,
+                                          child: CircularProgressIndicator(
+                                            strokeWidth: 2,
+                                            valueColor:
+                                                AlwaysStoppedAnimation<Color>(
+                                              colorScheme.primary,
+                                            ),
+                                          ),
+                                        )
+                                      : Icon(
+                                          Icons.refresh_rounded,
+                                          size: 17,
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                ),
+                              ),
+                            ),
+                          )),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -1357,225 +1463,123 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     );
   }
 
-  Widget _buildContinueButton(BuildContext context) {
-    return Obx(() {
-      final tabs = _visibleTabs;
-      final selectedPage =
-          controller.selectedPage.value.clamp(0, tabs.length - 1);
-      final isLoading = controller.isLoading.value;
-      final isAnime = controller.isAnime;
-      final count = isAnime
-          ? controller.episodeList.length
-          : controller.chapterList.length;
+  Widget? _buildContinueWidget(BuildContext context) {
+    final tabs = _visibleTabs;
+    final selectedPage =
+        controller.selectedPage.value.clamp(0, tabs.length - 1);
+    final isLoading = controller.isLoading.value;
+    final isAnime = controller.isAnime;
+    final count =
+        isAnime ? controller.episodeList.length : controller.chapterList.length;
 
-      final bool hasContent = count > 0 && !isLoading;
-      final bool showButton = tabs[selectedPage] == 'content' && hasContent;
+    final bool hasContent = count > 0 && !isLoading;
+    final bool showButton = tabs[selectedPage] == 'content' && hasContent;
 
-      if (!showButton) return const SizedBox.shrink();
+    if (!showButton) return null;
 
-      String titleText = '';
-      String imageUrl = '';
-      double progressVal = 0.0;
-      VoidCallback? onTap;
+    String titleText = '';
+    String imageUrl = '';
+    double progressVal = 0.0;
+    bool isLocalMedia =
+        LocalLibraryPaths.isLocalMediaId(controller.media.value.id);
+    VoidCallback? onTap;
 
-      if (isAnime) {
-        final ep = controller.getContinueEpisode();
-        if (ep == null) return const SizedBox.shrink();
-        final matchedEp = controller.episodeList.firstWhereOrNull((e) =>
-            (e.link != null && e.link!.isNotEmpty && e.link == ep.link) ||
-            e.isSameEpisode(ep));
-        final episodeNumber =
-            formatEpisodeNumberLabel(ep.number, title: ep.title);
-        final rawEpTitle = (matchedEp?.title?.trim().isNotEmpty == true)
-            ? matchedEp!.title!.trim()
-            : (ep.title?.trim() ?? '');
-        final hasSpecificTitle = rawEpTitle.isNotEmpty &&
-            !rawEpTitle.toLowerCase().startsWith('episode');
-        titleText = hasSpecificTitle
-            ? context.l10n
-                .epShortWithTitle(episodeNumber.toString(), rawEpTitle)
-            : 'Episode $episodeNumber';
-        imageUrl = ep.thumbnail?.isNotEmpty == true
-            ? ep.thumbnail!
-            : controller.media.value.poster;
-        progressVal = controller.getEpisodeProgress(ep);
-        onTap = () async {
-          HapticFeedback.lightImpact();
-          controller.bumpCurrentContentProgress(
-              (double.tryParse(ep.number) ?? 0).toInt());
-          await EpisodeListBuilder.showServerSheet(
-            context,
-            episode: ep,
-            episodeList: controller.episodeList,
-            anilistData: controller.media.value,
-          );
+    if (isAnime) {
+      final ep = controller.getContinueEpisode();
+      if (ep == null) return null;
+      final matchedEp = controller.episodeList.firstWhereOrNull((e) =>
+          (e.link != null && e.link!.isNotEmpty && e.link == ep.link) ||
+          e.isSameEpisode(ep));
+      final episodeNumber = formatEpisodeNumberLabel(ep.number, title: ep.title);
+      final rawEpTitle = (matchedEp?.title?.trim().isNotEmpty == true)
+          ? matchedEp!.title!.trim()
+          : (ep.title?.trim() ?? '');
+      final hasSpecificTitle = rawEpTitle.isNotEmpty &&
+          !rawEpTitle.toLowerCase().startsWith('episode');
+      titleText = hasSpecificTitle
+          ? context.l10n.epShortWithTitle(episodeNumber.toString(), rawEpTitle)
+          : 'Episode $episodeNumber';
+      imageUrl = ep.thumbnail?.isNotEmpty == true
+          ? ep.thumbnail!
+          : controller.media.value.poster;
+      progressVal = controller.getEpisodeProgress(ep);
+      onTap = () async {
+        HapticFeedback.lightImpact();
+        controller.bumpCurrentContentProgress(
+            (double.tryParse(ep.number) ?? 0).toInt());
+        await EpisodeListBuilder.showServerSheet(
+          context,
+          episode: ep,
+          episodeList: controller.episodeList,
+          anilistData: controller.media.value,
+        );
+        controller.refreshProgress();
+      };
+    } else {
+      final ch = controller.getContinueChapter();
+      if (ch == null) return null;
+      isLocalMedia = isLocalMedia || ch.sourceName == 'local';
+      final matchedCh = controller.chapterList.firstWhereOrNull((c) =>
+          (c.link != null && c.link!.isNotEmpty && c.link == ch.link) ||
+          (c.number != null && c.number == ch.number));
+      final rawChTitle = (matchedCh?.title?.trim().isNotEmpty == true)
+          ? matchedCh!.title!.trim()
+          : (ch.title?.trim() ?? '');
+      final hasSpecificTitle = rawChTitle.isNotEmpty &&
+          !rawChTitle.toLowerCase().startsWith('chapter');
+      titleText = hasSpecificTitle
+          ? context.l10n.chShortWithTitle(ch.number.toString(), rawChTitle)
+          : 'Chapter ${ch.number}';
+      imageUrl = controller.media.value.poster;
+      progressVal = controller.getChapterProgress(ch);
+      onTap = () async {
+        HapticFeedback.lightImpact();
+        controller.bumpCurrentContentProgress(ch.number?.toInt() ?? 0);
+        final activeSource = controller.activeSource.value;
+        final isLocal =
+            LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
+                ch.sourceName == 'local';
+        if (controller.isNovel) {
+          if (!isLocal && activeSource == null) return;
+          await navigate(() => NovelReader(
+                chapter: ch,
+                media: controller.media.value,
+                chapters: controller.chapterList,
+                source: activeSource,
+              ));
           controller.refreshProgress();
-        };
-      } else {
-        final ch = controller.getContinueChapter();
-        if (ch == null) return const SizedBox.shrink();
-        final matchedCh = controller.chapterList.firstWhereOrNull((c) =>
-            (c.link != null && c.link!.isNotEmpty && c.link == ch.link) ||
-            (c.number != null && c.number == ch.number));
-        final rawChTitle = (matchedCh?.title?.trim().isNotEmpty == true)
-            ? matchedCh!.title!.trim()
-            : (ch.title?.trim() ?? '');
-        final hasSpecificTitle = rawChTitle.isNotEmpty &&
-            !rawChTitle.toLowerCase().startsWith('chapter');
-        titleText = hasSpecificTitle
-            ? context.l10n.chShortWithTitle(ch.number.toString(), rawChTitle)
-            : 'Chapter ${ch.number}';
-        imageUrl = controller.media.value.poster;
-        progressVal = controller.getChapterProgress(ch);
-        onTap = () async {
-          HapticFeedback.lightImpact();
-          controller.bumpCurrentContentProgress(ch.number?.toInt() ?? 0);
-          final activeSource = controller.activeSource.value;
-          final isLocal =
-              LocalLibraryPaths.isLocalMediaId(controller.media.value.id) ||
-                  ch.sourceName == 'local';
-          if (controller.isNovel) {
-            if (!isLocal && activeSource == null) return;
-            await navigate(() => NovelReader(
-                  chapter: ch,
-                  media: controller.media.value,
-                  chapters: controller.chapterList,
-                  source: activeSource,
-                ));
-            controller.refreshProgress();
-          } else {
-            if (!isLocal && activeSource == null) return;
-            final mediaData = controller.media.value;
-            final shouldTrackValue =
-                await TrackBindingController.resolveShouldTrack(
-              media: mediaData,
-              context: context,
-              askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
-            );
-
-            final filteredChapters = controller.currentScanlatorChapters;
-
-            await navigate(() => ReadingPage(
-                  anilistData: mediaData,
-                  chapterList: filteredChapters,
-                  currentChapter: ch,
-                  shouldTrack: shouldTrackValue ?? false,
-                ));
-            controller.refreshProgress();
-          }
-        };
-      }
-
-      final clampedProgress = progressVal.clamp(0.0, 1.0);
-      final theme = Theme.of(context);
-
-      return TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0.0, end: 1.0),
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeOutBack,
-        builder: (context, value, child) {
-          return Transform.scale(
-            scale: value,
-            child: Opacity(
-              opacity: value.clamp(0.0, 1.0),
-              child: child,
-            ),
+        } else {
+          if (!isLocal && activeSource == null) return;
+          final mediaData = controller.media.value;
+          final shouldTrackValue =
+              await TrackBindingController.resolveShouldTrack(
+            media: mediaData,
+            context: context,
+            askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
           );
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-          child: GestureDetector(
-            onTap: onTap,
-            behavior: HitTestBehavior.opaque,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              height: 60,
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.secondaryContainer
-                    .opaque(0.4, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(24.multiplyRadius()),
-                border: Border.all(
-                  color: theme.colorScheme.outline
-                      .opaque(0.12, iReallyMeanIt: true),
-                  width: 0.8,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.opaque(0.12, iReallyMeanIt: true),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 60,
-                      height: 38,
-                      child: AnymeXImage(
-                        imageUrl: imageUrl,
-                        fit: BoxFit.cover,
-                        radius: 0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        AnymeXText(
-                          titleText,
-                          size: 11.5,
-                          variant: TextVariant.semiBold,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          isMarquee: true,
-                        ),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(50),
-                          child: AnymeXLinearIndicator(
-                            value: clampedProgress > 0 ? clampedProgress : 0.05,
-                            minHeight: 8,
-                            color: theme.colorScheme.primary,
-                            backgroundColor:
-                                theme.colorScheme.onSurface.withOpacity(0.1),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  GestureDetector(
-                    onTap: onTap,
-                    child: Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 10),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.opaque(0.9),
-                        borderRadius:
-                            BorderRadius.circular(32.multiplyRadius()),
-                      ),
-                      child: Icon(
-                        isAnime
-                            ? Icons.play_arrow_rounded
-                            : Icons.menu_book_rounded,
-                        size: 16,
-                        color: theme.colorScheme.onPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    });
+
+          final filteredChapters = controller.currentScanlatorChapters;
+
+          await navigate(() => ReadingPage(
+                anilistData: mediaData,
+                chapterList: filteredChapters,
+                currentChapter: ch,
+                shouldTrack: shouldTrackValue ?? false,
+              ));
+          controller.refreshProgress();
+        }
+      };
+    }
+
+    final clampedProgress = progressVal.clamp(0.0, 1.0);
+    return ContinueMediaPillCard(
+      title: controller.media.value.title,
+      subtitle: titleText,
+      imageUrl: imageUrl,
+      progress: clampedProgress,
+      itemType: controller.media.value.mediaType,
+      isLocal: isLocalMedia,
+      onTap: onTap,
+    );
   }
 }

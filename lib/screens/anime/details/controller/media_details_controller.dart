@@ -288,7 +288,7 @@ class MediaDetailsController extends GetxController {
             : Get.context!.l10n.loadingDetailsEllipsis)
         : Get.context!.l10n.searchingItemEllipsis(initialMedia.title);
     selectedEpisodeStyle.value =
-        PlayerUiKeys.episodeStyle.get<String>('compact');
+        PlayerUiKeys.episodeStyle.get<String>('expressive');
 
     _restorePreferredSource();
     _initActiveSource();

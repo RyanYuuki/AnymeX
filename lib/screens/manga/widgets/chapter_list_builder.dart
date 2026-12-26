@@ -17,6 +17,8 @@ import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
@@ -642,48 +644,134 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                                                 .formattedNumber,
                                           );
 
-                                    return AnymeXPopupMenuButton<int>(
-                                      title: context.l10n.chapterRange,
-                                      theme: Theme.of(context),
-                                      items:
-                                          List.generate(chunks.length, (index) {
-                                        final isSelected =
-                                            safeChunkIndex == index;
-                                        final label = index == 0
-                                            ? context.l10n.allWithCount(
-                                                '${filtered.length}')
-                                            : context.l10n.chRangeWithCount(
-                                                chunks[index]
-                                                    .first
-                                                    .formattedNumber,
-                                                chunks[index]
-                                                    .last
-                                                    .formattedNumber,
-                                                '${chunks[index].length}',
-                                              );
-                                        return AnymeXMenuItem<int>(
-                                          title: label,
-                                          value: index,
-                                          trailing: isSelected
-                                              ? Icon(Icons.check_rounded,
-                                                  size: 16,
-                                                  color: context.colors.primary)
-                                              : null,
-                                          color: isSelected
-                                              ? context.colors.primary
-                                              : null,
-                                          onTap: () {
-                                            selectedChunkIndex.value = index;
-                                          },
-                                        );
-                                      }),
-                                      child: _buildDropdownPill(
-                                        context: context,
-                                        label: chunkLabel,
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 8),
+                                      child: AnymeXPopupMenuButton<int>(
+                                        title: context.l10n.chapterRange,
+                                        theme: Theme.of(context),
+                                        items: List.generate(chunks.length,
+                                            (index) {
+                                          final isSelected =
+                                              safeChunkIndex == index;
+                                          final label = index == 0
+                                              ? context.l10n.allWithCount(
+                                                  '${filtered.length}')
+                                              : context.l10n.chRangeWithCount(
+                                                  chunks[index]
+                                                      .first
+                                                      .formattedNumber,
+                                                  chunks[index]
+                                                      .last
+                                                      .formattedNumber,
+                                                  '${chunks[index].length}',
+                                                );
+                                          return AnymeXMenuItem<int>(
+                                            title: label,
+                                            value: index,
+                                            trailing: isSelected
+                                                ? Icon(Icons.check_rounded,
+                                                    size: 16,
+                                                    color:
+                                                        context.colors.primary)
+                                                : null,
+                                            color: isSelected
+                                                ? context.colors.primary
+                                                : null,
+                                            onTap: () {
+                                              selectedChunkIndex.value = index;
+                                            },
+                                          );
+                                        }),
+                                        child: _buildDropdownPill(
+                                          context: context,
+                                          label: chunkLabel,
+                                        ),
                                       ),
                                     );
                                   }),
                                 ],
+                                Obx(() {
+                                  final activeTheme =
+                                      MediaEntryTileTheme.fromId(
+                                    settings.chapterStyle,
+                                  );
+                                  final activeMode = MediaEntryTileMode.fromId(
+                                    settings.entryTileMode,
+                                  );
+                                  return Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (activeTheme !=
+                                          MediaEntryTileTheme.grid) ...[
+                                        AnymeXPopupMenuButton<
+                                            MediaEntryTileMode>(
+                                          title: 'Detail Mode',
+                                          theme: Theme.of(context),
+                                          items: MediaEntryTileMode.values
+                                              .map((mode) {
+                                            final isSelected =
+                                                activeMode == mode;
+                                            return AnymeXMenuItem<
+                                                MediaEntryTileMode>(
+                                              title: mode.displayName,
+                                              value: mode,
+                                              trailing: isSelected
+                                                  ? Icon(Icons.check_rounded,
+                                                      size: 16,
+                                                      color: context
+                                                          .colors.primary)
+                                                  : null,
+                                              color: isSelected
+                                                  ? context.colors.primary
+                                                  : null,
+                                              onTap: () {
+                                                settings.entryTileMode =
+                                                    mode.name;
+                                              },
+                                            );
+                                          }).toList(),
+                                          child: _buildDropdownPill(
+                                            context: context,
+                                            label: activeMode.displayName,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                      ],
+                                      AnymeXPopupMenuButton<
+                                          MediaEntryTileTheme>(
+                                        title: context.l10n.layoutStyle,
+                                        theme: Theme.of(context),
+                                        items: MediaEntryTileTheme.values
+                                            .map((theme) {
+                                          final isSelected =
+                                              activeTheme == theme;
+                                          return AnymeXMenuItem<
+                                              MediaEntryTileTheme>(
+                                            title: theme.displayName,
+                                            value: theme,
+                                            trailing: isSelected
+                                                ? Icon(Icons.check_rounded,
+                                                    size: 16,
+                                                    color:
+                                                        context.colors.primary)
+                                                : null,
+                                            color: isSelected
+                                                ? context.colors.primary
+                                                : null,
+                                            onTap: () {
+                                              settings.chapterStyle =
+                                                  theme.name;
+                                            },
+                                          );
+                                        }).toList(),
+                                        child: _buildDropdownPill(
+                                          context: context,
+                                          label: activeTheme.displayName,
+                                        ),
+                                      ),
+                                    ],
+                                  );
+                                }),
                               ],
                             ),
                           ),
@@ -745,14 +833,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   ),
                 ),
               )
-            else if (settings.chapterStyle == 'grid')
+            else if (MediaEntryTileTheme.fromId(settings.chapterStyle) ==
+                MediaEntryTileTheme.grid)
               SliverGrid.builder(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 80,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  mainAxisExtent: 45,
-                ),
+                gridDelegate: buildMediaEntryGridDelegate(context),
                 itemCount: downloadedChapters.length,
                 itemBuilder: (context, index) {
                   final chMeta = downloadedChapters[index];
@@ -761,19 +845,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                     index,
                     chMeta.chapter,
                     settings,
+                    isFirst: index == 0,
+                    isLast: index == downloadedChapters.length - 1,
                     customOnTap: () =>
                         _playDownloadedChapter(chMeta, downloadedChapters),
-                    downloadButton: IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(),
-                      icon: Icon(
-                        Icons.delete_outline_rounded,
-                        color: context.colors.error,
-                        size: 14,
-                      ),
-                      onPressed: () => _confirmDeleteChapter(
-                          context, chMeta, extName, mediaTitle),
-                    ),
                   );
                 },
               )
@@ -787,6 +862,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                     index,
                     chMeta.chapter,
                     settings,
+                    isFirst: index == 0,
+                    isLast: index == downloadedChapters.length - 1,
                     customOnTap: () =>
                         _playDownloadedChapter(chMeta, downloadedChapters),
                     downloadButton: IconButton(
@@ -801,14 +878,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   );
                 },
               )
-          else if (settings.chapterStyle == 'grid')
+          else if (MediaEntryTileTheme.fromId(settings.chapterStyle) ==
+              MediaEntryTileTheme.grid)
             SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 80,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                mainAxisExtent: 45,
-              ),
+              gridDelegate: buildMediaEntryGridDelegate(context),
               itemCount: currentChapters.length,
               itemBuilder: (context, index) {
                 final chapter = currentChapters[index];
@@ -817,15 +890,6 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   index,
                   chapter,
                   settings,
-                  downloadButton: _isLocalMedia
-                      ? null
-                      : _buildChapterDownloadButton(
-                          context,
-                          chapter,
-                          extName,
-                          mediaTitle,
-                          isGrid: true,
-                        ),
                 );
               },
             )
@@ -839,6 +903,8 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   index,
                   chapter,
                   settings,
+                  isFirst: index == 0,
+                  isLast: index == currentChapters.length - 1,
                   downloadButton: _isLocalMedia
                       ? null
                       : _buildChapterDownloadButton(
@@ -937,9 +1003,9 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     Settings settings, {
     Widget? downloadButton,
     VoidCallback? customOnTap,
+    bool isFirst = true,
+    bool isLast = true,
   }) {
-    final colors = context.colors;
-
     final data = _computeTileData(
       chapter: chapter,
       allChapters: widget.chapterList,
@@ -949,25 +1015,46 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     );
 
     final onTap = customOnTap ?? () => _onTap(chapter);
+    final scanlator = chapter.scanlator?.trim();
+    final meta = (scanlator != null && scanlator.isNotEmpty)
+        ? scanlator
+        : ((chapter.scanlators?.isNotEmpty ?? false)
+            ? chapter.scanlators!.first.trim()
+            : null);
 
-    if (settings.chapterStyle == 'compact') {
-      return _buildCompactTile(context, chapter, data, colors, onTap,
-              downloadButton: downloadButton)
-          .animatePop(index: index, slideX: 0.0, slideY: 1.0);
+    final entryData = MediaEntryTileData(
+      numberLabel: chapter.formattedNumber,
+      title: chapter.title,
+      description: chapter.note,
+      thumbnail: chapter.thumbnail,
+      dateLabel: chapter.releaseDate,
+      metaLabel: meta,
+      progress: data.progressValue,
+      isCompleted: data.isRead,
+      isCurrent: data.isSelected,
+      isLocked: _isChapterLocked(chapter),
+      hasMusic: chapter.hasMusic == true,
+      isAnime: false,
+      onTap: onTap,
+      trailingAction: downloadButton,
+    );
+
+    final theme = MediaEntryTileTheme.fromId(settings.chapterStyle);
+    final tile = buildMediaEntryTile(
+      context,
+      theme: theme,
+      mode: MediaEntryTileMode.fromId(settings.entryTileMode),
+      data: entryData,
+      isFirst: isFirst,
+      isLast: isLast,
+    );
+    if (theme == MediaEntryTileTheme.grid) {
+      return tile.animatePop(index: index, isGrid: true, slideX: 0.0, slideY: 1.0);
     }
-    if (settings.chapterStyle == 'grid') {
-      return _buildGridTile(chapter, data, colors, onTap,
-              downloadButton: downloadButton)
-          .animatePop(index: index, isGrid: true, slideX: 0.0, slideY: 1.0);
-    }
-    if (settings.chapterStyle == 'detailed') {
-      return _buildDetailedTile(context, chapter, data, colors, onTap,
-              downloadButton: downloadButton)
-          .animatePop(index: index, slideX: 0.0, slideY: 1.0);
-    }
-    return _buildDefaultTile(chapter, data, colors, onTap,
-            downloadButton: downloadButton)
-        .animatePop(index: index, slideX: 0.0, slideY: 1.0);
+    return Padding(
+      padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
+      child: tile,
+    ).animatePop(index: index, slideX: 0.0, slideY: 1.0);
   }
 
   Widget _buildCompactTile(

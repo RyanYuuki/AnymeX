@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/comments/model/comment.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/discord_badge.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/database/comments/model/leaderboard_entry.dart';
@@ -165,12 +167,21 @@ class CommentumService extends GetxController {
 
   Future<String?> get _authToken async {
     final service = serviceHandler.serviceType.value;
-    if (service.isSimkl) {
-      return AuthKeys.simklAuthToken.get<String?>();
-    } else if (service.isMal) {
-      return AuthKeys.malAuthToken.get<String?>();
-    } else {
-      return AuthKeys.authToken.get<String?>();
+    switch (service) {
+      case ServicesType.simkl:
+        return AuthKeys.simklAuthToken.get<String?>();
+      case ServicesType.mal:
+        return AuthKeys.malAuthToken.get<String?>();
+      case ServicesType.trakt:
+        return serviceHandler.traktService.auth.accessToken;
+      case ServicesType.mangabaka:
+        return serviceHandler.mangabakaService.auth.accessToken;
+      case ServicesType.mangaupdates:
+        return serviceHandler.mangaupdatesService.auth.sessionToken;
+      case ServicesType.kitsu:
+        return serviceHandler.kitsuService.auth.accessToken;
+      default:
+        return AuthKeys.authToken.get<String?>();
     }
   }
 
@@ -184,6 +195,14 @@ class CommentumService extends GetxController {
       return AuthKeys.malAuthToken.get<String?>();
     } else if (lower == 'simkl') {
       return AuthKeys.simklAuthToken.get<String?>();
+    } else if (lower == 'trakt') {
+      return serviceHandler.traktService.auth.accessToken;
+    } else if (lower == 'mangabaka') {
+      return serviceHandler.mangabakaService.auth.accessToken;
+    } else if (lower == 'mangaupdates') {
+      return serviceHandler.mangaupdatesService.auth.sessionToken;
+    } else if (lower == 'kitsu') {
+      return serviceHandler.kitsuService.auth.accessToken;
     }
     return null;
   }
@@ -1519,8 +1538,9 @@ class CommentumService extends GetxController {
       if (bannerUrl != null) body['banner_url'] = bannerUrl;
       if (bannerTheme != null) body['banner_theme'] = bannerTheme;
       if (nameplateTheme != null) body['nameplate_theme'] = nameplateTheme;
-      if (profileEffectUrl != null)
+      if (profileEffectUrl != null) {
         body['profile_effect_url'] = profileEffectUrl;
+      }
 
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
@@ -1551,8 +1571,9 @@ class CommentumService extends GetxController {
 
   Future<Map<String, dynamic>> unlockCustomization(
       String customizationId) async {
-    if (currentUserId == null)
+    if (currentUserId == null) {
       return {'success': false, 'error': 'Not logged in'};
+    }
     try {
       final token = await _authToken;
       if (token == null) return {'success': false, 'error': 'No auth token'};
@@ -1631,16 +1652,31 @@ class CommentumService extends GetxController {
       final token = await _authToken;
       if (token == null) return null;
 
+      final body = <String, dynamic>{
+        'action': 'link_account',
+        'client_type': _clientType,
+        'access_token': token,
+        'target_client_type': targetClientType,
+        'target_access_token': targetAccessToken,
+      };
+      if (targetClientType == 'discord') {
+        final profileJson = DiscordKeys.profile.get<String?>(null);
+        if (profileJson != null) {
+          try {
+            final profile = json.decode(profileJson) as Map<String, dynamic>;
+            final discordId = profile['id']?.toString();
+            if (discordId != null && discordId.isNotEmpty) {
+              body['target_discord_id'] = discordId;
+              body['target_discord_username'] = profile['username']?.toString();
+            }
+          } catch (_) {}
+        }
+      }
+
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'link_account',
-          'client_type': _clientType,
-          'access_token': token,
-          'target_client_type': targetClientType,
-          'target_access_token': targetAccessToken,
-        }),
+        body: json.encode(body),
       );
 
       if (response.statusCode == 200) {
@@ -1692,26 +1728,13 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<bool> isModerator() async {
-    final role = await getUserRole();
-    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner']
-        .contains(role);
-  }
+  Future<bool> isModerator() async => isModeratorRole(await getUserRole());
 
-  Future<bool> isAdmin() async {
-    final role = await getUserRole();
-    return ['admin', 'super_admin', 'owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isAdmin() async => isAdminRole(await getUserRole());
 
-  Future<bool> isSuperAdmin() async {
-    final role = await getUserRole();
-    return ['super_admin', 'owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isSuperAdmin() async => isSuperAdminRole(await getUserRole());
 
-  Future<bool> isOwner() async {
-    final role = await getUserRole();
-    return ['owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isOwner() async => isOwnerRole(await getUserRole());
 
   Future<List<Map<String, dynamic>>> getModerationQueue() async {
     if (currentUserId == null) {

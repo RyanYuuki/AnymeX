@@ -4,6 +4,26 @@ import 'package:anymex/database/comments/model/discord_badge.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/material.dart';
 
+bool _hasModRole(String? role) =>
+    role != null && role.trim().isNotEmpty && role != 'user';
+
+bool hasModRole(String? role) => _hasModRole(role);
+
+bool isModeratorRole(String? role) => _hasModRole(role);
+
+bool isAdminRole(String? role) =>
+    ['admin', 'super_admin', 'owner', 'app_owner'].contains(role?.toLowerCase());
+
+bool isSuperAdminRole(String? role) =>
+    ['super_admin', 'owner', 'app_owner'].contains(role?.toLowerCase());
+
+bool isOwnerRole(String? role) =>
+    ['owner', 'app_owner'].contains(role?.toLowerCase());
+
+extension CommentumRoleCheck on String? {
+  bool get hasModRole => _hasModRole(this);
+}
+
 class CommentumRoleConfig {
   static Color getRoleColor(BuildContext context, String? role) {
     final colors = context.colors;

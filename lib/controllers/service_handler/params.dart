@@ -42,6 +42,8 @@ class UpdateListEntryParams {
   int? season;
   List<String>? listTags;
   List<String>? customLists;
+  int? repeat;
+  String? notes;
 
   /// Whether a successful update should also be mirrored to other connected
   /// services. Set to false when this update is itself a cross-service sync.
@@ -60,6 +62,8 @@ class UpdateListEntryParams {
     this.season,
     this.listTags,
     this.customLists,
+    this.repeat,
+    this.notes,
     this.crossSync = true,
   });
 }

@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXBadge extends StatelessWidget {
   final Widget child;
@@ -66,6 +70,14 @@ class AnymeXBadge extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final bgColor = backgroundColor ?? colors.primary;
+    final resolvedTextColor = textColor ?? _resolveForeground(colors, bgColor);
+    final resolvedFontSize = fontSize ?? 9.0;
+    final badgeSize = math.max(
+      20.0,
+      resolvedFontSize * (label.length <= 1 ? 2.1 : (label.length == 2 ? 2.4 : 2.9)),
+    );
 
     return Stack(
       clipBehavior: Clip.none,
@@ -74,22 +86,37 @@ class AnymeXBadge extends StatelessWidget {
         Positioned(
           top: offset.dy,
           right: offset.dx,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: backgroundColor ?? theme.colorScheme.primary,
-              borderRadius: BorderRadius.circular(50),
-            ),
-            child: AnymeXText(
-              label,
-              variant: TextVariant.bold,
-              size: fontSize ?? 9.0,
-              color: textColor ?? theme.colorScheme.onPrimary,
-              textAlign: TextAlign.center,
+          child: M3EShapeContainer(
+            kind: getAppAccentShapeKind(),
+            width: badgeSize,
+            height: badgeSize,
+            color: bgColor,
+            child: Center(
+              child: AnymeXText(
+                label,
+                variant: TextVariant.bold,
+                size: resolvedFontSize,
+                color: resolvedTextColor,
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
       ],
     );
+  }
+
+  Color _resolveForeground(ColorScheme colors, Color bg) {
+    if (bg == colors.error) return colors.onError;
+    if (bg == colors.primary) return colors.onPrimary;
+    if (bg == colors.secondary) return colors.onSecondary;
+    if (bg == colors.tertiary) return colors.onTertiary;
+    if (bg == colors.errorContainer) return colors.onErrorContainer;
+    if (bg == colors.primaryContainer) return colors.onPrimaryContainer;
+    if (bg == colors.secondaryContainer) return colors.onSecondaryContainer;
+    if (bg == colors.tertiaryContainer) return colors.onTertiaryContainer;
+    return ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+        ? Colors.white
+        : Colors.black;
   }
 }
