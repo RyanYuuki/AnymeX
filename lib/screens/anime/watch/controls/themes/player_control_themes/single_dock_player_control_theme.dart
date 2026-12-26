@@ -8,6 +8,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/player_control_butto
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -314,10 +315,12 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                   isDesktop ? 24 : 20,
                   isDesktop ? 20 : 12,
                 ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
                     if (skipInterval != null ||
                         controller.isAutoSkipCountdownActive)
                       Padding(
@@ -428,7 +431,8 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                           ],
                         ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -590,18 +594,15 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
               triggerPlayerControlAction(context, controller, id);
             }
           },
-          child: Container(
-            width: 56,
-            height: 48,
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.more_horiz_rounded,
-              color: colors.onPrimary,
-              size: 24,
+          child: AnymeXShape(
+            size: 48,
+            color: colors.primary,
+            child: Center(
+              child: Icon(
+                Icons.more_horiz_rounded,
+                color: colors.onPrimary,
+                size: 24,
+              ),
             ),
           ),
         ),

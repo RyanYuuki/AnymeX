@@ -2,12 +2,16 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/Models/TorrentInfo.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/string_extensions.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
@@ -205,7 +209,7 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
   }
 }
 
-class EpisodesPane extends StatelessWidget {
+class EpisodesPane extends StatefulWidget {
   final PlayerController controller;
 
   const EpisodesPane({
@@ -213,8 +217,71 @@ class EpisodesPane extends StatelessWidget {
     required this.controller,
   });
 
+  @override
+  State<EpisodesPane> createState() => _EpisodesPaneState();
+}
+
+class _EpisodesPaneState extends State<EpisodesPane> {
+  int _selectedChunkIndex = 0;
+  bool _initializedForOpen = false;
+  bool _isDescending = false;
+
+  PlayerController get controller => widget.controller;
+
   void _closePane() {
     controller.isEpisodePaneOpened.value = false;
+  }
+
+  int _findChunkIndexForCurrent(
+    List<List<Episode>> chunkedEpisodes,
+    Episode current,
+  ) {
+    for (var i = 1; i < chunkedEpisodes.length; i++) {
+      final found = chunkedEpisodes[i].any((e) =>
+          controller.isOffline.value
+              ? e.link == controller.selectedVideo.value?.url
+              : e.isSameEpisode(current));
+      if (found) return i;
+    }
+    return 0;
+  }
+
+  Widget _buildDropdownPill({
+    required BuildContext context,
+    required String label,
+  }) {
+    final colors = context.colors;
+    final containerBg = Color.lerp(
+            colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+        .opaque(0.3, iReallyMeanIt: true);
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnymeXText(
+            label,
+            size: 12.5,
+            variant: TextVariant.semiBold,
+            color: colors.onSurface,
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 18,
+            color: colors.onSurfaceVariant,
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatFileSize(int bytes) {
@@ -499,32 +566,6 @@ class EpisodesPane extends StatelessWidget {
           child: WatchSettingsPane(
             title: context.l10n.episodes,
             onClose: _closePane,
-            actions: [
-              IconButton(
-                onPressed: () {
-                  final styles = EpisodeStyleRegistry.styles;
-                  final currentId = EpisodeStyleRegistry.currentStyleId.value;
-                  final currentIndex = styles.indexWhere((s) => s.id == currentId);
-                  final nextIndex = (currentIndex + 1) % styles.length;
-                  EpisodeStyleRegistry.setStyle(styles[nextIndex].id);
-                },
-                style: IconButton.styleFrom(
-                  backgroundColor: context.theme.colorScheme.surfaceContainerHigh,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                icon: Obx(() {
-                  final currentId = EpisodeStyleRegistry.currentStyleId.value;
-                  final icon = currentId == 'minimal'
-                      ? Icons.list_rounded
-                      : currentId == 'compact'
-                          ? Icons.grid_view_rounded
-                          : Icons.view_stream_rounded;
-                  return Icon(icon, color: context.theme.colorScheme.onSurface);
-                }),
-              ),
-            ],
             child: Obx(() {
               final torrentFiles = TorrentService.instance.activeTorrentFiles;
               final isTorrentPlaylist =
@@ -538,108 +579,327 @@ class EpisodesPane extends StatelessWidget {
                 return const SizedBox.shrink();
               }
               final currentStyle = EpisodeStyleRegistry.activeStyle;
-                    final episodes = controller.episodeList;
-                    final initialIndex = (() {
-                      if (controller.isOffline.value) {
-                        final idx = episodes.indexWhere(
-                            (e) => e.link == controller.selectedVideo.value?.url);
-                        return idx >= 0 ? idx : 0;
+              final allEpisodes = controller.episodeList;
+              final chunkSize = calculateChunkSize(allEpisodes);
+              final chunkedEpisodes = chunkEpisodes(allEpisodes, chunkSize);
+
+              if (!controller.isEpisodePaneOpened.value) {
+                _initializedForOpen = false;
+              } else if (!_initializedForOpen && chunkedEpisodes.isNotEmpty) {
+                _initializedForOpen = true;
+                _selectedChunkIndex = _findChunkIndexForCurrent(
+                  chunkedEpisodes,
+                  controller.currentEpisode.value,
+                );
+              }
+
+              final safeChunkIndex = chunkedEpisodes.isNotEmpty
+                  ? _selectedChunkIndex.clamp(0, chunkedEpisodes.length - 1)
+                  : 0;
+              final rawEpisodes = chunkedEpisodes.isNotEmpty
+                  ? chunkedEpisodes[safeChunkIndex]
+                  : allEpisodes;
+              final episodes =
+                  _isDescending ? rawEpisodes.reversed.toList() : rawEpisodes;
+
+              final initialIndex = (() {
+                final idx = episodes.indexWhere((e) =>
+                    controller.isOffline.value
+                        ? e.link == controller.selectedVideo.value?.url
+                        : e.isSameEpisode(controller.currentEpisode.value));
+                return idx >= 0 ? idx : 0;
+              })();
+
+              final double itemHeight = currentStyle.id == 'minimal'
+                  ? 75.0
+                  : currentStyle.id == 'compact'
+                      ? 110.0
+                      : 120.0;
+
+              final double initialOffset =
+                  (initialIndex * itemHeight).clamp(0.0, double.infinity);
+              final scrollController =
+                  ScrollController(initialScrollOffset: initialOffset);
+
+              final Widget listWidget;
+              if (currentStyle.isGrid) {
+                listWidget = GridView.builder(
+                  controller: scrollController,
+                  padding: const EdgeInsets.all(16),
+                  gridDelegate: buildMediaEntryGridDelegate(context),
+                  itemCount: episodes.length,
+                  itemBuilder: (context, index) {
+                    final episode = episodes[index];
+                    final isSelected = controller.isOffline.value
+                        ? episode.link == controller.selectedVideo.value?.url
+                        : episode.isSameEpisode(
+                            controller.currentEpisode.value);
+                    final watchedEpisodes = controller.offlineStorage
+                        .getAnimeById(controller.anilistData.id)
+                        ?.watchedEpisodes;
+                    final isWatched = (watchedEpisodes ?? [])
+                        .any((e) => e.isSameEpisode(episode));
+
+                    double progress = 0.0;
+                    if (watchedEpisodes != null) {
+                      final matching = watchedEpisodes.firstWhereOrNull(
+                          (e) => e.isSameEpisode(episode));
+                      if (matching != null &&
+                          matching.durationInMilliseconds != null &&
+                          matching.durationInMilliseconds! > 0) {
+                        progress = (matching.timeStampInMilliseconds ?? 0) /
+                            matching.durationInMilliseconds!;
                       }
-                      final numIdx =
-                          controller.currentEpisode.value.number.toInt() - 1;
-                      return numIdx.clamp(0, episodes.length - 1);
-                    })();
-
-                    final double itemHeight = currentStyle.id == 'minimal'
-                        ? 75.0
-                        : currentStyle.id == 'compact'
-                            ? 110.0
-                            : 120.0;
-                    
-                    final double initialOffset = (initialIndex * itemHeight).clamp(0.0, double.infinity);
-                    final scrollController = ScrollController(initialScrollOffset: initialOffset);
-
-                    if (currentStyle.isGrid) {
-                      return GridView.builder(
-                        controller: scrollController,
-                        padding: const EdgeInsets.all(16),
-                        gridDelegate: buildMediaEntryGridDelegate(context),
-                        itemCount: episodes.length,
-                        itemBuilder: (context, index) {
-                          final episode = episodes[index];
-                          final isSelected = controller.isOffline.value
-                              ? episode.link ==
-                                  controller.selectedVideo.value?.url
-                              : episode.isSameEpisode(controller.currentEpisode.value);
-                          final watchedEpisodes = controller.offlineStorage
-                              .getAnimeById(controller.anilistData.id)
-                              ?.watchedEpisodes;
-                          final isWatched = (watchedEpisodes ?? []).any((e) => e.isSameEpisode(episode));
-                          
-                          double progress = 0.0;
-                          if (watchedEpisodes != null) {
-                            final matching = watchedEpisodes.firstWhereOrNull((e) => e.isSameEpisode(episode));
-                            if (matching != null && matching.durationInMilliseconds != null && matching.durationInMilliseconds! > 0) {
-                              progress = (matching.timeStampInMilliseconds ?? 0) / matching.durationInMilliseconds!;
-                            }
-                          }
-
-                          return currentStyle.builder(
-                            context,
-                            episode,
-                            isSelected,
-                            isWatched,
-                            progress,
-                            controller.anilistData,
-                            () => controller.changeEpisode(episode),
-                            null,
-                          );
-                        },
-                      );
-                    } else {
-                      return ListView.builder(
-                        controller: scrollController,
-                        padding: const EdgeInsets.all(16),
-                        itemCount: episodes.length,
-                        itemBuilder: (context, index) {
-                          final episode = episodes[index];
-                          final isSelected = controller.isOffline.value
-                              ? episode.link ==
-                                  controller.selectedVideo.value?.url
-                              : episode.isSameEpisode(controller.currentEpisode.value);
-                          final watchedEpisodes = controller.offlineStorage
-                              .getAnimeById(controller.anilistData.id)
-                              ?.watchedEpisodes;
-                          final isWatched = (watchedEpisodes ?? []).any((e) => e.isSameEpisode(episode));
-                          
-                          double progress = 0.0;
-                          if (watchedEpisodes != null) {
-                            final matching = watchedEpisodes.firstWhereOrNull((e) => e.isSameEpisode(episode));
-                            if (matching != null && matching.durationInMilliseconds != null && matching.durationInMilliseconds! > 0) {
-                              progress = (matching.timeStampInMilliseconds ?? 0) / matching.durationInMilliseconds!;
-                            }
-                          }
-
-                          final isLast = index == episodes.length - 1;
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
-                            child: currentStyle.builder(
-                              context,
-                              episode,
-                              isSelected,
-                              isWatched,
-                              progress,
-                              controller.anilistData,
-                              () => controller.changeEpisode(episode),
-                              null,
-                              isFirst: index == 0,
-                              isLast: isLast,
-                            ),
-                          );
-                        },
-                      );
                     }
-                  }),
+
+                    return currentStyle.builder(
+                      context,
+                      episode,
+                      isSelected,
+                      isWatched,
+                      progress,
+                      controller.anilistData,
+                      () => controller.changeEpisode(episode),
+                      null,
+                    );
+                  },
+                );
+              } else {
+                listWidget = ListView.builder(
+                  controller: scrollController,
+                  padding: const EdgeInsets.all(16),
+                  itemCount: episodes.length,
+                  itemBuilder: (context, index) {
+                    final episode = episodes[index];
+                    final isSelected = controller.isOffline.value
+                        ? episode.link == controller.selectedVideo.value?.url
+                        : episode.isSameEpisode(
+                            controller.currentEpisode.value);
+                    final watchedEpisodes = controller.offlineStorage
+                        .getAnimeById(controller.anilistData.id)
+                        ?.watchedEpisodes;
+                    final isWatched = (watchedEpisodes ?? [])
+                        .any((e) => e.isSameEpisode(episode));
+
+                    double progress = 0.0;
+                    if (watchedEpisodes != null) {
+                      final matching = watchedEpisodes.firstWhereOrNull(
+                          (e) => e.isSameEpisode(episode));
+                      if (matching != null &&
+                          matching.durationInMilliseconds != null &&
+                          matching.durationInMilliseconds! > 0) {
+                        progress = (matching.timeStampInMilliseconds ?? 0) /
+                            matching.durationInMilliseconds!;
+                      }
+                    }
+
+                    final isLast = index == episodes.length - 1;
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
+                      child: currentStyle.builder(
+                        context,
+                        episode,
+                        isSelected,
+                        isWatched,
+                        progress,
+                        controller.anilistData,
+                        () => controller.changeEpisode(episode),
+                        null,
+                        isFirst: index == 0,
+                        isLast: isLast,
+                      ),
+                    );
+                  },
+                );
+              }
+
+              if (chunkedEpisodes.isEmpty) {
+                return listWidget;
+              }
+
+              final chunkLabel = safeChunkIndex == 0
+                  ? context.l10n.all
+                  : context.l10n.epRange(
+                      formatEpisodeNumberLabel(
+                          chunkedEpisodes[safeChunkIndex].first.number),
+                      formatEpisodeNumberLabel(
+                          chunkedEpisodes[safeChunkIndex].last.number),
+                    );
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          AnymeXPopupMenuButton<int>(
+                            title: context.l10n.episodeRange,
+                            theme: Theme.of(context),
+                            items: List.generate(chunkedEpisodes.length,
+                                (index) {
+                              final isSelected = safeChunkIndex == index;
+                              final label = index == 0
+                                  ? context.l10n
+                                      .allWithCount('${allEpisodes.length}')
+                                  : context.l10n.epRangeWithCount(
+                                      formatEpisodeNumberLabel(
+                                          chunkedEpisodes[index].first.number),
+                                      formatEpisodeNumberLabel(
+                                          chunkedEpisodes[index].last.number),
+                                      '${chunkedEpisodes[index].length}',
+                                    );
+                              return AnymeXMenuItem<int>(
+                                title: label,
+                                value: index,
+                                trailing: isSelected
+                                    ? Icon(Icons.check_rounded,
+                                        size: 16,
+                                        color: context.colors.primary)
+                                    : null,
+                                color:
+                                    isSelected ? context.colors.primary : null,
+                                onTap: () {
+                                  if (_selectedChunkIndex != index) {
+                                    setState(() => _selectedChunkIndex = index);
+                                  }
+                                },
+                              );
+                            }),
+                            child: _buildDropdownPill(
+                              context: context,
+                              label: chunkLabel,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          AnymeXPopupMenuButton<bool>(
+                            title: 'Order',
+                            theme: Theme.of(context),
+                            items: [
+                              AnymeXMenuItem<bool>(
+                                title: 'Ascending',
+                                value: false,
+                                leadingIcon: Icons.arrow_upward_rounded,
+                                trailing: !_isDescending
+                                    ? Icon(Icons.check_rounded,
+                                        size: 16,
+                                        color: context.colors.primary)
+                                    : null,
+                                color: !_isDescending
+                                    ? context.colors.primary
+                                    : null,
+                                onTap: () {
+                                  if (_isDescending) {
+                                    setState(() => _isDescending = false);
+                                  }
+                                },
+                              ),
+                              AnymeXMenuItem<bool>(
+                                title: 'Descending',
+                                value: true,
+                                leadingIcon: Icons.arrow_downward_rounded,
+                                trailing: _isDescending
+                                    ? Icon(Icons.check_rounded,
+                                        size: 16,
+                                        color: context.colors.primary)
+                                    : null,
+                                color: _isDescending
+                                    ? context.colors.primary
+                                    : null,
+                                onTap: () {
+                                  if (!_isDescending) {
+                                    setState(() => _isDescending = true);
+                                  }
+                                },
+                              ),
+                            ],
+                            child: _buildDropdownPill(
+                              context: context,
+                              label: _isDescending ? 'Descending' : 'Ascending',
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Obx(() {
+                            final activeTheme = MediaEntryTileTheme.fromId(
+                              EpisodeStyleRegistry.currentStyleId.value,
+                            );
+                            final activeMode = MediaEntryTileMode.fromId(
+                              settingsController.entryTileMode,
+                            );
+                            return Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (activeTheme != MediaEntryTileTheme.grid) ...[
+                                  AnymeXPopupMenuButton<MediaEntryTileMode>(
+                                    title: 'Detail Mode',
+                                    theme: Theme.of(context),
+                                    items: MediaEntryTileMode.values.map((mode) {
+                                      final isSelected = activeMode == mode;
+                                      return AnymeXMenuItem<MediaEntryTileMode>(
+                                        title: mode.displayName,
+                                        value: mode,
+                                        trailing: isSelected
+                                            ? Icon(Icons.check_rounded,
+                                                size: 16,
+                                                color: context.colors.primary)
+                                            : null,
+                                        color: isSelected
+                                            ? context.colors.primary
+                                            : null,
+                                        onTap: () {
+                                          settingsController.entryTileMode =
+                                              mode.name;
+                                        },
+                                      );
+                                    }).toList(),
+                                    child: _buildDropdownPill(
+                                      context: context,
+                                      label: activeMode.displayName,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                AnymeXPopupMenuButton<MediaEntryTileTheme>(
+                                  title: context.l10n.layoutStyle,
+                                  theme: Theme.of(context),
+                                  items:
+                                      MediaEntryTileTheme.values.map((theme) {
+                                    final isSelected = activeTheme == theme;
+                                    return AnymeXMenuItem<MediaEntryTileTheme>(
+                                      title: theme.displayName,
+                                      value: theme,
+                                      trailing: isSelected
+                                          ? Icon(Icons.check_rounded,
+                                              size: 16,
+                                              color: context.colors.primary)
+                                          : null,
+                                      color: isSelected
+                                          ? context.colors.primary
+                                          : null,
+                                      onTap: () {
+                                        EpisodeStyleRegistry.setStyle(
+                                            theme.name);
+                                      },
+                                    );
+                                  }).toList(),
+                                  child: _buildDropdownPill(
+                                    context: context,
+                                    label: activeTheme.displayName,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Expanded(child: listWidget),
+                ],
+              );
+            }),
           ),
         ));
   }

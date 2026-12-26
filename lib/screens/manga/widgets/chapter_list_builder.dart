@@ -159,6 +159,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   @override
   bool get wantKeepAlive => true;
   final RxInt selectedChunkIndex = 0.obs;
+  final RxBool isDescending = false.obs;
   final RxInt selectedViewTab = 0.obs;
   late final RxInt selectedScanlatorIndex;
   final _offlineStorage = Get.find<OfflineStorageController>();
@@ -508,8 +509,11 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       final chunks = _cachedChunks;
       final validChunkIndex = selectedChunkIndex.value
           .clamp(0, chunks.isEmpty ? 0 : chunks.length - 1);
-      final currentChapters =
+      final rawCurrentChapters =
           chunks.isNotEmpty ? chunks[validChunkIndex] : filtered;
+      final currentChapters = isDescending.value
+          ? rawCurrentChapters.reversed.toList()
+          : rawCurrentChapters;
       final settings = Get.find<Settings>();
 
       return SliverMainAxisGroup(
@@ -690,6 +694,55 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                                     );
                                   }),
                                 ],
+                                Obx(() {
+                                  final desc = isDescending.value;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: AnymeXPopupMenuButton<bool>(
+                                      title: 'Order',
+                                      theme: Theme.of(context),
+                                      items: [
+                                        AnymeXMenuItem<bool>(
+                                          title: 'Ascending',
+                                          value: false,
+                                          leadingIcon:
+                                              Icons.arrow_upward_rounded,
+                                          trailing: !desc
+                                              ? Icon(Icons.check_rounded,
+                                                  size: 16,
+                                                  color: context.colors.primary)
+                                              : null,
+                                          color: !desc
+                                              ? context.colors.primary
+                                              : null,
+                                          onTap: () =>
+                                              isDescending.value = false,
+                                        ),
+                                        AnymeXMenuItem<bool>(
+                                          title: 'Descending',
+                                          value: true,
+                                          leadingIcon:
+                                              Icons.arrow_downward_rounded,
+                                          trailing: desc
+                                              ? Icon(Icons.check_rounded,
+                                                  size: 16,
+                                                  color: context.colors.primary)
+                                              : null,
+                                          color: desc
+                                              ? context.colors.primary
+                                              : null,
+                                          onTap: () =>
+                                              isDescending.value = true,
+                                        ),
+                                      ],
+                                      child: _buildDropdownPill(
+                                        context: context,
+                                        label:
+                                            desc ? 'Descending' : 'Ascending',
+                                      ),
+                                    ),
+                                  );
+                                }),
                                 Obx(() {
                                   final activeTheme =
                                       MediaEntryTileTheme.fromId(

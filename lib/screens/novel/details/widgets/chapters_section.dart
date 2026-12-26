@@ -13,6 +13,7 @@ import 'package:anymex/screens/anime/widgets/wrongtitle_modal.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -224,7 +225,78 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 
   void sortToggle() {
+    isDescending.value = !isDescending.value;
     filteredChapters.value = filteredChapters.reversed.toList();
+  }
+
+  final RxBool isDescending = false.obs;
+
+  Widget _buildOrderPill(BuildContext context) {
+    final colors = context.colors;
+    return Obx(() {
+      final desc = isDescending.value;
+      final containerBg = Color.lerp(
+              colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+          .opaque(0.3, iReallyMeanIt: true);
+      return AnymeXPopupMenuButton<bool>(
+        title: 'Order',
+        theme: Theme.of(context),
+        items: [
+          AnymeXMenuItem<bool>(
+            title: 'Ascending',
+            value: false,
+            leadingIcon: Icons.arrow_upward_rounded,
+            trailing: !desc
+                ? Icon(Icons.check_rounded, size: 16, color: colors.primary)
+                : null,
+            color: !desc ? colors.primary : null,
+            onTap: () {
+              if (isDescending.value) sortToggle();
+            },
+          ),
+          AnymeXMenuItem<bool>(
+            title: 'Descending',
+            value: true,
+            leadingIcon: Icons.arrow_downward_rounded,
+            trailing: desc
+                ? Icon(Icons.check_rounded, size: 16, color: colors.primary)
+                : null,
+            color: desc ? colors.primary : null,
+            onTap: () {
+              if (!isDescending.value) sortToggle();
+            },
+          ),
+        ],
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: containerBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXText(
+                desc ? 'Descending' : 'Ascending',
+                size: 12.5,
+                variant: TextVariant.semiBold,
+                color: colors.onSurface,
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   @override
@@ -420,10 +492,18 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 
   Widget _buildChapterRanges() {
-    return ChapterRanges(
-      selectedChunkIndex: selectedChunkIndex,
-      onChunkSelected: (v) => selectedChunkIndex.value = v,
-      chunks: chunkedChapters.toList(growable: false),
+    return Row(
+      children: [
+        Flexible(
+          child: ChapterRanges(
+            selectedChunkIndex: selectedChunkIndex,
+            onChunkSelected: (v) => selectedChunkIndex.value = v,
+            chunks: chunkedChapters.toList(growable: false),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildOrderPill(context),
+      ],
     );
   }
 

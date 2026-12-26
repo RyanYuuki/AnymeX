@@ -153,6 +153,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   @override
   bool get wantKeepAlive => true;
   final selectedChunkIndex = 1.obs;
+  final isDescending = false.obs;
   final RxMap<String, String> selectedSortValues = <String, String>{}.obs;
   final selectedViewTab = 0.obs;
   final sourceController = Get.find<SourceController>();
@@ -586,9 +587,12 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       final safeChunkIndex = chunkedEpisodes.isEmpty
           ? 0
           : selectedChunkIndex.value.clamp(0, chunkedEpisodes.length - 1);
-      final selectedEpisodes = chunkedEpisodes.isNotEmpty
+      final rawSelectedEpisodes = chunkedEpisodes.isNotEmpty
           ? chunkedEpisodes[safeChunkIndex]
           : <Episode>[];
+      final selectedEpisodes = isDescending.value
+          ? rawSelectedEpisodes.reversed.toList()
+          : rawSelectedEpisodes;
 
       if (widget.isSliverMode) {
         return SliverMainAxisGroup(
@@ -1289,6 +1293,46 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                             );
                           }),
                         ],
+                        Obx(() {
+                          final desc = isDescending.value;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: AnymeXPopupMenuButton<bool>(
+                              title: 'Order',
+                              theme: Theme.of(context),
+                              items: [
+                                AnymeXMenuItem<bool>(
+                                  title: 'Ascending',
+                                  value: false,
+                                  leadingIcon: Icons.arrow_upward_rounded,
+                                  trailing: !desc
+                                      ? Icon(Icons.check_rounded,
+                                          size: 16,
+                                          color: context.colors.primary)
+                                      : null,
+                                  color: !desc ? context.colors.primary : null,
+                                  onTap: () => isDescending.value = false,
+                                ),
+                                AnymeXMenuItem<bool>(
+                                  title: 'Descending',
+                                  value: true,
+                                  leadingIcon: Icons.arrow_downward_rounded,
+                                  trailing: desc
+                                      ? Icon(Icons.check_rounded,
+                                          size: 16,
+                                          color: context.colors.primary)
+                                      : null,
+                                  color: desc ? context.colors.primary : null,
+                                  onTap: () => isDescending.value = true,
+                                ),
+                              ],
+                              child: _buildDropdownPill(
+                                context: context,
+                                label: desc ? 'Descending' : 'Ascending',
+                              ),
+                            ),
+                          );
+                        }),
                         Obx(() {
                           final activeTheme = MediaEntryTileTheme.fromId(
                             EpisodeStyleRegistry.currentStyleId.value,
