@@ -147,24 +147,6 @@ class SearchFloatingBar extends StatelessWidget {
                     : null,
               ),
               AnymeXMenuItem<ServicesType>(
-                value: ServicesType.mangaupdates,
-                title: 'MangaUpdates',
-                enabled: _isServiceAllowed(ServicesType.mangaupdates),
-                leading: _buildServiceIcon(
-                  ServicesType.mangaupdates,
-                  serviceType == ServicesType.mangaupdates
-                      ? colors.primary
-                      : colors.onSurface,
-                  size: 16,
-                ),
-                trailingIcon: serviceType == ServicesType.mangaupdates
-                    ? Icons.check_rounded
-                    : null,
-                color: serviceType == ServicesType.mangaupdates
-                    ? colors.primary
-                    : null,
-              ),
-              AnymeXMenuItem<ServicesType>(
                 value: ServicesType.kitsu,
                 title: 'Kitsu',
                 enabled: _isServiceAllowed(ServicesType.kitsu),

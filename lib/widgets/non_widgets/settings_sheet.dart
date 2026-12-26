@@ -68,10 +68,6 @@ class SettingsSheet extends StatelessWidget {
         'desc': 'Track manga, manhwa, manhua & novels'
       },
       {
-        'type': ServicesType.mangaupdates,
-        'desc': 'Track manga, manhwa, manhua & novels'
-      },
-      {
         'type': ServicesType.kitsu,
         'desc': 'Track anime, manga & novels'
       },

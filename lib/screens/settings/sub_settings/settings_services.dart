@@ -70,7 +70,6 @@ class _SettingsServicesState extends State<SettingsServices> {
     ServicesType.simkl,
     ServicesType.trakt,
     ServicesType.mangabaka,
-    ServicesType.mangaupdates,
     ServicesType.kitsu,
   ];
 

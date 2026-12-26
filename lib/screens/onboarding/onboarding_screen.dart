@@ -130,12 +130,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       fallbackIcon: Icons.menu_book_rounded,
     ),
     (
-      type: ServicesType.mangaupdates,
-      label: 'MangaUpdates',
-      asset: 'assets/images/mangaupdates-icon.png',
-      fallbackIcon: Icons.import_contacts_rounded,
-    ),
-    (
       type: ServicesType.offline,
       label: 'Local Only',
       asset: null,
