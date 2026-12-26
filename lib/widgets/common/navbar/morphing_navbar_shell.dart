@@ -3,6 +3,7 @@ import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/navbar/navbar_registry.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,13 @@ class NavBarCollapseScope extends InheritedWidget {
     return context
         .dependOnInheritedWidgetOfExactType<NavBarCollapseScope>()
         ?.progress;
+  }
+
+  static double peekProgress(BuildContext context) {
+    return context
+            .getInheritedWidgetOfExactType<NavBarCollapseScope>()
+            ?.progress ??
+        0.0;
   }
 
   @override
@@ -70,6 +78,12 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
   late AnimationController _collapseAnimController;
   late CurvedAnimation _collapseCurve;
 
+  final GlobalKey _rowMeasureKey = GlobalKey();
+  final GlobalKey _subMeasureKey = GlobalKey();
+  double _measuredRowHeight = 66.0;
+  double _measuredSubHeight = 76.0;
+  Widget? _cachedSubContent;
+
   NavItem? get _currentItem {
     final items = widget.props.items;
     final index = widget.props.currentIndex;
@@ -103,6 +117,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
       duration: const Duration(milliseconds: 220),
       value: _hasSubContent ? 1.0 : 0.0,
     );
+    _subWidgetController.addStatusListener(_onSubStatusChanged);
     _subWidgetCurve = CurvedAnimation(
       parent: _subWidgetController,
       curve: Curves.fastOutSlowIn,
@@ -120,6 +135,15 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
       reverseCurve: Curves.easeInCubic,
     );
     widget.props.collapseController?.addListener(_onCollapseChanged);
+    _scheduleHeightMeasurement();
+  }
+
+  void _onSubStatusChanged(AnimationStatus status) {
+    if (status == AnimationStatus.dismissed && !_hasSubContent && mounted) {
+      setState(() {
+        _cachedSubContent = null;
+      });
+    }
   }
 
   @override
@@ -141,6 +165,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
     }
 
     _syncCollapseAnimation();
+    _scheduleHeightMeasurement();
   }
 
   void _onCollapseChanged() {
@@ -158,9 +183,48 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
     }
   }
 
+  void _scheduleHeightMeasurement() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      double? newRowHeight;
+      double? newSubHeight;
+
+      final rowContext = _rowMeasureKey.currentContext;
+      if (rowContext != null) {
+        final renderObject = rowContext.findRenderObject();
+        if (renderObject is RenderBox && renderObject.hasSize) {
+          final h = renderObject.size.height;
+          if (h > 0 && (h - _measuredRowHeight).abs() > 0.5) {
+            newRowHeight = h;
+          }
+        }
+      }
+
+      final subContext = _subMeasureKey.currentContext;
+      if (subContext != null) {
+        final renderObject = subContext.findRenderObject();
+        if (renderObject is RenderBox && renderObject.hasSize) {
+          final rawH = renderObject.size.height;
+          final h = rawH > 0.5 ? rawH + 12.0 : 0.0;
+          if ((h - _measuredSubHeight).abs() > 0.5) {
+            newSubHeight = h;
+          }
+        }
+      }
+
+      if (newRowHeight != null || newSubHeight != null) {
+        setState(() {
+          if (newRowHeight != null) _measuredRowHeight = newRowHeight;
+          if (newSubHeight != null) _measuredSubHeight = newSubHeight;
+        });
+      }
+    });
+  }
+
   @override
   void dispose() {
     widget.props.collapseController?.removeListener(_onCollapseChanged);
+    _subWidgetController.removeStatusListener(_onSubStatusChanged);
     _subWidgetCurve.dispose();
     _subWidgetController.dispose();
     _collapseCurve.dispose();
@@ -204,6 +268,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
     if (isDesktop) {
       return RepaintBoundary(
         child: _buildSurfaceContainer(
+          context: context,
           theme: theme,
           settings: settings,
           margin: finalMargin,
@@ -218,29 +283,56 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
       );
     }
 
+    final mobileRow = NotificationListener<SizeChangedLayoutNotification>(
+      onNotification: (_) {
+        _scheduleHeightMeasurement();
+        return false;
+      },
+      child: SizeChangedLayoutNotifier(
+        child: KeyedSubtree(
+          key: _rowMeasureKey,
+          child: widget.mobileRowBuilder(
+            context,
+            theme,
+            widget.props.items,
+            widget.props.currentIndex,
+          ),
+        ),
+      ),
+    );
+
+    if (_hasSubContent) {
+      _cachedSubContent = _buildActiveSubContent(theme);
+    }
+    final subContent = _cachedSubContent ?? const SizedBox.shrink();
+    final hasVisibleSub =
+        _hasSubContent || !_subWidgetController.isDismissed;
+
     return Align(
       alignment: Alignment.bottomCenter,
       heightFactor: 1.0,
       child: RepaintBoundary(
-        child: AnimatedBuilder(
-          animation: _collapseCurve,
-          builder: (context, _) {
-            if (!_canCollapse) {
-              return _buildUncollapsedMobile(
-                context,
-                theme,
-                settings,
-                finalMargin,
-                borderRadius,
-              );
-            }
-            return _buildMorphingMobile(
-              context,
-              theme,
-              settings,
-              finalMargin,
-              borderRadius,
-              _collapseCurve.value,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth = constraints.hasBoundedWidth
+                ? constraints.maxWidth
+                : MediaQuery.sizeOf(context).width;
+            return AnimatedBuilder(
+              animation: Listenable.merge([_collapseCurve, _subWidgetCurve]),
+              child: mobileRow,
+              builder: (context, cachedRow) => _buildUnifiedMobile(
+                context: context,
+                theme: theme,
+                settings: settings,
+                margin: finalMargin,
+                borderRadius: borderRadius,
+                availableWidth: availableWidth,
+                mobileRow: cachedRow!,
+                subContent: subContent,
+                hasVisibleSub: hasVisibleSub,
+                t: _collapseCurve.value,
+                subFactor: _subWidgetCurve.value,
+              ),
             );
           },
         ),
@@ -249,21 +341,22 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
   }
 
   Widget _buildSurfaceContainer({
+    required BuildContext context,
     required ThemeData theme,
     required Settings settings,
     required EdgeInsets margin,
     required BorderRadius borderRadius,
     required Widget child,
     double surfaceOpacity = 1.0,
+    bool grouped = false,
   }) {
     return Container(
       margin: margin,
       decoration: BoxDecoration(
         borderRadius: borderRadius,
-        border: Border.all(
-          color: theme.colorScheme.onSurface
-              .opaque(0.12 * surfaceOpacity, iReallyMeanIt: true),
-          width: 0.8,
+        border: AnymeXBorder.boxBorder(
+          context,
+          width: 0.75 * surfaceOpacity,
         ),
         boxShadow: [
           BoxShadow(
@@ -293,77 +386,32 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
             return navContent;
           }
 
-          return BackdropFilter(
-            filter: ImageFilter.blur(
-              sigmaX: 10 * surfaceOpacity,
-              sigmaY: 10 * surfaceOpacity,
-            ),
-            child: navContent,
+          final filter = ImageFilter.blur(
+            sigmaX: 10 * surfaceOpacity,
+            sigmaY: 10 * surfaceOpacity,
           );
+
+          return grouped
+              ? BackdropFilter.grouped(filter: filter, child: navContent)
+              : BackdropFilter(filter: filter, child: navContent);
         }),
       ),
     );
   }
 
-  Widget _buildUncollapsedMobile(
-    BuildContext context,
-    ThemeData theme,
-    Settings settings,
-    EdgeInsets margin,
-    BorderRadius borderRadius,
-  ) {
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final effectiveWidth = screenWidth > 600 ? 480.0 : screenWidth;
-    final targetWidth = widget.mobileWidthFactor != null
-        ? effectiveWidth * widget.mobileWidthFactor!
-        : (screenWidth > 600 ? 480.0 : null);
-
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        AnimatedBuilder(
-          animation: _subWidgetCurve,
-          builder: (context, child) => ClipRect(
-            child: Align(
-              alignment: Alignment.topCenter,
-              heightFactor: _subWidgetCurve.value,
-              child: child,
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 2),
-            child: _buildSubContent(theme),
-          ),
-        ),
-        widget.mobileRowBuilder(
-          context,
-          theme,
-          widget.props.items,
-          widget.props.currentIndex,
-        ),
-      ],
-    );
-
-    return SizedBox(
-      width: targetWidth,
-      child: _buildSurfaceContainer(
-        theme: theme,
-        settings: settings,
-        margin: margin,
-        borderRadius: borderRadius,
-        child: content,
-      ),
-    );
-  }
-
-  Widget _buildMorphingMobile(
-    BuildContext context,
-    ThemeData theme,
-    Settings settings,
-    EdgeInsets margin,
-    BorderRadius borderRadius,
-    double t,
-  ) {
+  Widget _buildUnifiedMobile({
+    required BuildContext context,
+    required ThemeData theme,
+    required Settings settings,
+    required EdgeInsets margin,
+    required BorderRadius borderRadius,
+    required double availableWidth,
+    required Widget mobileRow,
+    required Widget subContent,
+    required bool hasVisibleSub,
+    required double t,
+    required double subFactor,
+  }) {
     final items = widget.props.items;
     final currentIndex = widget.props.currentIndex.clamp(0, items.length - 1);
     final selectedItem = items[currentIndex];
@@ -373,162 +421,229 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
         : items.length - 1;
     final rightItem = hasRightItem ? items[rightIndex] : null;
 
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final effectiveWidth = screenWidth > 600 ? 480.0 : screenWidth;
-    final baseWidth = widget.mobileWidthFactor != null
-        ? effectiveWidth * widget.mobileWidthFactor!
-        : (effectiveWidth - margin.horizontal);
+    final effectiveWidth = availableWidth > 600 ? 480.0 : availableWidth;
+    final baseWidth = (widget.mobileWidthFactor != null
+            ? effectiveWidth * widget.mobileWidthFactor!
+            : effectiveWidth) -
+        margin.horizontal;
     final collapsedTotalWidth = effectiveWidth - 28.0;
     final currentWidth = lerpDouble(baseWidth, collapsedTotalWidth, t)!;
 
     const double circleSize = 54.0;
-    const double uncollapsedSubHeight = 68.0;
-    const double uncollapsedRowHeight = 66.0;
-    final double totalHeight = lerpDouble(
-      uncollapsedSubHeight + uncollapsedRowHeight,
-      circleSize,
-      t,
-    )!;
+    final double rowHeight = _measuredRowHeight;
+    final double activeSubHeight =
+        hasVisibleSub ? _measuredSubHeight * subFactor : 0.0;
+    final double expandedHeight = activeSubHeight + rowHeight;
+    final double totalHeight = lerpDouble(expandedHeight, circleSize, t)!;
     final double gap = 8.0 * t;
 
     final double leftWidth = lerpDouble(currentWidth, circleSize, t)!;
-    final double leftHeight = lerpDouble(
-      uncollapsedSubHeight + uncollapsedRowHeight,
-      circleSize,
-      t,
-    )!;
+    final double leftHeight = lerpDouble(expandedHeight, circleSize, t)!;
 
     final double subLeft = lerpDouble(10, circleSize + gap, t)!;
     final double subRight = lerpDouble(
       10,
-      hasRightItem ? circleSize + gap : 0,
+      hasRightItem ? circleSize + gap : 10,
       t,
     )!;
-    final double subBottom = lerpDouble(uncollapsedRowHeight + 6, 0, t)!;
+    final double subBottom = lerpDouble(rowHeight + 4, 0, t)!;
 
     final double rightScale = lerpDouble(0.7, 1.0, t)!;
     final double rightOpacity = ((t - 0.15) / 0.85).clamp(0.0, 1.0);
     final double rowOpacity = (1.0 - t * 2.2).clamp(0.0, 1.0);
     final double circleIconOpacity = ((t - 0.25) / 0.75).clamp(0.0, 1.0);
+    final bool showRight = rightItem != null && rightOpacity > 0.01;
+    final bool showRow = rowOpacity > 0.01;
+    final bool showCircleIcon = circleIconOpacity > 0.01;
 
     return Padding(
-      padding: EdgeInsets.only(bottom: margin.bottom, top: margin.top),
+      padding: EdgeInsets.only(
+        left: margin.left * (1.0 - t),
+        right: margin.right * (1.0 - t),
+        bottom: margin.bottom,
+        top: margin.top,
+      ),
       child: SizedBox(
         width: currentWidth,
         height: totalHeight,
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              left: 0,
-              bottom: 0,
-              width: leftWidth,
-              height: leftHeight,
-              child: _buildSurfaceContainer(
-                theme: theme,
-                settings: settings,
-                margin: EdgeInsets.zero,
-                borderRadius: BorderRadius.lerp(
-                  borderRadius,
-                  BorderRadius.circular(circleSize / 2),
-                  t,
-                )!,
-                child: Stack(
-                  alignment: Alignment.bottomCenter,
-                  children: [
-                    if (rowOpacity > 0.01)
-                      Opacity(
-                        opacity: rowOpacity,
-                        child: widget.mobileRowBuilder(
-                          context,
-                          theme,
-                          items,
-                          currentIndex,
-                        ),
-                      ),
-                    if (circleIconOpacity > 0.01)
-                      Opacity(
-                        opacity: circleIconOpacity,
-                        child: InkWell(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            widget.props.collapseController?.expand();
-                          },
-                          borderRadius: BorderRadius.circular(circleSize / 2),
-                          child: Center(
-                            child: selectedItem.altIcon ??
-                                Icon(
-                                  selectedItem.selectedIcon,
-                                  color: theme.colorScheme.primary,
-                                  size: selectedItem.iconSize ?? 22,
-                                ),
+        child: BackdropGroup(
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                key: const ValueKey('morph_left_surface'),
+                left: 0,
+                bottom: 0,
+                width: leftWidth,
+                height: leftHeight,
+                child: _buildSurfaceContainer(
+                  context: context,
+                  theme: theme,
+                  settings: settings,
+                  margin: EdgeInsets.zero,
+                  grouped: true,
+                  borderRadius: BorderRadius.lerp(
+                    borderRadius,
+                    BorderRadius.circular(circleSize / 2),
+                    t,
+                  )!,
+                  child: Stack(
+                    alignment: Alignment.bottomCenter,
+                    children: [
+                      Visibility(
+                        key: const ValueKey('morph_bottom_row'),
+                        visible: showRow,
+                        maintainState: true,
+                        maintainAnimation: true,
+                        maintainSize: true,
+                        child: IgnorePointer(
+                          ignoring: !showRow,
+                          child: Opacity(
+                            opacity: rowOpacity,
+                            child: OverflowBox(
+                              alignment: Alignment.bottomLeft,
+                              minWidth: baseWidth,
+                              maxWidth: baseWidth,
+                              minHeight: 0,
+                              maxHeight: double.infinity,
+                              child: mobileRow,
+                            ),
                           ),
                         ),
                       ),
-                  ],
+                      Visibility(
+                        key: const ValueKey('morph_collapsed_icon'),
+                        visible: showCircleIcon,
+                        maintainState: true,
+                        maintainAnimation: true,
+                        maintainSize: true,
+                        child: IgnorePointer(
+                          ignoring: !showCircleIcon,
+                          child: Opacity(
+                            opacity: circleIconOpacity,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  widget.props.collapseController?.expand();
+                                },
+                                borderRadius:
+                                    BorderRadius.circular(circleSize / 2),
+                                child: Center(
+                                  child: selectedItem.altIcon ??
+                                      Icon(
+                                        selectedItem.selectedIcon,
+                                        color: theme.colorScheme.primary,
+                                        size: selectedItem.iconSize ?? 22,
+                                      ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            if (rightItem != null && rightOpacity > 0.01)
-              Positioned(
-                right: 0,
-                bottom: 0,
-                width: circleSize,
-                height: circleSize,
-                child: Transform.scale(
-                  scale: rightScale,
-                  child: _buildSurfaceContainer(
-                    theme: theme,
-                    settings: settings,
-                    margin: EdgeInsets.zero,
-                    surfaceOpacity: rightOpacity,
-                    borderRadius: BorderRadius.circular(circleSize / 2),
-                    child: Opacity(
-                      opacity: rightOpacity,
-                      child: InkWell(
-                        onTap: () {
-                          HapticFeedback.lightImpact();
-                          rightItem.onTap(rightIndex);
-                        },
-                        borderRadius: BorderRadius.circular(circleSize / 2),
-                        child: Center(
-                          child: rightItem.altIcon ??
-                              Icon(
-                                rightItem.unselectedIcon,
-                                color: theme.colorScheme.onSurface
-                                    .opaque(0.75, iReallyMeanIt: true),
-                                size: rightItem.iconSize ?? 22,
+              if (rightItem != null)
+                Positioned(
+                  key: const ValueKey('morph_right_circle'),
+                  right: 0,
+                  bottom: 0,
+                  width: circleSize,
+                  height: circleSize,
+                  child: Visibility(
+                    visible: showRight,
+                    maintainState: true,
+                    maintainAnimation: true,
+                    maintainSize: true,
+                    child: IgnorePointer(
+                      ignoring: !showRight,
+                      child: Transform.scale(
+                        scale: rightScale,
+                        child: _buildSurfaceContainer(
+                          context: context,
+                          theme: theme,
+                          settings: settings,
+                          margin: EdgeInsets.zero,
+                          grouped: true,
+                          surfaceOpacity: rightOpacity,
+                          borderRadius: BorderRadius.circular(circleSize / 2),
+                          child: Opacity(
+                            opacity: rightOpacity,
+                            child: Material(
+                              type: MaterialType.transparency,
+                              child: InkWell(
+                                onTap: () {
+                                  HapticFeedback.lightImpact();
+                                  rightItem.onTap(rightIndex);
+                                },
+                                borderRadius:
+                                    BorderRadius.circular(circleSize / 2),
+                                child: Center(
+                                  child: rightItem.altIcon ??
+                                      Icon(
+                                        rightItem.unselectedIcon,
+                                        color: theme.colorScheme.onSurface
+                                            .opaque(0.75, iReallyMeanIt: true),
+                                        size: rightItem.iconSize ?? 22,
+                                      ),
+                                ),
                               ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              Positioned(
+                key: const ValueKey('morph_sub_content'),
+                left: subLeft,
+                right: subRight,
+                bottom: subBottom,
+                child: Visibility(
+                  visible: hasVisibleSub,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: ClipRect(
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      heightFactor: subFactor,
+                      child: NotificationListener<SizeChangedLayoutNotification>(
+                        onNotification: (_) {
+                          _scheduleHeightMeasurement();
+                          return false;
+                        },
+                        child: SizeChangedLayoutNotifier(
+                          child: KeyedSubtree(
+                            key: _subMeasureKey,
+                            child: NavBarCollapseScope(
+                              progress: t,
+                              child: subContent,
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            if (selectedItem.subWidget != null)
-              Positioned(
-                left: subLeft,
-                right: subRight,
-                bottom: subBottom,
-                child: NavBarCollapseScope(
-                  progress: t,
-                  child: selectedItem.subWidget!,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
-  Widget _buildSubContent(ThemeData theme) {
+  Widget _buildActiveSubContent(ThemeData theme) {
     final item = _currentItem;
     if (item == null) return const SizedBox.shrink();
     if (item.subWidget != null) {
-      return NavBarCollapseScope(
-        progress: 0.0,
-        child: item.subWidget!,
-      );
+      return item.subWidget!;
     }
     if (item.subItems != null && item.subItems!.isNotEmpty) {
       return SingleChildScrollView(

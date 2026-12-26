@@ -8,6 +8,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/library/widgets/history_model.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
@@ -16,6 +17,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 import 'package:smooth_page_indicator/smooth_page_indicator.dart';
 
 class ContinueMediaPillCard extends StatelessWidget {
@@ -70,35 +72,34 @@ class ContinueMediaPillCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: pillBgColor,
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(
-          color: theme.colorScheme.onSurface.opaque(0.12, iReallyMeanIt: true),
-          width: 0.8,
-        ),
+        border: AnymeXBorder.boxBorder(context),
       ),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: SizedBox(
-              width: thumbSize,
-              height: thumbSize,
-              child: showLocalLogo
-                  ? Container(
-                      color: theme.colorScheme.primaryContainer
-                          .opaque(0.45, iReallyMeanIt: true),
-                      padding: const EdgeInsets.all(6),
-                      child: Image.asset(
-                        'assets/images/logo_transparent.webp',
-                        fit: BoxFit.contain,
-                        color: theme.colorScheme.primary,
-                      ),
-                    )
-                  : AnymeXImage(
-                      imageUrl: imageUrl,
-                      fit: BoxFit.cover,
-                      radius: 0,
+          M3EShapeContainer(
+            kind: M3EShapeKind.clover8Leaf,
+            width: thumbSize,
+            height: thumbSize,
+            color: showLocalLogo
+                ? theme.colorScheme.primaryContainer
+                    .opaque(0.45, iReallyMeanIt: true)
+                : Colors.transparent,
+            child: showLocalLogo
+                ? Padding(
+                    padding: const EdgeInsets.all(6),
+                    child: Image.asset(
+                      'assets/images/logo_transparent.webp',
+                      fit: BoxFit.contain,
+                      color: theme.colorScheme.primary,
                     ),
-            ),
+                  )
+                : AnymeXImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.cover,
+                    width: thumbSize,
+                    height: thumbSize,
+                    radius: 0,
+                  ),
           ),
           SizedBox(width: gap),
           Expanded(
@@ -221,9 +222,6 @@ class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
         ? Get.find<MediaModeController>()
         : Get.put(MediaModeController());
     final theme = Theme.of(context);
-    final t = (NavBarCollapseScope.maybeProgress(context) ??
-            widget.collapseProgress)
-        .clamp(0.0, 1.0);
 
     return Obx(() {
       final validItems = mediaModeController
@@ -245,82 +243,98 @@ class _HomeContinueWatchingBarState extends State<HomeContinueWatchingBar> {
         });
       }
 
-      final indicatorOpacity = (1.0 - t * 2.5).clamp(0.0, 1.0);
-      final height = lerpDouble(56, 54, t)!;
+      final pageView = LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          if (_lastWidth != null &&
+              (width - _lastWidth!).abs() > 0.5 &&
+              _pageController.hasClients) {
+            final targetPage =
+                (_savedPages[_scopeKey] ?? 0).clamp(0, validItems.length - 1);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _pageController.hasClients) {
+                _pageController.jumpToPage(targetPage);
+              }
+            });
+          }
+          _lastWidth = width;
+          return PageView.builder(
+            controller: _pageController,
+            itemCount: validItems.length,
+            onPageChanged: (index) {
+              final progress = NavBarCollapseScope.peekProgress(context);
+              if (progress <= 0.01 || progress >= 0.99) {
+                _savedPages[_scopeKey] = index;
+              }
+            },
+            itemBuilder: (context, index) {
+              final entry = validItems[index];
+              return _buildEntryCard(
+                context,
+                entry.media,
+                entry.type,
+                widget.collapseProgress,
+              );
+            },
+          );
+        },
+      );
 
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SizedBox(
-            height: height,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth;
-                if (_lastWidth != null &&
-                    (width - _lastWidth!).abs() > 0.5 &&
-                    _pageController.hasClients) {
-                  final targetPage =
-                      (_savedPages[_scopeKey] ?? 0).clamp(0, validItems.length - 1);
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted && _pageController.hasClients) {
-                      _pageController.jumpToPage(targetPage);
-                    }
-                  });
-                }
-                _lastWidth = width;
-                return PageView.builder(
-                  controller: _pageController,
-                  itemCount: validItems.length,
-                  onPageChanged: (index) {
-                    if (t <= 0.01 || t >= 0.99) {
-                      _savedPages[_scopeKey] = index;
-                    }
-                  },
-                  itemBuilder: (context, index) {
-                    final entry = validItems[index];
-                    return _buildEntryCard(
-                      context,
-                      entry.media,
-                      entry.type,
-                      t,
-                    );
-                  },
-                );
-              },
-            ),
+          Builder(
+            builder: (context) {
+              final t = (NavBarCollapseScope.maybeProgress(context) ??
+                      widget.collapseProgress)
+                  .clamp(0.0, 1.0);
+              return SizedBox(
+                height: lerpDouble(56, 54, t)!,
+                child: pageView,
+              );
+            },
           ),
-          if (validItems.length > 1 && indicatorOpacity > 0.01)
-            ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor: indicatorOpacity,
-                child: Opacity(
-                  opacity: indicatorOpacity,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: SmoothPageIndicator(
-                      controller: _pageController,
-                      count: validItems.length,
-                      onDotClicked: (index) {
-                        _pageController.animateToPage(
-                          index,
-                          duration: const Duration(milliseconds: 300),
-                          curve: Curves.easeInOut,
-                        );
-                      },
-                      effect: ExpandingDotsEffect(
-                        dotHeight: 4,
-                        dotWidth: 4,
-                        expansionFactor: 3,
-                        spacing: 4,
-                        activeDotColor: theme.colorScheme.primary,
-                        dotColor: theme.colorScheme.onSurface
-                            .opaque(0.2, iReallyMeanIt: true),
+          if (validItems.length > 1)
+            Builder(
+              builder: (context) {
+                final t = (NavBarCollapseScope.maybeProgress(context) ??
+                        widget.collapseProgress)
+                    .clamp(0.0, 1.0);
+                final indicatorOpacity = (1.0 - t * 2.5).clamp(0.0, 1.0);
+                if (indicatorOpacity <= 0.01) return const SizedBox.shrink();
+                return ClipRect(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    heightFactor: indicatorOpacity,
+                    child: Opacity(
+                      opacity: indicatorOpacity,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: SmoothPageIndicator(
+                          controller: _pageController,
+                          count: validItems.length,
+                          onDotClicked: (index) {
+                            _pageController.animateToPage(
+                              index,
+                              duration: const Duration(milliseconds: 300),
+                              curve: Curves.easeInOut,
+                            );
+                          },
+                          effect: ExpandingDotsEffect(
+                            dotHeight: 4,
+                            dotWidth: 4,
+                            expansionFactor: 3,
+                            spacing: 4,
+                            activeDotColor: theme.colorScheme.primary,
+                            dotColor: theme.colorScheme.onSurface
+                                .opaque(0.2, iReallyMeanIt: true),
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
         ],
       );
