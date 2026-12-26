@@ -69,6 +69,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
             SizedBox(height: AnymeXHeaderScope.of(ctx)),
             _buildAccountCard(context, rpc, colors),
             const SizedBox(height: 16),
+            _buildConnectionSection(context, rpc),
+            const SizedBox(height: 16),
             AnymeXSectionBuilder(
               title: context.l10n.generalPrivacy,
               children: [
@@ -254,8 +256,11 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
   ) {
     return Obx(() {
       final isDesktop = !rpc.isMobile;
+      final isOAuth = rpc.isOAuthLinked;
       final isLoggedIn = rpc.isLoggedIn;
-      final userData = isLoggedIn ? rpc.profile.value : null;
+      final userData = (isOAuth || !isDesktop) && isLoggedIn
+          ? rpc.profile.value
+          : null;
 
       return Container(
         width: double.infinity,
@@ -273,8 +278,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
         child: Row(
           children: [
             _buildAvatar(
-              isDesktop ? null : userData?.avatarUrl,
-              isLoggedIn,
+              userData?.avatarUrl,
+              isOAuth || isLoggedIn,
               colors,
             ),
             const SizedBox(width: 16),
@@ -283,11 +288,13 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnymeXText(
-                    isDesktop
-                        ? context.l10n.discordDesktop
-                        : (isLoggedIn
-                            ? (userData?.displayName ?? context.l10n.discordUser)
-                            : context.l10n.connectDiscord),
+                    isOAuth
+                        ? (userData?.displayName ?? context.l10n.discordUser)
+                        : isDesktop
+                            ? context.l10n.discordDesktop
+                            : (isLoggedIn
+                                ? (userData?.displayName ?? context.l10n.discordUser)
+                                : context.l10n.connectDiscord),
                     variant: TextVariant.bold,
                     size: 16,
                   ),
@@ -299,7 +306,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: isLoggedIn && rpc.isEnabled
+                          color: (isOAuth || isLoggedIn) && rpc.isEnabled
                               ? const Color(0xFF43B581)
                               : colors.onSurfaceVariant,
                           shape: BoxShape.circle,
@@ -307,14 +314,20 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                       ),
                       const SizedBox(width: 6),
                       AnymeXText(
-                        isDesktop
-                            ? (rpc.isConnected ? context.l10n.statusConnected : context.l10n.statusDisconnected)
-                            : (isLoggedIn
-                                ? (rpc.isEnabled
-                                    ? context.l10n.richPresenceActive
-                                    : context.l10n.richPresenceDisabled)
-                                : context.l10n.notConnected),
-                        color: isLoggedIn && rpc.isEnabled
+                        isOAuth
+                            ? (rpc.isEnabled
+                                ? context.l10n.richPresenceActive
+                                : context.l10n.richPresenceDisabled)
+                            : isDesktop
+                                ? (rpc.isConnected
+                                    ? context.l10n.statusConnected
+                                    : context.l10n.statusDisconnected)
+                                : (isLoggedIn
+                                    ? (rpc.isEnabled
+                                        ? context.l10n.richPresenceActive
+                                        : context.l10n.richPresenceDisabled)
+                                    : context.l10n.notConnected),
+                        color: (isOAuth || isLoggedIn) && rpc.isEnabled
                             ? const Color(0xFF43B581)
                             : colors.onSurfaceVariant,
                         size: 12,
@@ -325,46 +338,48 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ],
               ),
             ),
-            if (!isDesktop && isLoggedIn)
-              GestureDetector(
-                onTap: () => _showLogoutDialog(context, rpc),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    IconlyBold.logout,
-                    color: colors.error,
-                    size: 18,
-                  ),
-                ),
-              ),
-            if (!isDesktop && !isLoggedIn)
-              GestureDetector(
-                onTap: () => context.showDiscordLogin(
-                  (token) => rpc.onLoginSuccess(token),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5865F2).opaque(0.6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: AnymeXText(
-                    context.l10n.login,
-                    variant: TextVariant.bold,
-                    size: 13,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
           ],
         ),
+      );
+    });
+  }
+
+  Widget _buildConnectionSection(
+    BuildContext context,
+    DiscordRPCController rpc,
+  ) {
+    return Obx(() {
+      final isDesktop = !rpc.isMobile;
+      final isOAuth = rpc.isOAuthLinked;
+      final isLoggedIn = rpc.isLoggedIn;
+
+      return AnymeXSectionBuilder(
+        title: context.l10n.connectDiscord,
+        children: [
+          if (!isOAuth)
+            AnymeXTile(
+              icon: Icons.login_rounded,
+              title: context.l10n.login,
+              subtitle: context.l10n.discordOAuthSubtitle,
+              onTap: () => rpc.loginWithOAuth(context),
+            ),
+          if (!isDesktop && !isOAuth && !isLoggedIn)
+            AnymeXTile(
+              icon: Icons.key_rounded,
+              title: context.l10n.discordLoginWithToken,
+              subtitle: context.l10n.discordTokenLoginSubtitle,
+              onTap: () => context.showDiscordLogin(
+                (token) => rpc.onLoginSuccess(token),
+              ),
+            ),
+          if (isOAuth || (!isDesktop && isLoggedIn))
+            AnymeXTile(
+              icon: IconlyBold.logout,
+              title: context.l10n.disconnectDiscord,
+              subtitle: context.l10n.yourRichPresenceActivityWillStop,
+              onTap: () => _showLogoutDialog(context, rpc),
+            ),
+        ],
       );
     });
   }

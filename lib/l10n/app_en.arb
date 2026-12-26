@@ -1201,7 +1201,7 @@
   "addToWhitelist": "Add to Whitelist",
   "removeFromWhitelist": "Remove from Whitelist",
   "cost": "Cost",
-  "yourBalance": "Your balance",
+  "yourBalance": "Your Balance:",
   "equip": "Equip",
   "buyAndEquip": "Buy & Equip",
   "buy": "Buy",
@@ -1787,7 +1787,6 @@
   "youHaveUnsentTextClosingNowWillLose": "You have unsent text. Closing now will lose your status.",
   "youNeedModeratorPermissionsToAccess": "You need moderator permissions to access this panel",
   "youreUpLate": "You're up late",
-  "yourBalance": "Your Balance:",
   "yourPrivacyIsImportant": "Your privacy is important:",
   "yourReasonHasBeenRemoved": "Your reason has been removed.",
   "yourRecommendation": "Your Recommendation",
@@ -9319,5 +9318,8 @@
   "chooseHowWatchedOrReadProgressIsDisplayed": "Choose how watched or read progress is displayed",
   "currentTotal": "Current / Total",
   "currentReleasedTotal": "Current / Released / Total",
-  "remaining": "Remaining"
+  "remaining": "Remaining",
+  "discordOAuthSubtitle": "Official Discord OAuth2 sign-in",
+  "discordLoginWithToken": "Login with Token",
+  "discordTokenLoginSubtitle": "WebView token login"
 }
