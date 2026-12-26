@@ -62,7 +62,7 @@ packages:
     description:
       path: "."
       ref: main
-      resolved-ref: "619343ce51c6071a4ab19191501be7e3cb850d01"
+      resolved-ref: b3df094335c4bd25284c58377d083ec177718afa
       url: "https://github.com/RyanYuuki/AnymeXExtensionRuntimeBridge.git"
     source: git
     version: "1.6.1"
