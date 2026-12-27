@@ -755,6 +755,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
   ) {
     return switch (id) {
       'playlist' => context.l10n.playlist,
+      'comments' => context.l10n.comments,
       'chapters' => context.l10n.chapters,
       'shaders' => context.l10n.shadersLabel,
       'source' => '${context.l10n.playerQuality} (${_qualityTag(controller)})',
@@ -780,6 +781,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
   IconData _iconForControl(String id, PlayerController controller) {
     return switch (id) {
       'playlist' => Icons.playlist_play_rounded,
+      'comments' => Icons.forum_rounded,
       'chapters' => Icons.bookmarks_rounded,
       'shaders' => Icons.tune_rounded,
       'source' => Icons.high_quality_rounded,

@@ -13,6 +13,7 @@ import 'package:anymex/screens/anime/widgets/comments/comments_section.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comment_preloader.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/episode_picker_sheet.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/policy_sheet.dart';
@@ -1283,6 +1284,103 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                               ],
                             ),
                           ),
+                        );
+                      }),
+                      Obx(() {
+                        final isAnime = media.mediaType == ItemType.anime;
+                        final unit = isAnime
+                            ? context.l10n.playerEpisode
+                            : context.l10n.playerChapter;
+                        final active = commentCtrl.activeTagFilter.value;
+                        final isFiltered = active != null;
+                        final formatted = active == null
+                            ? ''
+                            : (active % 1 == 0
+                                ? active.toInt().toString()
+                                : active.toString());
+                        final label = isFiltered
+                            ? '$unit $formatted'
+                            : context.l10n.all;
+
+                        return Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Material(
+                              color: isFiltered
+                                  ? colorScheme.primary
+                                      .opaque(0.18, iReallyMeanIt: true)
+                                  : colorScheme.surfaceContainerHighest
+                                      .opaque(0.35, iReallyMeanIt: true),
+                              borderRadius: BorderRadius.circular(999),
+                              clipBehavior: Clip.antiAlias,
+                              child: InkWell(
+                                onTap: () async {
+                                  final initial = active?.round() ??
+                                      (commentCtrl.selectedEpisode.value > 0
+                                          ? commentCtrl.selectedEpisode.value
+                                          : 1);
+                                  final total = commentCtrl.knownEpisodeTotal;
+                                  final picked = await EpisodePickerSheet.show(
+                                    context,
+                                    isAnime: isAnime,
+                                    initial: initial,
+                                    max: total > 0 ? total : null,
+                                    latest: commentCtrl.initialProgress > 0
+                                        ? commentCtrl.initialProgress
+                                        : null,
+                                  );
+                                  if (picked != null) {
+                                    commentCtrl.setTagFilter(picked.toDouble());
+                                  }
+                                },
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.dialpad_rounded,
+                                        color: isFiltered
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurfaceVariant,
+                                        size: 16,
+                                      ),
+                                      const SizedBox(width: 6),
+                                      AnymeXText(
+                                        label,
+                                        size: 12,
+                                        variant: TextVariant.semiBold,
+                                        color: isFiltered
+                                            ? colorScheme.primary
+                                            : colorScheme.onSurface,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            if (isFiltered) ...[
+                              const SizedBox(width: 4),
+                              Material(
+                                color: colorScheme.surfaceContainerHighest
+                                    .opaque(0.35, iReallyMeanIt: true),
+                                borderRadius: BorderRadius.circular(999),
+                                clipBehavior: Clip.antiAlias,
+                                child: InkWell(
+                                  onTap: () => commentCtrl.setTagFilter(null),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(6),
+                                    child: Icon(
+                                      Icons.close_rounded,
+                                      size: 14,
+                                      color: colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         );
                       }),
                       Material(

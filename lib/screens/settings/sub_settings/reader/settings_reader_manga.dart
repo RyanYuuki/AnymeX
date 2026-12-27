@@ -28,6 +28,7 @@ class _SettingsReaderMangaState extends State<SettingsReaderManga> {
   int _mangaFilterQuality = ReaderKeys.imageFilterQuality.get<int>(2);
   bool _mangaSpacedPages = ReaderKeys.spacedPages.get<bool>(false);
   bool _mangaPageIndicator = ReaderKeys.showPageIndicator.get<bool>(false);
+  bool _mangaCommentsButton = ReaderKeys.showCommentsButton.get<bool>(true);
   bool _mangaCropBorders = ReaderKeys.cropImages.get<bool>(false);
   bool _mangaFitToScreen = ReaderKeys.fitToScreen.get<bool>(false);
   bool _mangaKeepScreenOn = ReaderKeys.keepScreenOn.get<bool>(true);
@@ -272,6 +273,16 @@ class _SettingsReaderMangaState extends State<SettingsReaderManga> {
                       ReaderKeys.showPageIndicator,
                       value,
                       () => _mangaPageIndicator = value,
+                    ),
+                  ),
+                  AnymeXTile.toggle(
+                    icon: Icons.forum_rounded,
+                    title: context.l10n.comments,
+                    value: _mangaCommentsButton,
+                    onChanged: (value) => _setReaderBool(
+                      ReaderKeys.showCommentsButton,
+                      value,
+                      () => _mangaCommentsButton = value,
                     ),
                   ),
                   AnymeXTile.toggle(

@@ -29,8 +29,10 @@ class NovelBottomControls extends StatelessWidget {
       final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
       final leftInset =
           isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
-      final rightInset =
-          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
+      final rightInset = isDesktop &&
+              (controller.showSettings.value || controller.showComments.value)
+          ? paneWidth + 24.0
+          : 12.0;
 
       return Stack(
         children: [
@@ -41,7 +43,9 @@ class NovelBottomControls extends StatelessWidget {
               left: isDesktop && controller.showChapters.value
                   ? paneWidth + 12.0
                   : 0.0,
-              right: isDesktop && controller.showSettings.value
+              right: isDesktop &&
+                      (controller.showSettings.value ||
+                          controller.showComments.value)
                   ? paneWidth + 12.0
                   : 0.0,
               bottom: 0,

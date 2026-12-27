@@ -14,11 +14,11 @@ class CommentsDatabase {
   void log(String msg) => {};
 
   Future<CommentsPageResult> fetchCommentsPageResult(String mediaId,
-      {String sort = 'newest', int page = 1, int limit = 50}) async {
+      {String sort = 'newest', int page = 1, int limit = 50, String? tag}) async {
     try {
-      log("Fetching comments for media: $mediaId (sort: $sort, page: $page)");
+      log("Fetching comments for media: $mediaId (sort: $sort, page: $page, tag: $tag)");
       final pageResult = await commentumService.fetchCommentsPage(mediaId,
-          page: page, limit: limit, sort: sort);
+          page: page, limit: limit, sort: sort, tag: tag);
       log("Fetched ${pageResult.comments.length} comments (total: ${pageResult.total})");
 
       final organizedComments = organizeComments(pageResult.comments, sort: sort);
@@ -38,9 +38,9 @@ class CommentsDatabase {
   }
 
   Future<List<Comment>> fetchComments(String mediaId,
-      {String sort = 'newest', int page = 1, int limit = 50}) async {
+      {String sort = 'newest', int page = 1, int limit = 50, String? tag}) async {
     final result = await fetchCommentsPageResult(mediaId,
-        sort: sort, page: page, limit: limit);
+        sort: sort, page: page, limit: limit, tag: tag);
     return result.comments;
   }
 

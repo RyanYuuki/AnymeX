@@ -40,6 +40,7 @@ class _SettingsReaderState extends State<SettingsReader> {
   int _mangaFilterQuality = ReaderKeys.imageFilterQuality.get<int>(2);
   bool _mangaSpacedPages = ReaderKeys.spacedPages.get<bool>(false);
   bool _mangaPageIndicator = ReaderKeys.showPageIndicator.get<bool>(false);
+  bool _mangaCommentsButton = ReaderKeys.showCommentsButton.get<bool>(true);
   bool _mangaCropBorders = ReaderKeys.cropImages.get<bool>(false);
   bool _mangaFitToScreen = ReaderKeys.fitToScreen.get<bool>(false);
   bool _mangaKeepScreenOn = ReaderKeys.keepScreenOn.get<bool>(true);
@@ -76,6 +77,7 @@ class _SettingsReaderState extends State<SettingsReader> {
   bool _novelTapToScroll = NovelReaderKeys.tapToScroll.get<bool>(false);
   bool _novelSwipeGestures = NovelReaderKeys.swipeGestures.get<bool>(true);
   bool _novelVolumeScrolling = NovelReaderKeys.volumeScrolling.get<bool>(false);
+  bool _novelCommentsButton = NovelReaderKeys.showCommentsButton.get<bool>(true);
   bool _novelAutoScroll = NovelReaderKeys.autoScroll.get<bool>(false);
   double _novelAutoScrollSpeed =
       NovelReaderKeys.autoScrollSpeed.get<double>(3.0);
@@ -301,6 +303,7 @@ class _SettingsReaderState extends State<SettingsReader> {
       _novelAutoScroll = false;
       _novelAutoScrollSpeed = 3.0;
       _novelVolumeScrolling = false;
+      _novelCommentsButton = true;
       _novelTapToScroll = false;
       _novelSwipeGestures = true;
     });
@@ -317,6 +320,7 @@ class _SettingsReaderState extends State<SettingsReader> {
     NovelReaderKeys.autoScroll.set(false);
     NovelReaderKeys.autoScrollSpeed.set(3.0);
     NovelReaderKeys.volumeScrolling.set(false);
+    NovelReaderKeys.showCommentsButton.set(true);
     NovelReaderKeys.tapToScroll.set(false);
     NovelReaderKeys.keepScreenOn.set(_novelKeepScreenOn);
     NovelReaderKeys.swipeGestures.set(true);
@@ -1005,6 +1009,16 @@ class _SettingsReaderState extends State<SettingsReader> {
                 ),
               ),
               AnymeXTile.toggle(
+                icon: Icons.forum_rounded,
+                title: context.l10n.comments,
+                value: _mangaCommentsButton,
+                onChanged: (value) => _setReaderBool(
+                  ReaderKeys.showCommentsButton,
+                  value,
+                  () => _mangaCommentsButton = value,
+                ),
+              ),
+              AnymeXTile.toggle(
                 icon: Icons.swap_horiz_rounded,
                 title: context.l10n.alwaysShowChapterTransition,
                 subtitle: context.l10n.showChapterTransitionEvenWithoutGaps,
@@ -1335,6 +1349,16 @@ class _SettingsReaderState extends State<SettingsReader> {
                     () => _novelVolumeScrolling = value,
                   ),
                 ),
+              AnymeXTile.toggle(
+                icon: Icons.forum_rounded,
+                title: context.l10n.comments,
+                value: _novelCommentsButton,
+                onChanged: (value) => _setNovelBool(
+                  NovelReaderKeys.showCommentsButton,
+                  value,
+                  () => _novelCommentsButton = value,
+                ),
+              ),
               AnymeXTile.toggle(
                 icon: Icons.play_arrow_rounded,
                 title: context.l10n.autoScroll,

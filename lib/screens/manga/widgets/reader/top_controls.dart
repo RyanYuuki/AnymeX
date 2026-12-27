@@ -80,8 +80,10 @@ class ReaderTopControls extends StatelessWidget {
       final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
       final leftInset =
           isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
-      final rightInset =
-          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
+      final rightInset = isDesktop &&
+              (controller.showSettings.value || controller.showComments.value)
+          ? paneWidth + 24.0
+          : 12.0;
       final pagePillTop = show ? topInset + topBarHeight + 8.0 : topInset;
 
       return Stack(

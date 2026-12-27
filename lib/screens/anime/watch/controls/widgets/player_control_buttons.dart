@@ -57,6 +57,12 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     defaultSlot: 'left',
   ),
   const PlayerControlItemMeta(
+    id: 'comments',
+    name: 'Comments',
+    icon: Icons.forum_rounded,
+    defaultSlot: 'left',
+  ),
+  const PlayerControlItemMeta(
     id: 'torrent',
     name: 'Torrent Files',
     icon: Icons.folder_zip_rounded,
@@ -232,6 +238,10 @@ void triggerPlayerControlAction(
     case 'playlist':
       controller.isEpisodePaneOpened.value =
           !controller.isEpisodePaneOpened.value;
+      break;
+    case 'comments':
+      controller.isCommentsPaneOpened.value =
+          !controller.isCommentsPaneOpened.value;
       break;
     case 'chapters':
       controller.isChaptersPaneOpened.value =
@@ -508,7 +518,30 @@ Map<String, Widget> buildPlayerControlButtonMap(
       tooltip: context.l10n.labelSettings,
       compact: true,
     ),
+    'comments': ControlButton(
+      icon: Icons.forum_rounded,
+      onPressed: () {
+        if (controller.isPreview) return;
+        controller.isCommentsPaneOpened.value =
+            !controller.isCommentsPaneOpened.value;
+      },
+      tooltip: context.l10n.comments,
+      compact: true,
+    ),
   };
+}
+
+bool isPlayerControlButtonEnabled(String id, PlayerController controller) {
+  if (!shouldDisplayPlayerControl(id, controller)) return false;
+  final config = readPlayerControlConfig();
+  final hiddenIds =
+      (config['hiddenButtonIds'] as List<dynamic>?)?.cast<String>() ?? [];
+  if (hiddenIds.contains(id)) return false;
+  final buttonConfigs =
+      (config['buttonConfigs'] as Map<String, dynamic>?) ?? {};
+  final entry = buttonConfigs[id] as Map<String, dynamic>?;
+  if (entry != null && entry['visible'] == false) return false;
+  return true;
 }
 
 bool shouldDisplayPlayerControl(String id, PlayerController controller) {
@@ -534,6 +567,10 @@ bool shouldDisplayPlayerControl(String id, PlayerController controller) {
     return false;
   }
   if (id == 'chapters' && controller.chapters.isEmpty && controller.skipSegments.isEmpty) {
+    return false;
+  }
+  if (id == 'comments' &&
+      (controller.isOffline.value || controller.anilistData.uniqueId.isEmpty)) {
     return false;
   }
   return true;

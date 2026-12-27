@@ -29,6 +29,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comments_replies_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/episode_picker_sheet.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/expandable_comment_text.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/user_comments_sheet.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
@@ -50,6 +51,7 @@ class CommentSection extends StatefulWidget {
   final String? scrollToCommentId;
   final bool showInlineInput;
   final bool showHeader;
+  final String? controllerTag;
 
   const CommentSection({
     super.key,
@@ -57,6 +59,7 @@ class CommentSection extends StatefulWidget {
     this.scrollToCommentId,
     this.showInlineInput = true,
     this.showHeader = true,
+    this.controllerTag,
   });
 
   @override
@@ -90,13 +93,24 @@ class _CommentSectionState extends State<CommentSection>
     super.initState();
     lastMediaId = widget.media.uniqueId;
 
-    final preloadedController =
-        CommentPreloader.to.getPreloadedController(widget.media.uniqueId);
-    if (preloadedController != null) {
-      controller = preloadedController;
+    if (widget.controllerTag != null) {
+      if (Get.isRegistered<CommentSectionController>(tag: widget.controllerTag)) {
+        controller = Get.find<CommentSectionController>(tag: widget.controllerTag);
+      } else {
+        controller = Get.put(
+          CommentSectionController(media: widget.media),
+          tag: widget.controllerTag,
+        );
+      }
     } else {
-      controller = Get.put(CommentSectionController(media: widget.media),
-          tag: widget.media.uniqueId);
+      final preloadedController =
+          CommentPreloader.to.getPreloadedController(widget.media.uniqueId);
+      if (preloadedController != null) {
+        controller = preloadedController;
+      } else {
+        controller = Get.put(CommentSectionController(media: widget.media),
+            tag: widget.media.uniqueId);
+      }
     }
 
     _setupScrollToComment();
@@ -407,6 +421,103 @@ class _CommentSectionState extends State<CommentSection>
     );
   }
 
+  Widget _buildEpisodeFilterChip(
+      BuildContext context, CommentSectionController controller) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final isAnime = widget.media.mediaType.name == 'anime';
+    final unit = isAnime ? context.l10n.playerEpisode : context.l10n.playerChapter;
+
+    return Obx(() {
+      final active = controller.activeTagFilter.value;
+      final isFiltered = active != null;
+      final formatted = active == null
+          ? ''
+          : (active % 1 == 0
+              ? active.toInt().toString()
+              : active.toString());
+      final label = isFiltered ? '$unit $formatted' : context.l10n.all;
+
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Material(
+            color: isFiltered
+                ? colorScheme.primary.opaque(0.18, iReallyMeanIt: true)
+                : colorScheme.surfaceContainerHighest
+                    .opaque(0.35, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(999),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () async {
+                final initial = active?.round() ??
+                    (controller.selectedEpisode.value > 0
+                        ? controller.selectedEpisode.value
+                        : 1);
+                final max = controller.knownEpisodeTotal > 0
+                    ? controller.knownEpisodeTotal
+                    : null;
+                final picked = await EpisodePickerSheet.show(
+                  context,
+                  isAnime: isAnime,
+                  initial: initial,
+                  max: max,
+                );
+                if (picked != null) {
+                  controller.setTagFilter(picked.toDouble());
+                }
+              },
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.dialpad_rounded,
+                      color: isFiltered
+                          ? colorScheme.primary
+                          : colorScheme.onSurfaceVariant,
+                      size: 15,
+                    ),
+                    const SizedBox(width: 6),
+                    AnymeXText(
+                      label,
+                      size: 12,
+                      variant: TextVariant.semiBold,
+                      color: isFiltered
+                          ? colorScheme.primary
+                          : colorScheme.onSurface,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          if (isFiltered) ...[
+            const SizedBox(width: 4),
+            Material(
+              color: colorScheme.surfaceContainerHighest
+                  .opaque(0.35, iReallyMeanIt: true),
+              borderRadius: BorderRadius.circular(999),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => controller.setTagFilter(null),
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 14,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      );
+    });
+  }
+
   Widget _buildHeader(
       BuildContext context, CommentSectionController controller) {
     final theme = Theme.of(context);
@@ -510,6 +621,7 @@ class _CommentSectionState extends State<CommentSection>
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     _buildSortChip(context, controller),
+                    _buildEpisodeFilterChip(context, controller),
                     Material(
                       color: colorScheme.surfaceContainerHighest
                           .opaque(0.35, iReallyMeanIt: true),

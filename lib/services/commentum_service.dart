@@ -210,11 +210,13 @@ class CommentumService extends GetxController {
   String get _clientType => serviceHandler.serviceType.value.name;
 
   Future<CommentsPageResult> fetchCommentsPage(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
+      {int page = 1, int limit = 50, String sort = 'newest', String? tag}) async {
     try {
+      final tagParam =
+          tag != null && tag.isNotEmpty ? '&tag=${Uri.encodeQueryComponent(tag)}' : '';
       final response = await http.get(
         Uri.parse(
-            '$_baseUrl/media?media_id=$mediaId&client_type=$_clientType&page=$page&limit=$limit&sort=$sort'),
+            '$_baseUrl/media?media_id=$mediaId&client_type=$_clientType&page=$page&limit=$limit&sort=$sort$tagParam'),
         headers: {
           'Content-Type': 'application/json',
         },
@@ -252,9 +254,9 @@ class CommentumService extends GetxController {
   }
 
   Future<List<Comment>> fetchComments(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
-    final pageResult =
-        await fetchCommentsPage(mediaId, page: page, limit: limit, sort: sort);
+      {int page = 1, int limit = 50, String sort = 'newest', String? tag}) async {
+    final pageResult = await fetchCommentsPage(mediaId,
+        page: page, limit: limit, sort: sort, tag: tag);
     return pageResult.comments;
   }
 
