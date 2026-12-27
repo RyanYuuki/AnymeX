@@ -24,6 +24,7 @@
   "actionDone": "Done",
   "actionBack": "Back",
   "actionNext": "Next",
+  "actionContinue": "Continue",
   "actionSkip": "Skip",
   "actionApply": "Apply",
   "actionReset": "Reset",
@@ -8502,6 +8503,8 @@
   "installationStarted": "Installation Started",
   "downloadComplete": "Download Complete",
   "followInstallationPrompts": "Please follow installation prompts.",
+  "liveContainerInstallInstructions": "Since this app is installed using LiveContainer, you need to do the following:\n\n1. Tap Continue to open the Files app\n2. Close LiveContainer from the recent apps\n3. Install the update by sharing the downloaded AnymeX.ipa to LiveContainer\n\nOr use your favorite sideloading method.",
+  "sideloadInstallInstructions": "To install the update, do the following:\n\n1. Tap Continue\n2. Share the app to the one you used to sideload it (AltStore, SideStore, etc.)",
   "installerSavedTo": "Installer saved to:\\n{path}",
   "@installerSavedTo": {
     "placeholders": {

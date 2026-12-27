@@ -111,10 +111,29 @@ Output: `build/app/outputs/flutter-apk/`.
 
 Needs Visual Studio with the **Desktop development with C++** workload, plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer.
 
+The easiest way is the helper script in the repo root. It builds the app, generates the installer script and compiles it with Inno Setup:
+
 ```sh
-flutter build windows --release            # app in build/windows/x64/runner/Release
-dart run inno_bundle:build --release       # generates the installer script
+build_installer.bat
 ```
+
+Pass `noapp` (e.g. `build_installer.bat noapp`) to skip the Flutter build and reuse the last one, which is much faster when only the installer changed.
+
+Output: `build/windows/x64/installer/Release/AnymeX-x86_64-<version>-Installer.exe`.
+
+To run the steps by hand instead:
+
+```sh
+dart run inno_bundle # builds the app and the installer
+```
+
+`inno_bundle` runs `flutter build windows` itself, so a separate build step is not needed.
+
+> [!NOTE]  
+> The in-app updater installs updates by running this installer silently, and the installer has to relaunch the app afterwards.  
+> `inno_bundle` marks the launch entry as `skipifsilent`, so the script and the CI workflow remove that flag from the generated `inno-script.iss` before compiling. If you compile it by hand, do the same. 
+
+> Only installs made with this installer are updated in place. Zip, Scoop and Chocolatey installs fall back to a plain download.
 
 ### Linux
 
