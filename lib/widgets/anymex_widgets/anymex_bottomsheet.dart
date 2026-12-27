@@ -61,6 +61,7 @@ class AnymeXSheet extends StatefulWidget {
   final String? disclaimerText;
   final Color? backgroundColor;
   final bool showDragHandle;
+  final bool enableDrag;
   final double borderRadius;
 
   const AnymeXSheet({
@@ -82,6 +83,7 @@ class AnymeXSheet extends StatefulWidget {
     this.disclaimerText,
     this.backgroundColor,
     this.showDragHandle = false,
+    this.enableDrag = true,
     this.borderRadius = 32.0,
   });
 
@@ -112,7 +114,9 @@ class AnymeXSheet extends StatefulWidget {
       useRootNavigator: useRootNavigator,
       backgroundColor: Colors.transparent,
       barrierColor: Colors.black.withValues(alpha: 0.55),
-      enableDrag: enableDrag,
+      // AnymeX handles drag dismissal itself. Disable the route's competing
+      // drag recognizer so both handlers cannot move the sheet at once.
+      enableDrag: false,
       sheetAnimationStyle: const AnimationStyle(
         duration: Duration(milliseconds: 400),
         reverseDuration: Duration(milliseconds: 300),
@@ -137,6 +141,7 @@ class AnymeXSheet extends StatefulWidget {
         disclaimerText: disclaimerText,
         backgroundColor: backgroundColor,
         showDragHandle: showDragHandle,
+        enableDrag: enableDrag,
         borderRadius: borderRadius,
       ),
     );
@@ -159,6 +164,7 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
 
   void _handleDragRelease() {
     _isPointerDown = false;
+    if (!widget.enableDrag) return;
     if (_isDismissing) return;
     if (_dragDismissOffset > 70.0) {
       _isDismissing = true;
@@ -246,12 +252,16 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final buttonFg = widget.primaryButtonTextColor ?? colors.onPrimary;
 
     final scrollContent = Listener(
-      onPointerDown: (_) => _isPointerDown = true,
+      onPointerDown: (_) {
+        if (widget.enableDrag) _isPointerDown = true;
+      },
       onPointerUp: (_) => _handleDragRelease(),
       onPointerCancel: (_) => _handleDragRelease(),
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
-          if (_isDismissing || notification.metrics.axis != Axis.vertical) {
+          if (!widget.enableDrag ||
+              _isDismissing ||
+              notification.metrics.axis != Axis.vertical) {
             return false;
           }
           if (notification is ScrollUpdateNotification) {
@@ -482,21 +492,31 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
 
     final dragHandle = GestureDetector(
       behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (_) {
+        if (widget.enableDrag) _isPointerDown = true;
+      },
       onVerticalDragUpdate: (details) {
+        if (!widget.enableDrag) return;
         setState(() {
           _dragDismissOffset =
               (_dragDismissOffset + details.delta.dy).clamp(0.0, 400.0);
         });
       },
       onVerticalDragEnd: (details) {
+        _isPointerDown = false;
+        if (!widget.enableDrag) return;
         if (_dragDismissOffset > 70.0 || (details.primaryVelocity ?? 0) > 700) {
+          _isDismissing = true;
           Navigator.of(context).maybePop();
         } else {
           setState(() => _dragDismissOffset = 0.0);
         }
       },
       onVerticalDragCancel: () {
-        setState(() => _dragDismissOffset = 0.0);
+        _isPointerDown = false;
+        if (widget.enableDrag) {
+          setState(() => _dragDismissOffset = 0.0);
+        }
       },
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 20, 0, 14),
@@ -528,8 +548,16 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        child: Transform.translate(
-          offset: Offset(0, _dragDismissOffset),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: _dragDismissOffset),
+          duration: _isPointerDown
+              ? Duration.zero
+              : const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          builder: (context, offset, child) => Transform.translate(
+            offset: Offset(0, offset),
+            child: child,
+          ),
           child: Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             constraints: BoxConstraints(
@@ -577,7 +605,7 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
               ),
             ],
           ),
-        ),
+          ),
         ),
       ),
     );
