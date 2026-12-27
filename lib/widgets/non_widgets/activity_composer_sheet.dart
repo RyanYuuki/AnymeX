@@ -744,9 +744,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                                 .opaque(0.5, iReallyMeanIt: true),
                           ),
                         ),
-                        filled: true,
-                        fillColor: context.theme.colorScheme.surfaceContainerLow
-                            .opaque(0.4, iReallyMeanIt: true),
+                        filled: false,
                         contentPadding: const EdgeInsets.symmetric(
                             horizontal: 14, vertical: 10),
                       ),

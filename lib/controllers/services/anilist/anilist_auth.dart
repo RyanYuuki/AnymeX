@@ -1502,8 +1502,7 @@ class AnilistAuth extends GetxController {
           media {
             id
             title { userPreferred }
-            coverImage { large }
-            bannerImage
+            coverImage { large color }
           }
           user {
             id

@@ -320,7 +320,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
         title: activity.mediaTitle ?? fallbackTitle,
         romajiTitle: activity.mediaTitle ?? fallbackTitle,
         poster: activity.mediaCoverUrl ?? '',
-        cover: activity.mediaBannerUrl,
+        cover: activity.mediaCoverUrl,
         serviceType: ServicesType.anilist,
         type: isManga ? 'MANGA' : 'ANIME',
       );

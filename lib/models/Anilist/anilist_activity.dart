@@ -47,7 +47,7 @@ class AnilistActivity {
   final int? mediaId;
   final String? mediaTitle;
   final String? mediaCoverUrl;
-  final String? mediaBannerUrl;
+  final String? mediaColor;
   final int? authorId;
   final String? authorName;
   final String? authorAvatarUrl;
@@ -71,7 +71,7 @@ class AnilistActivity {
     this.mediaId,
     this.mediaTitle,
     this.mediaCoverUrl,
-    this.mediaBannerUrl,
+    this.mediaColor,
     this.authorId,
     this.authorName,
     this.authorAvatarUrl,
@@ -157,7 +157,7 @@ class AnilistActivity {
         mediaId: (json['media']?['id'] as num?)?.toInt(),
         mediaTitle: json['media']?['title']?['userPreferred'] as String?,
         mediaCoverUrl: json['media']?['coverImage']?['large'] as String?,
-        mediaBannerUrl: json['media']?['bannerImage'] as String?,
+        mediaColor: json['media']?['coverImage']?['color'] as String?,
         authorId: (json['user']?['id'] as num?)?.toInt(),
         authorName: json['user']?['name'] as String?,
         authorAvatarUrl: json['user']?['avatar']?['large'] as String?,

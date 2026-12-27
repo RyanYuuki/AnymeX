@@ -1,6 +1,4 @@
 import 'package:anymex/l10n/l10n_extension.dart';
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/models/Anilist/anilist_activity.dart';
@@ -36,6 +34,8 @@ class ActivityCard extends StatefulWidget {
   final VoidCallback? onReplyTap;
   final VoidCallback? onDeleted;
   final bool isOwnProfile;
+  final int index;
+  final int totalCount;
 
   const ActivityCard({
     super.key,
@@ -44,6 +44,8 @@ class ActivityCard extends StatefulWidget {
     this.onReplyTap,
     this.onDeleted,
     this.isOwnProfile = false,
+    this.index = 0,
+    this.totalCount = 1,
   });
 
   @override
@@ -70,7 +72,7 @@ class _ActivityCardState extends State<ActivityCard> {
       id: activity.mediaId.toString(),
       title: activity.mediaTitle ?? 'Unknown',
       poster: activity.mediaCoverUrl ?? '',
-      cover: activity.mediaBannerUrl,
+      cover: activity.mediaCoverUrl,
       mediaType: isManga ? ItemType.manga : ItemType.anime,
       serviceType: Get.find<ServiceHandler>().serviceType.value,
     );
@@ -520,367 +522,271 @@ class _ActivityCardState extends State<ActivityCard> {
   @override
   Widget build(BuildContext context) {
     final activity = widget.activity;
+    final colorScheme = context.theme.colorScheme;
     final isListActivity =
         activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
-    final subtleText = context.theme.colorScheme.onSurface.withOpacity(0.7);
+    final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
 
-    return InkWell(
-      onTap: widget.onTap,
-      borderRadius: BorderRadius.circular(20),
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-        decoration: BoxDecoration(
-          color: context.theme.colorScheme.surfaceContainer.withOpacity(0.35),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: context.theme.colorScheme.outlineVariant.withOpacity(0.22),
+    final avatarWidget = GestureDetector(
+      onTap: () {
+        if (activity.authorId != null) {
+          final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
+          if (activity.authorId.toString() == currentUserId) {
+            navigateWithSlide(() => const ProfilePage());
+          } else {
+            navigateWithSlide(
+                () => UserProfilePage(userId: activity.authorId!));
+          }
+        }
+      },
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          activity.authorAvatarUrl != null
+              ? ClipOval(
+                  child: CachedNetworkImage(
+                    imageUrl: activity.authorAvatarUrl!,
+                    width: 22,
+                    height: 22,
+                    fit: BoxFit.cover,
+                    errorWidget: (context, url, error) =>
+                        _buildFallbackAvatar(context, 11),
+                  ),
+                )
+              : CircleAvatar(
+                  radius: 11,
+                  backgroundColor: colorScheme.primaryContainer,
+                  child: AnymeXText(
+                    (activity.authorName ?? 'U').characters.first.toUpperCase(),
+                    size: 11,
+                    variant: TextVariant.bold,
+                    color: colorScheme.onPrimaryContainer,
+                  ),
+                ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: AnymeXText(
+              activity.authorName ?? 'User',
+              size: 13,
+              variant: TextVariant.bold,
+              color: colorScheme.onSurface,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 8),
+          AnymeXText(
+            activity.timeAgo,
+            size: 12,
+            color: subtleText,
+            maxLines: 1,
+          ),
+          if (activity.isPinned) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.push_pin_rounded, size: 12, color: subtleText),
+          ],
+          if (activity.isPrivate) ...[
+            const SizedBox(width: 6),
+            Icon(Icons.lock_rounded, size: 11, color: subtleText),
+          ],
+        ],
+      ),
+    );
+
+    final actionRow = Row(
+      children: [
+        _ActivityActionChip(
+          icon: activity.isLiked
+              ? Icons.favorite_rounded
+              : Icons.favorite_outline_rounded,
+          count: '${activity.likeCount}',
+          isLikedHighlight: activity.isLiked,
+          foreground: activity.isLiked
+              ? const Color(0xFF2B1119)
+              : colorScheme.onSurfaceVariant,
+          onTap: _toggleLike,
+          onLongPress: () => _showLikedBySheet(context),
+        ),
+        const SizedBox(width: 8),
+        _ActivityActionChip(
+          icon: Icons.chat_bubble_outline_rounded,
+          count: '${activity.replyCount}',
+          foreground: colorScheme.onSurfaceVariant,
+          onTap: widget.onReplyTap,
+        ),
+        const Spacer(),
+        InkWell(
+          onTap: _showActivityOptions,
+          borderRadius: BorderRadius.circular(16),
+          child: Padding(
+            padding: const EdgeInsets.all(6.0),
+            child: Icon(Icons.more_horiz_rounded, size: 20, color: subtleText),
           ),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            if (activity.mediaBannerUrl != null ||
-                activity.mediaCoverUrl != null)
-              Positioned.fill(
-                child: ImageFiltered(
-                  imageFilter: ui.ImageFilter.blur(sigmaX: 3.2, sigmaY: 3.2),
-                  child: CachedNetworkImage(
-                    imageUrl:
-                        (activity.mediaBannerUrl ?? activity.mediaCoverUrl)!,
-                    fit: BoxFit.cover,
-                    filterQuality: FilterQuality.low,
-                  ),
-                ),
-              ),
-            if (activity.mediaBannerUrl != null ||
-                activity.mediaCoverUrl != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          context.theme.colorScheme.surface.withOpacity(0.42),
-                          context.theme.colorScheme.surface.withOpacity(0.10),
-                        ],
-                        stops: const [0.0, 0.52],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (activity.mediaBannerUrl != null ||
-                activity.mediaCoverUrl != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [
-                          Colors.transparent,
-                          context.theme.colorScheme.surface.withOpacity(0.20),
-                          context.theme.colorScheme.surface.withOpacity(0.48),
-                        ],
-                        stops: const [0.26, 0.64, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            if (activity.mediaBannerUrl != null ||
-                activity.mediaCoverUrl != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: RadialGradient(
-                        center: const Alignment(0.42, -0.05),
-                        radius: 0.95,
-                        colors: [
-                          context.theme.colorScheme.surface.withOpacity(0.22),
-                          Colors.transparent,
-                        ],
-                        stops: const [0.0, 1.0],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+      ],
+    );
+
+    final mediaAccent = parseActivityMediaColor(activity.mediaColor);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseSurface = colorScheme.surfaceContainer.withValues(alpha: 0.42);
+    final cardBg = mediaAccent != null
+        ? Color.alphaBlend(
+            mediaAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+            baseSurface,
+          )
+        : baseSurface;
+    final statusColor = mediaAccent != null
+        ? Color.lerp(
+            mediaAccent,
+            isDark ? Colors.white : Colors.black,
+            isDark ? 0.42 : 0.25,
+          )!
+        : colorScheme.primary;
+    final isFirst = widget.index == 0;
+    final isLast = widget.index >= widget.totalCount - 1;
+    final cardBorderRadius = BorderRadius.vertical(
+      top: Radius.circular(isFirst ? 24 : 8),
+      bottom: Radius.circular(isLast ? 24 : 8),
+    );
+    const posterRadius = 14.0;
+
+    return Container(
+      margin: EdgeInsets.fromLTRB(
+        16.0,
+        isFirst ? 4.0 : 2.0,
+        16.0,
+        isLast ? 4.0 : 2.0,
+      ),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: cardBorderRadius,
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.16),
+        ),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: widget.onTap,
+          onLongPress:
+              isListActivity && Get.find<AnilistAuth>().isLoggedIn.value
+                  ? () => _showListEditor(context, activity)
+                  : null,
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: isListActivity
+                ? Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
                     children: [
-                      GestureDetector(
-                        onTap: () {
-                          if (activity.authorId != null) {
-                            final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
-                            if (activity.authorId.toString() == currentUserId) {
-                              navigate(() => const ProfilePage());
-                            } else {
-                              navigate(() =>
-                                  UserProfilePage(userId: activity.authorId!));
-                            }
-                          }
-                        },
-                        child: activity.authorAvatarUrl != null
-                            ? ClipOval(
-                                child: CachedNetworkImage(
-                                  imageUrl: activity.authorAvatarUrl!,
-                                  width: 28,
-                                  height: 28,
-                                  fit: BoxFit.cover,
-                                  errorWidget: (context, url, error) => _buildFallbackAvatar(context, 14),
-                                ),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(posterRadius),
+                        child: activity.mediaCoverUrl != null
+                            ? CachedNetworkImage(
+                                imageUrl: activity.mediaCoverUrl!,
+                                width: 82,
+                                height: 114,
+                                fit: BoxFit.cover,
+                                errorWidget: (context, url, error) =>
+                                    _buildFallbackPoster(context, activity),
                               )
-                            : _buildFallbackAvatar(context, 14),
+                            : _buildFallbackPoster(context, activity),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 14),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Row(
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    if (activity.authorId != null) {
-                                      final currentUserId = Get.find<ServiceHandler>().profileData.value.id;
-                                      if (activity.authorId.toString() == currentUserId) {
-                                        navigateWithSlide(() => const ProfilePage());
-                                      } else {
-                                        navigateWithSlide(() => UserProfilePage(
-                                            userId: activity.authorId!));
-                                      }
-                                    }
-                                  },
-                                  child: AnymeXText(
-                                    activity.authorName ?? 'User',
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.bold,
-                                      color:
-                                          context.theme.colorScheme.onSurface,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                if (activity.isPinned) ...[
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.push_pin, size: 12),
-                                ],
-                                if (activity.isPrivate) ...[
-                                  const SizedBox(width: 6),
-                                  Icon(Icons.lock, size: 10, color: subtleText),
-                                  const SizedBox(width: 4),
-                                  AnymeXText(
-                                    context.l10n.private,
-                                    style: TextStyle(
-                                      fontSize: 11,
-                                      color: subtleText,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                            AnymeXText(
-                              activity.timeAgo,
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: subtleText,
+                            avatarWidget,
+                            const SizedBox(height: 8),
+                            if (_formatListStatusLine(activity).isNotEmpty)
+                              AnymeXText(
+                                _formatListStatusLine(activity),
+                                size: 12.5,
+                                variant: TextVariant.semiBold,
+                                color: statusColor,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
+                            const SizedBox(height: 2),
+                            AnymeXText(
+                              activity.mediaTitle ?? '',
+                              size: 15,
+                              variant: TextVariant.bold,
+                              color: colorScheme.onSurface,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
                             ),
+                            const SizedBox(height: 12),
+                            actionRow,
                           ],
                         ),
                       ),
-                      InkWell(
-                        onTap: _showActivityOptions,
-                        borderRadius: BorderRadius.circular(16),
-                        child: Padding(
-                          padding: const EdgeInsets.all(4.0),
-                          child: Icon(Icons.more_horiz,
-                              size: 18, color: subtleText),
-                        ),
-                      ),
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      avatarWidget,
+                      const SizedBox(height: 10),
+                      _buildRichActivityContent(activity),
+                      const SizedBox(height: 12),
+                      actionRow,
                     ],
                   ),
-                  const SizedBox(height: 16),
-
-                  Builder(
-                    builder: (context) {
-                      final contentRow = GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onLongPress: isListActivity && Get.find<AnilistAuth>().isLoggedIn.value
-                            ? () => _showListEditor(context, activity)
-                            : null,
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                          if (activity.mediaCoverUrl != null)
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: CachedNetworkImage(
-                                imageUrl: activity.mediaCoverUrl!,
-                                width: 105,
-                                height: 150,
-                                fit: BoxFit.cover,
-                                errorWidget: (context, url, error) => Container(
-                                  width: 105,
-                                  height: 150,
-                                  color: context.theme.colorScheme
-                                      .surfaceContainerHighest,
-                                  child: const Icon(Icons.image_not_supported,
-                                      color: Colors.grey),
-                                ),
-                              ),
-                            ),
-                          if (activity.mediaCoverUrl == null)
-                            Container(
-                              width: 4,
-                              decoration: BoxDecoration(
-                                color: context.theme.colorScheme.primary
-                                    .withOpacity(0.5),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                            ),
-
-                          const SizedBox(width: 16),
-
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                if (isListActivity) ...[
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: context.theme.colorScheme.primary,
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          activity.type == 'ANIME_LIST'
-                                              ? Icons.movie_outlined
-                                              : Icons.book_outlined,
-                                          size: 14,
-                                          color: context
-                                              .theme.colorScheme.onPrimary,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        AnymeXText(
-                                          activity.status
-                                                  ?.replaceAll(' episode', '')
-                                                  .replaceAll(' chapter', '')
-                                                  .capitalizeFirst ??
-                                              '',
-                                          style: TextStyle(
-                                            fontSize: 13,
-                                            fontWeight: FontWeight.bold,
-                                            color: context
-                                                .theme.colorScheme.onPrimary,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  if (_formatListStatus(activity)
-                                      .isNotEmpty) ...[
-                                    const SizedBox(height: 8),
-                                    AnymeXText(
-                                      _formatListStatus(activity),
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w500,
-                                        color: context
-                                            .theme.colorScheme.onSurface
-                                            .withOpacity(0.9),
-                                      ),
-                                    ),
-                                  ],
-                                  const SizedBox(height: 6),
-                                  MarqueeText(
-                                    activity.mediaTitle ?? '',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontFamily: 'Linotte',
-                                      fontWeight: FontWeight.bold,
-                                      color:
-                                          context.theme.colorScheme.onSurface,
-                                    ),
-                                  ),
-                                ] else ...[
-                                  _buildRichActivityContent(activity),
-                                ],
-                                if (isListActivity) const Spacer(),
-                                const SizedBox(height: 12),
-                                Builder(builder: (context) {
-                                  final colorScheme = context.theme.colorScheme;
-                                  final likeColor = activity.isLiked
-                                      ? Colors.redAccent
-                                      : colorScheme.onSurfaceVariant;
-
-                                  return Row(
-                                    children: [
-                                      _ActivityActionChip(
-                                        icon: activity.isLiked
-                                            ? Icons.favorite
-                                            : Icons.favorite_outline,
-                                        count: '${activity.likeCount}',
-                                        foreground: likeColor,
-                                        onTap: _toggleLike,
-                                        onLongPress: () =>
-                                            _showLikedBySheet(context),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      _ActivityActionChip(
-                                        icon: Icons.chat_bubble_outline,
-                                        count: '${activity.replyCount}',
-                                        foreground: colorScheme.onSurfaceVariant,
-                                        onTap: widget.onReplyTap,
-                                      ),
-                                    ],
-                                  );
-                                }),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ));
-                      return isListActivity
-                          ? SizedBox(height: 155, child: contentRow)
-                          : contentRow;
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  String _formatListStatus(AnilistActivity activity) {
-    if (activity.status == null) return '';
-    if (activity.progress != null && activity.progress!.isNotEmpty) {
-      final unit = activity.type == 'MANGA_LIST' ? 'Chapter' : 'Episode';
-      return '$unit ${activity.progress} of';
+  Widget _buildFallbackPoster(BuildContext context, AnilistActivity activity) {
+    final colorScheme = context.theme.colorScheme;
+    final words = (activity.mediaTitle ?? 'AN')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .toList();
+    final initials = words.length >= 2
+        ? '${words[0][0]}${words[1][0]}'.toUpperCase()
+        : (words.isNotEmpty ? words[0].substring(0, words[0].length >= 2 ? 2 : 1).toUpperCase() : 'AN');
+
+    return Container(
+      width: 82,
+      height: 114,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            colorScheme.primaryContainer,
+            colorScheme.surfaceContainerHighest,
+          ],
+        ),
+      ),
+      alignment: Alignment.bottomLeft,
+      child: AnymeXText(
+        initials,
+        size: 18,
+        variant: TextVariant.bold,
+        color: colorScheme.onPrimaryContainer,
+      ),
+    );
+  }
+
+  String _formatListStatusLine(AnilistActivity activity) {
+    final status = (activity.status ?? '').trim();
+    final progress = (activity.progress ?? '').trim();
+    if (progress.isNotEmpty) {
+      final capStatus = status.isNotEmpty
+          ? '${status[0].toUpperCase()}${status.substring(1)}'
+          : (activity.type == 'MANGA_LIST' ? 'Read chapter' : 'Watched episode');
+      return '$capStatus $progress';
     }
-    return '';
+    if (status.isEmpty) return '';
+    return '${status[0].toUpperCase()}${status.substring(1)}';
   }
 
   Widget _buildRichActivityContent(AnilistActivity activity) {
@@ -976,6 +882,16 @@ class _ActivityCardState extends State<ActivityCard> {
   }
 }
 
+Color? parseActivityMediaColor(String? hex) {
+  if (hex == null || hex.isEmpty) return null;
+  final cleaned = hex.replaceFirst('#', '').trim();
+  if (cleaned.length != 6 && cleaned.length != 8) return null;
+  final value =
+      int.tryParse(cleaned.length == 6 ? 'FF$cleaned' : cleaned, radix: 16);
+  if (value == null) return null;
+  return Color(value);
+}
+
 class _ActivityAnilistCard extends StatefulWidget {
   final int id;
   final bool isManga;
@@ -991,6 +907,7 @@ class _ActivityActionChip extends StatelessWidget {
     required this.icon,
     required this.count,
     required this.foreground,
+    this.isLikedHighlight = false,
     this.onTap,
     this.onLongPress,
   });
@@ -998,48 +915,40 @@ class _ActivityActionChip extends StatelessWidget {
   final IconData icon;
   final String count;
   final Color foreground;
+  final bool isLikedHighlight;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
     final colorScheme = context.theme.colorScheme;
+    final radius = BorderRadius.circular(isLikedHighlight ? 14 : 999);
+    final bgColor = isLikedHighlight
+        ? const Color(0xFFF6B7C8)
+        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: BackdropFilter(
-        filter: ui.ImageFilter.blur(sigmaX: 2.0, sigmaY: 2.0),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            onLongPress: onLongPress,
-            borderRadius: BorderRadius.circular(14),
-            child: Ink(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withOpacity(0.34),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: colorScheme.outlineVariant.withOpacity(0.32),
-                ),
+    return Material(
+      color: bgColor,
+      borderRadius: radius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: radius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: foreground),
+              const SizedBox(width: 6),
+              AnymeXText(
+                count,
+                size: 13,
+                variant: TextVariant.bold,
+                color: foreground,
               ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(icon, size: 18, color: foreground),
-                  const SizedBox(width: 6),
-                  AnymeXText(
-                    count,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: foreground,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
         ),
       ),
