@@ -64,7 +64,7 @@ class TraktAuth {
       context: context,
       title: 'Login to Trakt',
       serviceName: 'Trakt',
-      showTokenOption: false,
+      showTokenOption: true,
     );
     if (selectedMethod == null || !context.mounted) return false;
     final forceWebAuth = selectedMethod == 'browser_external';
@@ -81,6 +81,16 @@ class TraktAuth {
       'code_challenge': codeChallenge,
       'code_challenge_method': 'S256',
     });
+
+    if (selectedMethod == 'token') {
+      final code = await OauthHelper.promptForAuthCode(
+        context: context,
+        url: authUri.toString(),
+        serviceName: 'Trakt',
+      );
+      if (code == null || code.isEmpty) return false;
+      return _exchangeCodeForToken(code, codeVerifier);
+    }
 
     final resultUrl = await OauthHelper.authenticate(
       context: context,

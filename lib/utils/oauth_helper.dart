@@ -7,13 +7,84 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:get/get.dart';
 
 class OauthHelper {
+  static const String webRedirectUri =
+      'https://ryanyuuki.github.io/anymex-login/';
   static Completer<String>? _pendingCallbackCompleter;
   static String? _pendingCallbackScheme;
+
+  static String? extractCode(String rawInput) {
+    final trimmed = rawInput.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.contains('code=')) {
+      final parsed = Uri.tryParse(trimmed);
+      final code = parsed?.queryParameters['code'];
+      if (code != null && code.isNotEmpty) return code;
+      final match = RegExp(r'[?&]code=([^&#\s]+)').firstMatch(trimmed);
+      if (match != null) return Uri.decodeComponent(match.group(1)!);
+    }
+    return trimmed;
+  }
+
+  static Future<String?> promptForAuthCode({
+    required BuildContext context,
+    required String url,
+    required String serviceName,
+  }) async {
+    await launchUrlString(url, mode: LaunchMode.externalApplication);
+    if (!context.mounted) return null;
+
+    final controller = TextEditingController();
+    final colors = context.colors;
+    String? extractedCode;
+
+    await AnymeXDialog(
+      title: context.l10n.loginWithToken,
+      confirmText: context.l10n.login,
+      cancelText: context.l10n.cancel,
+      onConfirm: () {
+        extractedCode = extractCode(controller.text);
+      },
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            'Complete $serviceName sign-in in your browser, then paste the code from the redirect page below.',
+            color: colors.onSurface.opaque(0.75),
+          ),
+          const SizedBox(height: 16),
+          TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: context.l10n.enterTokenHere,
+              hintStyle: TextStyle(
+                color: colors.onSurface.opaque(0.5),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: colors.primary),
+              ),
+            ),
+            style: TextStyle(color: colors.onSurface),
+            maxLines: 3,
+            minLines: 1,
+          ),
+        ],
+      ),
+    ).show(context);
+
+    controller.dispose();
+    return extractedCode;
+  }
 
   static bool tryCompleteCallback(Uri uri) {
     final completer = _pendingCallbackCompleter;

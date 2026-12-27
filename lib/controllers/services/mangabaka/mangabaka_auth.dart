@@ -83,10 +83,13 @@ class MangaBakaAuth {
       context: context,
       title: 'Login to MangaBaka',
       serviceName: 'MangaBaka',
-      showTokenOption: false,
+      showTokenOption: true,
     );
     if (selectedMethod == null || !context.mounted) return false;
     final forceWebAuth = selectedMethod == 'browser_external';
+    final useWebRedirect = selectedMethod == 'token';
+    final activeRedirectUri =
+        useWebRedirect ? OauthHelper.webRedirectUri : redirectUri;
 
     final state = _generateRandomUrlSafe(24);
     final codeVerifier = _generateRandomUrlSafe(48);
@@ -95,12 +98,26 @@ class MangaBakaAuth {
     final authUri = Uri.parse(authorizeEndpoint).replace(queryParameters: {
       'response_type': 'code',
       'client_id': clientId,
-      'redirect_uri': redirectUri,
+      'redirect_uri': activeRedirectUri,
       'scope': scopes,
       'state': state,
       'code_challenge': codeChallenge,
       'code_challenge_method': 'S256',
     });
+
+    if (useWebRedirect) {
+      final code = await OauthHelper.promptForAuthCode(
+        context: context,
+        url: authUri.toString(),
+        serviceName: 'MangaBaka',
+      );
+      if (code == null || code.isEmpty) return false;
+      return _exchangeCodeForToken(
+        code,
+        codeVerifier,
+        activeRedirectUri: activeRedirectUri,
+      );
+    }
 
     final resultUrl = await OauthHelper.authenticate(
       context: context,
@@ -126,10 +143,18 @@ class MangaBakaAuth {
       return false;
     }
 
-    return _exchangeCodeForToken(code, codeVerifier);
+    return _exchangeCodeForToken(
+      code,
+      codeVerifier,
+      activeRedirectUri: activeRedirectUri,
+    );
   }
 
-  Future<bool> _exchangeCodeForToken(String code, String codeVerifier) async {
+  Future<bool> _exchangeCodeForToken(
+    String code,
+    String codeVerifier, {
+    String activeRedirectUri = redirectUri,
+  }) async {
     try {
       final response = await _client.post(
         Uri.parse(tokenEndpoint),
@@ -137,7 +162,7 @@ class MangaBakaAuth {
         body: {
           'grant_type': 'authorization_code',
           'code': code,
-          'redirect_uri': redirectUri,
+          'redirect_uri': activeRedirectUri,
           'client_id': clientId,
           'code_verifier': codeVerifier,
         },

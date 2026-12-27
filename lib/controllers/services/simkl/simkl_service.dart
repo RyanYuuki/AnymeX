@@ -1134,17 +1134,32 @@ class SimklService extends GetxController
       context: context,
       title: context.l10n.loginToSimkl,
       serviceName: 'Simkl',
-      showTokenOption: false,
+      showTokenOption: true,
     );
 
     if (selectedMethod == null || !context.mounted) return;
     final forceWebAuth = selectedMethod == 'browser_external';
+    final useWebRedirect = selectedMethod == 'token';
+    final activeRedirectUri =
+        useWebRedirect ? OauthHelper.webRedirectUri : 'anymex://callback';
 
     final clientId = dotenv.env['SIMKL_CLIENT_ID'];
 
     final url =
-        'https://simkl.com/oauth/authorize?response_type=code&client_id=$clientId&redirect_uri=anymex://callback';
+        'https://simkl.com/oauth/authorize?response_type=code&client_id=$clientId&redirect_uri=$activeRedirectUri';
     try {
+      if (useWebRedirect) {
+        final code = await OauthHelper.promptForAuthCode(
+          context: context,
+          url: url,
+          serviceName: 'Simkl',
+        );
+        if (code != null && code.isNotEmpty) {
+          await _exchangeCodeForToken(code, redirectUri: activeRedirectUri);
+        }
+        return;
+      }
+
       final result = await OauthHelper.authenticate(
         context: context,
         url: url,
@@ -1187,7 +1202,10 @@ class SimklService extends GetxController
     }
   }
 
-  Future<void> _exchangeCodeForToken(String code) async {
+  Future<void> _exchangeCodeForToken(
+    String code, {
+    String redirectUri = 'anymex://callback',
+  }) async {
     final clientId = dotenv.env['SIMKL_CLIENT_ID'];
     final clientSecret = dotenv.env['SIMKL_CLIENT_SECRET'];
 
@@ -1201,7 +1219,7 @@ class SimklService extends GetxController
         "code": code,
         "client_id": clientId,
         "client_secret": clientSecret,
-        "redirect_uri": "anymex://callback",
+        "redirect_uri": redirectUri,
         "grant_type": "authorization_code"
       }),
     );

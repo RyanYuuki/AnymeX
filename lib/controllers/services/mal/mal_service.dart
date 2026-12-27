@@ -960,12 +960,13 @@ class MalService extends GetxController implements BaseService, OnlineService {
       context: context,
       title: context.l10n.loginToMyanimelist,
       serviceName: 'MyAnimeList',
-      showTokenOption: false,
+      showTokenOption: true,
     );
 
     if (selectedMethod == null || !context.mounted) return;
 
     final forceWebAuth = selectedMethod == 'browser_external';
+    final useWebRedirect = selectedMethod == 'token';
 
     String clientId = dotenv.env['MAL_CLIENT_ID'] ?? '';
     String secret = dotenv.env['MAL_CLIENT_SECRET'] ?? '';
@@ -978,10 +979,32 @@ class MalService extends GetxController implements BaseService, OnlineService {
         .replaceAll('+', '-')
         .replaceAll('/', '_');
 
+    final redirectParam = useWebRedirect
+        ? '&redirect_uri=${Uri.encodeComponent(OauthHelper.webRedirectUri)}'
+        : '';
     final url =
-        'https://myanimelist.net/v1/oauth2/authorize?response_type=code&client_id=$clientId&code_challenge=$codeChallenge';
+        'https://myanimelist.net/v1/oauth2/authorize?response_type=code&client_id=$clientId&code_challenge=$codeChallenge$redirectParam';
 
     try {
+      if (useWebRedirect) {
+        final code = await OauthHelper.promptForAuthCode(
+          context: context,
+          url: url,
+          serviceName: 'MyAnimeList',
+        );
+        if (code != null && code.isNotEmpty) {
+          await _exchangeCodeForTokenMAL(
+            code,
+            clientId,
+            codeChallenge,
+            secret,
+            redirectUri: OauthHelper.webRedirectUri,
+          );
+          await _fetchAndStoreMalSessionId();
+        }
+        return;
+      }
+
       final result = await OauthHelper.authenticate(
         context: context,
         url: url,
@@ -1092,7 +1115,12 @@ class MalService extends GetxController implements BaseService, OnlineService {
   }
 
   Future<void> _exchangeCodeForTokenMAL(
-      String code, String clientId, String codeVerifier, String secret) async {
+    String code,
+    String clientId,
+    String codeVerifier,
+    String secret, {
+    String? redirectUri,
+  }) async {
     final response = await _client.post(
       Uri.parse('https://myanimelist.net/v1/oauth2/token'),
       body: {
@@ -1101,6 +1129,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
         'client_secret': secret,
         'code_verifier': codeVerifier,
         'grant_type': 'authorization_code',
+        if (redirectUri != null) 'redirect_uri': redirectUri,
       },
     );
 
