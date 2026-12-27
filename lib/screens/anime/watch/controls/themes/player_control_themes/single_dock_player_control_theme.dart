@@ -640,6 +640,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
           child: (id == 'speed' ||
                   id == 'source' ||
                   id == 'orientation' ||
+                  id == 'autoplay_next' ||
                   (id == 'watch_together' &&
                       Get.isRegistered<WatchiumService>()))
               ? Obx(() {
@@ -755,6 +756,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
   ) {
     return switch (id) {
       'playlist' => context.l10n.playlist,
+      'screenshot' => context.l10n.screenshot,
       'comments' => context.l10n.comments,
       'chapters' => context.l10n.chapters,
       'shaders' => context.l10n.shadersLabel,
@@ -774,6 +776,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
       'pip' => context.l10n.pictureInPicture,
       'airplay' => 'AirPlay',
       'settings' => context.l10n.labelSettings,
+      'autoplay_next' => context.l10n.autoPlayNextEpisode,
       _ => id,
     };
   }
@@ -781,6 +784,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
   IconData _iconForControl(String id, PlayerController controller) {
     return switch (id) {
       'playlist' => Icons.playlist_play_rounded,
+      'screenshot' => Icons.photo_camera_rounded,
       'comments' => Icons.forum_rounded,
       'chapters' => Icons.bookmarks_rounded,
       'shaders' => Icons.tune_rounded,
@@ -804,6 +808,9 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
       'pip' => Icons.picture_in_picture_rounded,
       'airplay' => Icons.airplay_rounded,
       'settings' => Icons.settings_rounded,
+      'autoplay_next' => controller.settings.autoPlayNextEpisode
+          ? Icons.play_circle_filled_rounded
+          : Icons.play_circle_outline_rounded,
       _ => Icons.more_horiz_rounded,
     };
   }

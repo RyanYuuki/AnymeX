@@ -662,8 +662,14 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     if (decodedConfig.isEmpty || !decodedConfig.containsKey('popupButtonIds')) {
       final Map<String, dynamic> defaultConfig = {
-        'topButtonIds': ['lock', 'pip', 'settings'],
-        'leftButtonIds': ['chapters', 'playlist', 'comments', 'torrent'],
+        'topButtonIds': ['lock', 'pip', 'autoplay_next', 'settings'],
+        'leftButtonIds': [
+          'chapters',
+          'playlist',
+          'screenshot',
+          'comments',
+          'torrent',
+        ],
         'rightButtonIds': [
           'shaders',
           'source',
@@ -683,9 +689,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         'buttonConfigs': {
           'lock': {'visible': true},
           'pip': {'visible': true},
+          'autoplay_next': {'visible': true},
           'settings': {'visible': true},
           'chapters': {'visible': true},
           'playlist': {'visible': true},
+          'screenshot': {'visible': true},
           'comments': {'visible': true},
           'torrent': {'visible': true},
           'shaders': {'visible': true},
@@ -795,6 +803,40 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
       if (!buttonConfigs.containsKey('comments')) {
         buttonConfigs['comments'] = {'visible': true};
+        decodedConfig['buttonConfigs'] = buttonConfigs;
+        updated = true;
+      }
+
+      if (!containsAnywhere('screenshot')) {
+        final playlistIdx = leftIds.indexOf('playlist');
+        if (playlistIdx != -1) {
+          leftIds.insert(playlistIdx + 1, 'screenshot');
+        } else {
+          leftIds.add('screenshot');
+        }
+        decodedConfig['leftButtonIds'] = leftIds;
+        updated = true;
+      }
+
+      if (!buttonConfigs.containsKey('screenshot')) {
+        buttonConfigs['screenshot'] = {'visible': true};
+        decodedConfig['buttonConfigs'] = buttonConfigs;
+        updated = true;
+      }
+
+      if (!containsAnywhere('autoplay_next')) {
+        final settingsIdx = topIds.indexOf('settings');
+        if (settingsIdx != -1) {
+          topIds.insert(settingsIdx, 'autoplay_next');
+        } else {
+          topIds.add('autoplay_next');
+        }
+        decodedConfig['topButtonIds'] = topIds;
+        updated = true;
+      }
+
+      if (!buttonConfigs.containsKey('autoplay_next')) {
+        buttonConfigs['autoplay_next'] = {'visible': true};
         decodedConfig['buttonConfigs'] = buttonConfigs;
         updated = true;
       }
@@ -2250,17 +2292,109 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    try {
-      PlayerBottomSheets.showLoader();
+    final loaderStatusText = ''.obs;
+    final loaderCanSkip = false.obs;
+    Completer<void>? pickCompleter;
+    ActiveServerStream? pendingStream;
+    bool attachedStream = false;
 
-      final data = await sourceController.activeSource.value!.methods
-          .getVideoList(d.XEpisode(
+    try {
+      _detachServerStream(cancel: true);
+      final source = sourceController.activeSource.value!;
+      final previousTrack = selectedVideo.value;
+      final sourceEpisode = d.XEpisode(
         episodeNumber: episode.number.toString(),
         url: episode.link,
         sortMap: episode.sortMap.isEmpty ? null : episode.sortMap,
-      ));
+      );
 
-      if (data.isEmpty) {
+      PlayerBottomSheets.showLoader(
+        statusText: loaderStatusText,
+        canSkip: loaderCanSkip,
+        onSkip: () {
+          if (pickCompleter != null && !pickCompleter.isCompleted) {
+            pickCompleter.complete();
+          }
+        },
+      );
+
+      final scrapeToken =
+          'ep_change_${DateTime.now().millisecondsSinceEpoch}_${episode.number}';
+      final videoStream = source.methods.getVideoListStream(
+        sourceEpisode,
+        parameters: SourceParams(cancelToken: scrapeToken),
+      );
+
+      List<model.Video> tracks;
+      if (videoStream != null) {
+        final liveTracks = <model.Video>[].obs;
+        final isLoading = true.obs;
+        pickCompleter = Completer<void>();
+
+        bool isImmediateMatch(model.Video track) {
+          if (previousTrack == null) {
+            final savedAnime = offlineStorage.getAnimeById(anilistData.id);
+            final prevTrack = savedAnime?.currentEpisode?.currentTrack ??
+                savedAnime?.watchedEpisodes?.lastOrNull?.currentTrack;
+            if (prevTrack != null && prevTrack.isDub) {
+              return track.isDub;
+            }
+            return true;
+          }
+          return _scoreTrackMatch(track, previousTrack) >= 100;
+        }
+
+        final sub = videoStream.listen(
+          (rawVideo) {
+            final nextVideo = model.Video.fromVideo(rawVideo);
+            if ((nextVideo.url ?? '').isEmpty) return;
+            final exists = liveTracks.any(
+              (v) =>
+                  v.quality == nextVideo.quality &&
+                  v.originalUrl == nextVideo.originalUrl,
+            );
+            if (exists) return;
+            liveTracks.add(nextVideo);
+            if (pickCompleter != null && !pickCompleter.isCompleted) {
+              if (isImmediateMatch(nextVideo)) {
+                pickCompleter.complete();
+              } else {
+                loaderStatusText.value = 'Picking the best server for you...';
+                loaderCanSkip.value = true;
+              }
+            }
+          },
+          onError: (Object _) {
+            isLoading.value = false;
+            if (pickCompleter != null && !pickCompleter.isCompleted) {
+              pickCompleter.complete();
+            }
+          },
+          onDone: () {
+            isLoading.value = false;
+            if (pickCompleter != null && !pickCompleter.isCompleted) {
+              pickCompleter.complete();
+            }
+          },
+        );
+
+        pendingStream = ActiveServerStream(
+          tracks: liveTracks,
+          isLoading: isLoading,
+          subscription: sub,
+          source: source,
+          cancelToken: scrapeToken,
+        );
+
+        await pickCompleter.future;
+        tracks = liveTracks.toList();
+      } else {
+        final data = await source.methods.getVideoList(sourceEpisode);
+        tracks = data.map((e) => model.Video.fromVideo(e)).toList();
+      }
+
+      if (tracks.isEmpty) {
+        pendingStream?.cancel();
         PlayerBottomSheets.hideLoader();
         snackBar(Get.context!.l10n.noServersFoundForThisEpisode);
         isEpisodePaneOpened.value = true;
@@ -2279,10 +2413,14 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _hasAutoSelectedPreferredSub = false;
       selectedSubsTrack.value = null;
 
-      episodeTracks.value = data.map((e) => model.Video.fromVideo(e)).toList();
+      if (pendingStream != null) {
+        _attachServerStream(pendingStream);
+        attachedStream = true;
+      } else {
+        episodeTracks.value = tracks;
+      }
 
-      final previousTrack = selectedVideo.value;
-      final matched = _findBestMatchingTrack(episodeTracks, previousTrack);
+      final matched = _findBestMatchingTrack(tracks, previousTrack);
 
       selectedVideo.value = matched;
       _extractSubtitles();
@@ -2309,12 +2447,47 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       await _switchMedia(matched.url ?? "", matched.headers,
           startPosition: startPosition);
     } catch (e) {
+      if (!attachedStream) {
+        pendingStream?.cancel();
+      }
       snackBar(Get.context!.l10n.failedToLoadEpisodeCheckYour);
     } finally {
       PlayerBottomSheets.hideLoader();
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
       updateNavigatorState();
     }
+  }
+
+  int _scoreTrackMatch(model.Video track, model.Video previousTrack) {
+    int score = 0;
+    final quality = (track.quality ?? '').toLowerCase();
+    final prevQuality = (previousTrack.quality ?? '').toLowerCase();
+    final prevIsDub = previousTrack.isDub;
+    final trackIsDub = track.isDub;
+
+    if (prevIsDub == trackIsDub) {
+      score += 100;
+    } else {
+      score -= 100;
+    }
+
+    final prevQualityRegex = RegExp(r'\d{3,4}p');
+    final prevQualityMatch = prevQualityRegex.firstMatch(prevQuality);
+    if (prevQualityMatch != null &&
+        quality.contains(prevQualityMatch.group(0)!)) {
+      score += 20;
+    }
+
+    final prevServer = prevQuality.split(' ').first.trim();
+    if (prevServer.isNotEmpty && quality.startsWith(prevServer)) {
+      score += 10;
+    }
+
+    if (prevQuality.isNotEmpty && quality == prevQuality) {
+      score += 50;
+    }
+
+    return score;
   }
 
   model.Video _findBestMatchingTrack(
@@ -2336,38 +2509,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return tracks.first;
     }
 
-    final prevIsDub = previousTrack.isDub;
     final scoredTracks = <Map<String, dynamic>>[];
 
     for (final track in tracks) {
-      int score = 0;
-      final quality = (track.quality ?? '').toLowerCase();
-      final prevQuality = (previousTrack.quality ?? '').toLowerCase();
-      final trackIsDub = track.isDub;
-
-      if (prevIsDub == trackIsDub) {
-        score += 100;
-      } else {
-        score -= 100;
-      }
-
-      final prevQualityRegex = RegExp(r'\d{3,4}p');
-      final prevQualityMatch = prevQualityRegex.firstMatch(prevQuality);
-      if (prevQualityMatch != null &&
-          quality.contains(prevQualityMatch.group(0)!)) {
-        score += 20;
-      }
-
-      final prevServer = prevQuality.split(' ').first.trim();
-      if (prevServer.isNotEmpty && quality.startsWith(prevServer)) {
-        score += 10;
-      }
-
-      if (prevQuality.isNotEmpty && quality == prevQuality) {
-        score += 50;
-      }
-
-      scoredTracks.add({'track': track, 'score': score});
+      scoredTracks.add({
+        'track': track,
+        'score': _scoreTrackMatch(track, previousTrack),
+      });
     }
 
     scoredTracks
@@ -3615,54 +3763,63 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     final wasPlaying = isPlaying.value;
     if (wasPlaying) _basePlayer.pause();
     try {
-      bool includeSubtitles = true;
-      Uint8List? previewBytes = await _basePlayer.screenshot(
-        includeSubtitles: includeSubtitles,
-        format: 'image/png',
-      );
-
-      if (previewBytes == null) {
-        if (!context.mounted) return;
-        AnymeXToast.show(
-          message: context.l10n.screenshotFailed,
-          duration: const Duration(seconds: 2),
-        );
-        return;
-      }
-
-      Uint8List? bytesToSave;
-      bool loading = false;
+      final l10n = context.l10n;
       final maxPreviewHeight = (MediaQuery.sizeOf(context).height * 0.45)
           .clamp(120.0, 320.0)
           .toDouble();
+      bool includeSubtitles = true;
+      Uint8List? previewBytes;
+      Uint8List? bytesToSave;
+      bool loading = true;
+      bool started = false;
 
       await AnymeXDialog(
-        title: context.l10n.saveFrame,
-        confirmText: context.l10n.save,
-        cancelText: context.l10n.cancel,
+        title: l10n.saveFrame,
+        confirmText: l10n.save,
+        cancelText: l10n.cancel,
         width: 520,
         onConfirm: () {
-          if (!loading) {
+          if (!loading && previewBytes != null) {
             bytesToSave = previewBytes;
           }
         },
         contentWidget: StatefulBuilder(
           builder: (ctx, setState) {
-            Future<void> refreshPreview(bool value) async {
-              setState(() {
-                includeSubtitles = value;
-                loading = true;
-              });
+            Future<void> refreshPreview(bool value,
+                {bool initial = false}) async {
+              if (!initial) {
+                setState(() {
+                  includeSubtitles = value;
+                  loading = true;
+                });
+              }
               final bytes = await _basePlayer.screenshot(
                 includeSubtitles: value,
                 format: 'image/png',
               );
               if (!ctx.mounted) return;
+              if (bytes == null && previewBytes == null) {
+                AnymeXToast.show(
+                  message: l10n.screenshotFailed,
+                  duration: const Duration(seconds: 2),
+                );
+                Navigator.of(ctx).pop();
+                return;
+              }
               setState(() {
                 if (bytes != null) {
                   previewBytes = bytes;
                 }
                 loading = false;
+              });
+            }
+
+            if (!started) {
+              started = true;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (ctx.mounted) {
+                  refreshPreview(includeSubtitles, initial: true);
+                }
               });
             }
 

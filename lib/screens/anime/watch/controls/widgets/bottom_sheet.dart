@@ -689,7 +689,11 @@ class PlayerBottomSheets {
     );
   }
 
-  static void showLoader() {
+  static void showLoader({
+    RxString? statusText,
+    RxBool? canSkip,
+    VoidCallback? onSkip,
+  }) {
     Get.bottomSheet(
       PopScope(
         canPop: false,
@@ -698,14 +702,43 @@ class PlayerBottomSheets {
           child: Container(
             width: double.infinity,
             color: Get.theme.colorScheme.surface,
-            child: const Column(
+            child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(height: 32),
-                ExpressiveLoadingIndicator(),
-                SizedBox(height: 24),
-                _LoaderContent(),
-                SizedBox(height: 24),
+                const SizedBox(height: 32),
+                const ExpressiveLoadingIndicator(),
+                if (statusText != null) ...[
+                  const SizedBox(height: 16),
+                  Obx(() {
+                    final text = statusText.value;
+                    if (text.isEmpty) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: AnymeXText(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: Get.theme.textTheme.bodyMedium?.copyWith(
+                          color: Get.theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+                if (canSkip != null && onSkip != null)
+                  Obx(() {
+                    if (!canSkip.value) return const SizedBox.shrink();
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: TextButton.icon(
+                        onPressed: onSkip,
+                        icon: const Icon(Icons.skip_next_rounded),
+                        label: const AnymeXText('Skip loading'),
+                      ),
+                    );
+                  }),
+                const SizedBox(height: 24),
+                const _LoaderContent(),
+                const SizedBox(height: 24),
               ],
             ),
           ),

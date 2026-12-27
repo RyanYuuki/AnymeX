@@ -202,6 +202,11 @@ IconData playerControlIcon(PlayerController controller, String id) {
       Get.find<WatchiumService>().inRoom.value) {
     return Icons.people_rounded;
   }
+  if (id == 'autoplay_next') {
+    return controller.settings.autoPlayNextEpisode
+        ? Icons.play_circle_filled_rounded
+        : Icons.play_circle_outline_rounded;
+  }
   for (final item in playerControlCatalog) {
     if (item.id == id) return item.icon;
   }
@@ -251,6 +256,13 @@ void triggerPlayerControlAction(
     case 'playlist':
       controller.isEpisodePaneOpened.value =
           !controller.isEpisodePaneOpened.value;
+      break;
+    case 'screenshot':
+      controller.captureCurrentFrame(context);
+      break;
+    case 'autoplay_next':
+      controller.settings.autoPlayNextEpisode =
+          !controller.settings.autoPlayNextEpisode;
       break;
     case 'comments':
       controller.isCommentsPaneOpened.value =
