@@ -734,6 +734,12 @@ class Settings extends GetxController {
     UISettingsKeys.carouselStyle.set(value);
   }
 
+  bool get useArtworkFetcher => _getUISetting((s) => s.useArtworkFetcher);
+  set useArtworkFetcher(bool value) {
+    uiSettings.update((s) => s?.useArtworkFetcher = value);
+    UISettingsKeys.useArtworkFetcher.set(value);
+  }
+
   int get navBarStyle => _getUISetting((s) => s.navBarStyle);
   set navBarStyle(int value) {
     uiSettings.update((s) => s?.navBarStyle = value);

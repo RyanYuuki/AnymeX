@@ -377,6 +377,8 @@ enum UISettingsKeys {
   usePosterColor,
   enablePosterKenBurns,
   carouselStyle,
+  useArtworkFetcher,
+  artworkCacheJson,
   showContinueWatchingCard,
   useLegacyHeader,
   useGrainTexture,

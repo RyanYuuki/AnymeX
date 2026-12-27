@@ -28,6 +28,7 @@ class UISettings {
   bool usePosterColor;
   bool enablePosterKenBurns;
   int carouselStyle;
+  bool useArtworkFetcher;
   bool useLegacyHeader;
   bool useGrainTexture;
   double grainIntensity;
@@ -76,6 +77,7 @@ class UISettings {
     this.usePosterColor = true,
     this.enablePosterKenBurns = true,
     this.carouselStyle = 0,
+    this.useArtworkFetcher = false,
     this.useLegacyHeader = false,
     this.useGrainTexture = false,
     this.grainIntensity = 0.05,
@@ -230,6 +232,8 @@ class UISettings {
           .get<bool>(uiDefaults.enablePosterKenBurns),
       carouselStyle:
           UISettingsKeys.carouselStyle.get<int>(uiDefaults.carouselStyle),
+      useArtworkFetcher: UISettingsKeys.useArtworkFetcher
+          .get<bool>(uiDefaults.useArtworkFetcher),
       useLegacyHeader:
           UISettingsKeys.useLegacyHeader.get<bool>(uiDefaults.useLegacyHeader),
       useGrainTexture:
