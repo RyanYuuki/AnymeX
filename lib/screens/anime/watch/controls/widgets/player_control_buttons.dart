@@ -56,6 +56,12 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     icon: Icons.playlist_play_rounded,
     defaultSlot: 'left',
   ),
+  PlayerControlItemMeta(
+    id: 'screenshot',
+    name: Get.context!.l10n.screenshot,
+    icon: Icons.photo_camera_rounded,
+    defaultSlot: 'left',
+  ),
   const PlayerControlItemMeta(
     id: 'comments',
     name: 'Comments',
@@ -133,6 +139,12 @@ List<PlayerControlItemMeta> get playerControlCatalog => [
     name: 'Cast to Device',
     icon: Icons.cast_rounded,
     defaultSlot: 'popup',
+  ),
+  PlayerControlItemMeta(
+    id: 'autoplay_next',
+    name: Get.context!.l10n.autoPlayNextEpisode,
+    icon: Icons.play_circle_outline_rounded,
+    defaultSlot: 'top',
   ),
 ];
 
@@ -334,6 +346,12 @@ Map<String, Widget> buildPlayerControlButtonMap(
       tooltip: context.l10n.playlist,
       compact: true,
     ),
+    'screenshot': ControlButton(
+      icon: Icons.photo_camera_rounded,
+      onPressed: () => controller.captureCurrentFrame(context),
+      tooltip: context.l10n.screenshot,
+      compact: true,
+    ),
     'shaders': ControlButton(
       icon: Icons.tune_rounded,
       onPressed: () => controller.openColorProfileBottomSheet(context),
@@ -528,6 +546,20 @@ Map<String, Widget> buildPlayerControlButtonMap(
       tooltip: context.l10n.comments,
       compact: true,
     ),
+    'autoplay_next': Obx(() {
+      final enabled = controller.settings.autoPlayNextEpisode;
+      return ControlButton(
+        icon: enabled
+            ? Icons.play_circle_filled_rounded
+            : Icons.play_circle_outline_rounded,
+        onPressed: () {
+          controller.settings.autoPlayNextEpisode =
+              !controller.settings.autoPlayNextEpisode;
+        },
+        tooltip: context.l10n.autoPlayNextEpisode,
+        compact: true,
+      );
+    }),
   };
 }
 
@@ -571,6 +603,9 @@ bool shouldDisplayPlayerControl(String id, PlayerController controller) {
   }
   if (id == 'comments' &&
       (controller.isOffline.value || controller.anilistData.uniqueId.isEmpty)) {
+    return false;
+  }
+  if (id == 'screenshot' && controller.isNativePlayer) {
     return false;
   }
   return true;

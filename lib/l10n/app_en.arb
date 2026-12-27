@@ -310,6 +310,40 @@
   "authenticationOptional": "AUTHENTICATION (OPTIONAL)",
   "auto": "Auto",
   "autoPlay": "Auto Play",
+  "autoPlayNextEpisode": "Auto-play next episode",
+  "autoPlayNextEpisodeDesc": "Automatically play the next episode when the current one ends",
+  "dontAskAgain": "Don't ask again",
+  "removeRepoTitle": "Remove Repository",
+  "removeRepoMessage": "Are you sure you want to remove \"{name}\"?",
+  "@removeRepoMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "saveFrame": "Save frame",
+  "includeSubtitles": "Include subtitles",
+  "includeSubtitlesDesc": "Soft subtitles only. Hardcoded subtitles are part of the video and cannot be removed.",
+  "screenshot": "Screenshot",
+  "screenshotSavedTo": "Screenshot saved to {path}",
+  "@screenshotSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "screenshotFailed": "Could not capture this frame.",
+  "screenshotSaveFailed": "Failed to save screenshot: {error}",
+  "@screenshotSaveFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "screenshotNotSupportedNative": "Screenshot is not supported on the Native player yet. Switch to MediaKit (mpv).",
   "autoScroll": "Auto Scroll",
   "autoScrollSpeed": "Auto Scroll Speed",
   "autoSkipEd": "Auto Skip ED",

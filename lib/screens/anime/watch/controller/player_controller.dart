@@ -54,6 +54,9 @@ import 'package:anymex/utils/subtitle_pre_translator.dart';
 import 'package:anymex/utils/subtitle_translator.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
+import 'package:anymex/utils/app_directories.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
@@ -1240,6 +1243,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   String get skipButtonLabel {
+    if (!playerSettings.enableAniSkip) {
+      return '+${playerSettings.skipDuration}';
+    }
     if (isAutoSkipCountdownActive) return Get.context!.l10n.cancelSkip;
     final interval = currentSkipInterval.value;
     if (interval == null || skipTimes == null) {
@@ -1252,6 +1258,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void performSkipAction() {
+    if (!playerSettings.enableAniSkip) {
+      _cancelAutoSkipTimer();
+      megaSeek(playerSettings.skipDuration);
+      return;
+    }
     if (isAutoSkipCountdownActive) {
       cancelAutoSkipCountdown();
       return;
@@ -1944,7 +1955,13 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _playerSubscriptions.add(_basePlayer.completedStream.listen((e) {
       if (_isReloadingPlayer.value) return;
       if (e && !isOffline.value) {
-        hasNextEpisode ? navigator(true) : Get.back();
+        if (hasNextEpisode) {
+          if (settings.autoPlayNextEpisode) {
+            navigator(true);
+          }
+        } else {
+          Get.back();
+        }
       }
     }));
   }
@@ -3583,6 +3600,183 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     AnymeXToast.show(
         message: fit.name.capitalizeFirst ?? '',
         duration: const Duration(milliseconds: 700));
+  }
+
+  Future<void> captureCurrentFrame(BuildContext context) async {
+    if (isNativePlayer) {
+      AnymeXToast.show(
+        message: context.l10n.screenshotNotSupportedNative,
+        duration: const Duration(seconds: 2),
+      );
+      return;
+    }
+
+    final wasPlaying = isPlaying.value;
+    if (wasPlaying) _basePlayer.pause();
+    try {
+      bool includeSubtitles = true;
+      Uint8List? previewBytes = await _basePlayer.screenshot(
+        includeSubtitles: includeSubtitles,
+        format: 'image/png',
+      );
+
+      if (previewBytes == null) {
+        if (!context.mounted) return;
+        AnymeXToast.show(
+          message: context.l10n.screenshotFailed,
+          duration: const Duration(seconds: 2),
+        );
+        return;
+      }
+
+      Uint8List? bytesToSave;
+      bool loading = false;
+      final maxPreviewHeight = (MediaQuery.sizeOf(context).height * 0.45)
+          .clamp(120.0, 320.0)
+          .toDouble();
+
+      await AnymeXDialog(
+        title: context.l10n.saveFrame,
+        confirmText: context.l10n.save,
+        cancelText: context.l10n.cancel,
+        width: 520,
+        onConfirm: () {
+          if (!loading) {
+            bytesToSave = previewBytes;
+          }
+        },
+        contentWidget: StatefulBuilder(
+          builder: (ctx, setState) {
+            Future<void> refreshPreview(bool value) async {
+              setState(() {
+                includeSubtitles = value;
+                loading = true;
+              });
+              final bytes = await _basePlayer.screenshot(
+                includeSubtitles: value,
+                format: 'image/png',
+              );
+              if (!ctx.mounted) return;
+              setState(() {
+                if (bytes != null) {
+                  previewBytes = bytes;
+                }
+                loading = false;
+              });
+            }
+
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxPreviewHeight),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (previewBytes != null)
+                            Image.memory(
+                              previewBytes!,
+                              fit: BoxFit.contain,
+                              gaplessPlayback: true,
+                            )
+                          else
+                            const ColoredBox(color: Colors.black),
+                          if (loading)
+                            const ColoredBox(
+                              color: Color(0x66000000),
+                              child: Center(
+                                child: SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile.adaptive(
+                  contentPadding: EdgeInsets.zero,
+                  title: AnymeXText(
+                    ctx.l10n.includeSubtitles,
+                    variant: TextVariant.semiBold,
+                  ),
+                  subtitle: AnymeXText(
+                    ctx.l10n.includeSubtitlesDesc,
+                    size: 12,
+                    color: ctx.colors.onSurfaceVariant,
+                  ),
+                  value: includeSubtitles,
+                  onChanged: loading ? null : refreshPreview,
+                ),
+              ],
+            );
+          },
+        ),
+      ).show(context);
+
+      if (bytesToSave == null) return;
+
+      try {
+        final dir = await _resolveSnapshotSaveDirectory();
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+        final cleanTitle = anilistData.title
+            .replaceAll(RegExp(r'[^\w\s\-]'), '')
+            .replaceAll(RegExp(r'\s+'), '_')
+            .trim();
+        final cleanEp = (currentEpisode.value.number)
+            .toString()
+            .replaceAll(RegExp(r'[^\w\s\-]'), '')
+            .replaceAll(RegExp(r'\s+'), '_')
+            .trim();
+        final ts = DateTime.now().millisecondsSinceEpoch;
+        final safeTitle = cleanTitle.isEmpty ? 'AnymeX' : cleanTitle;
+        final file = File('${dir.path}/${safeTitle}_ep${cleanEp}_$ts.png');
+        await file.writeAsBytes(bytesToSave!);
+
+        if (!context.mounted) return;
+        AnymeXToast.show(
+          message: context.l10n.screenshotSavedTo(file.path),
+          duration: const Duration(seconds: 3),
+        );
+      } catch (e) {
+        debugPrint('Frame capture save failed: $e');
+        if (!context.mounted) return;
+        AnymeXToast.show(
+          message: context.l10n.screenshotSaveFailed(e.toString()),
+          duration: const Duration(seconds: 3),
+        );
+      }
+    } finally {
+      if (wasPlaying) _basePlayer.play();
+    }
+  }
+
+  Future<Directory> _resolveSnapshotSaveDirectory() async {
+    if (Platform.isAndroid) {
+      final publicDownloads = Directory('/storage/emulated/0/Download');
+      if (await publicDownloads.exists()) {
+        return Directory(p.join(publicDownloads.path, 'AnymeX', 'snapshots'));
+      }
+      final dlDir = await getDownloadsDirectory();
+      if (dlDir != null) {
+        return Directory(p.join(dlDir.path, 'AnymeX', 'snapshots'));
+      }
+    }
+    final docsDir = await getAppDocumentsDirectory();
+    return Directory(p.join(docsDir.path, 'AnymeX', 'snapshots'));
   }
 
   Future<void> _trackLocally({bool syncToCloud = true}) async {

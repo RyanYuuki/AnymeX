@@ -1284,9 +1284,9 @@ class Settings extends GetxController {
     PlayerUiKeys.entryTileMode.set(value);
   }
 
-  int get subtitleOutlineWidth =>
+  double get subtitleOutlineWidth =>
       _getPlayerSetting((s) => s.subtitleOutlineWidth);
-  set subtitleOutlineWidth(int value) {
+  set subtitleOutlineWidth(double value) {
     playerSettings.update((s) => s?.subtitleOutlineWidth = value);
     PlayerSettingsKeys.subtitleOutlineWidth.set(value);
   }
@@ -1319,6 +1319,13 @@ class Settings extends GetxController {
   set autoSkipFiller(bool value) {
     playerSettings.update((s) => s?.autoSkipFiller = value);
     PlayerSettingsKeys.autoSkipFiller.set(value);
+  }
+
+  bool get autoPlayNextEpisode =>
+      _getPlayerSetting((s) => s.autoPlayNextEpisode);
+  set autoPlayNextEpisode(bool value) {
+    playerSettings.update((s) => s?.autoPlayNextEpisode = value);
+    PlayerSettingsKeys.autoPlayNextEpisode.set(value);
   }
 
   bool get enableAniSkip => _getPlayerSetting((s) => s.enableAniSkip);
