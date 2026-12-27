@@ -1256,6 +1256,13 @@ class Settings extends GetxController {
     PlayerSettingsKeys.showSubtitle.set(value);
   }
 
+  bool get autoSubtitleByAudio =>
+      _getPlayerSetting((s) => s.autoSubtitleByAudio);
+  set autoSubtitleByAudio(bool value) {
+    playerSettings.update((s) => s?.autoSubtitleByAudio = value);
+    PlayerSettingsKeys.autoSubtitleByAudio.set(value);
+  }
+
   int get subtitleSize => _getPlayerSetting((s) => s.subtitleSize);
   set subtitleSize(int value) {
     playerSettings.update((s) => s?.subtitleSize = value);

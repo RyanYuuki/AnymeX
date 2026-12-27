@@ -129,13 +129,47 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
     return WatchSettingsPane(
       title: context.l10n.subtitleSettings,
       onClose: widget.onClose,
-      tabBar: _buildTabBar(cs, theme),
+      tabBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildTabBar(cs, theme),
+          if (_currentTab != _SubtitleTab.online)
+            _buildAutoSubtitleToggle(cs, theme),
+        ],
+      ),
       child: switch (_currentTab) {
         _SubtitleTab.source => _buildSourceSubtitles(cs, theme),
         _SubtitleTab.embedded => _buildEmbeddedSubtitles(cs, theme),
         _SubtitleTab.online => _buildOnlineSubtitles(cs, theme),
       },
     );
+  }
+
+  Widget _buildAutoSubtitleToggle(ColorScheme cs, ThemeData theme) {
+    return Obx(() {
+      final enabled = widget.controller.settings.autoSubtitleByAudio;
+      return Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cs.surfaceContainer.withValues(alpha: 0.45),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: cs.onSurface.withValues(alpha: 0.08),
+              width: 0.8,
+            ),
+          ),
+          child: AnymeXTile.toggle(
+            value: enabled,
+            icon: Icons.auto_awesome_rounded,
+            title: 'Auto by Audio (Dub Off / Sub On)',
+            subtitle: 'Off for English/Dub, On for JP or other audio',
+            onChanged: widget.controller.setAutoSubtitleByAudio,
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+      );
+    });
   }
 
   Widget _buildTabBar(ColorScheme cs, ThemeData theme) {

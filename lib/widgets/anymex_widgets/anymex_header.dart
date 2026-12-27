@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -196,7 +197,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
           size: 16,
         );
         return GestureDetector(
-          onTap: () => Navigator.of(context).pop(),
+          onTap: () => Navigator.of(context).maybePop(),
           behavior: HitTestBehavior.opaque,
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
@@ -231,6 +232,44 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               buildShapedBackButton(size: 48, color: backColor),
+              ValueListenableBuilder<bool>(
+                valueListenable: AppNavHistory.instance.canGoForward,
+                builder: (context, canForward, _) {
+                  if (!canForward) return const SizedBox.shrink();
+                  final fwdIcon = Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    color: theme.colorScheme.onSurface,
+                    size: 16,
+                  );
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: GestureDetector(
+                      onTap: () => AppNavHistory.instance.goForward(),
+                      behavior: HitTestBehavior.opaque,
+                      child: MouseRegion(
+                        cursor: SystemMouseCursors.click,
+                        child: shapeKind != null
+                            ? M3EShapeContainer(
+                                kind: shapeKind,
+                                width: 48,
+                                height: 48,
+                                color: backColor,
+                                child: Center(child: fwdIcon),
+                              )
+                            : Container(
+                                width: 48,
+                                height: 48,
+                                decoration: BoxDecoration(
+                                  color: backColor,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Center(child: fwdIcon),
+                              ),
+                      ),
+                    ),
+                  );
+                },
+              ),
               const SizedBox(width: 8),
               Flexible(
                 fit: FlexFit.loose,

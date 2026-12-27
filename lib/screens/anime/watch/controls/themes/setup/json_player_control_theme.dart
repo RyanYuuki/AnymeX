@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
@@ -1169,7 +1170,12 @@ class ThemeRenderer {
   void _doAction(String id, ThemeItem item) {
     switch (id) {
       case 'back':
-        Get.back();
+        final ctx = Get.context;
+        if (ctx != null) {
+          MiniPlayerService.instance.minimizeOrBack(ctx);
+        } else {
+          Get.back();
+        }
         break;
       case 'lock_controls':
         controller.isLocked.value = true;

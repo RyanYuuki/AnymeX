@@ -2,7 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:anymex/controllers/watchium/watchium_service.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
@@ -20,10 +20,7 @@ import 'package:material_3_expressive/material_3_expressive.dart';
 Future<void> _handleBack() async {
   final ctx = Get.context;
   if (ctx == null) return;
-  final shouldClose = await WatchiumService.confirmAndLeave(ctx);
-  if (shouldClose) {
-    Get.back();
-  }
+  await MiniPlayerService.instance.minimizeOrBack(ctx);
 }
 
 class TopControls extends StatelessWidget {
@@ -406,6 +403,15 @@ class TopControls extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (MiniPlayerService.instance.isSupported) ...[
+                ControlButton(
+                  icon: Icons.picture_in_picture_alt_rounded,
+                  onPressed: () => _handleBack(),
+                  tooltip: 'Mini-player (PiP)',
+                  compact: true,
+                ),
+                const SizedBox(width: 8),
+              ],
               ControlButton(
                 icon: Icons.fullscreen_rounded,
                 onPressed: () => controller.toggleFullScreen(),

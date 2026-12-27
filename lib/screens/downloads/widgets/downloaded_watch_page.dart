@@ -1,4 +1,8 @@
+import 'dart:async';
+
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -29,6 +33,7 @@ class DownloadedWatchPage extends StatefulWidget {
   final List<DownloadedEpisodeMeta> allEpisodes;
   final DownloadedMediaMeta meta;
   final DownloadedMediaSummary summary;
+  final PlayerController? existingController;
 
   const DownloadedWatchPage({
     super.key,
@@ -36,6 +41,7 @@ class DownloadedWatchPage extends StatefulWidget {
     required this.allEpisodes,
     required this.meta,
     required this.summary,
+    this.existingController,
   });
 
   @override
@@ -46,6 +52,7 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
   late PlayerController _controller;
   late DownloadedEpisodeMeta _currentEpMeta;
   final downloadController = Get.find<DownloadController>();
+  StreamSubscription? _episodeSub;
 
   @override
   void initState() {
@@ -53,19 +60,25 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
     _currentEpMeta = widget.episode;
     _initPlayer(_currentEpMeta);
 
-    _controller.currentEpisode.listen((episode) {
+    _episodeSub = _controller.currentEpisode.listen((episode) {
       if (_currentEpMeta.number != episode.number) {
         _saveProgress();
       }
       final matchingMeta = widget.allEpisodes.firstWhereOrNull(
         (e) => e.episode.number == episode.number,
       );
-      if (matchingMeta != null) {
+      if (matchingMeta != null && mounted) {
         setState(() {
           _currentEpMeta = matchingMeta;
         });
       }
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    AppNavHistory.instance.markAsPlayerRoute(ModalRoute.of(context));
   }
 
   List<Episode> get _episodeList => widget.allEpisodes.map((e) {
@@ -84,22 +97,50 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
       }).toList();
 
   void _initPlayer(DownloadedEpisodeMeta epMeta) {
-    if (Get.isRegistered<PlayerController>()) {
-      Get.delete<PlayerController>(force: true);
+    final miniPlayer = MiniPlayerService.instance;
+    if (widget.existingController != null &&
+        !widget.existingController!.isClosed) {
+      _controller = widget.existingController!;
+      if (Get.isRegistered<PlayerController>()) {
+        if (!identical(Get.find<PlayerController>(), _controller)) {
+          Get.delete<PlayerController>(force: true);
+          Get.put(_controller);
+        }
+      } else {
+        Get.put(_controller);
+      }
+    } else {
+      miniPlayer.prepareForNewPlayback();
+      final savedTs = epMeta.episode.timeStampInMilliseconds ?? 0;
+      _controller = Get.put(PlayerController.offline(
+        folderName: widget.summary.title,
+        itemName: widget.summary.folderName,
+        videoPath: epMeta.filePath,
+        episode: epMeta.episode..timeStampInMilliseconds = savedTs,
+        episodeList: _episodeList,
+        anilistData: anymex.Media(serviceType: ServicesType.simkl)
+          ..title = widget.summary.title,
+        subtitles: epMeta.subtitles,
+      ));
     }
 
-    final savedTs = epMeta.episode.timeStampInMilliseconds ?? 0;
-
-    _controller = Get.put(PlayerController.offline(
-      folderName: widget.summary.title,
-      itemName: widget.summary.folderName,
-      videoPath: epMeta.filePath,
-      episode: epMeta.episode..timeStampInMilliseconds = savedTs,
-      episodeList: _episodeList,
-      anilistData: anymex.Media(serviceType: ServicesType.simkl)
-        ..title = widget.summary.title,
-      subtitles: epMeta.subtitles,
-    ));
+    miniPlayer.attach(
+      controller: _controller,
+      onCloseCleanup: _saveProgress,
+      restoreBuilder: (c) {
+        final match = widget.allEpisodes.firstWhereOrNull(
+              (e) => e.episode.number == c.currentEpisode.value.number,
+            ) ??
+            widget.episode;
+        return DownloadedWatchPage(
+          episode: match,
+          allEpisodes: widget.allEpisodes,
+          meta: widget.meta,
+          summary: widget.summary,
+          existingController: c,
+        );
+      },
+    );
   }
 
   Future<void> _saveProgress() async {
@@ -125,13 +166,27 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
 
   @override
   void dispose() {
+    _episodeSub?.cancel();
+    final miniPlayer = MiniPlayerService.instance;
+    if (miniPlayer.isOwning(_controller)) {
+      super.dispose();
+      return;
+    }
+    miniPlayer.detachIfMatches(_controller);
     Get.delete<PlayerController>(force: true);
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        MiniPlayerService.instance.minimize(target: _controller);
+        Navigator.of(context).pop();
+      },
+      child: Theme(
         data: Theme.of(context).copyWith(
           focusColor: Colors.transparent,
           highlightColor: Colors.transparent,
@@ -233,6 +288,8 @@ class _DownloadedWatchPageState extends State<DownloadedWatchPage> {
               ),
             ],
           ),
-        ));
+        ),
+      ),
+    );
   }
 }

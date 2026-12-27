@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
@@ -86,7 +87,8 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
           _IosLegacyGlassIconButton(
             icon: CupertinoIcons.back,
             tooltip: context.l10n.back,
-            onPressed: () => Get.back(),
+            onPressed: () =>
+                MiniPlayerService.instance.minimizeOrBack(context),
           ),
           const SizedBox(width: 12),
           Expanded(

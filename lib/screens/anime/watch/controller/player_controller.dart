@@ -30,6 +30,7 @@ import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/screens/anime/watch/controller/next_episode_preloader.dart';
 import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
 import 'package:anymex/screens/anime/watch/controller/server_preference_helper.dart';
+import 'package:anymex/screens/anime/watch/controller/subtitle_policy.dart';
 import 'package:anymex/utils/external_player.dart';
 import 'package:anymex/utils/pip_controller.dart';
 import 'package:anymex/screens/anime/watch/preview/seek_preview_engine.dart';
@@ -64,6 +65,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_download_dialo
 import 'package:anymex/services/media_tools/clip_recorder_service.dart';
 import 'package:anymex/services/media_tools/external_tools_service.dart';
 import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -453,6 +455,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _routeCompleted = routeCompleted;
   }
   bool _hasAutoSelectedPreferredSub = false;
+  bool _hasUserOverriddenSubtitleForEpisode = false;
+  String? _lastEvaluatedAudioSignature;
+  int _subtitlePolicyGeneration = 0;
+  String? _lastAppliedSubtitleOffSignature;
+  String? _pendingAudioTrackId;
+  int _pendingAudioSwitchTimestampMs = 0;
   aniskip.EpisodeSkipTimes? skipTimes;
   final RxList<PlaybackChapter> chapters = <PlaybackChapter>[].obs;
   final RxList<PlaybackSkipSegment> skipSegments = <PlaybackSkipSegment>[].obs;
@@ -1913,6 +1921,29 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
     }));
 
+    _playerSubscriptions.add(_basePlayer.selectedAudioTrackStream.listen((track) {
+      if (_isReloadingPlayer.value) return;
+      if (selectedExternalAudio.value != null) return;
+      if (_pendingAudioTrackId != null) {
+        final elapsedMs =
+            DateTime.now().millisecondsSinceEpoch - _pendingAudioSwitchTimestampMs;
+        if (track?.id == _pendingAudioTrackId) {
+          _pendingAudioTrackId = null;
+        } else if (elapsedMs < 2000) {
+          return;
+        } else {
+          _pendingAudioTrackId = null;
+        }
+      }
+      final current = selectedAudioTrack.value;
+      if (current?.id != track?.id ||
+          current?.language != track?.language ||
+          current?.title != track?.title) {
+        selectedAudioTrack.value = track;
+        _handleAudioMetadataChanged();
+      }
+    }));
+
     _playerSubscriptions.add(_basePlayer.chaptersStream.listen((chaps) {
       if (_isReloadingPlayer.value) return;
       final list = chaps.cast<PlaybackChapter>();
@@ -2021,7 +2052,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _playerSubscriptions.add(_basePlayer.completedStream.listen((e) {
       if (_isReloadingPlayer.value) return;
       if (e && !isOffline.value) {
-        hasNextEpisode ? navigator(true) : Get.back();
+        if (hasNextEpisode) {
+          navigator(true);
+        } else {
+          MiniPlayerService.instance.suppressNextMinimize = true;
+          Get.back();
+        }
       }
     }));
   }
@@ -2355,7 +2391,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
       resetListeners();
       await _basePlayer.stop();
-      setExternalSub(null);
+      setExternalSub(null, userInitiated: false);
       serverTestResults.clear();
       _failedServerKeys.clear();
       isTestingServers.value = false;
@@ -2363,8 +2399,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _hasTrackedCompletedOnline = false;
       _hasTrackedInitialLocal = false;
       _hasTrackedInitialOnline = false;
-      _hasAutoSelectedPreferredSub = false;
-      selectedSubsTrack.value = null;
+      _resetSubtitleStateForNewMedia();
 
       episodeTracks.value = resolvedTracks;
 
@@ -2564,7 +2599,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _detachServerStream(cancel: true);
       resetListeners();
       await _basePlayer.stop();
-      setExternalSub(null);
+      setExternalSub(null, userInitiated: false);
       serverTestResults.clear();
       _failedServerKeys.clear();
       isTestingServers.value = false;
@@ -2572,8 +2607,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       _hasTrackedCompletedOnline = false;
       _hasTrackedInitialLocal = false;
       _hasTrackedInitialOnline = false;
-      _hasAutoSelectedPreferredSub = false;
-      selectedSubsTrack.value = null;
+      _resetSubtitleStateForNewMedia();
 
       episodeTracks.value = resolvedTracks;
       selectedVideo.value = matchedVideo;
@@ -2829,39 +2863,223 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         (extName != null && normLabel.contains(extName));
   }
 
+  bool shouldShowSubtitlesForCurrentMedia() {
+    final activeAudio = selectedAudioTrack.value;
+    final hasRealEmbeddedAudio = activeAudio != null &&
+        activeAudio.id != 'no' &&
+        activeAudio.id != 'auto';
+    final videoAudioLabels = (selectedVideo.value?.audios ?? [])
+        .map((a) => a.label ?? '')
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
+
+    return SubtitlePolicy.shouldEnableSubtitles(
+      rememberedShowSubtitle: settings.showSubtitle,
+      autoSubtitleByAudio: settings.autoSubtitleByAudio,
+      externalAudioLabel: selectedExternalAudio.value?.label,
+      audioTrackLanguage: hasRealEmbeddedAudio ? activeAudio.language : null,
+      audioTrackTitle: hasRealEmbeddedAudio ? activeAudio.title : null,
+      videoQuality: selectedVideo.value?.quality,
+      videoAudioLabels: videoAudioLabels,
+    );
+  }
+
+  String _currentAudioSignature() {
+    final activeAudio = selectedAudioTrack.value;
+    final hasRealEmbeddedAudio = activeAudio != null &&
+        activeAudio.id != 'no' &&
+        activeAudio.id != 'auto';
+    final videoAudioLabels = (selectedVideo.value?.audios ?? [])
+        .map((a) => a.label ?? '')
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
+
+    return SubtitlePolicy.audioSignature(
+      externalAudioLabel: selectedExternalAudio.value?.label,
+      audioTrackId: hasRealEmbeddedAudio ? activeAudio.id : null,
+      audioTrackLanguage: hasRealEmbeddedAudio ? activeAudio.language : null,
+      audioTrackTitle: hasRealEmbeddedAudio ? activeAudio.title : null,
+      videoQuality: selectedVideo.value?.quality,
+      videoAudioLabels: videoAudioLabels,
+    );
+  }
+
+  void _resetSubtitleStateForNewMedia() {
+    _hasAutoSelectedPreferredSub = false;
+    _hasUserOverriddenSubtitleForEpisode = false;
+    _lastEvaluatedAudioSignature = null;
+    _subtitlePolicyGeneration++;
+    _lastAppliedSubtitleOffSignature = null;
+    _pendingAudioTrackId = null;
+    _pendingAudioSwitchTimestampMs = 0;
+    selectedSubsTrack.value = null;
+    selectedExternalSub.value = model.Track();
+    subtitleText.value = [];
+    translatedSubtitle.value = '';
+  }
+
+  void _handleAudioMetadataChanged() {
+    if (!settings.autoSubtitleByAudio) return;
+    final signature = _currentAudioSignature();
+    if (signature == _lastEvaluatedAudioSignature) return;
+    _lastEvaluatedAudioSignature = signature;
+    if (_hasUserOverriddenSubtitleForEpisode) return;
+    _hasAutoSelectedPreferredSub = false;
+    reapplySubtitlePolicy(resetUserOverride: false);
+  }
+
+  void setAutoSubtitleByAudio(bool enabled) {
+    settings.autoSubtitleByAudio = enabled;
+    reapplySubtitlePolicy(resetUserOverride: true);
+  }
+
+  void reapplySubtitlePolicy({bool resetUserOverride = false}) {
+    _subtitlePolicyGeneration++;
+    if (resetUserOverride) {
+      _hasUserOverriddenSubtitleForEpisode = false;
+      _hasAutoSelectedPreferredSub = false;
+    }
+    _lastEvaluatedAudioSignature = _currentAudioSignature();
+
+    if (!shouldShowSubtitlesForCurrentMedia()) {
+      _hasAutoSelectedPreferredSub = true;
+      _lastAppliedSubtitleOffSignature = _lastEvaluatedAudioSignature;
+      setExternalSub(null, userInitiated: false);
+      return;
+    }
+
+    _lastAppliedSubtitleOffSignature = null;
+
+    final currentStreamSubs = getCurrentStreamSubtitleOptions();
+    if (currentStreamSubs.isNotEmpty) {
+      final chosen = _pickPreferredExternalSub(currentStreamSubs);
+      if (chosen != null) {
+        _hasAutoSelectedPreferredSub = true;
+        setExternalSub(chosen, userInitiated: false);
+        return;
+      }
+    }
+
+    final chosenEmbedded = _pickPreferredEmbeddedSub();
+    if (chosenEmbedded != null) {
+      _hasAutoSelectedPreferredSub = true;
+      setSubtitleTrack(chosenEmbedded, userInitiated: false);
+    }
+  }
+
+  model.Track? _pickPreferredExternalSub(List<model.Track> subs) {
+    if (subs.isEmpty) return null;
+    final preferredLang = playerSettings.preferredSubtitleLanguage;
+    final match = preferredLang != 'none'
+        ? subs.firstWhereOrNull(
+            (e) => _matchesPreferredLanguage(e.label, preferredLang))
+        : subs.firstWhereOrNull((e) => isEnglishSubtitleLabel(e.label));
+    return match ?? subs.first;
+  }
+
+  SubtitleTrack? _pickPreferredEmbeddedSub() {
+    final realSubs = embeddedSubs.value
+        .where((t) => t.id != 'no' && t.id != 'auto')
+        .toList();
+    if (realSubs.isEmpty) return null;
+
+    final preferredLang = playerSettings.preferredSubtitleLanguage;
+    if (preferredLang != 'none') {
+      final match = realSubs.firstWhereOrNull((track) =>
+          _matchesPreferredLanguage(
+              '${track.language ?? ''} ${track.title ?? ''}', preferredLang));
+      if (match != null) return match;
+    }
+
+    final engMatch = realSubs.firstWhereOrNull((track) =>
+        '${track.language ?? ''} ${track.title ?? ''}'
+            .toLowerCase()
+            .contains('eng'));
+    return engMatch ?? realSubs.first;
+  }
+
   void _tryAutoSelectPreferredSubtitle() {
+    if (_hasUserOverriddenSubtitleForEpisode) return;
+
+    final shouldEnable = shouldShowSubtitlesForCurrentMedia();
+    final signature = _currentAudioSignature();
+    _lastEvaluatedAudioSignature = signature;
+
+    if (!shouldEnable) {
+      if (!_hasAutoSelectedPreferredSub ||
+          selectedSubsTrack.value != null ||
+          _lastAppliedSubtitleOffSignature != signature) {
+        _hasAutoSelectedPreferredSub = true;
+        _lastAppliedSubtitleOffSignature = signature;
+        final offGen = ++_subtitlePolicyGeneration;
+        selectedSubsTrack.value = null;
+        selectedExternalSub.value = model.Track();
+        subtitleText.value = [];
+        translatedSubtitle.value = '';
+        _applySubtitleTrack(SubtitleTrack.no(), allowReload: false);
+        Future.delayed(const Duration(milliseconds: 200), () {
+          if (offGen == _subtitlePolicyGeneration &&
+              !_hasUserOverriddenSubtitleForEpisode &&
+              !shouldShowSubtitlesForCurrentMedia()) {
+            _applySubtitleTrack(SubtitleTrack.no(), allowReload: false);
+          }
+        });
+      }
+      return;
+    }
+
     if (_hasAutoSelectedPreferredSub) return;
 
     if (selectedSubsTrack.value != null) {
       _hasAutoSelectedPreferredSub = true;
+      final restoreGen = _subtitlePolicyGeneration;
       Future.delayed(const Duration(milliseconds: 500), () {
-        _applySubtitleTrack(selectedSubsTrack.value!, allowReload: false);
+        if (restoreGen == _subtitlePolicyGeneration &&
+            selectedSubsTrack.value != null) {
+          _applySubtitleTrack(selectedSubsTrack.value!, allowReload: false);
+        }
       });
       return;
     }
 
     final preferredLang = playerSettings.preferredSubtitleLanguage;
-    if (preferredLang == 'none' || embeddedSubs.value.isEmpty) return;
+    final match = _pickPreferredEmbeddedSub();
+    if (match == null) return;
+    if (preferredLang == 'none' && !settings.autoSubtitleByAudio) return;
 
-    final match = embeddedSubs.value.firstWhereOrNull((track) =>
-        _matchesPreferredLanguage(
-            '${track.language ?? ''} ${track.title ?? ''}', preferredLang));
-
-    if (match != null) {
-      _hasAutoSelectedPreferredSub = true;
-      Future.delayed(const Duration(milliseconds: 500), () {
-        if (selectedSubsTrack.value == null) setSubtitleTrack(match);
-      });
-    }
+    _hasAutoSelectedPreferredSub = true;
+    final selectGen = _subtitlePolicyGeneration;
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (selectGen == _subtitlePolicyGeneration &&
+          !_hasUserOverriddenSubtitleForEpisode &&
+          selectedSubsTrack.value == null &&
+          shouldShowSubtitlesForCurrentMedia()) {
+        setSubtitleTrack(match, userInitiated: false);
+      }
+    });
   }
 
   void _extractSubtitles() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       externalSubs.value = getAllStreamSubtitleOptions();
 
+      final shouldEnable = shouldShowSubtitlesForCurrentMedia();
+      _lastEvaluatedAudioSignature = _currentAudioSignature();
+
+      if (!_hasUserOverriddenSubtitleForEpisode && !shouldEnable) {
+        _hasAutoSelectedPreferredSub = true;
+        setExternalSub(null, userInitiated: false);
+        return;
+      }
+
       final currentStreamSubs = getCurrentStreamSubtitleOptions();
       if (currentStreamSubs.isEmpty) {
-        setExternalSub(null);
+        if (selectedExternalSub.value.file != null) {
+          selectedExternalSub.value = model.Track();
+        }
+        if (!_hasUserOverriddenSubtitleForEpisode && !shouldEnable) {
+          setExternalSub(null, userInitiated: false);
+        }
         return;
       }
 
@@ -2876,13 +3094,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         return;
       }
 
-      final preferredLang = playerSettings.preferredSubtitleLanguage;
-      final match = preferredLang != 'none'
-          ? currentStreamSubs.firstWhereOrNull(
-              (e) => _matchesPreferredLanguage(e.label, preferredLang))
-          : currentStreamSubs.firstWhereOrNull(
-              (e) => isEnglishSubtitleLabel(e.label));
-      setExternalSub(match ?? currentStreamSubs.first);
+      if (_hasUserOverriddenSubtitleForEpisode) {
+        return;
+      }
+
+      _hasAutoSelectedPreferredSub = true;
+      final match = _pickPreferredExternalSub(currentStreamSubs);
+      if (match != null) {
+        setExternalSub(match, userInitiated: false);
+      }
     });
   }
 
@@ -3191,16 +3411,47 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     selectedQualityTrack.value = track;
   }
 
-  void setAudioTrack(AudioTrack track) {
+  void setAudioTrack(AudioTrack track, {bool userInitiated = false}) {
+    if (userInitiated) {
+      if (track.id != 'no' && track.id != 'auto') {
+        _pendingAudioTrackId = track.id;
+        _pendingAudioSwitchTimestampMs = DateTime.now().millisecondsSinceEpoch;
+      } else {
+        _pendingAudioTrackId = null;
+        _pendingAudioSwitchTimestampMs = 0;
+      }
+      selectedAudioTrack.value = track;
+      if (settings.autoSubtitleByAudio) {
+        reapplySubtitlePolicy(resetUserOverride: true);
+      }
+      final gen = _subtitlePolicyGeneration;
+      _basePlayer.setAudioTrack(track).then((_) {
+        if (gen == _subtitlePolicyGeneration &&
+            !_hasUserOverriddenSubtitleForEpisode &&
+            settings.autoSubtitleByAudio &&
+            !shouldShowSubtitlesForCurrentMedia()) {
+          _applySubtitleTrack(SubtitleTrack.no(), allowReload: false);
+        }
+      }).catchError((_) {});
+      return;
+    }
     _basePlayer.setAudioTrack(track);
   }
 
-  void setSubtitleTrack(SubtitleTrack track) {
+  void setSubtitleTrack(SubtitleTrack track, {bool userInitiated = true}) {
+    _subtitlePolicyGeneration++;
+    if (userInitiated) {
+      _hasUserOverriddenSubtitleForEpisode = true;
+      _hasAutoSelectedPreferredSub = true;
+      settings.showSubtitle = track.id != 'no';
+    }
+
     selectedSubsTrack.value = track.id == 'no' ? null : track;
 
-    if (track.id != 'no' &&
-        track.id != 'auto' &&
-        _isExternalSubtitleTrack(track)) {
+    if (track.id == 'no') {
+      _lastAppliedSubtitleOffSignature = _currentAudioSignature();
+      selectedExternalSub.value = model.Track();
+    } else if (track.id != 'auto' && _isExternalSubtitleTrack(track)) {
       final match = externalSubs.value.firstWhere(
         (sub) {
           final isUrlMatch = sub.file == track.url;
@@ -3405,13 +3656,20 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  void setExternalSub(model.Track? track) {
+  void setExternalSub(model.Track? track, {bool userInitiated = true}) {
+    _subtitlePolicyGeneration++;
     final reqId = ++_externalSubRequestId;
+    if (userInitiated) {
+      _hasUserOverriddenSubtitleForEpisode = true;
+      _hasAutoSelectedPreferredSub = true;
+      settings.showSubtitle = track != null;
+    }
     if (track == null) {
       _pendingExternalSubFetchUrl = null;
       _lastFetchedSubtitleUrl = null;
       _lastFetchedSubtitleContent = null;
       _lastSubtitleErrorToastUrl = null;
+      _lastAppliedSubtitleOffSignature = _currentAudioSignature();
       selectedExternalSub.value = model.Track();
 
       selectedSubsTrack.value = null;
@@ -3573,14 +3831,22 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  void setExternalAudio(model.Track? track) {
+  void setExternalAudio(model.Track? track, {bool userInitiated = false}) {
     if (track == null || (track.file?.isEmpty ?? true)) {
       selectedExternalAudio.value = null;
-      setAudioTrack(AudioTrack.auto());
-      return;
+      setAudioTrack(AudioTrack.auto(), userInitiated: false);
+    } else {
+      selectedExternalAudio.value = track;
+      setAudioTrack(
+        AudioTrack.uri(track.file!, title: track.label),
+        userInitiated: false,
+      );
     }
-    selectedExternalAudio.value = track;
-    setAudioTrack(AudioTrack.uri(track.file!, title: track.label));
+    if (userInitiated && settings.autoSubtitleByAudio) {
+      reapplySubtitlePolicy(resetUserOverride: true);
+    } else {
+      _handleAudioMetadataChanged();
+    }
   }
 
   String _resolveSubtitleUrl(String subtitlePath) {
@@ -3711,6 +3977,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       );
       selectedVideo.value = backup;
       selectedExternalAudio.value = null;
+      _resetSubtitleStateForNewMedia();
       _extractSubtitles();
       await _switchMedia(
         backup.url.toString(),
@@ -3738,6 +4005,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _failedServerKeys.remove(ServerPreferenceHelper.videoKey(track));
     selectedVideo.value = track;
     selectedExternalAudio.value = null;
+    _resetSubtitleStateForNewMedia();
     _extractSubtitles();
     await _switchMedia(track.url.toString(), track.headers,
         startPosition: _basePlayer.state.position);

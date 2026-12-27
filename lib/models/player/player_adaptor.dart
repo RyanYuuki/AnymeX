@@ -36,6 +36,7 @@ class PlayerSettings {
   bool playerMenuAnimation;
   String hardwareDecoder;
   String preferredSubtitleLanguage;
+  bool autoSubtitleByAudio;
   String videoOutput;
   String audioOutput;
   bool enableHoldToSeek;
@@ -80,6 +81,7 @@ class PlayerSettings {
     this.playerMenuAnimation = true,
     this.hardwareDecoder = 'hw+',
     this.preferredSubtitleLanguage = 'none',
+    this.autoSubtitleByAudio = false,
     this.videoOutput = 'gpu',
     this.audioOutput = 'auto',
     this.enableHoldToSeek = true,
@@ -179,6 +181,8 @@ class PlayerSettings {
           .get<bool>(defaults.relativeHoldSpeed),
       pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
           .get<bool>(defaults.pauseOnPaneOpen),
+      autoSubtitleByAudio: PlayerSettingsKeys.autoSubtitleByAudio
+          .get<bool>(defaults.autoSubtitleByAudio),
     );
   }
 }

@@ -357,6 +357,40 @@ class _SettingsPlayerSubtitlesState extends State<SettingsPlayerSubtitles> {
           AnymeXSectionBuilder(
             title: context.l10n.languageTranslation,
             children: [
+              AnymeXTile.toggle(
+                icon: Icons.subtitles_rounded,
+                title: 'Show Subtitles',
+                subtitle:
+                    'Remembers your on/off choice across videos until you change it.',
+                value: settings.showSubtitle,
+                onChanged: (val) {
+                  settings.showSubtitle = val;
+                  if (Get.isRegistered<PlayerController>()) {
+                    final controller = Get.find<PlayerController>();
+                    if (!controller.isClosed) {
+                      controller.reapplySubtitlePolicy(resetUserOverride: true);
+                    }
+                  }
+                  setState(() {});
+                },
+              ),
+              AnymeXTile.toggle(
+                icon: Icons.auto_awesome_rounded,
+                title: 'Auto Subtitles by Audio Language',
+                subtitle:
+                    'Turns subtitles off for English/Dub audio and on for Japanese or other languages.',
+                value: settings.autoSubtitleByAudio,
+                onChanged: (val) {
+                  settings.autoSubtitleByAudio = val;
+                  if (Get.isRegistered<PlayerController>()) {
+                    final controller = Get.find<PlayerController>();
+                    if (!controller.isClosed) {
+                      controller.setAutoSubtitleByAudio(val);
+                    }
+                  }
+                  setState(() {});
+                },
+              ),
               AnymeXTile(
                 icon: Icons.closed_caption_rounded,
                 title: context.l10n.preferredSubtitleLanguage,

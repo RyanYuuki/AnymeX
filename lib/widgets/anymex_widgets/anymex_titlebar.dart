@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_animated_logo.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:ffi/ffi.dart';
@@ -293,17 +294,21 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
           if (!Platform.isMacOS)
             Positioned(
               left: 14,
-              child: IgnorePointer(
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnymeXAnimatedLogo(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IgnorePointer(
+                    child: AnymeXAnimatedLogo(
                       size: 26,
                       autoPlay: true,
                       color: defaultColor.withValues(alpha: 0.85),
                     ),
-                    if (Get.isRegistered<Settings>())
-                      Obx(() {
+                  ),
+                  const SizedBox(width: 8),
+                  _TitleBarNavButtons(color: defaultColor),
+                  if (Get.isRegistered<Settings>())
+                    IgnorePointer(
+                      child: Obx(() {
                         final isIncognito =
                             Get.find<Settings>().isIncognito.value;
                         return AnimatedSwitcher(
@@ -354,8 +359,8 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
                                 ),
                         );
                       }),
-                  ],
-                ),
+                    ),
+                ],
               ),
             ),
           if (!Platform.isMacOS)
@@ -416,6 +421,69 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
           child: barContent,
         ),
       ),
+    );
+  }
+}
+
+class _TitleBarNavButtons extends StatelessWidget {
+  final Color color;
+
+  const _TitleBarNavButtons({required this.color});
+
+  Widget _buildButton({
+    required IconData icon,
+    required String tooltip,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    return Semantics(
+      label: tooltip,
+      button: true,
+      enabled: enabled,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Icon(
+              icon,
+              size: 16,
+              color: color.withValues(alpha: enabled ? 0.9 : 0.28),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navHistory = AppNavHistory.instance;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: navHistory.canGoBack,
+          builder: (_, canBack, __) => _buildButton(
+            icon: Icons.arrow_back_rounded,
+            tooltip: 'Back',
+            enabled: canBack,
+            onPressed: () => navHistory.goBack(),
+          ),
+        ),
+        const SizedBox(width: 2),
+        ValueListenableBuilder<bool>(
+          valueListenable: navHistory.canGoForward,
+          builder: (_, canForward, __) => _buildButton(
+            icon: Icons.arrow_forward_rounded,
+            tooltip: 'Forward',
+            enabled: canForward,
+            onPressed: () => navHistory.goForward(),
+          ),
+        ),
+      ],
     );
   }
 }

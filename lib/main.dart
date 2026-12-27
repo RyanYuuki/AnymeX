@@ -2,6 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:flutter/gestures.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/mini_player_overlay.dart';
+
 import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
@@ -365,6 +370,7 @@ void _initializeGetxController() {
   register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
   register('DownloadController', () => Get.put(DownloadController(), permanent: true));
   register('YtDlpDownloaderService', () => Get.put(YtDlpDownloaderService(), permanent: true));
+  register('MiniPlayerService', () => Get.put(MiniPlayerService(), permanent: true));
   register('OfflineSyncQueueService', () => Get.put(OfflineSyncQueueService(), permanent: true));
   register('NotificationService', () => Get.put(NotificationService(), permanent: true));
   register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
@@ -393,10 +399,27 @@ class MainApp extends StatefulWidget {
 class _MainAppState extends State<MainApp> {
   bool _showMainApp = false;
   bool _isFullScreen = false;
+  int _lastMouseButtons = 0;
 
   late FocusNode focusNode;
 
   VoidCallback? _unregisterShortcuts;
+
+  void _handleMouseNavPointer(PointerEvent event) {
+    if (event.kind != PointerDeviceKind.mouse) return;
+    if (event is PointerCancelEvent) {
+      _lastMouseButtons = 0;
+      return;
+    }
+    if (event.buttons == _lastMouseButtons) return;
+    final newlyPressed = event.buttons & ~_lastMouseButtons;
+    _lastMouseButtons = event.buttons;
+    if (newlyPressed & kBackMouseButton != 0) {
+      AppNavHistory.instance.goBack();
+    } else if (newlyPressed & kForwardMouseButton != 0) {
+      AppNavHistory.instance.goForward();
+    }
+  }
 
   KeyEventResult _handleKeyEvent(FocusNode node, KeyEvent event) {
     final shortcuts = ShortcutService.maybe;
@@ -506,6 +529,7 @@ class _MainAppState extends State<MainApp> {
         child: GetMaterialApp(
           scrollBehavior: MyCustomScrollBehavior(),
           debugShowCheckedModeBanner: false,
+          navigatorObservers: [AppNavHistory.instance],
           title: "AnymeX",
           localizationsDelegates: const [
             ...AppLocalizations.localizationsDelegates,
@@ -572,6 +596,7 @@ class _MainAppState extends State<MainApp> {
                       ),
                       const FpsMeter(),
                       if (Platform.isWindows) const YtDlpFloatingIndicator(),
+                      if (AnymeXTitleBar.isSupported) const MiniPlayerOverlay(),
                     ],
                   )
                 : Stack(
@@ -581,8 +606,20 @@ class _MainAppState extends State<MainApp> {
                     ],
                   );
 
+            final wrappedContent = isDesktop
+                ? Listener(
+                    behavior: HitTestBehavior.translucent,
+                    onPointerDown: _handleMouseNavPointer,
+                    onPointerMove: _handleMouseNavPointer,
+                    onPointerHover: _handleMouseNavPointer,
+                    onPointerUp: _handleMouseNavPointer,
+                    onPointerCancel: _handleMouseNavPointer,
+                    child: content,
+                  )
+                : content;
+
             if (isDefaultScale) {
-              return content;
+              return wrappedContent;
             }
 
             final mediaQuery = MediaQuery.of(context);
@@ -594,7 +631,7 @@ class _MainAppState extends State<MainApp> {
             );
             return MediaQuery(
               data: clampedMediaQuery,
-              child: content,
+              child: wrappedContent,
             );
           },
           enableLog: true,

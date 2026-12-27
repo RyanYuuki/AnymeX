@@ -17,6 +17,8 @@ abstract class BasePlayer {
 
   Stream<PlayerTracks> get tracksStream;
 
+  Stream<AudioTrack?> get selectedAudioTrackStream => const Stream.empty();
+
   Stream<double> get rateStream;
 
   Stream<String> get errorStream;

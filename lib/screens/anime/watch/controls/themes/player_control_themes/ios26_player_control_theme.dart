@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
@@ -70,7 +71,8 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.back,
                             tooltip: context.l10n.back,
-                            onPressed: () => Get.back(),
+                            onPressed: () =>
+                                MiniPlayerService.instance.minimizeOrBack(context),
                           ),
                           const SizedBox(width: 4),
                           _Ios26CapsuleIconButton(

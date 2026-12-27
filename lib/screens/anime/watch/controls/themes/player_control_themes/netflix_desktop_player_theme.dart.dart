@@ -1,6 +1,7 @@
 // netflix_player_control_theme_desktop.dart
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/netflix_shared.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
@@ -37,7 +38,8 @@ class NetflixDesktopPlayerControlTheme extends PlayerControlTheme {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     NFRawButton(
-                      onTap: () => Get.back(),
+                      onTap: () =>
+                          MiniPlayerService.instance.minimizeOrBack(context),
                       child: const Icon(Icons.arrow_back_rounded,
                           color: NFColors.white, size: 28),
                     ),

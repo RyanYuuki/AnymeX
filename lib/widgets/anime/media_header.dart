@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'dart:ui';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -645,24 +647,100 @@ class MediaHeaderTopBar extends StatelessWidget {
     final colors = context.colors;
     final isDesktop = MediaQuery.sizeOf(context).width > 700;
     final title = data?.displayTitle ?? data?.title ?? '';
+    final navHistory = AppNavHistory.instance;
+    final showInlineNavButtons =
+        !(AnymeXTitleBar.isSupported && !Platform.isMacOS);
+
+    Widget buildNavPill({
+      required IconData icon,
+      required String tooltip,
+      required bool enabled,
+      required VoidCallback onTap,
+    }) {
+      return Tooltip(
+        message: tooltip,
+        child: IgnorePointer(
+          ignoring: !enabled,
+          child: AnimatedOpacity(
+            duration: const Duration(milliseconds: 140),
+            opacity: enabled ? 1.0 : 0.36,
+            child: AnymexOnTap(
+              onTap: onTap,
+              margin: 0,
+              child: _buildFrostedPill(
+                context,
+                width: 38,
+                height: 38,
+                borderRadius: BorderRadius.circular(50),
+                child: Icon(
+                  icon,
+                  size: 17,
+                  color: colors.onSurface,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget buildInlineNavButtons() {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: navHistory.canGoBack,
+            builder: (context, canBack, _) => buildNavPill(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Back',
+              enabled: canBack,
+              onTap: () => navHistory.goBack(),
+            ),
+          ),
+          const SizedBox(width: 6),
+          ValueListenableBuilder<bool>(
+            valueListenable: navHistory.canGoForward,
+            builder: (context, canForward, _) => buildNavPill(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'Forward',
+              enabled: canForward,
+              onTap: () => navHistory.goForward(),
+            ),
+          ),
+          const SizedBox(width: 6),
+        ],
+      );
+    }
 
     return Row(
       children: [
-        AnymexOnTap(
-          onTap: () {
-            Navigator.of(context, rootNavigator: true)
-                .popUntil((route) => route.isFirst);
-          },
-          margin: 0,
-          child: _buildFrostedPill(
-            context,
-            width: 38,
-            height: 38,
-            borderRadius: BorderRadius.circular(50),
-            child: Icon(
-              Iconsax.home_2,
-              size: 16,
-              color: colors.onSurface,
+        if (showInlineNavButtons)
+          buildInlineNavButtons()
+        else
+          ValueListenableBuilder<bool>(
+            valueListenable: AnymeXTitleBar.isFullScreen,
+            builder: (context, isFullScreen, _) => isFullScreen
+                ? buildInlineNavButtons()
+                : const SizedBox.shrink(),
+          ),
+        Tooltip(
+          message: 'Home',
+          child: AnymexOnTap(
+            onTap: () {
+              Navigator.of(context, rootNavigator: true)
+                  .popUntil((route) => route.isFirst);
+            },
+            margin: 0,
+            child: _buildFrostedPill(
+              context,
+              width: 38,
+              height: 38,
+              borderRadius: BorderRadius.circular(50),
+              child: Icon(
+                Iconsax.home_2,
+                size: 16,
+                color: colors.onSurface,
+              ),
             ),
           ),
         ),

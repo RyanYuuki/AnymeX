@@ -26,6 +26,7 @@ import 'package:shimmer/shimmer.dart';
 import 'package:anymex/screens/anime/widgets/episode_jump_controls.dart';
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
 import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/screens/manga/reading_page.dart';
 import 'package:anymex/screens/novel/reader/novel_reader.dart';
 import 'package:anymex/screens/manga/widgets/track_dialog.dart';
@@ -772,11 +773,17 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
               final hasDownloadIndicator = isDesktop &&
                   Get.isRegistered<YtDlpDownloaderService>() &&
                   Get.find<YtDlpDownloaderService>().tasks.isNotEmpty;
+              final miniService = isDesktop &&
+                      Get.isRegistered<MiniPlayerService>()
+                  ? Get.find<MiniPlayerService>()
+                  : null;
+              final hasMiniPlayer = miniService?.isMinimized.value ?? false;
+              final miniPlayerLarge = miniService?.isLargeSize.value ?? false;
               final bottomOffset = computeEpisodeQuickNavBottomOffset(
                 isDesktop: isDesktop,
                 bottomPadding: MediaQuery.paddingOf(themedContext).bottom,
-                hasMiniPlayer: false,
-                miniPlayerLarge: false,
+                hasMiniPlayer: hasMiniPlayer,
+                miniPlayerLarge: miniPlayerLarge,
                 hasDownloadIndicator: hasDownloadIndicator,
               );
 

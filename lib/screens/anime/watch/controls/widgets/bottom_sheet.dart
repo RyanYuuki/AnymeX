@@ -549,11 +549,11 @@ class PlayerBottomSheets {
       selectedIndex: currentIndex < 0 ? 0 : currentIndex,
       onItemSelected: (index) {
         if (index == 0) {
-          controller.setAudioTrack(AudioTrack.auto());
+          controller.setAudioTrack(AudioTrack.auto(), userInitiated: true);
           controller.selectedAudioTrack.value = AudioTrack.auto();
         } else {
           final selectedTrack = filteredTracks[index - 1];
-          controller.setAudioTrack(selectedTrack);
+          controller.setAudioTrack(selectedTrack, userInitiated: true);
           controller.selectedAudioTrack.value = selectedTrack;
         }
         Get.back(result: index);

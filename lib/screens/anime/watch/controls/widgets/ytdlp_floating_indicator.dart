@@ -1,5 +1,6 @@
 import 'package:anymex/screens/downloads/download_screen.dart';
 import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
@@ -59,9 +60,17 @@ class YtDlpFloatingIndicator extends StatelessWidget {
                   ? '$failedCount failed'
                   : '$completedCount downloaded');
 
+          final miniService = Get.isRegistered<MiniPlayerService>()
+              ? Get.find<MiniPlayerService>()
+              : null;
+          final miniPlayerOpen = miniService?.isMinimized.value ?? false;
+          final miniHeight =
+              (miniService?.isLargeSize.value ?? false) ? 279.0 : 196.0;
+          final bottomOffset = miniPlayerOpen ? miniHeight + 28.0 : 18.0;
+
           return Positioned(
             right: 18,
-            bottom: 18,
+            bottom: bottomOffset,
             child: Material(
               color: Colors.transparent,
               child: InkWell(

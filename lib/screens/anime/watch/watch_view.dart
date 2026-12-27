@@ -28,6 +28,8 @@ import 'package:anymex/screens/anime/watch/controls/widgets/shader_osd.dart';
 import 'package:anymex/widgets/watchium/watchium_party_popup.dart';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
 import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:flutter/material.dart';
@@ -65,6 +67,7 @@ class WatchScreen extends StatefulWidget {
   final List<model.Video> episodeTracks;
   final bool shouldTrack;
   final ActiveServerStream? activeServerStream;
+  final PlayerController? existingController;
   const WatchScreen({
     super.key,
     required this.episodeSrc,
@@ -74,6 +77,7 @@ class WatchScreen extends StatefulWidget {
     required this.episodeTracks,
     this.shouldTrack = true,
     this.activeServerStream,
+    this.existingController,
   });
 
   @override
@@ -87,14 +91,42 @@ class _WatchScreenState extends State<WatchScreen> {
   @override
   initState() {
     super.initState();
-    controller = Get.put(PlayerController(
-        widget.episodeSrc,
-        widget.currentEpisode,
-        widget.episodeList,
-        widget.anilistData,
-        widget.episodeTracks,
+    final miniPlayer = MiniPlayerService.instance;
+    if (widget.existingController != null &&
+        !widget.existingController!.isClosed) {
+      controller = widget.existingController!;
+      if (Get.isRegistered<PlayerController>()) {
+        if (!identical(Get.find<PlayerController>(), controller)) {
+          Get.delete<PlayerController>(force: true);
+          Get.put(controller);
+        }
+      } else {
+        Get.put(controller);
+      }
+    } else {
+      miniPlayer.prepareForNewPlayback();
+      controller = Get.put(PlayerController(
+          widget.episodeSrc,
+          widget.currentEpisode,
+          widget.episodeList,
+          widget.anilistData,
+          widget.episodeTracks,
+          shouldTrack: widget.shouldTrack,
+          activeServerStream: widget.activeServerStream));
+    }
+    miniPlayer.attach(
+      controller: controller,
+      restoreBuilder: (c) => WatchScreen(
+        episodeSrc: c.selectedVideo.value ?? widget.episodeSrc,
+        currentEpisode: c.currentEpisode.value,
+        episodeList: c.episodeList,
+        anilistData: c.anilistData,
+        episodeTracks: c.episodeTracks,
         shouldTrack: widget.shouldTrack,
-        activeServerStream: widget.activeServerStream));
+        activeServerStream: widget.activeServerStream,
+        existingController: c,
+      ),
+    );
     _initWatchiumSync();
     final settings = Get.find<Settings>();
     if (settings.usePosterColor &&
@@ -161,13 +193,21 @@ class _WatchScreenState extends State<WatchScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    controller.attachRouteCompletion(ModalRoute.of(context)?.completed);
+    final route = ModalRoute.of(context);
+    AppNavHistory.instance.markAsPlayerRoute(route);
+    controller.attachRouteCompletion(route?.completed);
   }
 
   @override
   void dispose() {
     _inRoomWorker?.dispose();
     _disposeSyncController();
+    final miniPlayer = MiniPlayerService.instance;
+    if (miniPlayer.isOwning(controller)) {
+      super.dispose();
+      return;
+    }
+    miniPlayer.detachIfMatches(controller);
     try {
       unawaited(TorrentService.instance.stopStream());
     } catch (_) {}
@@ -191,6 +231,7 @@ class _WatchScreenState extends State<WatchScreen> {
           if (didPop) return;
           final shouldPop = await _onWillPop();
           if (shouldPop && context.mounted) {
+            MiniPlayerService.instance.minimize(target: controller);
             Navigator.of(context).pop();
           }
         },

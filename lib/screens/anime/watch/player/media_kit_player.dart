@@ -27,6 +27,8 @@ class MediaKitPlayer extends base.BasePlayer {
   final _playingController = StreamController<bool>.broadcast();
   final _bufferingController = StreamController<bool>.broadcast();
   final _tracksController = StreamController<base.PlayerTracks>.broadcast();
+  final _selectedAudioTrackController =
+      StreamController<base.AudioTrack?>.broadcast();
   final _rateController = StreamController<double>.broadcast();
   final _errorController = StreamController<String>.broadcast();
   final _subtitleController = StreamController<List<String>>.broadcast();
@@ -60,6 +62,10 @@ class MediaKitPlayer extends base.BasePlayer {
 
   @override
   Stream<base.PlayerTracks> get tracksStream => _tracksController.stream;
+
+  @override
+  Stream<base.AudioTrack?> get selectedAudioTrackStream =>
+      _selectedAudioTrackController.stream;
 
   @override
   Stream<double> get rateStream => _rateController.stream;
@@ -215,6 +221,22 @@ class MediaKitPlayer extends base.BasePlayer {
             .toList(),
       );
       _tracksController.add(playerTracks);
+    }));
+
+    _subscriptions.add(_player.stream.track.listen((track) {
+      if (_isDisposed || _selectedAudioTrackController.isClosed) return;
+      final audio = track.audio;
+      if (audio.id == 'no' || audio.id == 'auto') {
+        _selectedAudioTrackController.add(null);
+      } else {
+        _selectedAudioTrackController.add(
+          base.AudioTrack(
+            id: audio.id,
+            title: audio.title,
+            language: audio.language,
+          ),
+        );
+      }
     }));
 
     _subscriptions.add(_player.stream.rate.listen((rate) {
@@ -615,6 +637,7 @@ class MediaKitPlayer extends base.BasePlayer {
       _playingController.close(),
       _bufferingController.close(),
       _tracksController.close(),
+      _selectedAudioTrackController.close(),
       _rateController.close(),
       _errorController.close(),
       _subtitleController.close(),
