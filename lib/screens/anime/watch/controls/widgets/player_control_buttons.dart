@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/media_comments_panel.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
@@ -602,7 +603,8 @@ bool shouldDisplayPlayerControl(String id, PlayerController controller) {
     return false;
   }
   if (id == 'comments' &&
-      (controller.isOffline.value || controller.anilistData.uniqueId.isEmpty)) {
+      (controller.isOffline.value ||
+          !MediaCommentsPanel.supportsComments(controller.anilistData))) {
     return false;
   }
   if (id == 'screenshot' && controller.isNativePlayer) {

@@ -252,18 +252,14 @@ class _ReadingPageState extends State<ReadingPage> {
                   MangaSettingsPanel(controller: controller),
                   Obx(() {
                     final enabled = controller.showCommentsButton.value &&
-                        controller.media.uniqueId.isNotEmpty;
+                        MediaCommentsPanel.supportsComments(controller.media);
                     final show = controller.showControls.value &&
                         !controller.showAutoScrollControls.value &&
+                        !controller.showSettings.value &&
+                        !controller.showChapters.value &&
+                        !controller.showComments.value &&
                         enabled;
-                    final paneWidth =
-                        ReaderChaptersPanel.desktopPaneWidth(themedCtx);
                     final isDesktop = !isMobile;
-                    final rightInset = isDesktop &&
-                            (controller.showSettings.value ||
-                                controller.showComments.value)
-                        ? paneWidth + 24.0
-                        : 16.0;
                     final barHeight = controller.bottomControlsHeight.value;
                     final barInset = barHeight > 0
                         ? barHeight + (isDesktop ? 24.0 : 28.0)
@@ -275,7 +271,7 @@ class _ReadingPageState extends State<ReadingPage> {
                     return AnimatedPositioned(
                       duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutCubic,
-                      right: rightInset,
+                      right: 16.0,
                       bottom: show ? bottomInset : -80.0,
                       child: IgnorePointer(
                         ignoring: !show,
@@ -291,39 +287,7 @@ class _ReadingPageState extends State<ReadingPage> {
                                 : Theme.of(themedCtx)
                                     .colorScheme
                                     .surfaceContainerHigh,
-                            onTap: () {
-                              if (isDesktop) {
-                                controller.toggleComments();
-                                return;
-                              }
-                              final chapterNum =
-                                  controller.currentChapter.value?.number ?? 1;
-                              final maxCh = controller.chapterList.isNotEmpty
-                                  ? controller.chapterList.length
-                                  : int.tryParse(
-                                      controller.media.totalChapters ?? '');
-                              AnymeXSheet.custom(
-                                SizedBox(
-                                  height:
-                                      MediaQuery.sizeOf(themedCtx).height *
-                                          0.82,
-                                  child: MediaCommentsPanel(
-                                    media: controller.media,
-                                    controllerTag:
-                                        '${controller.media.uniqueId}_manga',
-                                    isAnime: false,
-                                    currentNumber:
-                                        chapterNum > 0 ? chapterNum : 1,
-                                    maxNumber: maxCh,
-                                    asSheet: true,
-                                    onClose: () =>
-                                        Navigator.of(themedCtx).pop(),
-                                  ),
-                                ),
-                                themedCtx,
-                                showDragHandle: true,
-                              );
-                            },
+                            onTap: controller.toggleComments,
                             child: Center(
                               child: Icon(
                                 Icons.forum_rounded,
@@ -344,32 +308,58 @@ class _ReadingPageState extends State<ReadingPage> {
                   }),
                   Obx(() {
                     final show = controller.showComments.value;
-                    if (isMobile || !show || controller.media.uniqueId.isEmpty) {
+                    if (!show ||
+                        !MediaCommentsPanel.supportsComments(
+                            controller.media)) {
                       return const SizedBox.shrink();
                     }
-                    final paneWidth =
-                        ReaderChaptersPanel.desktopPaneWidth(themedCtx);
+                    final screenWidth = MediaQuery.sizeOf(themedCtx).width;
+                    final paneWidth = !isMobile
+                        ? ReaderChaptersPanel.desktopPaneWidth(themedCtx)
+                        : (screenWidth * 0.9).clamp(300.0, 420.0);
                     final chapterNum =
                         controller.currentChapter.value?.number ?? 1;
                     final maxCh = controller.chapterList.isNotEmpty
                         ? controller.chapterList.length
                         : int.tryParse(controller.media.totalChapters ?? '');
-                    return Positioned(
-                      top: 0,
-                      bottom: 0,
-                      right: 0,
-                      width: paneWidth,
-                      child: Material(
-                        elevation: 8,
-                        child: MediaCommentsPanel(
-                          media: controller.media,
-                          controllerTag: '${controller.media.uniqueId}_manga',
-                          isAnime: false,
-                          currentNumber: chapterNum > 0 ? chapterNum : 1,
-                          maxNumber: maxCh,
-                          onClose: () => controller.showComments.value = false,
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          child: GestureDetector(
+                            onTap: () => controller.showComments.value = false,
+                            child: Container(
+                              color: Colors.black.withValues(alpha: 0.35),
+                            ),
+                          ),
                         ),
-                      ),
+                        Positioned(
+                          top: 0,
+                          bottom: 0,
+                          right: 0,
+                          width: paneWidth,
+                          child: Material(
+                            elevation: 8,
+                            color: Theme.of(themedCtx)
+                                .colorScheme
+                                .surfaceContainerLow,
+                            child: SafeArea(
+                              left: false,
+                              bottom: false,
+                              child: MediaCommentsPanel(
+                                media: controller.media,
+                                controllerTag:
+                                    '${controller.media.uniqueId}_manga',
+                                isAnime: false,
+                                currentNumber:
+                                    chapterNum > 0 ? chapterNum : 1,
+                                maxNumber: maxCh,
+                                onClose: () =>
+                                    controller.showComments.value = false,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     );
                   }),
                 ],

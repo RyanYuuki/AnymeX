@@ -369,14 +369,14 @@ class _CommentSectionState extends State<CommentSection>
         return false;
       },
       child: Container(
-        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        margin: widget.showHeader
+            ? const EdgeInsets.fromLTRB(16, 10, 16, 0)
+            : EdgeInsets.zero,
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer.opaque(0.35, iReallyMeanIt: true),
+          color: widget.showHeader
+              ? colorScheme.surfaceContainer.opaque(0.35, iReallyMeanIt: true)
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
-            width: 1,
-          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

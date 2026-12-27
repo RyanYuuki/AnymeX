@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/comments/comments_section.dart';
@@ -6,6 +7,7 @@ import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.
 import 'package:anymex/screens/anime/widgets/comments/widgets/episode_picker_sheet.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -30,6 +32,14 @@ class MediaCommentsPanel extends StatefulWidget {
     this.asSheet = false,
   });
 
+  static bool supportsComments(Media media) {
+    if (media.uniqueId.isEmpty || media.id.isEmpty || media.id == '0') {
+      return false;
+    }
+    return media.serviceType != ServicesType.offline &&
+        media.serviceType != ServicesType.extensions;
+  }
+
   @override
   State<MediaCommentsPanel> createState() => _MediaCommentsPanelState();
 }
@@ -37,7 +47,6 @@ class MediaCommentsPanel extends StatefulWidget {
 class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
   late CommentSectionController _controller;
   bool _followCurrent = true;
-  bool _ownsController = false;
 
   double get _effectiveCurrent =>
       widget.currentNumber > 0 ? widget.currentNumber : 1;
@@ -66,7 +75,6 @@ class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
         ),
         tag: widget.controllerTag,
       );
-      _ownsController = true;
     }
   }
 
@@ -83,10 +91,6 @@ class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
 
   @override
   void dispose() {
-    if (_ownsController &&
-        Get.isRegistered<CommentSectionController>(tag: widget.controllerTag)) {
-      Get.delete<CommentSectionController>(tag: widget.controllerTag);
-    }
     super.dispose();
   }
 
@@ -177,90 +181,126 @@ class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
             child: Row(
               children: [
-                Icon(Icons.forum_rounded, size: 18, color: colors.primary),
-                const SizedBox(width: 8),
-                Obx(() => AnymeXText(
-                      '${context.l10n.comments} (${_controller.totalCommentsCount.value})',
-                      size: 15,
-                      variant: TextVariant.bold,
-                    )),
-                const Spacer(),
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    Icons.sort_rounded,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
-                  ),
-                  onSelected: _controller.setSort,
-                  itemBuilder: (ctx) => [
-                    PopupMenuItem(
-                      value: 'newest',
-                      child: AnymeXText(ctx.l10n.sortNewest),
-                    ),
-                    PopupMenuItem(
-                      value: 'oldest',
-                      child: AnymeXText(ctx.l10n.sortOldest),
-                    ),
-                    PopupMenuItem(
-                      value: 'top',
-                      child: AnymeXText(ctx.l10n.sortTop),
-                    ),
-                  ],
+                Expanded(
+                  child: Obx(() => AnymeXText(
+                        '${context.l10n.comments} (${_controller.totalCommentsCount.value})',
+                        size: 16,
+                        variant: TextVariant.bold,
+                        color: colors.onSurface,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      )),
                 ),
-                IconButton(
-                  onPressed: widget.onClose,
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 20,
-                    color: colors.onSurfaceVariant,
+                Obx(() {
+                  final currentSort = _controller.currentSort.value;
+                  final sortOptions = [
+                    ('newest', context.l10n.sortNewest),
+                    ('oldest', context.l10n.sortOldest),
+                    ('top', context.l10n.sortTop),
+                    ('controversial', context.l10n.sortControversial),
+                  ];
+                  return AnymeXPopupMenuButton<String>(
+                    title: context.l10n.sort,
+                    items: [
+                      for (final s in sortOptions)
+                        AnymeXMenuItem<String>(
+                          value: s.$1,
+                          title: s.$2,
+                          leadingIcon: currentSort == s.$1
+                              ? Icons.check_rounded
+                              : Icons.sort_rounded,
+                          color: currentSort == s.$1 ? colors.primary : null,
+                        ),
+                    ],
+                    onSelected: (sort) {
+                      if (sort != null) _controller.setSort(sort);
+                    },
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(
+                        Icons.sort_rounded,
+                        size: 18,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(width: 6),
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    onTap: widget.onClose,
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-            child: Obx(() {
-              final active = _controller.activeTagFilter.value;
-              final isAll = active == null;
-              final isCurrent = active != null && active == _effectiveCurrent;
-              final isCustom = active != null && active != _effectiveCurrent;
-              final pickLabel = isCustom
-                  ? '$unit ${_formatNumber(active)}'
-                  : (widget.isAnime
-                      ? context.l10n.selectEpisode
-                      : context.l10n.selectChapter);
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Obx(() {
+                final active = _controller.activeTagFilter.value;
+                final isAll = active == null;
+                final isCurrent = active != null && active == _effectiveCurrent;
+                final isCustom = active != null && active != _effectiveCurrent;
+                final pickLabel = isCustom
+                    ? '$unit ${_formatNumber(active)}'
+                    : (widget.isAnime
+                        ? context.l10n.selectEpisode
+                        : context.l10n.selectChapter);
 
-              return SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _filterChip(
-                      label:
-                          '${context.l10n.currentLabel} (${_formatNumber(_effectiveCurrent)})',
-                      selected: isCurrent,
-                      onTap: _selectCurrent,
-                    ),
-                    const SizedBox(width: 8),
-                    _filterChip(
-                      label: context.l10n.all,
-                      selected: isAll,
-                      onTap: _selectAll,
-                    ),
-                    const SizedBox(width: 8),
-                    _filterChip(
-                      label: pickLabel,
-                      selected: isCustom,
-                      icon: Icons.dialpad_rounded,
-                      onTap: _pickNumber,
-                    ),
-                  ],
-                ),
-              );
-            }),
+                return SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _filterChip(
+                        label: context.l10n.all,
+                        selected: isAll,
+                        onTap: _selectAll,
+                      ),
+                      const SizedBox(width: 6),
+                      _filterChip(
+                        label:
+                            '${context.l10n.currentLabel} (${_formatNumber(_effectiveCurrent)})',
+                        selected: isCurrent,
+                        onTap: _selectCurrent,
+                      ),
+                      const SizedBox(width: 6),
+                      _filterChip(
+                        label: pickLabel,
+                        selected: isCustom,
+                        icon: Icons.dialpad_rounded,
+                        onTap: _pickNumber,
+                      ),
+                    ],
+                  ),
+                );
+              }),
+            ),
           ),
           Divider(
             height: 1,
@@ -268,7 +308,7 @@ class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.only(bottom: 8),
               child: CommentSection(
                 media: widget.media,
                 showHeader: false,
@@ -285,13 +325,13 @@ class _MediaCommentsPanelState extends State<MediaCommentsPanel> {
             top: false,
             child: _controller.isLoggedIn
                 ? Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
                     child: CommentInputBar(controller: _controller),
                   )
                 : Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
+                      horizontal: 12,
+                      vertical: 10,
                     ),
                     child: AnymeXText(
                       context.l10n.needLoginToComment,
