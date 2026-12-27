@@ -48,9 +48,21 @@ class ReaderBottomControls extends StatelessWidget {
           child: AnimatedOpacity(
             duration: const Duration(milliseconds: 200),
             opacity: show ? 1.0 : 0.0,
-            child: isDesktop
-                ? _buildDesktopBar(context)
-                : _buildMobileCard(context),
+            child: Builder(
+              builder: (barContext) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  final box = barContext.findRenderObject() as RenderBox?;
+                  final h = box?.hasSize == true ? box!.size.height : 0.0;
+                  if (h > 0 &&
+                      (h - controller.bottomControlsHeight.value).abs() > 1.0) {
+                    controller.bottomControlsHeight.value = h;
+                  }
+                });
+                return isDesktop
+                    ? _buildDesktopBar(context)
+                    : _buildMobileCard(context);
+              },
+            ),
           ),
         ),
       );

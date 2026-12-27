@@ -99,6 +99,7 @@ class NovelReaderController extends GetxController {
 
   RxBool volumeButtonScrolling = false.obs;
   RxBool showCommentsButton = true.obs;
+  final RxDouble bottomControlsHeight = 0.0.obs;
   RxDouble volumeScrollOffset = 0.0.obs;
   static const double volumeScrollAmount = 50.0;
   final VolumeKeyHandler _volumeKeyHandler = VolumeKeyHandler();

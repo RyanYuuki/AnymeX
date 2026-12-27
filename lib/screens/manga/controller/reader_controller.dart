@@ -175,6 +175,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
   RxInt preloadPages = 5.obs;
   RxBool showPageIndicator = false.obs;
   RxBool showCommentsButton = true.obs;
+  final RxDouble bottomControlsHeight = 0.0.obs;
   final Rx<MangaPageViewMode> readingLayout = MangaPageViewMode.continuous.obs;
   final Rx<MangaPageViewDirection> readingDirection =
       MangaPageViewDirection.down.obs;

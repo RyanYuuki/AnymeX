@@ -264,9 +264,12 @@ class _ReadingPageState extends State<ReadingPage> {
                                 controller.showComments.value)
                         ? paneWidth + 24.0
                         : 16.0;
+                    final barHeight = controller.bottomControlsHeight.value;
+                    final barInset = barHeight > 0
+                        ? barHeight + (isDesktop ? 24.0 : 28.0)
+                        : (isDesktop ? 96.0 : 164.0);
                     final bottomInset =
-                        MediaQuery.paddingOf(themedCtx).bottom +
-                            (isDesktop ? 84.0 : 104.0);
+                        MediaQuery.paddingOf(themedCtx).bottom + barInset;
                     final isActive = controller.showComments.value;
 
                     return AnimatedPositioned(
