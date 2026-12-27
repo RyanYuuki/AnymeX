@@ -23,7 +23,9 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/utils/function.dart' hide StringExtensions;
 import 'package:anymex/utils/ui_extensions/sizing.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:anymex/screens/anime/widgets/episode_jump_controls.dart';
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
 import 'package:anymex/screens/manga/reading_page.dart';
 import 'package:anymex/screens/novel/reader/novel_reader.dart';
 import 'package:anymex/screens/manga/widgets/track_dialog.dart';
@@ -88,10 +90,15 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
   double _dragDistanceX = 0.0;
   int _lastTrackpadScrollTime = 0;
   final ScrollController _scrollController = ScrollController();
+  final EpisodeJumpController _episodeJumpController = EpisodeJumpController();
   final NavBarCollapseController _navCollapseController =
       NavBarCollapseController();
   double _lastScrollOffset = 0.0;
   final ValueNotifier<bool> _showScrolledTitle = ValueNotifier(false);
+  final ValueNotifier<bool> _canScrollTop = ValueNotifier(false);
+  final ValueNotifier<bool> _canScrollBottom = ValueNotifier(false);
+  final ValueNotifier<bool> _isScrollable = ValueNotifier(false);
+  int _scrollActionGen = 0;
 
   static final Map<String, ColorScheme> _posterSchemeCache = {};
   static ColorScheme? _getPosterScheme(Color? seed, Brightness brightness) {
@@ -288,6 +295,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     if (_showScrolledTitle.value != shouldShow) {
       _showScrolledTitle.value = shouldShow;
     }
+    _syncScrollBounds();
     final delta = offset - _lastScrollOffset;
     _lastScrollOffset = offset;
     if (!settingsController.navBarCollapseAnimation) {
@@ -299,12 +307,80 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
     }
   }
 
+  void _syncScrollBounds() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (!position.hasContentDimensions) return;
+    final maxExtent = position.maxScrollExtent;
+    final pixels = position.pixels;
+    final scrollable = maxExtent > 16.0;
+    final canTop = pixels > 24.0;
+    final canBottom = pixels < maxExtent - 24.0;
+    if (_isScrollable.value != scrollable) {
+      _isScrollable.value = scrollable;
+    }
+    if (_canScrollTop.value != canTop) {
+      _canScrollTop.value = canTop;
+    }
+    if (_canScrollBottom.value != canBottom) {
+      _canScrollBottom.value = canBottom;
+    }
+  }
+
+  Future<void> _scrollToTop() async {
+    if (!_scrollController.hasClients) return;
+    _scrollActionGen++;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _scrollController.jumpTo(0.0);
+      return;
+    }
+    await _scrollController.animateTo(
+      0.0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  Future<void> _scrollToBottom() async {
+    if (!_scrollController.hasClients) return;
+    final gen = ++_scrollActionGen;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final initialMax = _scrollController.position.maxScrollExtent;
+    if (reduceMotion) {
+      _scrollController.jumpTo(initialMax);
+    } else {
+      await _scrollController.animateTo(
+        initialMax,
+        duration: const Duration(milliseconds: 380),
+        curve: Curves.easeOutCubic,
+      );
+    }
+    for (int i = 0; i < 3; i++) {
+      if (!mounted || gen != _scrollActionGen || !_scrollController.hasClients) {
+        return;
+      }
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || gen != _scrollActionGen || !_scrollController.hasClients) {
+        return;
+      }
+      final pos = _scrollController.position;
+      if (pos.pixels >= pos.maxScrollExtent - 8.0) break;
+      pos.jumpTo(pos.maxScrollExtent);
+    }
+    _syncScrollBounds();
+  }
+
   @override
   void dispose() {
+    _scrollActionGen++;
     _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
+    _episodeJumpController.dispose();
     _navCollapseController.dispose();
     _showScrolledTitle.dispose();
+    _canScrollTop.dispose();
+    _canScrollBottom.dispose();
+    _isScrollable.dispose();
     _tabTransitionController.dispose();
     _mediaColorWorker?.dispose();
     _commentProgressWorker?.dispose();
@@ -471,8 +547,17 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                     onHorizontalDragCancel: () {
                       _dragDistanceX = 0.0;
                     },
-                    child: CustomScrollView(
-                      controller: _scrollController,
+                    child: NotificationListener<ScrollNotification>(
+                      onNotification: (notification) {
+                        if (notification is ScrollMetricsNotification) {
+                          _syncScrollBounds();
+                        } else if (notification is UserScrollNotification) {
+                          _scrollActionGen++;
+                        }
+                        return false;
+                      },
+                      child: CustomScrollView(
+                        controller: _scrollController,
                       physics: const AlwaysScrollableScrollPhysics(
                         parent: BouncingScrollPhysics(),
                       ),
@@ -527,6 +612,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                           );
                         }),
                       ],
+                    ),
                     ),
                   ),
                 ),
@@ -666,12 +752,69 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
               ),
             );
 
+            final quickNavDock = Obx(() {
+              final tabs = _visibleTabs;
+              final selected =
+                  controller.selectedPage.value.clamp(0, tabs.length - 1);
+              final isContentTab = tabs[selected] == 'content';
+              if (!isContentTab ||
+                  !controller.isAnime ||
+                  controller.isLoading.value ||
+                  controller.episodeList.length <= 1) {
+                return const SizedBox.shrink();
+              }
+
+              final isDesktop = getResponsiveValue(
+                themedContext,
+                mobileValue: false,
+                desktopValue: true,
+              );
+              final hasDownloadIndicator = isDesktop &&
+                  Get.isRegistered<YtDlpDownloaderService>() &&
+                  Get.find<YtDlpDownloaderService>().tasks.isNotEmpty;
+              final bottomOffset = computeEpisodeQuickNavBottomOffset(
+                isDesktop: isDesktop,
+                bottomPadding: MediaQuery.paddingOf(themedContext).bottom,
+                hasMiniPlayer: false,
+                miniPlayerLarge: false,
+                hasDownloadIndicator: hasDownloadIndicator,
+              );
+
+              return Positioned(
+                right: 18,
+                bottom: bottomOffset,
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([
+                    _isScrollable,
+                    _canScrollTop,
+                    _canScrollBottom,
+                    _episodeJumpController.canJump,
+                  ]),
+                  builder: (_, __) {
+                    if (!_isScrollable.value &&
+                        controller.episodeList.length <= 5) {
+                      return const SizedBox.shrink();
+                    }
+                    return EpisodeQuickNavDock(
+                      canGoTop: _canScrollTop.value,
+                      canGoBottom: _canScrollBottom.value,
+                      canJumpToEpisode: _episodeJumpController.canJump.value,
+                      onGoTop: _scrollToTop,
+                      onGoToEpisode: _episodeJumpController.openGoToDialog,
+                      onGoBottom: _scrollToBottom,
+                    );
+                  },
+                ),
+              );
+            });
+
             if (isDetailsOled || blurScope == 0) {
               return Stack(
                 fit: StackFit.expand,
                 children: [
                   scrollView,
                   topBar,
+                  quickNavDock,
                 ],
               );
             }
@@ -724,6 +867,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                   ),
                   scrollView,
                   topBar,
+                  quickNavDock,
                 ],
               );
             }
@@ -754,6 +898,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                 ),
                 scrollView,
                 topBar,
+                quickNavDock,
               ],
             );
           }),
@@ -1094,6 +1239,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
             getDetailsFromSource: (m) =>
                 controller.fetchSourceDetailsFromMedia(m),
             tag: widget.tag,
+            jumpController: _episodeJumpController,
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 250)),
         ],

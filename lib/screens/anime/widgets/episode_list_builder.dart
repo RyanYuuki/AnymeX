@@ -14,8 +14,10 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/anime/watch/controller/server_preference_helper.dart';
 import 'package:anymex/screens/anime/watch/watch_view.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
+import 'package:anymex/screens/anime/widgets/episode_jump_controls.dart';
 import 'package:anymex/screens/anime/widgets/episode_range.dart';
 import 'package:anymex/screens/anime/widgets/track_dialog.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
@@ -70,6 +72,7 @@ class EpisodeListBuilder extends StatefulWidget {
     this.onSeasonSelected,
     this.onSettingsTap,
     this.onEpisodeOpened,
+    this.jumpController,
   });
 
   final List<Episode> episodeList;
@@ -84,6 +87,7 @@ class EpisodeListBuilder extends StatefulWidget {
   /// Called when the user opens an episode (tap/select/downloaded play),
   /// so the details page can keep the current episode number in sync.
   final ValueChanged<Episode>? onEpisodeOpened;
+  final EpisodeJumpController? jumpController;
 
   static Future<void> showServerSheet(
     BuildContext context, {
@@ -190,6 +194,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   }
 
   bool _isUpdatingChunk = false;
+  GlobalKey _selectedEpisodeKey = GlobalKey();
+  GlobalKey _jumpTargetKey = GlobalKey();
+  Episode? _jumpTargetEpisode;
+  Episode? _highlightedEpisode;
+  Timer? _highlightTimer;
+  int _scrollToEpGeneration = 0;
+  String? _autoScrolledEpisodeSig;
   List<EpisodeSortSection> _cachedSortSections = const [];
   List<Episode> _cachedEpisodesToShow = const [];
   List<List<Episode>> _cachedChunkedEpisodes = const [];
@@ -214,10 +225,16 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     _recomputeAllEpisodeData();
 
     _authLoginWorker = ever(auth.isLoggedIn, (_) => _initUserProgress());
-    _userProgressWorker = ever(userProgress, (_) => _initEpisodes());
+    _userProgressWorker = ever(userProgress, (_) {
+      _initEpisodes();
+      _updateChunkIndex();
+      _maybeAutoScrollToContinueEpisode();
+    });
     _currentMediaWorker = ever(auth.currentMedia, (_) {
       _initUserProgress();
       _initEpisodes();
+      _updateChunkIndex();
+      _maybeAutoScrollToContinueEpisode();
     });
 
     _offlineStorageListener = () {
@@ -233,10 +250,41 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       }
     };
     offlineStorage.addListener(_offlineStorageListener!);
+    widget.jumpController?.attach(
+      openGoToDialog: _openGoToEpisodeDialog,
+      available: widget.episodeList.length > 1,
+    );
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateChunkIndex();
+      if (mounted) {
+        _updateChunkIndex();
+        _maybeAutoScrollToContinueEpisode();
+      }
     });
+  }
+
+  void _maybeAutoScrollToContinueEpisode() {
+    if (!mounted || !widget.isSliverMode) return;
+    if (!TickerMode.of(context)) return;
+    if (widget.episodeList.isEmpty) return;
+
+    final epNum = continueEpisode.value.number.trim();
+    final safeChunk = _cachedChunkedEpisodes.isNotEmpty
+        ? selectedChunkIndex.value.clamp(0, _cachedChunkedEpisodes.length - 1)
+        : 0;
+    final visible = _cachedChunkedEpisodes.isNotEmpty
+        ? _cachedChunkedEpisodes[safeChunk]
+        : _cachedEpisodesToShow;
+    final targetIdx = visible.indexWhere(
+      (e) => _areEpisodesEquivalent(continueEpisode.value, e),
+    );
+    if (targetIdx < 2) return;
+
+    final sig = '${widget.anilistData?.id}|$epNum|$safeChunk|${visible.length}';
+    if (_autoScrolledEpisodeSig == sig) return;
+    _autoScrolledEpisodeSig = sig;
+    _selectedEpisodeKey = GlobalKey();
+    _scheduleScrollToSelectedEpisode(animate: true);
   }
 
   bool _episodesChanged(List<Episode> oldList, List<Episode> newList) {
@@ -259,14 +307,28 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   @override
   void didUpdateWidget(covariant EpisodeListBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.jumpController != widget.jumpController) {
+      oldWidget.jumpController?.detach(_openGoToEpisodeDialog);
+      widget.jumpController?.attach(
+        openGoToDialog: _openGoToEpisodeDialog,
+        available: widget.episodeList.length > 1,
+      );
+    } else {
+      widget.jumpController?.updateAvailability(widget.episodeList.length > 1);
+    }
     if (_episodesChanged(oldWidget.episodeList, widget.episodeList)) {
       _initEpisodes();
       _recomputeAllEpisodeData();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeAutoScrollToContinueEpisode();
+      });
     }
   }
 
   @override
   void dispose() {
+    _highlightTimer?.cancel();
+    widget.jumpController?.detach(_openGoToEpisodeDialog);
     _authLoginWorker?.dispose();
     _userProgressWorker?.dispose();
     _currentMediaWorker?.dispose();
@@ -377,7 +439,12 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     }
 
     Episode nextSelected;
-    if (saved != null) {
+    final savedEpNum = saved?.number.toInt() ?? 0;
+    final savedIsBehindTracker = userProgress.value > 0 &&
+        saved != null &&
+        savedEpNum > 0 &&
+        savedEpNum < userProgress.value;
+    if (saved != null && !savedIsBehindTracker) {
       final idx = widget.episodeList.indexWhere((e) => e.isSameEpisode(saved));
       if (idx != -1) {
         final ts = saved.timeStampInMilliseconds ?? 0;
@@ -402,6 +469,170 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     if (!continueEpisode.value.isSameEpisode(nextSelected)) {
       continueEpisode.value = nextSelected;
     }
+  }
+
+  Future<void> _openGoToEpisodeDialog() async {
+    if (!mounted || widget.episodeList.isEmpty) return;
+    final target = await showGoToEpisodeDialog(
+      context,
+      episodes: _cachedEpisodesToShow.isNotEmpty
+          ? _cachedEpisodesToShow
+          : widget.episodeList,
+      fallbackEpisodes: widget.episodeList,
+    );
+    if (!mounted || target == null) return;
+    _jumpToEpisode(target, animate: !MediaQuery.disableAnimationsOf(context));
+  }
+
+  void _jumpToEpisode(Episode target, {bool animate = true}) {
+    if (selectedViewTab.value != 0) {
+      selectedViewTab.value = 0;
+    }
+
+    final inFiltered =
+        _cachedEpisodesToShow.any((e) => _areEpisodesEquivalent(e, target));
+    if (!inFiltered && _cachedSortSections.isNotEmpty) {
+      final nextSelection = Map<String, String>.from(selectedSortValues);
+      for (final section in _cachedSortSections) {
+        final targetVal = target.sortMap[section.key]?.trim();
+        if (targetVal != null && targetVal.isNotEmpty) {
+          nextSelection[section.key] = targetVal;
+        }
+      }
+      selectedSortValues.assignAll(nextSelection);
+      _recomputeAllEpisodeData(preserveChunk: false);
+    }
+
+    final chunkedEpisodes = _cachedChunkedEpisodes;
+    if (chunkedEpisodes.length > 1 && selectedChunkIndex.value != 0) {
+      final matchingChunk = chunkedEpisodes.indexWhere(
+        (chunk) => chunk.any((e) => _areEpisodesEquivalent(e, target)),
+      );
+      if (matchingChunk >= 1 && selectedChunkIndex.value != matchingChunk) {
+        selectedChunkIndex.value = matchingChunk;
+      }
+    }
+
+    _highlightTimer?.cancel();
+    _jumpTargetEpisode = target;
+    _highlightedEpisode = target;
+    _jumpTargetKey = GlobalKey();
+    if (mounted) {
+      setState(() {});
+    }
+
+    _highlightTimer = Timer(const Duration(milliseconds: 1600), () {
+      if (mounted && _highlightedEpisode != null) {
+        setState(() {
+          _highlightedEpisode = null;
+        });
+      }
+    });
+
+    _scheduleScrollToSelectedEpisode(
+      animate: animate,
+      targetEpisode: target,
+      targetKey: _jumpTargetKey,
+    );
+  }
+
+  void _jumpToContinueEpisode({bool animate = true}) {
+    final chunkedEpisodes = _cachedChunkedEpisodes;
+    if (chunkedEpisodes.length > 1) {
+      final progress =
+          double.tryParse(continueEpisode.value.number)?.toInt() ?? 0;
+      final chunkIndex = findChunkIndexFromProgress(progress, chunkedEpisodes);
+      final maxIndex = chunkedEpisodes.length - 1;
+      final nextIndex = maxIndex < 1 ? 0 : chunkIndex.clamp(1, maxIndex);
+      if (selectedChunkIndex.value != nextIndex) {
+        selectedChunkIndex.value = nextIndex;
+      }
+    }
+    _jumpTargetEpisode = null;
+    _selectedEpisodeKey = GlobalKey();
+    _scheduleScrollToSelectedEpisode(
+      animate: animate && !MediaQuery.disableAnimationsOf(context),
+    );
+  }
+
+  void _scheduleScrollToSelectedEpisode({
+    required bool animate,
+    int attempt = 0,
+    int? generation,
+    Episode? targetEpisode,
+    GlobalKey? targetKey,
+  }) {
+    final activeGen = generation ?? ++_scrollToEpGeneration;
+    final resolvedTarget = targetEpisode ?? continueEpisode.value;
+    final resolvedKey = targetKey ?? _selectedEpisodeKey;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || activeGen != _scrollToEpGeneration) return;
+      final targetCtx = resolvedKey.currentContext;
+      if (targetCtx != null && targetCtx.mounted) {
+        Scrollable.ensureVisible(
+          targetCtx,
+          alignment: 0.3,
+          duration:
+              animate ? const Duration(milliseconds: 300) : Duration.zero,
+          curve: Curves.easeOutCubic,
+        );
+        return;
+      }
+
+      final scrollable = Scrollable.maybeOf(context);
+      if (scrollable == null) return;
+      final chunkedEpisodes = _cachedChunkedEpisodes;
+      final safeChunk = chunkedEpisodes.isNotEmpty
+          ? selectedChunkIndex.value.clamp(0, chunkedEpisodes.length - 1)
+          : 0;
+      final visibleEpisodes = chunkedEpisodes.isNotEmpty
+          ? chunkedEpisodes[safeChunk]
+          : _cachedEpisodesToShow;
+      final targetIdx = visibleEpisodes.indexWhere(
+        (e) => _areEpisodesEquivalent(resolvedTarget, e),
+      );
+      if (targetIdx < 0) return;
+
+      final position = scrollable.position;
+      if (!position.hasContentDimensions) {
+        if (attempt < 5) {
+          _scheduleScrollToSelectedEpisode(
+            animate: animate,
+            attempt: attempt + 1,
+            generation: activeGen,
+            targetEpisode: resolvedTarget,
+            targetKey: resolvedKey,
+          );
+        }
+        return;
+      }
+
+      final viewport = position.viewportDimension;
+      final approxItemHeight =
+          EpisodeStyleRegistry.activeStyle.id == 'minimal' ? 86.0 : 170.0;
+      double estimatedOffset;
+      if (attempt == 0) {
+        estimatedOffset = 520.0 + targetIdx * approxItemHeight - viewport * 0.3;
+      } else {
+        final listFraction =
+            visibleEpisodes.isEmpty ? 0.0 : (targetIdx / visibleEpisodes.length);
+        final listStart = 480.0.clamp(0.0, position.maxScrollExtent);
+        estimatedOffset = listStart +
+            (position.maxScrollExtent - listStart) * listFraction -
+            viewport * 0.2;
+      }
+      position.jumpTo(estimatedOffset.clamp(0.0, position.maxScrollExtent));
+
+      if (attempt < 5) {
+        _scheduleScrollToSelectedEpisode(
+          animate: false,
+          attempt: attempt + 1,
+          generation: activeGen,
+          targetEpisode: resolvedTarget,
+          targetKey: resolvedKey,
+        );
+      }
+    });
   }
 
   bool _isEpisodeWatched(Episode episode) {
@@ -733,10 +964,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   final episode = selectedEpisodes[index];
                   final isSelected =
                       _areEpisodesEquivalent(selectedEpisode.value, episode);
+                  final isJumpTarget = _jumpTargetEpisode != null &&
+                      _areEpisodesEquivalent(_jumpTargetEpisode!, episode);
+                  final isHighlighted = _highlightedEpisode != null &&
+                      _areEpisodesEquivalent(_highlightedEpisode!, episode);
                   final isWatched = _isEpisodeWatched(episode);
                   final prog = _calculateEpisodeProgress(episode);
 
-                  return currentStyle.builder(
+                  Widget tile = currentStyle.builder(
                     context,
                     episode,
                     isSelected,
@@ -757,6 +992,16 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                             mediaTitle,
                           ),
                   ).animatePop(index: index);
+                  if (isHighlighted) {
+                    tile = _wrapEpisodeHighlight(context, tile);
+                  }
+                  if (isJumpTarget) {
+                    return KeyedSubtree(key: _jumpTargetKey, child: tile);
+                  }
+                  if (isSelected) {
+                    return KeyedSubtree(key: _selectedEpisodeKey, child: tile);
+                  }
+                  return tile;
                 },
               )
             else
@@ -766,36 +1011,51 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   final episode = selectedEpisodes[index];
                   final isSelected =
                       _areEpisodesEquivalent(selectedEpisode.value, episode);
+                  final isJumpTarget = _jumpTargetEpisode != null &&
+                      _areEpisodesEquivalent(_jumpTargetEpisode!, episode);
+                  final isHighlighted = _highlightedEpisode != null &&
+                      _areEpisodesEquivalent(_highlightedEpisode!, episode);
                   final isWatched = _isEpisodeWatched(episode);
                   final prog = _calculateEpisodeProgress(episode);
 
                   final isLast = index == selectedEpisodes.length - 1;
-                  return Padding(
+                  Widget card = currentStyle.builder(
+                    context,
+                    episode,
+                    isSelected,
+                    isWatched,
+                    prog,
+                    widget.anilistData,
+                    () => _handleEpisodeSelection(episode),
+                    () {
+                      selectedEpisode.value = episode;
+                      fetchServers(episode, bypassDialog: true);
+                    },
+                    isFirst: index == 0,
+                    isLast: isLast,
+                    downloadButton: _isLocalMedia
+                        ? null
+                        : _buildEpisodeDownloadButton(
+                            context,
+                            episode,
+                            extName,
+                            mediaTitle,
+                          ),
+                  );
+                  if (isHighlighted) {
+                    card = _wrapEpisodeHighlight(context, card);
+                  }
+                  final tile = Padding(
                     padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
-                    child: currentStyle.builder(
-                      context,
-                      episode,
-                      isSelected,
-                      isWatched,
-                      prog,
-                      widget.anilistData,
-                      () => _handleEpisodeSelection(episode),
-                      () {
-                        selectedEpisode.value = episode;
-                        fetchServers(episode, bypassDialog: true);
-                      },
-                      isFirst: index == 0,
-                      isLast: isLast,
-                      downloadButton: _isLocalMedia
-                          ? null
-                          : _buildEpisodeDownloadButton(
-                              context,
-                              episode,
-                              extName,
-                              mediaTitle,
-                            ),
-                    ),
+                    child: card,
                   ).animatePop(index: index);
+                  if (isJumpTarget) {
+                    return KeyedSubtree(key: _jumpTargetKey, child: tile);
+                  }
+                  if (isSelected) {
+                    return KeyedSubtree(key: _selectedEpisodeKey, child: tile);
+                  }
+                  return tile;
                 },
               ),
           ],
@@ -1440,6 +1700,95 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                             ],
                           );
                         }),
+                        if (_cachedEpisodesToShow.length > 10) ...[
+                          const SizedBox(width: 8),
+                          Obx(() {
+                            final epLabel = formatEpisodeNumberLabel(
+                                continueEpisode.value.number);
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () => _jumpToContinueEpisode(animate: true),
+                              child: Container(
+                                height: 36,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: context.colors.primary
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: context.colors.primary
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.my_location_rounded,
+                                      size: 14,
+                                      color: context.colors.primary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    AnymeXText(
+                                      'EP $epLabel',
+                                      size: 12,
+                                      variant: TextVariant.semiBold,
+                                      color: context.colors.primary,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                        if (_cachedEpisodesToShow.length > 5) ...[
+                          const SizedBox(width: 8),
+                          Tooltip(
+                            message: 'Jump to episode number',
+                            waitDuration: const Duration(milliseconds: 350),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: _openGoToEpisodeDialog,
+                              child: Container(
+                                height: 36,
+                                padding:
+                                    const EdgeInsets.symmetric(horizontal: 12),
+                                decoration: BoxDecoration(
+                                  color: Color.lerp(
+                                    context.colors.surfaceContainerHighest,
+                                    context.colors.primaryContainer,
+                                    0.1,
+                                  )!
+                                      .opaque(0.3, iReallyMeanIt: true),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: context.colors.outline
+                                        .opaque(0.12, iReallyMeanIt: true),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.tag_rounded,
+                                      size: 14,
+                                      color: context.colors.onSurface
+                                          .opaque(0.85, iReallyMeanIt: true),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    AnymeXText(
+                                      'Go to EP',
+                                      size: 12,
+                                      variant: TextVariant.semiBold,
+                                      color: context.colors.onSurface,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -1457,6 +1806,19 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           ],
         ],
       ),
+    );
+  }
+
+  Widget _wrapEpisodeHighlight(BuildContext context, Widget child) {
+    final primary = context.colors.primary;
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: primary, width: 2),
+        color: primary.withValues(alpha: 0.08),
+      ),
+      child: child,
     );
   }
 
@@ -2327,6 +2689,8 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   final sourceController = Get.find<SourceController>();
   final RxnString streamError = RxnString();
   late final RxBool rememberServer;
+  late final RxnString defaultServerQuality;
+  late final RxnString backupServerQuality;
   late final RxBool useLegacyFetcher;
   StreamSubscription? streamSubscription;
   String? scrapeToken;
@@ -2349,9 +2713,9 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   @override
   void initState() {
     super.initState();
-    final savedSticky =
-        DynamicKeys.stickyServer.get<String?>(widget.anilistData.id.toString());
-    rememberServer = (savedSticky != null && savedSticky.isNotEmpty).obs;
+    rememberServer = ServerPreferenceHelper.rememberEnabled.obs;
+    defaultServerQuality = RxnString(ServerPreferenceHelper.defaultQuality);
+    backupServerQuality = RxnString(ServerPreferenceHelper.backupQuality);
     useLegacyFetcher =
         DynamicKeys.legacyVideoFetcher.get<bool>(_activeSourceKey, false).obs;
     fetchServers();
@@ -2371,44 +2735,25 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   void _checkAndAutoSelect({required bool isStreamCompleted}) {
     if (_hasAutoSelected || !mounted) return;
 
-    final mediaId = widget.anilistData.id.toString();
-    final savedSticky = DynamicKeys.stickyServer.get<String?>(mediaId);
+    final result = ServerPreferenceHelper.resolveAutoSelect(
+      tracks: streamList,
+      rememberEnabled: rememberServer.value,
+      defaultLabel: defaultServerQuality.value,
+      backupLabel: backupServerQuality.value,
+      isStreamCompleted: isStreamCompleted,
+    );
+    if (result == null) return;
 
-    final offlineStorage = Get.find<OfflineStorageController>();
-    final savedAnime = offlineStorage.getAnimeById(mediaId);
-    final prevTrack = savedAnime?.currentEpisode?.currentTrack ??
-        savedAnime?.watchedEpisodes?.lastOrNull?.currentTrack;
-    final wasDub = hive.isDubTrack(prevTrack) ||
-        (savedSticky != null && hive.isDubLabel(savedSticky));
-
-    if (savedSticky != null && savedSticky.isNotEmpty) {
-      final matched = streamList.firstWhereOrNull((video) {
-        if (wasDub && !video.isDub) return false;
-        final q = video.quality?.toUpperCase();
-        final saved = savedSticky.toUpperCase();
-        return q == saved || video.originalUrl == savedSticky;
-      });
-      if (matched != null) {
-        _hasAutoSelected = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _handleServerSelected(matched);
-          }
-        });
-        return;
+    _hasAutoSelected = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (result.source == AutoSelectSource.backupServer) {
+        snackBar(
+          'Default server unavailable. Using backup: ${result.video.quality ?? 'Auto'}',
+        );
       }
-    }
-
-    if (isStreamCompleted) {
-      if (streamList.length == 1) {
-        _hasAutoSelected = true;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) {
-            _handleServerSelected(streamList.first);
-          }
-        });
-      }
-    }
+      _handleServerSelected(result.video, fromAutoSelect: true);
+    });
   }
 
   Future<void> fetchServers() async {
@@ -2485,11 +2830,19 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     }
   }
 
-  Future<void> _handleServerSelected(hive.Video video) async {
-    final mediaId = widget.anilistData.id.toString();
-    if (rememberServer.value) {
-      DynamicKeys.stickyServer
-          .set(mediaId, video.quality ?? video.originalUrl ?? '');
+  Future<void> _handleServerSelected(
+    hive.Video video, {
+    bool fromAutoSelect = false,
+  }) async {
+    if (!fromAutoSelect &&
+        rememberServer.value &&
+        (defaultServerQuality.value == null ||
+            defaultServerQuality.value!.isEmpty)) {
+      final label = ServerPreferenceHelper.savedValueFor(video);
+      if (label.isNotEmpty) {
+        ServerPreferenceHelper.defaultQuality = label;
+        defaultServerQuality.value = label;
+      }
     }
     if (mounted && Navigator.canPop(context)) {
       Navigator.pop(context);
@@ -2595,10 +2948,26 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     );
   }
 
+  String _preferenceSummary(String? defaultLabel, String? backupLabel) {
+    if (!rememberServer.value) {
+      return 'Ask every time you open an episode';
+    }
+    final parts = <String>[];
+    if (defaultLabel != null && defaultLabel.isNotEmpty) {
+      parts.add('Default: $defaultLabel');
+    } else {
+      parts.add('First choice is saved globally');
+    }
+    if (backupLabel != null && backupLabel.isNotEmpty) {
+      parts.add('Backup: $backupLabel');
+    }
+    return parts.join(' | ');
+  }
+
   Widget _buildServerList(Media mediaData, {bool showBottomLoader = false}) {
     final theme = context.colors;
-    final mediaId = widget.anilistData.id.toString();
-    final savedSticky = DynamicKeys.stickyServer.get<String?>(mediaId);
+    final defaultQuality = defaultServerQuality.value;
+    final backupQuality = backupServerQuality.value;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
@@ -2655,16 +3024,16 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
             ),
           ),
           getTrailing: (video) {
-            final quality = video.quality?.toUpperCase() ?? "UNKNOWN";
-            final isSaved = savedSticky != null &&
-                savedSticky.isNotEmpty &&
-                (quality == savedSticky.toUpperCase() ||
-                    video.originalUrl == savedSticky);
+            final isDefault = defaultQuality != null &&
+                ServerPreferenceHelper.matchesLabel(video, defaultQuality);
+            final isBackup = backupQuality != null &&
+                ServerPreferenceHelper.matchesLabel(video, backupQuality);
+            final label = ServerPreferenceHelper.savedValueFor(video);
 
-            if (isSaved) {
-              return Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
+            return Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (isDefault) ...[
                   Container(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -2676,36 +3045,111 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
                       context.l10n.defaultLabel,
                       size: 11,
                       variant: TextVariant.bold,
+                      color: theme.primary,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: theme.onSurface.opaque(0.4, iReallyMeanIt: true),
-                  ),
+                  const SizedBox(width: 4),
                 ],
-              );
-            }
-            return Icon(
-              Icons.chevron_right_rounded,
-              color: theme.onSurface.opaque(0.4, iReallyMeanIt: true),
+                if (isBackup) ...[
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: theme.secondary.opaque(0.15, iReallyMeanIt: true),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: AnymeXText(
+                      'Backup',
+                      size: 11,
+                      variant: TextVariant.bold,
+                      color: theme.secondary,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                PopupMenuButton<String>(
+                  tooltip: 'Server default options',
+                  color: theme.surfaceContainerHigh,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  icon: Icon(
+                    Icons.more_vert_rounded,
+                    size: 20,
+                    color: theme.onSurface.opaque(0.65, iReallyMeanIt: true),
+                  ),
+                  onSelected: (action) {
+                    switch (action) {
+                      case 'set_default':
+                        ServerPreferenceHelper.defaultQuality = label;
+                        defaultServerQuality.value = label;
+                        break;
+                      case 'clear_default':
+                        ServerPreferenceHelper.defaultQuality = null;
+                        defaultServerQuality.value = null;
+                        break;
+                      case 'set_backup':
+                        ServerPreferenceHelper.backupQuality = label;
+                        backupServerQuality.value = label;
+                        break;
+                      case 'clear_backup':
+                        ServerPreferenceHelper.backupQuality = null;
+                        backupServerQuality.value = null;
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      value: isDefault ? 'clear_default' : 'set_default',
+                      child: Row(
+                        children: [
+                          Icon(
+                            isDefault
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 18,
+                            color: isDefault ? theme.primary : theme.onSurface,
+                          ),
+                          const SizedBox(width: 8),
+                          AnymeXText(
+                            isDefault ? 'Clear default' : 'Set as default',
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: isBackup ? 'clear_backup' : 'set_backup',
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.swap_horiz_rounded,
+                            size: 18,
+                            color:
+                                isBackup ? theme.secondary : theme.onSurface,
+                          ),
+                          const SizedBox(width: 8),
+                          AnymeXText(
+                            isBackup ? 'Clear backup' : 'Set as backup',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             );
           },
           headerChildren: [
-            Obx(
-              () => AnymeXTile.checkbox(
-                style: TileStyle.modern,
-                icon: Icons.bookmark_outline_rounded,
-                title: context.l10n.rememberServer,
-                subtitle: context.l10n.autoSelectThisServerQualityFor,
-                value: rememberServer.value,
-                onChanged: (val) {
-                  rememberServer.value = val;
-                  if (!val) {
-                    DynamicKeys.stickyServer.set(mediaId, '');
-                  }
-                },
-              ),
+            AnymeXTile.checkbox(
+              style: TileStyle.modern,
+              icon: Icons.bookmark_outline_rounded,
+              title: 'Remember default',
+              subtitle: _preferenceSummary(defaultQuality, backupQuality),
+              value: rememberServer.value,
+              onChanged: (val) {
+                rememberServer.value = val;
+                ServerPreferenceHelper.rememberEnabled = val;
+              },
             ),
           ],
           onItemPressed: (video) => _handleServerSelected(video),

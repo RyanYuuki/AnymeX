@@ -16,7 +16,9 @@ import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/controllers/source/source_mapper.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
 import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -27,6 +29,7 @@ import 'package:anymex/models/Media/media.dart' as anymex;
 import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/screens/anime/watch/controller/next_episode_preloader.dart';
 import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
+import 'package:anymex/screens/anime/watch/controller/server_preference_helper.dart';
 import 'package:anymex/utils/external_player.dart';
 import 'package:anymex/utils/pip_controller.dart';
 import 'package:anymex/screens/anime/watch/preview/seek_preview_engine.dart';
@@ -48,6 +51,7 @@ import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/color_profiler.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/sub_parser.dart';
+import 'package:anymex/utils/subtitle_loader.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:anymex/utils/shaders.dart';
@@ -171,6 +175,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final List<Episode> episodeList;
   final anymex.Media anilistData;
   RxList<model.Video> episodeTracks = RxList();
+  final RxInt episodeListVersion = 0.obs;
+  final RxBool isSwitchingProvider = false.obs;
+  final RxBool isProviderSheetOpened = false.obs;
   final RxBool isServerStreamLoading = false.obs;
   ActiveServerStream? _activeServerStream;
   Worker? _serverStreamTracksWorker;
@@ -196,6 +203,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     episodeTracks.value = episodes;
     isOffline.value = offline;
     if (!isPreview) {
+      rememberServerQuality.value = ServerPreferenceHelper.rememberEnabled;
+      defaultServerQuality.value = ServerPreferenceHelper.defaultQuality;
+      backupServerQuality.value = ServerPreferenceHelper.backupQuality;
       final savedStamp = episode.timeStampInMilliseconds ??
           savedEpisode?.timeStampInMilliseconds ??
           0;
@@ -366,6 +376,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       serverTestResults =
       <String, ({int stateIndex, int? latencyMs, int? statusCode})>{}.obs;
   final RxBool isTestingServers = false.obs;
+  final RxBool rememberServerQuality = true.obs;
+  final RxnString defaultServerQuality = RxnString();
+  final RxnString backupServerQuality = RxnString();
+  final Set<String> _failedServerKeys = <String>{};
   bool _isTorrentBuffering = false;
   final RxBool isPlaying = false.obs;
   final RxBool showControls = true.obs;
@@ -422,6 +436,11 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   Timer? _shaderOsdTimer;
   final Rx<Duration> subtitleDelay = Duration.zero.obs;
   final Rx<Duration> audioDelay = Duration.zero.obs;
+  int _externalSubRequestId = 0;
+  String? _pendingExternalSubFetchUrl;
+  String? _lastFetchedSubtitleUrl;
+  String? _lastFetchedSubtitleContent;
+  String? _lastSubtitleErrorToastUrl;
   RxMap<String, int> customSettings = <String, int>{}.obs;
   bool _hasTrackedInitialOnline = false;
   bool _hasTrackedCompletedOnline = false;
@@ -464,7 +483,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isWatchTogetherPaneOpened.value ||
       isSpeedPaneOpened.value ||
       isSettingsPaneOpened.value ||
-      isCastPaneOpened.value;
+      isCastPaneOpened.value ||
+      isProviderSheetOpened.value;
 
   bool get isAutoSkipCountdownActive => autoSkipCountdownRemaining.value > 0;
 
@@ -1693,6 +1713,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     _subSyncWorker = ever(selectedExternalSub, (track) {
       if (track.file != null && track.file!.isNotEmpty) {
         final url = _resolveSubtitleUrl(track.file!);
+        if (_pendingExternalSubFetchUrl == url) {
+          _pendingExternalSubFetchUrl = null;
+          return;
+        }
         loadSubtitleCuesFromUrl(url);
       } else {
         parsedSubtitleCues.clear();
@@ -1914,7 +1938,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         if (isOffline.value) {
           snackBar('Failed to play local file: $errorStr');
         } else {
-          snackBar(Get.context!.l10n.failedToOpenStreamPleaseTry);
+          _handlePlaybackOpenError();
         }
       }
     }));
@@ -2333,6 +2357,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       await _basePlayer.stop();
       setExternalSub(null);
       serverTestResults.clear();
+      _failedServerKeys.clear();
       isTestingServers.value = false;
       currentEpisode.value = episode;
       _hasTrackedCompletedOnline = false;
@@ -2374,6 +2399,202 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         PlayerBottomSheets.hideLoader();
       }
       await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      updateNavigatorState();
+    }
+  }
+
+  Future<void> switchProvider(d.Source newSource) async {
+    if (_isControllerClosed ||
+        isPreview ||
+        isOffline.value ||
+        isSwitchingProvider.value) {
+      return;
+    }
+    if (LocalLibraryPaths.isLocalMediaId(anilistData.id)) {
+      snackBar('Cannot switch provider for local media');
+      return;
+    }
+    final currentSource = sourceController.activeSource.value;
+    if (currentSource != null && currentSource.id == newSource.id) {
+      return;
+    }
+
+    final sourceName = (newSource.name ?? 'provider').trim();
+    final targetEpisode = currentEpisode.value;
+    final targetNumberText = targetEpisode.number.trim();
+    final targetNumber = double.tryParse(targetNumberText) ??
+        double.tryParse(
+          parseEpisodeInfo(targetEpisode.number, targetEpisode.title).number,
+        );
+
+    isSwitchingProvider.value = true;
+    snackBar(
+      'Switching to $sourceName...',
+      duration: 4000,
+      icon: Icons.swap_horiz_rounded,
+    );
+    try {
+      String sanitize(String value) {
+        final trimmed = value.trim();
+        if (trimmed.isEmpty || trimmed == '?' || trimmed == '??') return '';
+        return trimmed;
+      }
+
+      final englishTitle = sanitize(anilistData.title);
+      final romajiTitle = sanitize(anilistData.romajiTitle);
+      final first = englishTitle.isNotEmpty
+          ? englishTitle
+          : (romajiTitle.isNotEmpty ? romajiTitle : 'Unknown Title');
+      final second = romajiTitle.isNotEmpty ? romajiTitle : first;
+
+      final mappingKey =
+          '${newSource.id}-${anilistData.id}-${anilistData.serviceType.index}';
+      final savedTitle =
+          DynamicKeys.mappedMediaTitle.get<String?>(mappingKey, null);
+      final status = ''.obs;
+      String? searchError;
+
+      final mapped = await SourceMapper.mapMedia(
+        ['$first*ANIME', second],
+        status,
+        mediaId: anilistData.id.toString(),
+        type: anilistData.mediaType,
+        savedTitle: savedTitle,
+        synonyms: anilistData.synonyms,
+        overrideSource: newSource,
+        onSearchError: (err) => searchError = err,
+      );
+
+      if (_isControllerClosed) return;
+      if (searchError != null || mapped == null || mapped.id.isEmpty) {
+        snackBar(
+          searchError != null
+              ? 'Failed to search $sourceName'
+              : 'No match found on $sourceName',
+        );
+        return;
+      }
+
+      final detail = await newSource.methods.getDetail(
+        d.XMedia.withUrl(mapped.id),
+      );
+      if (_isControllerClosed) return;
+
+      final rawEps = (detail.episodes ?? []).reversed.toList();
+      final converted = rawEps.map((ep) => XEpisodeToEpisode(ep)).toList();
+      for (final episode in converted) {
+        if (episode.title?.toLowerCase().contains('[filler]') ?? false) {
+          episode.filler = true;
+        }
+        final info = parseEpisodeInfo(episode.number, episode.title);
+        if (info.number.isNotEmpty && info.number != episode.number) {
+          episode.number = info.number;
+        }
+        if (info.season != null &&
+            episode.sortMap['season'] == null &&
+            episode.sortMap['Season'] == null) {
+          final map = Map<String, String>.from(episode.sortMap);
+          map['season'] = info.season!;
+          episode.headers = map;
+        }
+      }
+
+      if (converted.isEmpty) {
+        snackBar('No episodes found on $sourceName');
+        return;
+      }
+
+      Episode? matchedEpisode;
+      if (targetNumber != null) {
+        matchedEpisode = converted.firstWhereOrNull((ep) {
+          final numVal = double.tryParse(ep.number.trim()) ??
+              double.tryParse(
+                parseEpisodeInfo(ep.number, ep.title).number,
+              );
+          return numVal != null && (numVal - targetNumber).abs() < 0.001;
+        });
+      }
+      matchedEpisode ??= converted.firstWhereOrNull(
+        (ep) => ep.number.trim() == targetNumberText,
+      );
+
+      if (matchedEpisode == null) {
+        snackBar(
+          'Episode ${targetEpisode.number} not found on $sourceName',
+        );
+        return;
+      }
+
+      final data = await newSource.methods.getVideoList(
+        d.XEpisode(
+          episodeNumber: matchedEpisode.number.toString(),
+          url: matchedEpisode.link,
+          sortMap:
+              matchedEpisode.sortMap.isEmpty ? null : matchedEpisode.sortMap,
+        ),
+      );
+      if (_isControllerClosed) return;
+
+      if (data.isEmpty) {
+        snackBar(
+          'No servers found for Ep ${matchedEpisode.number} on $sourceName',
+        );
+        return;
+      }
+
+      final resolvedTracks = data.map((e) => model.Video.fromVideo(e)).toList();
+      final matchedVideo =
+          _findBestMatchingTrack(resolvedTracks, selectedVideo.value);
+      final resumePosition = currentPosition.value;
+
+      sourceController.setActiveSource(
+        newSource,
+        mediaId: anilistData.id.toString(),
+      );
+      if (mapped.title.isNotEmpty) {
+        DynamicKeys.mappedMediaTitle.set(mappingKey, mapped.title);
+      }
+
+      episodeList
+        ..clear()
+        ..addAll(converted);
+      episodeListVersion.value++;
+
+      _clearPreloadedNextEpisode();
+      _detachServerStream(cancel: true);
+      resetListeners();
+      await _basePlayer.stop();
+      setExternalSub(null);
+      serverTestResults.clear();
+      _failedServerKeys.clear();
+      isTestingServers.value = false;
+      currentEpisode.value = matchedEpisode;
+      _hasTrackedCompletedOnline = false;
+      _hasTrackedInitialLocal = false;
+      _hasTrackedInitialOnline = false;
+      _hasAutoSelectedPreferredSub = false;
+      selectedSubsTrack.value = null;
+
+      episodeTracks.value = resolvedTracks;
+      selectedVideo.value = matchedVideo;
+      _extractSubtitles();
+      _initializeAniSkip();
+
+      await _switchMedia(
+        matchedVideo.url ?? '',
+        matchedVideo.headers,
+        startPosition: resumePosition,
+      );
+      showControls.value = true;
+      isSourcePaneOpened.value = true;
+      snackBar('Switched to $sourceName');
+    } catch (e) {
+      Logger.e('Failed to switch provider to $sourceName: $e');
+      if (!_isControllerClosed) {
+        snackBar('Failed to switch to $sourceName');
+      }
+    } finally {
+      isSwitchingProvider.value = false;
       updateNavigatorState();
     }
   }
@@ -2466,6 +2687,20 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
 
     if (previousTrack == null) {
+      if (ServerPreferenceHelper.rememberEnabled) {
+        final preferred = ServerPreferenceHelper.findMatchingTrack(
+          tracks,
+          ServerPreferenceHelper.defaultQuality,
+          requirePlayableUrl: true,
+        );
+        if (preferred != null) return preferred;
+        final backup = ServerPreferenceHelper.findMatchingTrack(
+          tracks,
+          ServerPreferenceHelper.backupQuality,
+          requirePlayableUrl: true,
+        );
+        if (backup != null) return backup;
+      }
       final savedAnime = offlineStorage.getAnimeById(anilistData.id);
       final prevTrack = savedAnime?.currentEpisode?.currentTrack ??
           savedAnime?.watchedEpisodes?.lastOrNull?.currentTrack;
@@ -2577,10 +2812,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   int _subtitleComparator(model.Track a, model.Track b) {
-    if (a.label == null || b.label == null) return -1;
-    if (a.label == "English" && b.label != "English") return -1;
-    if (b.label == "English" && a.label != "English") return 1;
-    return a.label!.compareTo(b.label!);
+    return compareSubtitleLabels(a.label, b.label);
   }
 
   bool _matchesPreferredLanguage(String? label, String preferredLangCode) {
@@ -2649,7 +2881,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           ? currentStreamSubs.firstWhereOrNull(
               (e) => _matchesPreferredLanguage(e.label, preferredLang))
           : currentStreamSubs.firstWhereOrNull(
-              (e) => e.label?.toLowerCase().contains('eng') ?? false);
+              (e) => isEnglishSubtitleLabel(e.label));
       setExternalSub(match ?? currentStreamSubs.first);
     });
   }
@@ -3174,7 +3406,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void setExternalSub(model.Track? track) {
+    final reqId = ++_externalSubRequestId;
     if (track == null) {
+      _pendingExternalSubFetchUrl = null;
+      _lastFetchedSubtitleUrl = null;
+      _lastFetchedSubtitleContent = null;
+      _lastSubtitleErrorToastUrl = null;
       selectedExternalSub.value = model.Track();
 
       selectedSubsTrack.value = null;
@@ -3182,6 +3419,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
       subtitleText.value = [];
       translatedSubtitle.value = '';
+      parsedSubtitleCues.clear();
 
       SubtitlePreTranslator.clearCache();
       return;
@@ -3192,22 +3430,18 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       return;
     }
 
-    selectedExternalSub.value = track;
     final subtitleUrl = _resolveSubtitleUrl(track.file!);
-    SubtitleTrack subtitleTrack;
     final cleanPath = subtitleUrl.startsWith('file://')
         ? subtitleUrl.replaceFirst('file://', '')
         : subtitleUrl;
     final localFile = File(cleanPath);
     if (localFile.existsSync()) {
+      _pendingExternalSubFetchUrl = null;
+      selectedExternalSub.value = track;
+      SubtitleTrack subtitleTrack;
       try {
         final bytes = localFile.readAsBytesSync();
-        String content;
-        try {
-          content = utf8.decode(bytes);
-        } catch (_) {
-          content = latin1.decode(bytes);
-        }
+        final content = normalizeSubtitleContent(decodeSubtitleBytes(bytes));
         subtitleTrack = SubtitleTrack.data(
           content,
           title: track.label,
@@ -3218,19 +3452,113 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           title: track.label,
         );
       }
-    } else {
-      subtitleTrack = SubtitleTrack.uri(
-        subtitleUrl,
-        title: track.label,
-      );
+      selectedSubsTrack.value = subtitleTrack;
+      _applySubtitleTrack(subtitleTrack);
+      if (playerSettings.autoTranslate && track.file != null) {
+        startPreTranslation(subtitleUrl);
+      }
+      return;
     }
 
+    final isRemote = subtitleUrl.startsWith('http://') ||
+        subtitleUrl.startsWith('https://');
+    if (isRemote) {
+      _pendingExternalSubFetchUrl = subtitleUrl;
+      selectedExternalSub.value = track;
+      unawaited(_loadAndApplyRemoteExternalSub(
+        reqId: reqId,
+        track: track,
+        subtitleUrl: subtitleUrl,
+      ));
+      if (playerSettings.autoTranslate && track.file != null) {
+        startPreTranslation(subtitleUrl);
+      }
+      return;
+    }
+
+    _pendingExternalSubFetchUrl = null;
+    selectedExternalSub.value = track;
+    final subtitleTrack = SubtitleTrack.uri(
+      subtitleUrl,
+      title: track.label,
+      headers: selectedVideo.value?.headers,
+    );
     selectedSubsTrack.value = subtitleTrack;
     _applySubtitleTrack(subtitleTrack);
 
     if (playerSettings.autoTranslate && track.file != null) {
       startPreTranslation(subtitleUrl);
     }
+  }
+
+  Future<void> _loadAndApplyRemoteExternalSub({
+    required int reqId,
+    required model.Track track,
+    required String subtitleUrl,
+  }) async {
+    final headers = selectedVideo.value?.headers;
+    final cached = _lastFetchedSubtitleUrl == subtitleUrl &&
+            _lastFetchedSubtitleContent != null
+        ? SubtitleFetchResult(content: _lastFetchedSubtitleContent)
+        : null;
+    final result = cached ??
+        await fetchSubtitleContentWithResult(subtitleUrl, headers: headers);
+
+    if (reqId != _externalSubRequestId || _isControllerClosed) return;
+
+    final content = result.content;
+    if (content != null && content.isNotEmpty) {
+      _lastSubtitleErrorToastUrl = null;
+      _lastFetchedSubtitleUrl = subtitleUrl;
+      _lastFetchedSubtitleContent = content;
+
+      try {
+        final cues = await SubParser.parseSubtitles(content);
+        if (reqId == _externalSubRequestId && !_isControllerClosed) {
+          parsedSubtitleCues.assignAll(cues);
+        }
+      } catch (e) {
+        Logger.e('Failed to parse fetched subtitle cues: $e');
+      }
+
+      if (reqId != _externalSubRequestId || _isControllerClosed) return;
+
+      final subtitleTrack = SubtitleTrack.data(
+        content,
+        title: track.label,
+      );
+      selectedSubsTrack.value = subtitleTrack;
+      await _applySubtitleTrack(subtitleTrack);
+      return;
+    }
+
+    parsedSubtitleCues.clear();
+    final reason = result.errorMessage ?? 'Unavailable';
+    Logger.e('Subtitle load failed ($reason): $subtitleUrl');
+    if (_lastSubtitleErrorToastUrl != subtitleUrl) {
+      _lastSubtitleErrorToastUrl = subtitleUrl;
+      final label = (track.label ?? 'Subtitle').trim();
+      snackBar(
+        'Subtitle unavailable ($reason): $label — try another server or Online tab',
+        duration: 4500,
+      );
+    }
+
+    if (result.isNotFound) {
+      selectedSubsTrack.value = null;
+      subtitleText.value = [];
+      translatedSubtitle.value = '';
+      await _applySubtitleTrack(SubtitleTrack.no(), allowReload: false);
+      return;
+    }
+
+    final fallbackTrack = SubtitleTrack.uri(
+      subtitleUrl,
+      title: track.label,
+      headers: headers,
+    );
+    selectedSubsTrack.value = fallbackTrack;
+    await _applySubtitleTrack(fallbackTrack);
   }
 
   void _autoSelectAudioTrack() {
@@ -3344,12 +3672,70 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     }
   }
 
+  void setRememberServerQuality(bool enabled) {
+    rememberServerQuality.value = enabled;
+    ServerPreferenceHelper.rememberEnabled = enabled;
+  }
+
+  void setDefaultServerQuality(String? label) {
+    final trimmed = label?.trim() ?? '';
+    final value = trimmed.isEmpty ? null : trimmed;
+    defaultServerQuality.value = value;
+    ServerPreferenceHelper.defaultQuality = value;
+  }
+
+  void setBackupServerQuality(String? label) {
+    final trimmed = label?.trim() ?? '';
+    final value = trimmed.isEmpty ? null : trimmed;
+    backupServerQuality.value = value;
+    ServerPreferenceHelper.backupQuality = value;
+  }
+
+  Future<void> _handlePlaybackOpenError() async {
+    final currentVideo = selectedVideo.value;
+    if (currentVideo != null) {
+      final currentKey = ServerPreferenceHelper.videoKey(currentVideo);
+      if (_failedServerKeys.contains(currentKey)) return;
+      _failedServerKeys.add(currentKey);
+    }
+
+    final backup = ServerPreferenceHelper.findBackupFallback(
+      tracks: episodeTracks,
+      failedKeys: _failedServerKeys,
+      backupLabel: backupServerQuality.value,
+    );
+
+    if (backup != null) {
+      snackBar(
+        'Server failed. Switched to backup: ${backup.quality ?? 'Auto'}',
+      );
+      selectedVideo.value = backup;
+      selectedExternalAudio.value = null;
+      _extractSubtitles();
+      await _switchMedia(
+        backup.url.toString(),
+        backup.headers,
+        startPosition: _basePlayer.state.position,
+      );
+      return;
+    }
+
+    final ctx = Get.context;
+    if (ctx != null) {
+      snackBar(ctx.l10n.failedToOpenStreamPleaseTry);
+    }
+    if (episodeTracks.length > 1) {
+      isSourcePaneOpened.value = true;
+    }
+  }
+
   void setServerTrack(model.Video track) async {
     if (track.url?.isEmpty ?? true) {
       snackBar(Get.context!.l10n.corruptedQuality);
       return;
     }
 
+    _failedServerKeys.remove(ServerPreferenceHelper.videoKey(track));
     selectedVideo.value = track;
     selectedExternalAudio.value = null;
     _extractSubtitles();
@@ -3363,25 +3749,22 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       final uri = Uri.tryParse(url);
       if (uri == null) return;
 
-      String content;
+      String? content;
       if (uri.scheme == 'http' || uri.scheme == 'https') {
-        final client = HttpClient();
-        client.connectionTimeout = const Duration(seconds: 10);
-        final request = await client.getUrl(uri);
-
-        request.headers.add('User-Agent',
-            'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36');
-
-        final videoHeaders = selectedVideo.value?.headers;
-        if (videoHeaders != null) {
-          videoHeaders.forEach((key, val) {
-            request.headers.add(key, val);
-          });
+        if (_lastFetchedSubtitleUrl == url &&
+            _lastFetchedSubtitleContent != null) {
+          content = _lastFetchedSubtitleContent;
+        } else {
+          content = await fetchSubtitleContent(
+            url,
+            headers: selectedVideo.value?.headers,
+          );
+          if (content != null) {
+            _lastFetchedSubtitleUrl = url;
+            _lastFetchedSubtitleContent = content;
+          }
         }
-
-        final response = await request.close();
-        content = await response.transform(utf8.decoder).join();
-        client.close();
+        if (content == null) return;
       } else {
         print('[SUBS] Attempting to load local subtitle from path: $url');
         final file =
@@ -3389,7 +3772,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         print('[SUBS] file exists? ${await file.exists()}');
         if (await file.exists()) {
           final bytes = await file.readAsBytes();
-          content = utf8.decode(bytes, allowMalformed: true);
+          content = normalizeSubtitleContent(decodeSubtitleBytes(bytes));
         } else {
           return;
         }
@@ -3423,6 +3806,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     final preservedPosition = currentPosition.value;
     final preservedSubtitle = subtitleOverride ?? selectedSubsTrack.value;
+    final preservedSubDelay = subtitleDelay.value;
     final resumePlayback = isPlaying.value;
 
     try {
@@ -3436,6 +3820,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         resumePlaybackOverride: resumePlayback,
         subtitleToRestore: preservedSubtitle,
       );
+      if (preservedSubDelay != Duration.zero) {
+        await _basePlayer.setSubtitleDelay(preservedSubDelay);
+      }
       await _waitForPlayerToBeReady(_basePlayer, preservedPosition);
     } catch (e) {
       Logger.e('Error reloading active player: $e');
@@ -3634,6 +4021,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     currentPosition.value = Duration.zero;
     episodeDuration.value = Duration.zero;
     bufferred.value = Duration.zero;
+    subtitleDelay.value = Duration.zero;
+    _externalSubRequestId++;
+    _pendingExternalSubFetchUrl = null;
+    _lastFetchedSubtitleUrl = null;
+    _lastFetchedSubtitleContent = null;
+    _lastSubtitleErrorToastUrl = null;
+    parsedSubtitleCues.clear();
+    if (_isPlayerInitialized.value) {
+      unawaited(_basePlayer.setSubtitleDelay(Duration.zero));
+    }
   }
 
   void closePanes() {

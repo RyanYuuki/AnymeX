@@ -91,9 +91,11 @@ class SourceMapper {
     String? savedTitle,
     List<String> synonyms = const [],
     void Function(String error)? onSearchError,
+    Source? overrideSource,
   }) async {
     final sourceController = Get.find<SourceController>();
     final isManga = type == ItemType.manga;
+    final useOverride = overrideSource != null;
 
     String englishTitle = titles[0].split("*").first.trim();
     String romajiTitle = (titles.length > 1 ? titles[1] : '').trim();
@@ -110,19 +112,24 @@ class SourceMapper {
     searchedTitle.value =
         "Searching: ${englishTitle.isNotEmpty ? englishTitle : romajiTitle}";
 
-    final stickySource = sourceController.getSavedSource(mediaId, type);
-    if (stickySource != null) {
-      sourceController.setActiveSource(stickySource);
+    if (!useOverride) {
+      final stickySource = sourceController.getSavedSource(mediaId, type);
+      if (stickySource != null) {
+        sourceController.setActiveSource(stickySource);
+      }
     }
 
     final mappingToken = DateTime.now().millisecondsSinceEpoch.toString();
-    _currentMappingToken = mappingToken;
+    if (!useOverride) {
+      _currentMappingToken = mappingToken;
+    }
 
-    bool isInterrupted() => _currentMappingToken != mappingToken;
+    bool isInterrupted() => !useOverride && _currentMappingToken != mappingToken;
 
-    final activeSource = type == ItemType.manga
-        ? sourceController.activeMangaSource.value
-        : sourceController.activeSource.value;
+    final activeSource = overrideSource ??
+        (type == ItemType.manga
+            ? sourceController.activeMangaSource.value
+            : sourceController.activeSource.value);
 
     if (activeSource == null) {
       searchedTitle.value = "No active source";
@@ -141,7 +148,10 @@ class SourceMapper {
 
       searchedTitle.value = "Searching: $sourceTitle";
       final token = "map_${mappingToken}_${query.hashCode}";
-      sourceController.updateToken(isManga ? 'manga_search' : 'search', token);
+      if (!useOverride) {
+        sourceController.updateToken(
+            isManga ? 'manga_search' : 'search', token);
+      }
 
       List<XMedia> results;
       try {

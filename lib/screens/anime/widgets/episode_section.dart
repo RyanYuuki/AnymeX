@@ -8,6 +8,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
+import 'package:anymex/screens/anime/widgets/episode_jump_controls.dart';
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
 import 'package:anymex/utils/function.dart';
@@ -49,6 +50,7 @@ class EpisodeSection extends StatelessWidget {
   final Future<void> Function(Media) getDetailsFromSource;
   final bool isSliverMode;
   final String tag;
+  final EpisodeJumpController? jumpController;
 
   const EpisodeSection({
     super.key,
@@ -63,6 +65,7 @@ class EpisodeSection extends StatelessWidget {
     required this.disableAnifyForCurrentSource,
     this.isSliverMode = false,
     required this.tag,
+    this.jumpController,
   });
 
   void openSourcePreferences(BuildContext context) async {
@@ -466,6 +469,7 @@ class EpisodeSection extends StatelessWidget {
         isSeasonLoading: controller.isSeasonLoading.value,
         onSeasonSelected: controller.selectSeason,
         onSettingsTap: () => _showEpisodeSettingsDialog(context),
+        jumpController: jumpController,
         onEpisodeOpened: (episode) {
           if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
             Get.find<MediaDetailsController>(tag: tag)

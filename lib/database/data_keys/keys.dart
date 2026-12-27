@@ -350,6 +350,9 @@ enum PlayerSettingsKeys {
   subtitleBackgroundOpacity,
   relativeHoldSpeed,
   pauseOnPaneOpen,
+  rememberServerQuality,
+  defaultServerQuality,
+  backupServerQuality,
 }
 
 enum UISettingsKeys {
