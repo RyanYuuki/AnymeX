@@ -72,6 +72,34 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
     }
   }
 
+  @override
+  void didUpdateWidget(covariant AnymeXAnimatedLogo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextType = widget.forceAnimationType ?? _getStoredAnimationType();
+    final nextCustomPath = widget.forceCustomLogoPath != null
+        ? widget.forceCustomLogoPath
+        : (widget.forceAnimationType == null
+            ? CustomLogoService.getSelectedCustomLogoPath()
+            : null);
+
+    if (nextType != _animationType || nextCustomPath != _customLogoPath) {
+      _animationType = nextType;
+      _customLogoPath = nextCustomPath;
+      _controller.duration = _getDurationForAnimationType(_animationType);
+      _animation = Tween<double>(begin: 0, end: 1).animate(
+        CurvedAnimation(
+          parent: _controller,
+          curve: _getCurveForAnimationType(_animationType),
+        ),
+      );
+      _replayKeyCounter++;
+      _controller.reset();
+      if (widget.autoPlay) {
+        _startAnimation();
+      }
+    }
+  }
+
   LogoAnimationType _getStoredAnimationType() {
     try {
       final index = ThemeKeys.logoAnimationType.get<int>(0);

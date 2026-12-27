@@ -119,7 +119,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
           setState(() {
             selectedLogoAnimation = animationType;
           });
-          ThemeKeys.logoAnimationType.set(animationType.index);
+          ThemeKeys.logoAnimationType.setAsync(animationType.index);
         },
       ),
     ).show(context);
