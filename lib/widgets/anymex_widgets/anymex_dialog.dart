@@ -355,7 +355,10 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                             child: const SizedBox.expand(),
                           ),
                         ),
-                      dialogBody,
+                      Material(
+                        type: MaterialType.transparency,
+                        child: dialogBody,
+                      ),
                     ],
                   ),
                 ),

@@ -146,25 +146,57 @@ class AnymeXSheet extends StatefulWidget {
   State<AnymeXSheet> createState() => _AnymeXSheetState();
 }
 
-class _AnymeXSheetState extends State<AnymeXSheet> {
+class _AnymeXSheetState extends State<AnymeXSheet>
+    with SingleTickerProviderStateMixin {
   Animation<double>? _routeAnimation;
   bool _isRouteAnimating = false;
   bool _isLayoutMoving = false;
   double? _lastBottomInset;
   Size? _lastScreenSize;
   Timer? _layoutSettleTimer;
-  double _dragDismissOffset = 0.0;
+  late final AnimationController _dragController;
+  Animation<double>? _dragAnimation;
+  double _dragOffset = 0.0;
   bool _isDismissing = false;
   bool _isPointerDown = false;
 
-  void _handleDragRelease() {
+  @override
+  void initState() {
+    super.initState();
+    _dragController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 220),
+    )..addListener(() {
+        if (_dragAnimation != null) {
+          _dragOffset = _dragAnimation!.value;
+        }
+      });
+  }
+
+  void _setDragOffset(double value) {
+    _dragController.stop();
+    _dragAnimation = null;
+    _dragOffset = value;
+    _dragController.value = (value / 400.0).clamp(0.0, 1.0);
+  }
+
+  void _animateDragBack() {
+    final start = _dragOffset;
+    if (start <= 0) return;
+    _dragAnimation = Tween<double>(begin: start, end: 0.0).animate(
+      CurvedAnimation(parent: _dragController, curve: Curves.easeOutCubic),
+    );
+    _dragController.forward(from: 0.0);
+  }
+
+  void _handleDragRelease([double velocity = 0.0]) {
     _isPointerDown = false;
     if (_isDismissing) return;
-    if (_dragDismissOffset > 70.0) {
+    if (_dragOffset > 90.0 || velocity > 650.0) {
       _isDismissing = true;
       Navigator.of(context).maybePop();
-    } else if (_dragDismissOffset > 0 && mounted) {
-      setState(() => _dragDismissOffset = 0.0);
+    } else if (_dragOffset > 0 && mounted) {
+      _animateDragBack();
     }
   }
 
@@ -220,6 +252,7 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
 
   @override
   void dispose() {
+    _dragController.dispose();
     _routeAnimation?.removeStatusListener(_onRouteStatusChanged);
     _layoutSettleTimer?.cancel();
     super.dispose();
@@ -263,11 +296,11 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
               final pull = (notification.metrics.minScrollExtent -
                       notification.metrics.pixels)
                   .clamp(0.0, 400.0);
-              if (pull != _dragDismissOffset && mounted) {
-                setState(() => _dragDismissOffset = pull);
+              if (pull != _dragOffset) {
+                _setDragOffset(pull);
               }
-            } else if (_dragDismissOffset > 0 && mounted) {
-              setState(() => _dragDismissOffset = 0.0);
+            } else if (_dragOffset > 0) {
+              _setDragOffset(0.0);
             }
           } else if (notification is OverscrollNotification) {
             if (!_isPointerDown && notification.dragDetails == null) {
@@ -276,14 +309,14 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             if (notification.overscroll < 0 &&
                 notification.metrics.pixels <=
                     notification.metrics.minScrollExtent) {
-              final next = (_dragDismissOffset - notification.overscroll)
-                  .clamp(0.0, 400.0);
-              if (next != _dragDismissOffset && mounted) {
-                setState(() => _dragDismissOffset = next);
+              final next =
+                  (_dragOffset - notification.overscroll).clamp(0.0, 400.0);
+              if (next != _dragOffset) {
+                _setDragOffset(next);
               }
             }
           } else if (notification is ScrollEndNotification) {
-            _handleDragRelease();
+            _handleDragRelease(notification.dragDetails?.primaryVelocity ?? 0);
           }
           return false;
         },
@@ -483,20 +516,14 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
     final dragHandle = GestureDetector(
       behavior: HitTestBehavior.opaque,
       onVerticalDragUpdate: (details) {
-        setState(() {
-          _dragDismissOffset =
-              (_dragDismissOffset + details.delta.dy).clamp(0.0, 400.0);
-        });
+        final next = (_dragOffset + details.delta.dy).clamp(0.0, 400.0);
+        _setDragOffset(next);
       },
       onVerticalDragEnd: (details) {
-        if (_dragDismissOffset > 70.0 || (details.primaryVelocity ?? 0) > 700) {
-          Navigator.of(context).maybePop();
-        } else {
-          setState(() => _dragDismissOffset = 0.0);
-        }
+        _handleDragRelease(details.primaryVelocity ?? 0);
       },
       onVerticalDragCancel: () {
-        setState(() => _dragDismissOffset = 0.0);
+        _animateDragBack();
       },
       child: Padding(
         padding: const EdgeInsets.fromLTRB(0, 20, 0, 14),
@@ -528,8 +555,12 @@ class _AnymeXSheetState extends State<AnymeXSheet> {
             EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
-        child: Transform.translate(
-          offset: Offset(0, _dragDismissOffset),
+        child: AnimatedBuilder(
+          animation: _dragController,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, _dragOffset),
+            child: child,
+          ),
           child: Container(
             margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
             constraints: BoxConstraints(
