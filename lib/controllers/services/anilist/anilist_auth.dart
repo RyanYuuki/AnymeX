@@ -2232,6 +2232,7 @@ class AnilistAuth extends GetxController {
           updatedAt
           startedAt { year month day }
           completedAt { year month day }
+          notes
         }
       }
     }
@@ -2272,6 +2273,7 @@ class AnilistAuth extends GetxController {
           updatedAt
           startedAt { year month day }
           completedAt { year month day }
+          notes
         }
       }
     }
@@ -2418,6 +2420,7 @@ class AnilistAuth extends GetxController {
           updatedAt
           startedAt { year month day }
           completedAt { year month day }
+          notes
         }
       }
     }
@@ -2874,6 +2877,7 @@ class AnilistAuth extends GetxController {
             updatedAt
             startedAt { year month day }
             completedAt { year month day }
+            notes
           }
         }
       }
@@ -3104,7 +3108,7 @@ class AnilistAuth extends GetxController {
         .firstWhere((el) => el.id == id, orElse: () => TrackedMedia());
   }
 
-  Future<({DateTime? startedAt, DateTime? completedAt})?>
+  Future<({DateTime? startedAt, DateTime? completedAt, String? notes})?>
       fetchMediaListEntryDates(int mediaId) async {
     if (mediaId <= 0) return null;
     final token = AuthKeys.authToken.get<String?>();
@@ -3115,6 +3119,7 @@ class AnilistAuth extends GetxController {
           mediaListEntry {
             startedAt { year month day }
             completedAt { year month day }
+            notes
           }
         }
       }
@@ -3148,6 +3153,7 @@ class AnilistAuth extends GetxController {
       return (
         startedAt: parseFuzzy(entry['startedAt']),
         completedAt: parseFuzzy(entry['completedAt']),
+        notes: entry['notes'] as String?,
       );
     } catch (_) {
       return null;

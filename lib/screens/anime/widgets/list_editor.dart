@@ -94,6 +94,8 @@ class _ListEditorModalState extends State<ListEditorModal> {
   bool _showNewCustomListInput = false;
   int _localRepeat = 0;
   late final TextEditingController _notesController;
+  String _initialNotes = '';
+  bool _userEditedNotes = false;
 
   static List<(String, String)> get _statuses => [
         ('PLANNING', 'Planning'),
@@ -249,6 +251,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
     if (tracked == null ||
         (tracked.id ?? '').isEmpty ||
         (tracked.startedAt == null && tracked.completedAt == null) ||
+        tracked.notes == null ||
         tracked.listTags.isEmpty) {
       final serviceHandler = Get.find<ServiceHandler>();
       final list = widget.isManga
@@ -269,12 +272,15 @@ class _ListEditorModalState extends State<ListEditorModal> {
       _completedAt ??= tracked.completedAt;
       _isPrivate = tracked.isPrivate ?? false;
       _localTags = List<String>.from(tracked.listTags);
+      _initialNotes = tracked.notes ?? '';
+      _notesController.text = _initialNotes;
     }
     _initialTags = List<String>.from(_localTags);
     _initAnilistCustomLists();
 
     final hadExistingStartDate = tracked?.startedAt != null;
     final hadExistingEndDate = tracked?.completedAt != null;
+    final hadExistingNotes = tracked?.notes != null;
 
     if (_localStatus == 'CURRENT' && _startedAt == null) {
       _startedAt = DateTime.now();
@@ -285,10 +291,11 @@ class _ListEditorModalState extends State<ListEditorModal> {
 
     if (_isAnilistLogged &&
         widget.animeStatus.value.isNotEmpty &&
-        (!hadExistingStartDate || !hadExistingEndDate)) {
+        (!hadExistingStartDate || !hadExistingEndDate || !hadExistingNotes)) {
       _hydrateAnilistDates(
         hydrateStart: !hadExistingStartDate,
         hydrateEnd: !hadExistingEndDate,
+        hydrateNotes: !hadExistingNotes,
       );
     }
 
@@ -315,6 +322,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
   Future<void> _hydrateAnilistDates({
     required bool hydrateStart,
     required bool hydrateEnd,
+    required bool hydrateNotes,
   }) async {
     final mediaId = int.tryParse(widget.media.id);
     if (mediaId == null || mediaId <= 0) return;
@@ -331,15 +339,24 @@ class _ListEditorModalState extends State<ListEditorModal> {
           hydrateEnd && !_userEditedCompletedAt && dates.completedAt != null
               ? dates.completedAt
               : null;
-      if (nextStart == null && nextEnd == null) return;
+      final nextNotes =
+          hydrateNotes && !_userEditedNotes && dates.notes != null
+              ? dates.notes
+              : null;
+      if (nextStart == null && nextEnd == null && nextNotes == null) return;
       setState(() {
         if (nextStart != null) _startedAt = nextStart;
         if (nextEnd != null) _completedAt = nextEnd;
+        if (nextNotes != null) {
+          _initialNotes = nextNotes;
+          _notesController.text = nextNotes;
+        }
       });
       final tracked = widget.currentAnime.value;
       if (tracked != null) {
         if (nextStart != null) tracked.startedAt = nextStart;
         if (nextEnd != null) tracked.completedAt = nextEnd;
+        if (nextNotes != null) tracked.notes = nextNotes;
       }
     } finally {
       if (mounted) setState(() => _isHydratingDates = false);
@@ -1008,6 +1025,7 @@ class _ListEditorModalState extends State<ListEditorModal> {
           const SizedBox(height: 10),
           TextField(
             controller: _notesController,
+            onChanged: (_) => _userEditedNotes = true,
             minLines: 2,
             maxLines: 4,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
@@ -1878,7 +1896,8 @@ class _ListEditorModalState extends State<ListEditorModal> {
                   if (_caps.repeat || _caps.notes) {
                     final notesText = _notesController.text.trim();
                     final shouldSendRepeat = _caps.repeat && _localRepeat > 0;
-                    final shouldSendNotes = _caps.notes && notesText.isNotEmpty;
+                    final shouldSendNotes =
+                        _caps.notes && notesText != _initialNotes;
                     if (shouldSendRepeat || shouldSendNotes) {
                       final handler = Get.find<ServiceHandler>();
                       final targetService =
@@ -1901,6 +1920,9 @@ class _ListEditorModalState extends State<ListEditorModal> {
                           notes: shouldSendNotes ? notesText : null,
                           crossSync: false,
                         ));
+                        if (shouldSendNotes) {
+                          widget.currentAnime.value?.notes = notesText;
+                        }
                       }
                     }
                   }

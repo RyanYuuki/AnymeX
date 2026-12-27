@@ -821,7 +821,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
     try {
       final sort = Get.find<Settings>().malListSortOrder.value;
       final data = await fetchMAL(
-          'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
+          'https://api.myanimelist.net/v2/users/@me/animelist?fields=num_episodes,mean,list_status{tags,comments,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
           useAuthHeader: true);
       animeList.value = (data['data'] as List<dynamic>)
           .map((e) => TrackedMedia.fromMAL(e))
@@ -843,7 +843,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
           .value
           .replaceFirst('anime_', 'manga_');
       final data = await fetchMAL(
-          'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status{tags,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
+          'https://api.myanimelist.net/v2/users/@me/mangalist?fields=num_chapters,mean,list_status{tags,comments,start_date,finish_date},alternative_titles&limit=1000&sort=$sort&nsfw=1',
           useAuthHeader: true);
       mangaList.value = (data['data'] as List<dynamic>)
           .map((e) => TrackedMedia.fromMAL(e))

@@ -26,6 +26,7 @@ class TrackedMedia {
   DateTime? startedAt;
   DateTime? completedAt;
   bool? isPrivate;
+  String? notes;
   String? userAvatar;
   int? userProgress;
   double? userScore;
@@ -241,6 +242,7 @@ class TrackedMedia {
     this.startedAt,
     this.completedAt,
     this.isPrivate,
+    this.notes,
     this.nextAiringEpisode,
     this.startDate,
     this.endDate,
@@ -299,6 +301,7 @@ class TrackedMedia {
       startDate: _parseFuzzyDate(json['media']?['startDate']),
       endDate: _parseFuzzyDate(json['media']?['endDate']),
       isPrivate: json['private'] as bool?,
+      notes: json['notes'] as String?,
     );
   }
 
@@ -438,6 +441,7 @@ class TrackedMedia {
       startedAt: _parseMalDate(listStatus['start_date']),
       completedAt: _parseMalDate(listStatus['finish_date']),
       listTags: _parseMalListTags(listStatus['tags']),
+      notes: listStatus['comments']?.toString(),
     );
   }
 }
