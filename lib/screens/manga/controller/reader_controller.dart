@@ -680,7 +680,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
 
     pageController?.dispose();
     _autoScrollResumeTimer?.cancel();
-    _stopAutoScroll();
+    _stopAutoScroll(fromClose: true);
     _stopStatsTimer();
     _positionDebounceTimer?.cancel();
     _mouseResetTimer?.cancel();
@@ -1101,11 +1101,14 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     }
   }
 
-  void _stopAutoScroll() {
+  void _stopAutoScroll({bool fromClose = false}) {
     if (_autoScrollTimer != null) {
       _autoScrollTimer!.cancel();
       _autoScrollTimer = null;
-      if (readingLayout.value == MangaPageViewMode.continuous) {
+      if (!fromClose &&
+          !isClosed &&
+          readingLayout.value == MangaPageViewMode.continuous &&
+          itemScrollController?.isAttached == true) {
         try {
           scrollOffsetController?.animateScroll(
             offset: 0,
@@ -1240,7 +1243,8 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     preloadPages.value = ReaderKeys.preloadPages.get<int>(3);
     showPageIndicator.value = ReaderKeys.showPageIndicator.get<bool>(false);
     showCommentsButton.value = ReaderKeys.showCommentsButton.get<bool>(true);
-    autoScrollEnabled.value = ReaderKeys.autoScrollEnabled.get<bool>(false);
+    autoScrollEnabled.value = false;
+    showAutoScrollControls.value = false;
     autoScrollSpeed.value = ReaderKeys.autoScrollSpeed.get<double>(3.0);
     cropImages.value = ReaderKeys.cropImages.get<bool>(false);
     fitToScreen.value = ReaderKeys.fitToScreen.get<bool>(false);
@@ -1325,7 +1329,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
     ReaderKeys.preloadPages.set(preloadPages.value);
     ReaderKeys.showPageIndicator.set(showPageIndicator.value);
     ReaderKeys.showCommentsButton.set(showCommentsButton.value);
-    ReaderKeys.autoScrollEnabled.set(autoScrollEnabled.value);
+    ReaderKeys.autoScrollEnabled.set(false);
     ReaderKeys.autoScrollSpeed.set(autoScrollSpeed.value);
     ReaderKeys.cropImages.set(cropImages.value);
     ReaderKeys.fitToScreen.set(fitToScreen.value);

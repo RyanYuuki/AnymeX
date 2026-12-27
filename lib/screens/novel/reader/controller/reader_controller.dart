@@ -209,7 +209,7 @@ class NovelReaderController extends GetxController {
     paddingHorizontal.value =
         NovelReaderKeys.paddingHorizontal.get<double>(16.0);
     paddingVertical.value = NovelReaderKeys.paddingVertical.get<double>(8.0);
-    autoScrollEnabled.value = NovelReaderKeys.autoScroll.get<bool>(false);
+    autoScrollEnabled.value = false;
     autoScrollSpeed.value = NovelReaderKeys.autoScrollSpeed.get<double>(3.0);
     volumeButtonScrolling.value =
         NovelReaderKeys.volumeScrolling.get<bool>(false);
@@ -279,7 +279,7 @@ class NovelReaderController extends GetxController {
     NovelReaderKeys.textAlign.set(textAlign.value);
     NovelReaderKeys.paddingHorizontal.set(paddingHorizontal.value);
     NovelReaderKeys.paddingVertical.set(paddingVertical.value);
-    NovelReaderKeys.autoScroll.set(autoScrollEnabled.value);
+    NovelReaderKeys.autoScroll.set(false);
     NovelReaderKeys.autoScrollSpeed.set(autoScrollSpeed.value);
     NovelReaderKeys.volumeScrolling.set(volumeButtonScrolling.value);
     NovelReaderKeys.showCommentsButton.set(showCommentsButton.value);

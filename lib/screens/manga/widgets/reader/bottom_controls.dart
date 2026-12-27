@@ -58,9 +58,9 @@ class ReaderBottomControls extends StatelessWidget {
                     controller.bottomControlsHeight.value = h;
                   }
                 });
-                return isDesktop
+                return Obx(() => isDesktop
                     ? _buildDesktopBar(context)
-                    : _buildMobileCard(context);
+                    : _buildMobileCard(context));
               },
             ),
           ),
