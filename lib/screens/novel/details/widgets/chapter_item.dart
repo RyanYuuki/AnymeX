@@ -9,9 +9,11 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/animation/slide_scale.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
@@ -80,6 +82,7 @@ class ChapterListItem extends StatelessWidget {
     return SlideAndScaleAnimation(
       child: AnymexOnTap(
         onTap: onTap,
+        onLongPress: () => _showChapterOptionsSheet(context, alreadyRead),
         child: Opacity(
           opacity: alreadyRead ? 0.5 : 1,
           child: Container(
@@ -108,6 +111,70 @@ class ChapterListItem extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _showChapterOptionsSheet(BuildContext context, bool alreadyRead) {
+    final media = controller.media.value;
+    final offlineStorage = Get.find<OfflineStorageController>();
+    final items = <({
+      String title,
+      String subtitle,
+      IconData icon,
+      VoidCallback onTap,
+    })>[
+      (
+        title: alreadyRead ? 'Mark as unread' : 'Mark as read',
+        subtitle: alreadyRead
+            ? 'Remove Chapter ${chapter.formattedNumber} from read history'
+            : 'Save Chapter ${chapter.formattedNumber} as read',
+        icon: alreadyRead
+            ? Icons.visibility_off_rounded
+            : Icons.check_circle_outline_rounded,
+        onTap: () async {
+          if (alreadyRead) {
+            await offlineStorage.removeReadChapter(media.id, chapter);
+          } else {
+            if (offlineStorage.getNovelById(media.id) == null) {
+              await offlineStorage.addOrUpdateNovel(
+                media,
+                controller.chapters,
+                chapter,
+                controller.activeSource.value,
+              );
+            }
+            final copy = Chapter.fromJson(chapter.toJson());
+            final total = (copy.totalPages ?? 0) > 0 ? copy.totalPages! : 1;
+            copy.totalPages = total;
+            copy.pageNumber = total;
+            await offlineStorage.addOrUpdateReadChapter(
+              media.id,
+              copy,
+              source: controller.activeSource.value,
+            );
+          }
+        },
+      ),
+    ];
+
+    AnymeXSheet(
+      title: 'Chapter ${chapter.formattedNumber}',
+      message: chapter.title?.trim().isNotEmpty == true
+          ? chapter.title!.trim()
+          : media.title,
+      showDragHandle: true,
+      contentWidget: AnymeXTileBuilder(
+        items: items,
+        isSelection: false,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.subtitle,
+        getIcon: (item) => item.icon,
+        showChevron: (_) => true,
+        onItemPressed: (item) {
+          Navigator.pop(context);
+          item.onTap();
+        },
+      ),
+    ).show(context);
   }
 
   Widget _buildDownloadButton(BuildContext context) {

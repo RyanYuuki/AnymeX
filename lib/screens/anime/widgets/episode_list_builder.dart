@@ -635,8 +635,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                           widget.anilistData,
                           () => _playDownloadedEpisode(
                               item, downloadedEpisodes, extName, mediaTitle),
-                          () => _playDownloadedEpisode(
-                              item, downloadedEpisodes, extName, mediaTitle),
+                          () => _showEpisodeOptionsSheet(
+                            context,
+                            episode,
+                            isWatched: isWatched,
+                            onPlayDownloaded: () => _playDownloadedEpisode(
+                                item, downloadedEpisodes, extName, mediaTitle),
+                          ),
                           downloadButton: IconButton(
                             icon: Icon(
                               Icons.delete_outline_rounded,
@@ -673,8 +678,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                         widget.anilistData,
                         () => _playDownloadedEpisode(
                             item, downloadedEpisodes, extName, mediaTitle),
-                        () => _playDownloadedEpisode(
-                            item, downloadedEpisodes, extName, mediaTitle),
+                        () => _showEpisodeOptionsSheet(
+                          context,
+                          episode,
+                          isWatched: isWatched,
+                          onPlayDownloaded: () => _playDownloadedEpisode(
+                              item, downloadedEpisodes, extName, mediaTitle),
+                        ),
                         isFirst: index == 0,
                         isLast: isLast,
                         downloadButton: IconButton(
@@ -709,10 +719,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     prog,
                     widget.anilistData,
                     () => _handleEpisodeSelection(episode),
-                    () {
-                      selectedEpisode.value = episode;
-                      fetchServers(episode, bypassDialog: true);
-                    },
+                    () => _showEpisodeOptionsSheet(
+                      context,
+                      episode,
+                      isWatched: isWatched,
+                      onSelectServer: () {
+                        selectedEpisode.value = episode;
+                        fetchServers(episode, bypassDialog: true);
+                      },
+                    ),
                     downloadButton: _isLocalMedia
                         ? null
                         : _buildEpisodeDownloadButton(
@@ -745,10 +760,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       prog,
                       widget.anilistData,
                       () => _handleEpisodeSelection(episode),
-                      () {
-                        selectedEpisode.value = episode;
-                        fetchServers(episode, bypassDialog: true);
-                      },
+                      () => _showEpisodeOptionsSheet(
+                        context,
+                        episode,
+                        isWatched: isWatched,
+                        onSelectServer: () {
+                          selectedEpisode.value = episode;
+                          fetchServers(episode, bypassDialog: true);
+                        },
+                      ),
                       isFirst: index == 0,
                       isLast: isLast,
                       downloadButton: _isLocalMedia
@@ -808,8 +828,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       widget.anilistData,
                       () => _playDownloadedEpisode(
                           item, downloadedEpisodes, extName, mediaTitle),
-                      () => _playDownloadedEpisode(
-                          item, downloadedEpisodes, extName, mediaTitle),
+                      () => _showEpisodeOptionsSheet(
+                        context,
+                        episode,
+                        isWatched: isWatched,
+                        onPlayDownloaded: () => _playDownloadedEpisode(
+                            item, downloadedEpisodes, extName, mediaTitle),
+                      ),
                       isFirst: index == 0,
                       isLast: isLast,
                       downloadButton: IconButton(
@@ -849,10 +874,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     prog,
                     widget.anilistData,
                     () => _handleEpisodeSelection(episode),
-                    () {
-                      selectedEpisode.value = episode;
-                      fetchServers(episode, bypassDialog: true);
-                    },
+                    () => _showEpisodeOptionsSheet(
+                      context,
+                      episode,
+                      isWatched: isWatched,
+                      onSelectServer: () {
+                        selectedEpisode.value = episode;
+                        fetchServers(episode, bypassDialog: true);
+                      },
+                    ),
                     isFirst: index == 0,
                     isLast: isLast,
                     downloadButton: _isLocalMedia
@@ -1744,6 +1774,99 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     }
   }
 
+  Future<void> _toggleEpisodeWatched(
+    Episode episode, {
+    required bool markWatched,
+  }) async {
+    final animeId = widget.anilistData?.id;
+    if (animeId == null || animeId.isEmpty) return;
+
+    if (markWatched) {
+      if (offlineStorage.getAnimeById(animeId) == null &&
+          widget.anilistData != null) {
+        await offlineStorage.addOrUpdateAnime(
+          widget.anilistData!,
+          widget.episodeList,
+          episode,
+        );
+      }
+      final copy = Episode.fromJson(episode.toJson());
+      final dur = copy.durationInMilliseconds ?? 0;
+      copy.durationInMilliseconds = dur > 0 ? dur : 1;
+      copy.timeStampInMilliseconds = copy.durationInMilliseconds;
+      await offlineStorage.addOrUpdateWatchedEpisode(animeId, copy);
+    } else {
+      await offlineStorage.removeWatchedEpisode(animeId, episode);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      offlineWatchedEpisodes =
+          offlineStorage.getAnimeById(animeId)?.watchedEpisodes ?? [];
+    });
+  }
+
+  void _showEpisodeOptionsSheet(
+    BuildContext context,
+    Episode episode, {
+    required bool isWatched,
+    VoidCallback? onSelectServer,
+    VoidCallback? onPlayDownloaded,
+  }) {
+    final options = <_BatchOption>[
+      (
+        title: isWatched ? 'Mark as unwatched' : 'Mark as watched',
+        subtitle: isWatched
+            ? 'Remove Episode ${episode.number} from watched history'
+            : 'Save Episode ${episode.number} as watched',
+        icon: isWatched
+            ? Icons.visibility_off_rounded
+            : Icons.check_circle_outline_rounded,
+        enabled: widget.anilistData?.id.isNotEmpty ?? false,
+        onTap: () => _toggleEpisodeWatched(episode, markWatched: !isWatched),
+      ),
+      if (onSelectServer != null)
+        (
+          title: 'Select server',
+          subtitle: 'Choose a streaming server for Episode ${episode.number}',
+          icon: Icons.dns_rounded,
+          enabled: true,
+          onTap: onSelectServer,
+        ),
+      if (onPlayDownloaded != null)
+        (
+          title: 'Play downloaded',
+          subtitle: 'Play offline file for Episode ${episode.number}',
+          icon: Icons.play_arrow_rounded,
+          enabled: true,
+          onTap: onPlayDownloaded,
+        ),
+    ];
+
+    AnymeXSheet(
+      title: 'Episode ${episode.number}',
+      message: episode.title?.trim().isNotEmpty == true
+          ? episode.title!.trim()
+          : widget.anilistData?.title,
+      showDragHandle: true,
+      contentWidget: AnymeXTileBuilder<_BatchOption>(
+        items: options,
+        isSelection: false,
+        isEnabled: (item) => item.enabled,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.subtitle,
+        getIcon: (item) => item.icon,
+        showChevron: (item) => item.enabled,
+        onItemPressed: (item) {
+          if (item.enabled) {
+            Navigator.pop(context);
+            item.onTap();
+          }
+        },
+      ),
+    ).show(context);
+  }
+
   void _showBatchDownloadSheet(
     BuildContext context,
     String extName,
@@ -2186,6 +2309,18 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
       DynamicKeys.stickyServer
           .set(mediaId, video.quality ?? video.originalUrl ?? '');
     }
+    ActiveServerStream? activeStream;
+    if (streamSubscription != null && isServerStreamLoading.value) {
+      _handedOffStream = true;
+      activeStream = ActiveServerStream(
+        tracks: streamList,
+        isLoading: isServerStreamLoading,
+        subscription: streamSubscription,
+        source: sourceController.activeSource.value,
+        cancelToken: scrapeToken,
+      );
+    }
+    final tracksSnapshot = List<hive.Video>.from(streamList);
     if (mounted && Navigator.canPop(context)) {
       Navigator.pop(context);
     }
@@ -2198,26 +2333,17 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     );
 
     if (shouldTrack != null) {
-      ActiveServerStream? activeStream;
-      if (streamSubscription != null && isServerStreamLoading.value) {
-        _handedOffStream = true;
-        activeStream = ActiveServerStream(
-          tracks: streamList,
-          isLoading: isServerStreamLoading,
-          subscription: streamSubscription,
-          source: sourceController.activeSource.value,
-          cancelToken: scrapeToken,
-        );
-      }
       await navigate(() => WatchScreen(
             episodeSrc: video,
             episodeList: widget.episodeList,
             anilistData: mediaData,
             currentEpisode: widget.episode,
-            episodeTracks: streamList,
+            episodeTracks: tracksSnapshot,
             shouldTrack: shouldTrack,
             activeServerStream: activeStream,
           ));
+    } else {
+      activeStream?.cancel();
     }
   }
 

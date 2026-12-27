@@ -1089,6 +1089,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
       hasMusic: chapter.hasMusic == true,
       isAnime: false,
       onTap: onTap,
+      onLongPress: () => _showChapterOptionsSheet(context, chapter, data.isRead),
       trailingAction: downloadButton,
     );
 
@@ -1125,6 +1126,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
     return GestureDetector(
       onTap: onTap,
+      onLongPress: () => _showChapterOptionsSheet(context, chapter, data.isRead),
       child: Opacity(
         opacity: data.isRead ? 0.5 : 1.0,
         child: Container(
@@ -1230,6 +1232,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
   }) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: () => _showChapterOptionsSheet(context, chapter, data.isRead),
       child: Opacity(
         opacity: data.isRead ? 0.5 : 1.0,
         child: Container(
@@ -1290,6 +1293,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
 
     return AnymexOnTap(
       onTap: onTap,
+      onLongPress: () => _showChapterOptionsSheet(context, chapter, data.isRead),
       child: Opacity(
         opacity: data.isRead ? 0.5 : 1,
         child: Container(
@@ -1840,6 +1844,93 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
         chMeta.chapter.number,
       );
     }
+  }
+
+  Future<void> _toggleChapterRead(
+    Chapter chapter, {
+    required bool markRead,
+  }) async {
+    final mediaId = widget.anilistData?.id;
+    if (mediaId == null || mediaId.isEmpty) return;
+
+    if (markRead) {
+      final exists = _offlineStorage.getMangaById(mediaId) ??
+          _offlineStorage.getNovelById(mediaId);
+      if (exists == null && widget.anilistData != null) {
+        final isNovel = widget.anilistData!.mediaType == ItemType.novel;
+        if (isNovel) {
+          await _offlineStorage.addOrUpdateNovel(
+            widget.anilistData!,
+            widget.chapterList,
+            chapter,
+            _sourceController.activeMangaSource.value,
+          );
+        } else {
+          await _offlineStorage.addOrUpdateManga(
+            widget.anilistData!,
+            widget.chapterList,
+            chapter,
+          );
+        }
+      }
+      final copy = Chapter.fromJson(chapter.toJson());
+      final total = (copy.totalPages ?? 0) > 0 ? copy.totalPages! : 1;
+      copy.totalPages = total;
+      copy.pageNumber = total;
+      await _offlineStorage.addOrUpdateReadChapter(
+        mediaId,
+        copy,
+        source: _sourceController.activeMangaSource.value,
+      );
+    } else {
+      await _offlineStorage.removeReadChapter(mediaId, chapter);
+    }
+
+    if (!mounted) return;
+    setState(_resolveComputedState);
+  }
+
+  void _showChapterOptionsSheet(
+    BuildContext context,
+    Chapter chapter,
+    bool isRead,
+  ) {
+    final options = <_BatchOption>[
+      (
+        title: isRead ? 'Mark as unread' : 'Mark as read',
+        subtitle: isRead
+            ? 'Remove Chapter ${chapter.formattedNumber} from read history'
+            : 'Save Chapter ${chapter.formattedNumber} as read',
+        icon: isRead
+            ? Icons.visibility_off_rounded
+            : Icons.check_circle_outline_rounded,
+        enabled: widget.anilistData?.id.isNotEmpty ?? false,
+        onTap: () => _toggleChapterRead(chapter, markRead: !isRead),
+      ),
+    ];
+
+    AnymeXSheet(
+      title: 'Chapter ${chapter.formattedNumber}',
+      message: chapter.title?.trim().isNotEmpty == true
+          ? chapter.title!.trim()
+          : widget.anilistData?.title,
+      showDragHandle: true,
+      contentWidget: AnymeXTileBuilder<_BatchOption>(
+        items: options,
+        isSelection: false,
+        isEnabled: (item) => item.enabled,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.subtitle,
+        getIcon: (item) => item.icon,
+        showChevron: (item) => item.enabled,
+        onItemPressed: (item) {
+          if (item.enabled) {
+            Navigator.pop(context);
+            item.onTap();
+          }
+        },
+      ),
+    ).show(context);
   }
 
   void _showBatchDownloadSheet(
