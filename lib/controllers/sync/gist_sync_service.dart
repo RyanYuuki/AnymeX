@@ -137,6 +137,13 @@ enum GistRemoveResult { removed, notFound, failed }
 const _kRequestTimeout = Duration(seconds: 10);
 const _kRetryDelay = Duration(seconds: 2);
 
+bool _isOfflineError(Object e) {
+  final msg = e.toString();
+  return msg.contains('SocketException') ||
+      msg.contains('Failed host lookup') ||
+      msg.contains('Network is unreachable');
+}
+
 Future<http.Response> _withRetry(
   Future<http.Response> Function() attempt,
   String label,
@@ -146,6 +153,7 @@ Future<http.Response> _withRetry(
     if (resp.statusCode < 500) return resp;
     Logger.i('[GistSync] $label returned ${resp.statusCode}, retrying…');
   } catch (e) {
+    if (_isOfflineError(e)) rethrow;
     Logger.i('[GistSync] $label failed ($e), retrying…');
   }
   await Future<void>.delayed(_kRetryDelay);
@@ -244,6 +252,7 @@ class GistSyncService {
         nextPage = _parseNextLink(resp.headers['link']);
       }
     } catch (e) {
+      if (_isOfflineError(e)) rethrow;
       Logger.e('[GistSync] _findExistingGistId: $e');
     }
     return null;
@@ -264,8 +273,16 @@ class GistSyncService {
   }
 
   Future<String?> _ensureGistId() async {
-    final existing = await _findExistingGistId();
-    if (existing != null) return existing;
+    try {
+      final existing = await _findExistingGistId();
+      if (existing != null) return existing;
+    } catch (e) {
+      if (_isOfflineError(e)) {
+        Logger.d('[GistSync] Offline, skipping gist lookup/create');
+        return null;
+      }
+      rethrow;
+    }
     try {
       final create = await _resilientPost(
         Uri.parse('$_apiBase/gists'),

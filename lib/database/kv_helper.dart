@@ -77,7 +77,7 @@ class KvHelper {
     if (result?.value == null) {
       _missingKeys.add(key);
       if (defaultVal != null) return defaultVal;
-      Logger.e('Key $key not found');
+      Logger.d('Key $key not found');
       return null as T;
     }
 
