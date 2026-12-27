@@ -35,8 +35,10 @@ class NovelTopControls extends StatelessWidget {
       final paneWidth = ReaderChaptersPanel.desktopPaneWidth(context);
       final leftInset =
           isDesktop && controller.showChapters.value ? paneWidth + 24.0 : 12.0;
-      final rightInset =
-          isDesktop && controller.showSettings.value ? paneWidth + 24.0 : 12.0;
+      final rightInset = isDesktop &&
+              (controller.showSettings.value || controller.showComments.value)
+          ? paneWidth + 24.0
+          : 12.0;
 
       return Stack(
         children: [

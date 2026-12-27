@@ -662,6 +662,12 @@ class _GeneralPage extends StatelessWidget {
                   onChanged: (_) => controller.togglePageIndicator(),
                 ),
                 AnymeXTile.toggle(
+                  icon: Icons.forum_rounded,
+                  title: context.l10n.comments,
+                  value: controller.showCommentsButton.value,
+                  onChanged: (_) => controller.toggleCommentsButton(),
+                ),
+                AnymeXTile.toggle(
                   icon: Icons.crop_rounded,
                   title: context.l10n.cropBorders,
                   subtitle: context.l10n.removeWhiteBlackBorders,

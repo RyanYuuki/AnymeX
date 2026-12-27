@@ -68,6 +68,7 @@ class NovelReaderController extends GetxController {
   RxBool showControls = true.obs;
   RxBool showSettings = false.obs;
   RxBool showChapters = false.obs;
+  RxBool showComments = false.obs;
 
   RxDouble fontSize = 16.0.obs;
   RxDouble lineHeight = 1.6.obs;
@@ -97,6 +98,7 @@ class NovelReaderController extends GetxController {
   Timer? _autoScrollTimer;
 
   RxBool volumeButtonScrolling = false.obs;
+  RxBool showCommentsButton = true.obs;
   RxDouble volumeScrollOffset = 0.0.obs;
   static const double volumeScrollAmount = 50.0;
   final VolumeKeyHandler _volumeKeyHandler = VolumeKeyHandler();
@@ -210,6 +212,8 @@ class NovelReaderController extends GetxController {
     autoScrollSpeed.value = NovelReaderKeys.autoScrollSpeed.get<double>(3.0);
     volumeButtonScrolling.value =
         NovelReaderKeys.volumeScrolling.get<bool>(false);
+    showCommentsButton.value =
+        NovelReaderKeys.showCommentsButton.get<bool>(true);
     tapToScroll.value = NovelReaderKeys.tapToScroll.get<bool>(false);
     keepScreenOn.value = NovelReaderKeys.keepScreenOn.get<bool>(true);
     verticalSeekbar.value = NovelReaderKeys.verticalSeekbar.get<bool>(true);
@@ -277,6 +281,7 @@ class NovelReaderController extends GetxController {
     NovelReaderKeys.autoScroll.set(autoScrollEnabled.value);
     NovelReaderKeys.autoScrollSpeed.set(autoScrollSpeed.value);
     NovelReaderKeys.volumeScrolling.set(volumeButtonScrolling.value);
+    NovelReaderKeys.showCommentsButton.set(showCommentsButton.value);
     NovelReaderKeys.tapToScroll.set(tapToScroll.value);
     NovelReaderKeys.keepScreenOn.set(keepScreenOn.value);
     NovelReaderKeys.verticalSeekbar.set(verticalSeekbar.value);
@@ -1110,6 +1115,15 @@ class NovelReaderController extends GetxController {
   void toggleSettings() {
     showSettings.value = !showSettings.value;
     if (showSettings.value) {
+      showComments.value = false;
+      showControls.value = true;
+    }
+  }
+
+  void toggleComments() {
+    showComments.value = !showComments.value;
+    if (showComments.value) {
+      showSettings.value = false;
       showControls.value = true;
     }
   }
@@ -1348,6 +1362,14 @@ class NovelReaderController extends GetxController {
   void toggleVolumeScrolling() {
     volumeButtonScrolling.value = !volumeButtonScrolling.value;
     volumeButtonScrolling.value ? _enableVolumeKeys() : _disableVolumeKeys();
+    _saveSettings();
+  }
+
+  void toggleCommentsButton() {
+    showCommentsButton.value = !showCommentsButton.value;
+    if (!showCommentsButton.value) {
+      showComments.value = false;
+    }
     _saveSettings();
   }
 

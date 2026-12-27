@@ -334,6 +334,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
       isAnime: isAnime,
       initial: controller.selectedEpisode.value,
       max: total > 0 ? total : null,
+      latest: controller.initialProgress > 0 ? controller.initialProgress : null,
     );
     if (result != null) controller.setEpisode(result);
   }

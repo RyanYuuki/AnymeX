@@ -392,6 +392,11 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
       if (id == 'airplay' && (!Platform.isIOS || !controller.isNativePlayer)) {
         return false;
       }
+      if (id == 'comments' &&
+          (controller.isOffline.value ||
+              controller.anilistData.uniqueId.isEmpty)) {
+        return false;
+      }
       return id == 'torrent'
           ? (controller.isTorrentStream.value &&
               ((buttonConfigs[id]?['visible'] as bool?) ?? true))
@@ -406,6 +411,15 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
               !controller.isEpisodePaneOpened.value;
         },
         tooltip: context.l10n.playlist,
+        compact: true,
+      ),
+      'comments': ControlButton(
+        icon: Icons.forum_rounded,
+        onPressed: () {
+          controller.isCommentsPaneOpened.value =
+              !controller.isCommentsPaneOpened.value;
+        },
+        tooltip: context.l10n.comments,
         compact: true,
       ),
       'shaders': ControlButton(

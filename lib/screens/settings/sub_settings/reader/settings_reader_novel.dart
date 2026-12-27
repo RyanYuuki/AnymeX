@@ -44,6 +44,7 @@ class _SettingsReaderNovelState extends State<SettingsReaderNovel> {
   bool _novelTapToScroll = NovelReaderKeys.tapToScroll.get<bool>(false);
   bool _novelSwipeGestures = NovelReaderKeys.swipeGestures.get<bool>(true);
   bool _novelVolumeScrolling = NovelReaderKeys.volumeScrolling.get<bool>(false);
+  bool _novelCommentsButton = NovelReaderKeys.showCommentsButton.get<bool>(true);
   bool _novelAutoScroll = NovelReaderKeys.autoScroll.get<bool>(false);
   double _novelAutoScrollSpeed =
       NovelReaderKeys.autoScrollSpeed.get<double>(3.0);
@@ -135,6 +136,7 @@ class _SettingsReaderNovelState extends State<SettingsReaderNovel> {
     NovelReaderKeys.autoScroll.set(false);
     NovelReaderKeys.autoScrollSpeed.set(3.0);
     NovelReaderKeys.volumeScrolling.set(false);
+    NovelReaderKeys.showCommentsButton.set(true);
     NovelReaderKeys.tapToScroll.set(false);
     NovelReaderKeys.keepScreenOn.set(_novelKeepScreenOn);
     NovelReaderKeys.swipeGestures.set(true);
@@ -452,6 +454,16 @@ class _SettingsReaderNovelState extends State<SettingsReaderNovel> {
                         () => _novelVolumeScrolling = value,
                       ),
                     ),
+                  AnymeXTile.toggle(
+                    icon: Icons.forum_rounded,
+                    title: context.l10n.comments,
+                    value: _novelCommentsButton,
+                    onChanged: (value) => _setNovelBool(
+                      NovelReaderKeys.showCommentsButton,
+                      value,
+                      () => _novelCommentsButton = value,
+                    ),
+                  ),
                   AnymeXTile.toggle(
                     icon: Icons.play_arrow_rounded,
                     title: context.l10n.autoScroll,

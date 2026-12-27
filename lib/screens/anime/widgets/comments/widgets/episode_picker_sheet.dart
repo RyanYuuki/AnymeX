@@ -11,6 +11,7 @@ class EpisodePickerSheet extends StatefulWidget {
   final bool isAnime;
   final int initial;
   final int? max;
+  final int? latest;
   final Function(int number) onSelected;
 
   const EpisodePickerSheet({
@@ -18,6 +19,7 @@ class EpisodePickerSheet extends StatefulWidget {
     required this.isAnime,
     required this.initial,
     required this.max,
+    this.latest,
     required this.onSelected,
   });
 
@@ -26,12 +28,14 @@ class EpisodePickerSheet extends StatefulWidget {
     required bool isAnime,
     required int initial,
     required int? max,
+    int? latest,
   }) {
     return AnymeXSheet.custom<int>(
       EpisodePickerSheet(
         isAnime: isAnime,
         initial: initial,
         max: max,
+        latest: latest,
         onSelected: (number) => Navigator.of(context).pop(number),
       ),
       context,
@@ -134,6 +138,50 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
                 ],
               ),
             ),
+            if (widget.latest != null &&
+                widget.latest! > 0 &&
+                _selected != widget.latest) ...[
+              Material(
+                color: colors.primaryContainer,
+                borderRadius: BorderRadius.circular(999),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    final target = widget.latest!;
+                    setState(() {
+                      _selected = target;
+                      _controller.text = '$target';
+                      _error = null;
+                    });
+                    widget.onSelected(target);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.restore_rounded,
+                          size: 14,
+                          color: colors.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        AnymeXText(
+                          '${context.l10n.currentLabel} (${widget.latest})',
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                          color: colors.onPrimaryContainer,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
             Material(
               color: colors.surfaceContainerHighest,
               shape: const CircleBorder(),

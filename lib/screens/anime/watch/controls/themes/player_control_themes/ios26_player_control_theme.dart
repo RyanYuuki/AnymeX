@@ -6,6 +6,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
@@ -417,10 +418,27 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                         controller.isSpeedPaneOpened.value = false;
                                         controller.isSyncSubsPaneOpened.value = false;
                                         controller.isSourcePaneOpened.value = false;
+                                        controller.isCommentsPaneOpened.value = false;
                                         controller.isEpisodePaneOpened.value =
                                             !controller.isEpisodePaneOpened.value;
                                       },
                                     ),
+                                    if (isPlayerControlButtonEnabled(
+                                        'comments', controller)) ...[
+                                      const SizedBox(width: 8),
+                                      _Ios26GlassPillButton(
+                                        label: context.l10n.comments,
+                                        onPressed: () {
+                                          controller.isEpisodePaneOpened.value = false;
+                                          controller.isTracksPaneOpened.value = false;
+                                          controller.isSpeedPaneOpened.value = false;
+                                          controller.isSyncSubsPaneOpened.value = false;
+                                          controller.isSourcePaneOpened.value = false;
+                                          controller.isCommentsPaneOpened.value =
+                                              !controller.isCommentsPaneOpened.value;
+                                        },
+                                      ),
+                                    ],
                                     const SizedBox(width: 8),
                                     _Ios26GlassPillButton(
                                       label: context.l10n.tracks,

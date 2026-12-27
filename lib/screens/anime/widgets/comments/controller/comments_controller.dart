@@ -20,7 +20,18 @@ class CommentSectionController extends GetxController
   final Media media;
   int initialProgress;
 
-  CommentSectionController({required this.media, this.initialProgress = 0});
+  CommentSectionController({
+    required this.media,
+    this.initialProgress = 0,
+    double? initialTagFilter,
+  }) {
+    if (initialProgress > 0) {
+      selectedEpisode.value = initialProgress;
+    }
+    if (initialTagFilter != null && initialTagFilter > 0) {
+      activeTagFilter.value = initialTagFilter;
+    }
+  }
 
   final profile = serviceHandler.onlineService.profileData.value;
   final commentsDB = CommentsDatabase();
@@ -62,6 +73,25 @@ class CommentSectionController extends GetxController
 
   final RxSet<String> votingComments = <String>{}.obs;
   final RxString currentSort = 'newest'.obs;
+  final RxnDouble activeTagFilter = RxnDouble();
+
+  String? get _activeTagParam {
+    final val = activeTagFilter.value;
+    if (val == null || val <= 0) return null;
+    if (val % 1 == 0) return val.toInt().toString();
+    var str = val.toStringAsFixed(4);
+    while (str.contains('.') && (str.endsWith('0') || str.endsWith('.'))) {
+      str = str.substring(0, str.length - 1);
+    }
+    return str;
+  }
+
+  void setTagFilter(double? number) {
+    final normalized = (number != null && number > 0) ? number : null;
+    if (activeTagFilter.value == normalized) return;
+    activeTagFilter.value = normalized;
+    loadComments();
+  }
   final RxString replyingToCommentId = ''.obs;
   final Rxn<Comment> activeReplyComment = Rxn<Comment>();
   final Rxn<Comment> activeEditComment = Rxn<Comment>();
@@ -312,6 +342,7 @@ class CommentSectionController extends GetxController
         sort: currentSort.value,
         page: 1,
         limit: 50,
+        tag: _activeTagParam,
       );
 
       final existingIds = <String>{};
@@ -366,6 +397,7 @@ class CommentSectionController extends GetxController
         page: nextPage,
         limit: 50,
         sort: currentSort.value,
+        tag: _activeTagParam,
       );
 
       currentPage.value = pageResult.page;
@@ -417,6 +449,7 @@ class CommentSectionController extends GetxController
         sort: currentSort.value,
         page: 1,
         limit: 50,
+        tag: _activeTagParam,
       );
 
       _rawCommentsPool.addAll(pageResult.comments);
@@ -453,6 +486,7 @@ class CommentSectionController extends GetxController
         sort: currentSort.value,
         page: 1,
         limit: (currentPage.value * 50).clamp(50, 200),
+        tag: _activeTagParam,
       );
 
       _rawCommentsPool.clear();

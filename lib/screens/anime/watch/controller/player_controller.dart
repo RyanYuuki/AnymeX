@@ -396,6 +396,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   final RxList<SubtitleCue> parsedSubtitleCues = <SubtitleCue>[].obs;
   final Rx<bool> isEpisodePaneOpened = false.obs;
   final Rx<bool> isChaptersPaneOpened = false.obs;
+  final Rx<bool> isCommentsPaneOpened = false.obs;
   final Rx<bool> isSpeedPaneOpened = false.obs;
   final Rx<bool> isWatchTogetherPaneOpened = false.obs;
   final RxBool isTorrentStream = false.obs;
@@ -452,6 +453,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isSyncSubsPaneOpened.value ||
       isEpisodePaneOpened.value ||
       isChaptersPaneOpened.value ||
+      isCommentsPaneOpened.value ||
       isWatchTogetherPaneOpened.value ||
       isSpeedPaneOpened.value ||
       isSettingsPaneOpened.value ||
@@ -657,7 +659,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     if (decodedConfig.isEmpty || !decodedConfig.containsKey('popupButtonIds')) {
       final Map<String, dynamic> defaultConfig = {
         'topButtonIds': ['lock', 'pip', 'settings'],
-        'leftButtonIds': ['chapters', 'playlist', 'torrent'],
+        'leftButtonIds': ['chapters', 'playlist', 'comments', 'torrent'],
         'rightButtonIds': [
           'shaders',
           'source',
@@ -680,6 +682,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
           'settings': {'visible': true},
           'chapters': {'visible': true},
           'playlist': {'visible': true},
+          'comments': {'visible': true},
           'torrent': {'visible': true},
           'shaders': {'visible': true},
           'source': {'visible': true},
@@ -771,6 +774,23 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
       if (!buttonConfigs.containsKey('watch_together')) {
         buttonConfigs['watch_together'] = {'visible': true};
+        decodedConfig['buttonConfigs'] = buttonConfigs;
+        updated = true;
+      }
+
+      if (!containsAnywhere('comments')) {
+        final playlistIdx = leftIds.indexOf('playlist');
+        if (playlistIdx != -1) {
+          leftIds.insert(playlistIdx + 1, 'comments');
+        } else {
+          leftIds.add('comments');
+        }
+        decodedConfig['leftButtonIds'] = leftIds;
+        updated = true;
+      }
+
+      if (!buttonConfigs.containsKey('comments')) {
+        buttonConfigs['comments'] = {'visible': true};
         decodedConfig['buttonConfigs'] = buttonConfigs;
         updated = true;
       }
@@ -1635,6 +1655,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       isCastPaneOpened,
       isEpisodePaneOpened,
       isChaptersPaneOpened,
+      isCommentsPaneOpened,
       isSpeedPaneOpened,
       isWatchTogetherPaneOpened,
     ], (_) => _handlePaneVisibilityChanged());
@@ -2134,6 +2155,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       resetListeners();
       isEpisodePaneOpened.value = false;
       isChaptersPaneOpened.value = false;
+      isCommentsPaneOpened.value = false;
       isSourcePaneOpened.value = false;
       isTracksPaneOpened.value = false;
       isAudioPaneOpened.value = false;
@@ -2176,6 +2198,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       resetListeners();
       isEpisodePaneOpened.value = false;
       isChaptersPaneOpened.value = false;
+      isCommentsPaneOpened.value = false;
       isSourcePaneOpened.value = false;
       isTracksPaneOpened.value = false;
       isAudioPaneOpened.value = false;
