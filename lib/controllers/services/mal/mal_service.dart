@@ -597,7 +597,8 @@ class MalService extends GetxController implements BaseService, OnlineService {
           animeList.value.length;
           mangaList.value.length;
           return LayoutBuilder(builder: (context, constraints) {
-            final width = isDesktop ? 300.0 : constraints.maxWidth / 2 - 40;
+            final width =
+                isDesktop ? 300.0 : (constraints.maxWidth - 40 - 15) / 2;
             final overflow = constraints.maxWidth < 900;
             final overflowSecond =
                 !isDesktop ? false : constraints.maxWidth < 600;

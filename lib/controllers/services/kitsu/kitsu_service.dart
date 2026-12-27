@@ -364,8 +364,8 @@ class KitsuService extends GetxController
               final isDesktop = constraints.maxWidth > 600;
               final buttonHeight = !isDesktop ? 70.0 : 90.0;
               final itemWidth = isDesktop
-                  ? math.min(240.0, (constraints.maxWidth - 46) / 3)
-                  : (constraints.maxWidth / 2) - 20;
+                  ? math.min(240.0, (constraints.maxWidth - 40 - 30) / 3)
+                  : (constraints.maxWidth - 40 - 15) / 2;
               return Wrap(
                 alignment: WrapAlignment.center,
                 spacing: 15,
