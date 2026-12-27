@@ -10,6 +10,7 @@ import 'package:anymex/controllers/cacher/cold_cache.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/sync/offline_sync_queue_service.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
@@ -1154,7 +1155,10 @@ class MalService extends GetxController implements BaseService, OnlineService {
   }
 
   @override
-  Future<void> updateListEntry(UpdateListEntryParams params) async {
+  Future<void> updateListEntry(
+    UpdateListEntryParams params, {
+    bool enqueueOnFailure = true,
+  }) async {
     if (!isLoggedIn.value) return;
     if (Get.isRegistered<Settings>() &&
         Get.find<Settings>().isIncognito.value) {
@@ -1197,27 +1201,70 @@ class MalService extends GetxController implements BaseService, OnlineService {
       if (notes != null) 'comments': notes,
     };
 
-    var req = await _client.put(
-      url,
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: body,
-    );
+    dynamic req;
+    try {
+      req = await _client.put(
+        url,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: body,
+      );
 
-    if (req.statusCode == 401) {
-      token = await _refreshAccessToken();
-      if (token != null) {
-        req = await _client.put(
-          url,
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/x-www-form-urlencoded',
-          },
-          body: body,
-        );
+      if (req.statusCode == 401) {
+        token = await _refreshAccessToken();
+        if (token != null) {
+          req = await _client.put(
+            url,
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: body,
+          );
+        }
       }
+    } catch (e) {
+      Logger.i('MAL list update network error: $e');
+      if (!enqueueOnFailure) rethrow;
+      if (OfflineSyncQueueService.isNetworkError(e)) {
+        final list = isAnime ? animeList : mangaList;
+        final matched = list.firstWhereOrNull(
+          (m) => m.id == listId || m.idMal == listId,
+        );
+        // Update local watched state immediately so the UI reflects progress offline.
+        final updatedMedia = currentMedia.value;
+        if (updatedMedia.id == listId || updatedMedia.idMal == listId) {
+          if (progress != null) updatedMedia.episodeCount = progress.toString();
+          if (status != null) updatedMedia.watchingStatus = status;
+          if (score != null) updatedMedia.score = score.toString();
+          currentMedia.value = updatedMedia;
+        }
+        if (matched != null) {
+          if (progress != null) matched.episodeCount = progress.toString();
+          if (status != null) matched.watchingStatus = status;
+          if (score != null) matched.score = score.toString();
+          list.refresh();
+        }
+        await OfflineSyncQueueService.to.enqueue(
+          OfflineSyncEntry(
+            service: 'mal',
+            mediaId: listId,
+            title: matched?.title ?? updatedMedia.title ?? 'Anime #$listId',
+            episode: progress ?? int.tryParse(matched?.episodeCount ?? '') ?? 0,
+            status: status ?? matched?.watchingStatus,
+            score: score,
+            isAnime: isAnime,
+            startedAt: startedAt,
+            completedAt: completedAt,
+            listTags: listTags,
+            timestamp: DateTime.now(),
+          ),
+        );
+        return;
+      }
+      rethrow;
     }
 
     if (req.statusCode < 200 || req.statusCode >= 300) {

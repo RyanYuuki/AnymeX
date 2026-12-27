@@ -7,6 +7,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/settings/sub_settings/player/settings_player_shaders.dart';
+import 'package:anymex/screens/settings/sub_settings/player/widgets/extra_upscalers_section.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:anymex/utils/shaders.dart';
@@ -240,6 +241,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   late String _selectedMode;
   late String _selectedTier;
   late bool _shadersOn;
+  late String _denoiseMode;
   late bool _experimentalEnabled;
   bool _isComparing = false;
   bool _isFullFramePreview = false;
@@ -307,11 +309,15 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     super.initState();
     _selectedProfile = widget.currentProfile;
     _shadersOn = PlayerUiKeys.shadersEnabled.get<bool>(false);
+    _denoiseMode = PlayerShaders.getSelectedDenoiseMode();
     final savedShader = settingsController.selectedShader;
     _selectedShader = savedShader.isEmpty ? 'Default' : savedShader;
     _selectedMode = _extractModeFromShader(_selectedShader);
-    _selectedTier =
-        settingsController.selectedProfile == 'HIGH-END' ? 'high' : 'mid';
+    _selectedTier = switch (settingsController.selectedProfile) {
+      'ULTRA' => 'ultra',
+      'HIGH-END' => 'high',
+      _ => 'mid',
+    };
 
     if (widget.currentProfile.toLowerCase() == 'custom') {
       _customSettings = Map.from(widget.activeSettings);
@@ -353,10 +359,20 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     if (!_areShadersDownloaded) {
       return Get.context!.l10n.notInstalledLower;
     }
+    final extra = PlayerShaders.getSelectedExtraUpscaler();
+    final denoiseTag = _denoiseMode == 'off'
+        ? ''
+        : ' · ${_denoiseMode.capitalize}';
+    if (extra != 'off') {
+      return '${PlayerShaders.getExtraUpscalerTitle(extra)}$denoiseTag';
+    }
     if (_shadersOn &&
         _selectedShader.isNotEmpty &&
         _selectedShader != 'Default') {
-      return 'Mode $_selectedMode';
+      return 'Mode $_selectedMode$denoiseTag';
+    }
+    if (_denoiseMode != 'off') {
+      return 'Denoise: ${_denoiseMode.capitalize}';
     }
     return Get.context!.l10n.shadersOff;
   }
@@ -392,10 +408,32 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     if (!_shadersOn || _selectedMode == 'Default' || _selectedMode.isEmpty) {
       shaderName = 'Default';
     } else {
-      final suffix = _selectedTier == 'high' ? '(HQ)' : '(Fast)';
+      final profile = switch (_selectedTier) {
+        'ultra' => 'ULTRA',
+        'high' => 'HIGH-END',
+        _ => 'MID-END',
+      };
+      final suffix = PlayerShaders.suffixForProfile(profile);
       shaderName = 'Anime4K: Mode $_selectedMode $suffix';
     }
     await _setShader(shaderName);
+  }
+
+  Future<void> _selectDenoiseMode(String modeId) async {
+    setState(() {
+      _denoiseMode = modeId;
+    });
+    PlayerUiKeys.shaderDenoiseMode.set(modeId);
+    if (Get.isRegistered<PlayerController>()) {
+      await Get.find<PlayerController>().applyDenoiseMode(modeId);
+    } else {
+      await PlayerShaders.setShaders(
+        widget.player,
+        _shadersOn ? _selectedShader : 'Default',
+        denoiseMode: modeId,
+      );
+    }
+    HapticFeedback.lightImpact();
   }
 
   Future<void> _setShader(String shader) async {
@@ -1528,18 +1566,22 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           title: 'Device Performance',
           children: [
             AnymeXSelectableGrid<String>(
-              columns: 2,
+              columns: 3,
               itemHeight: 46,
               selectedValue: _selectedTier,
               items: const [
                 AnymeXGridItem(value: 'mid', label: 'Mid-range'),
                 AnymeXGridItem(value: 'high', label: 'High-end'),
+                AnymeXGridItem(value: 'ultra', label: 'Ultra (UL)'),
               ],
               onSelected: (tier) {
                 setState(() {
                   _selectedTier = tier;
-                  settingsController.selectedProfile =
-                      tier == 'high' ? 'HIGH-END' : 'MID-END';
+                  settingsController.selectedProfile = switch (tier) {
+                    'ultra' => 'ULTRA',
+                    'high' => 'HIGH-END',
+                    _ => 'MID-END',
+                  };
                 });
                 if (_shadersOn) _applyCurrentShaderMode();
               },
@@ -1576,6 +1618,37 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
               ],
             ),
           ],
+        ),
+        const SizedBox(height: 16),
+        AnymeXSectionBuilder(
+          title: 'Denoise (Pre-Pass)',
+          children: [
+            AnymeXSelectableGrid<String>(
+              columns: 2,
+              spacing: 8,
+              runSpacing: 8,
+              itemHeight: 74,
+              unselectedRadius: 16,
+              selectedRadius: 24,
+              contentAlignment: Alignment.centerLeft,
+              selectedValue: _denoiseMode,
+              onSelected: _selectDenoiseMode,
+              items: [
+                for (final d in PlayerShaders.denoiseModes)
+                  AnymeXGridItem<String>(
+                    value: d.id,
+                    label: d.title,
+                    subtitle: d.subtitle,
+                  ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ExtraUpscalersSection(
+          onChanged: () {
+            if (mounted) setState(() {});
+          },
         ),
       ],
     );

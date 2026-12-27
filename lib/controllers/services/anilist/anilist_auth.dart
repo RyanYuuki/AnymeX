@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/sync/offline_sync_queue_service.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/services/anilist/anilist_error_handler.dart';
 import 'package:anymex/database/comments/comments_db.dart';
@@ -2626,6 +2627,7 @@ class AnilistAuth extends GetxController {
     int? repeat,
     String? notes,
     bool crossSync = true,
+    bool enqueueOnFailure = true,
   }) async {
     if (Get.isRegistered<Settings>() &&
         Get.find<Settings>().isIncognito.value) {
@@ -2775,9 +2777,53 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Update failed with status code: ${response.statusCode}');
+        Logger.i('Response body: ${response.body}');
+        if (!enqueueOnFailure) {
+          throw Exception('AniList update failed (${response.statusCode})');
+        }
       }
     } catch (e) {
       Logger.i('Failed to update media: $e');
+      if (!enqueueOnFailure) rethrow;
+      if (OfflineSyncQueueService.isNetworkError(e)) {
+        final targetList = isAnime ? animeList : mangaList;
+        final matched = targetList.firstWhereOrNull(
+          (m) => m.id == listId || m.mediaListId == listId,
+        );
+        // Update local watched state immediately so the UI reflects progress offline.
+        final newMedia = currentMedia.value;
+        if (newMedia.id == listId || newMedia.mediaListId == listId) {
+          if (progress != null) newMedia.episodeCount = progress.toString();
+          if (status != null) newMedia.watchingStatus = status;
+          if (score != null) newMedia.score = score.toString();
+          if (startedAt != null) newMedia.startedAt = startedAt;
+          if (completedAt != null) newMedia.completedAt = completedAt;
+          currentMedia.value = newMedia;
+        }
+        if (matched != null) {
+          if (progress != null) matched.episodeCount = progress.toString();
+          if (status != null) matched.watchingStatus = status;
+          if (score != null) matched.score = score.toString();
+          targetList.refresh();
+        }
+        await OfflineSyncQueueService.to.enqueue(
+          OfflineSyncEntry(
+            service: 'anilist',
+            mediaId: listId,
+            title: matched?.title ?? newMedia.title ?? 'Anime #$listId',
+            episode: progress ?? int.tryParse(matched?.episodeCount ?? '') ?? 0,
+            status: status ?? matched?.watchingStatus,
+            score: score,
+            isAnime: isAnime,
+            startedAt: startedAt,
+            completedAt: completedAt,
+            malId: malId ?? matched?.idMal,
+            customLists: customLists,
+            isPrivate: isPrivate,
+            timestamp: DateTime.now(),
+          ),
+        );
+      }
     }
   }
 

@@ -288,11 +288,19 @@ abstract final class ShortcutActions {
     ShortcutAction(
         id: 'player.speedUp', title: 'Increase Speed', category: _pb,
         scope: ShortcutScope.player, allowRepeat: true,
-        defaults: [_k(_L.bracketRight)], searchTags: ['faster', 'rate']),
+        defaults: [_k(_L.bracketRight, shift: true)], searchTags: ['faster', 'rate']),
     ShortcutAction(
         id: 'player.speedDown', title: 'Decrease Speed', category: _pb,
         scope: ShortcutScope.player, allowRepeat: true,
-        defaults: [_k(_L.bracketLeft)], searchTags: ['slower', 'rate']),
+        defaults: [_k(_L.bracketLeft, shift: true)], searchTags: ['slower', 'rate']),
+    ShortcutAction(
+        id: 'player.clipIn', title: 'Clip Mark IN', category: _pb,
+        scope: ShortcutScope.player,
+        defaults: [_k(_L.bracketLeft)], searchTags: ['clip', 'start', 'ffmpeg']),
+    ShortcutAction(
+        id: 'player.clipOut', title: 'Clip Mark OUT', category: _pb,
+        scope: ShortcutScope.player,
+        defaults: [_k(_L.bracketRight)], searchTags: ['clip', 'end', 'ffmpeg']),
     ShortcutAction(
         id: 'player.speedReset', title: 'Reset Speed to 1x', category: _pb,
         scope: ShortcutScope.player, defaults: [_k(_L.backspace)]),

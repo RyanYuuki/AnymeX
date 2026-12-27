@@ -222,14 +222,101 @@ class EpisodesPane extends StatefulWidget {
 }
 
 class _EpisodesPaneState extends State<EpisodesPane> {
+  final ScrollController _scrollController = ScrollController();
+  GlobalKey _currentEpisodeKey = GlobalKey();
   int _selectedChunkIndex = 0;
   bool _initializedForOpen = false;
   bool _isDescending = false;
+  String? _lastScrollSignature;
+  int _scrollGeneration = 0;
 
   PlayerController get controller => widget.controller;
 
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
   void _closePane() {
     controller.isEpisodePaneOpened.value = false;
+  }
+
+  void _scheduleScrollToCurrent({
+    required int targetIndex,
+    required int totalCount,
+    required bool isGrid,
+    required double estimatedItemHeight,
+    required bool animate,
+    int attempt = 0,
+    int? generation,
+  }) {
+    final activeGen = generation ?? ++_scrollGeneration;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          activeGen != _scrollGeneration ||
+          !controller.isEpisodePaneOpened.value ||
+          totalCount <= 0) {
+        return;
+      }
+      if (!_scrollController.hasClients) {
+        if (attempt < 5) {
+          _scheduleScrollToCurrent(
+            targetIndex: targetIndex,
+            totalCount: totalCount,
+            isGrid: isGrid,
+            estimatedItemHeight: estimatedItemHeight,
+            animate: animate,
+            attempt: attempt + 1,
+            generation: activeGen,
+          );
+        }
+        return;
+      }
+
+      final targetCtx = _currentEpisodeKey.currentContext;
+      if (targetCtx != null && targetCtx.mounted) {
+        Scrollable.ensureVisible(
+          targetCtx,
+          alignment: 0.35,
+          duration:
+              animate ? const Duration(milliseconds: 260) : Duration.zero,
+          curve: Curves.easeOutCubic,
+        );
+        return;
+      }
+
+      final position = _scrollController.position;
+      final viewport = position.viewportDimension;
+      double estimatedOffset;
+      if (isGrid) {
+        final isDesktop = !Platform.isAndroid && !Platform.isIOS;
+        final panelWidth =
+            MediaQuery.sizeOf(context).width * (isDesktop ? 0.4 : 0.6);
+        final availableWidth = (panelWidth - 32).clamp(76.0, double.infinity);
+        final crossAxisCount =
+            ((availableWidth + 10.0) / (76.0 + 10.0)).ceil().clamp(1, 50);
+        final row = targetIndex ~/ crossAxisCount;
+        estimatedOffset = row * 78.0 - viewport * 0.35;
+      } else {
+        estimatedOffset = targetIndex * estimatedItemHeight - viewport * 0.35;
+      }
+
+      final clamped = estimatedOffset.clamp(0.0, position.maxScrollExtent);
+      _scrollController.jumpTo(clamped);
+
+      if (attempt < 3) {
+        _scheduleScrollToCurrent(
+          targetIndex: targetIndex,
+          totalCount: totalCount,
+          isGrid: isGrid,
+          estimatedItemHeight: estimatedItemHeight,
+          animate: false,
+          attempt: attempt + 1,
+          generation: activeGen,
+        );
+      }
+    });
   }
 
   int _findChunkIndexForCurrent(
@@ -567,6 +654,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
             title: context.l10n.episodes,
             onClose: _closePane,
             child: Obx(() {
+              final _ = controller.episodeListVersion.value;
               final torrentFiles = TorrentService.instance.activeTorrentFiles;
               final isTorrentPlaylist =
                   controller.currentTorrentFile.value != null &&
@@ -579,12 +667,15 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                 return const SizedBox.shrink();
               }
               final currentStyle = EpisodeStyleRegistry.activeStyle;
+              final currentDetailMode = settingsController.entryTileMode;
               final allEpisodes = controller.episodeList;
               final chunkSize = calculateChunkSize(allEpisodes);
               final chunkedEpisodes = chunkEpisodes(allEpisodes, chunkSize);
+              final isOpen = controller.isEpisodePaneOpened.value;
 
-              if (!controller.isEpisodePaneOpened.value) {
+              if (!isOpen) {
                 _initializedForOpen = false;
+                _lastScrollSignature = null;
               } else if (!_initializedForOpen && chunkedEpisodes.isNotEmpty) {
                 _initializedForOpen = true;
                 _selectedChunkIndex = _findChunkIndexForCurrent(
@@ -602,29 +693,45 @@ class _EpisodesPaneState extends State<EpisodesPane> {
               final episodes =
                   _isDescending ? rawEpisodes.reversed.toList() : rawEpisodes;
 
-              final initialIndex = (() {
-                final idx = episodes.indexWhere((e) =>
-                    controller.isOffline.value
-                        ? e.link == controller.selectedVideo.value?.url
-                        : e.isSameEpisode(controller.currentEpisode.value));
-                return idx >= 0 ? idx : 0;
-              })();
+              final matchedIndex = episodes.indexWhere((e) =>
+                  controller.isOffline.value
+                      ? e.link == controller.selectedVideo.value?.url
+                      : e.isSameEpisode(controller.currentEpisode.value));
+              final hasCurrentInView = matchedIndex >= 0;
+              final initialIndex = hasCurrentInView ? matchedIndex : 0;
 
-              final double itemHeight = currentStyle.id == 'minimal'
-                  ? 75.0
-                  : currentStyle.id == 'compact'
-                      ? 110.0
-                      : 120.0;
+              final double estimatedItemHeight =
+                  currentDetailMode == MediaEntryTileMode.minimal.name
+                      ? 72.0
+                      : currentDetailMode == MediaEntryTileMode.simple.name
+                          ? 96.0
+                          : 120.0;
 
-              final double initialOffset =
-                  (initialIndex * itemHeight).clamp(0.0, double.infinity);
-              final scrollController =
-                  ScrollController(initialScrollOffset: initialOffset);
+              final currentKeyId = controller.isOffline.value
+                  ? (controller.selectedVideo.value?.url ?? '')
+                  : '${controller.currentEpisode.value.number}_${controller.currentEpisode.value.link ?? ''}';
+              final scrollSignature =
+                  '$isOpen|$currentKeyId|$safeChunkIndex|$_isDescending|${currentStyle.id}|$currentDetailMode|${controller.episodeListVersion.value}';
+
+              if (isOpen && scrollSignature != _lastScrollSignature) {
+                final hadPrevious = _lastScrollSignature != null;
+                _lastScrollSignature = scrollSignature;
+                _currentEpisodeKey = GlobalKey();
+                if (hasCurrentInView) {
+                  _scheduleScrollToCurrent(
+                    targetIndex: initialIndex,
+                    totalCount: episodes.length,
+                    isGrid: currentStyle.isGrid,
+                    estimatedItemHeight: estimatedItemHeight,
+                    animate: hadPrevious,
+                  );
+                }
+              }
 
               final Widget listWidget;
               if (currentStyle.isGrid) {
                 listWidget = GridView.builder(
-                  controller: scrollController,
+                  controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   gridDelegate: buildMediaEntryGridDelegate(context),
                   itemCount: episodes.length,
@@ -652,7 +759,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                       }
                     }
 
-                    return currentStyle.builder(
+                    final tile = currentStyle.builder(
                       context,
                       episode,
                       isSelected,
@@ -662,11 +769,18 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                       () => controller.changeEpisode(episode),
                       null,
                     );
+                    if (hasCurrentInView && index == initialIndex) {
+                      return KeyedSubtree(
+                        key: _currentEpisodeKey,
+                        child: tile,
+                      );
+                    }
+                    return tile;
                   },
                 );
               } else {
                 listWidget = ListView.builder(
-                  controller: scrollController,
+                  controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   itemCount: episodes.length,
                   itemBuilder: (context, index) {
@@ -694,7 +808,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                     }
 
                     final isLast = index == episodes.length - 1;
-                    return Padding(
+                    final tile = Padding(
                       padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                       child: currentStyle.builder(
                         context,
@@ -709,6 +823,13 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                         isLast: isLast,
                       ),
                     );
+                    if (hasCurrentInView && index == initialIndex) {
+                      return KeyedSubtree(
+                        key: _currentEpisodeKey,
+                        child: tile,
+                      );
+                    }
+                    return tile;
                   },
                 );
               }

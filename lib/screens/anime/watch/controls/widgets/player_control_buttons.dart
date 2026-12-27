@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:anymex/controllers/watchium/watchium_service.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_downloads_panel.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
@@ -478,6 +479,20 @@ Map<String, Widget> buildPlayerControlButtonMap(
       icon: Icons.cast_rounded,
       onPressed: () => CastDeviceDialog.show(context, controller),
       tooltip: context.l10n.castToDevice,
+      compact: true,
+    ),
+    'clip_save': ControlButton(
+      icon: Icons.content_cut_rounded,
+      onPressed: () => controller.openClipDialog(context),
+      tooltip: 'Save Clip (FFmpeg)',
+      compact: true,
+    ),
+    'ytdlp_download': ControlButton(
+      icon: Icons.download_rounded,
+      onPressed: () =>
+          controller.downloadCurrentEpisodeWithYtDlp(context: context),
+      onLongPress: () => YtDlpDownloadsPanel.show(context),
+      tooltip: 'AnymeX Downloader',
       compact: true,
     ),
     'lock': ControlButton(

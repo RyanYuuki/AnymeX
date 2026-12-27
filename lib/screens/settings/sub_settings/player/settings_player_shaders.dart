@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/settings/sub_settings/player/widgets/extra_upscalers_section.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/shaders.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -41,6 +43,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
   final _enableShaders = false.obs;
   final _defaultColorProfile = 'natural'.obs;
   final _defaultShader = 'Default'.obs;
+  final _denoiseMode = 'off'.obs;
   Dio? _dio;
 
   static final List<({String id, String title, String sub})> _modeDefs = [
@@ -142,6 +145,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
         PlayerUiKeys.currentVisualProfile.get<String>('natural');
     final savedShader = settings.selectedShader;
     _defaultShader.value = savedShader.isEmpty ? 'Default' : savedShader;
+    _denoiseMode.value = PlayerShaders.getSelectedDenoiseMode();
   }
 
   @override
@@ -236,7 +240,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
   }
 
   void _selectShaderMode(String modeId) {
-    final suffix = settings.selectedProfile == 'HIGH-END' ? '(HQ)' : '(Fast)';
+    final suffix = PlayerShaders.suffixForProfile(settings.selectedProfile);
     final shaderName = 'Anime4K: Mode $modeId $suffix';
     settings.selectedShader = shaderName;
     PlayerUiKeys.selectedShader.set(shaderName);
@@ -263,11 +267,21 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
         _defaultShader.value.isNotEmpty &&
         _defaultShader.value != 'Default') {
       final modeId = _extractModeFromShader(_defaultShader.value);
-      final suffix = tier == 'HIGH-END' ? '(HQ)' : '(Fast)';
+      final suffix = PlayerShaders.suffixForProfile(tier);
       final shaderName = 'Anime4K: Mode $modeId $suffix';
       settings.selectedShader = shaderName;
       PlayerUiKeys.selectedShader.set(shaderName);
       _defaultShader.value = shaderName;
+    }
+    HapticFeedback.lightImpact();
+    setState(() {});
+  }
+
+  void _selectDenoiseMode(String modeId) {
+    _denoiseMode.value = modeId;
+    PlayerUiKeys.shaderDenoiseMode.set(modeId);
+    if (Get.isRegistered<PlayerController>()) {
+      Get.find<PlayerController>().applyDenoiseMode(modeId);
     }
     HapticFeedback.lightImpact();
     setState(() {});
@@ -500,6 +514,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                     items: [
                       (value: 'MID-END', title: context.l10n.midRange, icon: null),
                       (value: 'HIGH-END', title: context.l10n.highEnd, icon: null),
+                      (value: 'ULTRA', title: 'Ultra (UL)', icon: null),
                     ],
                     onSelected: _selectTier,
                   ),
@@ -514,7 +529,9 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                       ),
                     ),
                     child: AnymeXText(
-                      context.l10n.midRangeOptimizedForMobile,
+                      settings.selectedProfile == 'ULTRA'
+                          ? 'Ultra (UL) uses Anime4K Ultra-Large neural shaders for maximum sharpness & line reconstruction. Best for desktop RTX GPUs.'
+                          : context.l10n.midRangeOptimizedForMobile,
                       style: TextStyle(
                         color: colors.onSurfaceVariant,
                         fontSize: 12,
@@ -675,6 +692,78 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                   }),
                 ],
               ),
+              const SizedBox(height: 16),
+              AnymeXSectionBuilder(
+                title: 'Denoise (Pre-Pass)',
+                children: [
+                  Obx(() {
+                    final selectedDenoise = _denoiseMode.value;
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 8,
+                        mainAxisSpacing: 8,
+                        mainAxisExtent: 74,
+                      ),
+                      itemCount: PlayerShaders.denoiseModes.length,
+                      itemBuilder: (context, index) {
+                        final d = PlayerShaders.denoiseModes[index];
+                        final isSelected = selectedDenoise == d.id;
+                        return InkWell(
+                          onTap: () => _selectDenoiseMode(d.id),
+                          borderRadius:
+                              BorderRadius.circular(isSelected ? 24 : 16),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 180),
+                            padding:
+                                const EdgeInsets.symmetric(horizontal: 14),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? colors.primaryContainer
+                                  : cardBg,
+                              borderRadius: BorderRadius.circular(
+                                  isSelected ? 24 : 16),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                AnymeXText.semiBold(
+                                  d.title,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: isSelected
+                                        ? colors.onPrimaryContainer
+                                        : colors.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                AnymeXText(
+                                  d.subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isSelected
+                                        ? colors.onPrimaryContainer
+                                            .withValues(alpha: 0.8)
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  }),
+                ],
+              ),
+              const SizedBox(height: 16),
+              const ExtraUpscalersSection(),
               const SizedBox(height: 16),
               AnymeXSectionBuilder(
                 title: context.l10n.colorPreset,

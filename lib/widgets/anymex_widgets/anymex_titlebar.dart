@@ -257,7 +257,7 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
       decoration: BoxDecoration(
         color: isDark
             ? Colors.black.withValues(alpha: isOled ? 0.42 : 0.22)
-            : Colors.white.withValues(alpha: 0.35),
+            : Colors.white.withValues(alpha: isOled ? 0.72 : 0.35),
         border: Border(
           bottom: BorderSide(
             color: isOled

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/services.dart';
@@ -194,6 +195,8 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
       'player.skipSegment': () => widget.controller.performSkipAction(),
       'player.speedUp': () => stepSpeed(0.25),
       'player.speedDown': () => stepSpeed(-0.25),
+      'player.clipIn': () => widget.controller.markClipIn(),
+      'player.clipOut': () => widget.controller.markClipOut(),
       'player.speedReset': () => widget.controller.setRate(1.0),
       'player.volumeUp': () => stepVolume(0.05),
       'player.volumeDown': () => stepVolume(-0.05),
@@ -983,6 +986,13 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
   }
 
   KeyEventResult _handleKeyboard(FocusNode node, KeyEvent event) {
+    if (Platform.isWindows &&
+        event is KeyDownEvent &&
+        event.logicalKey == LogicalKeyboardKey.escape &&
+        AnymeXTitleBar.isFullScreen.value) {
+      unawaited(AnymeXTitleBar.setFullScreen(false));
+      return KeyEventResult.handled;
+    }
     if (widget.controller.isLocked.value) return KeyEventResult.ignored;
     final shortcuts = ShortcutService.maybe;
     if (shortcuts != null &&

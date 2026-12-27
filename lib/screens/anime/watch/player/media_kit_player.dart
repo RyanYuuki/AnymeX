@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show ImageFilter;
@@ -8,6 +7,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/anime/watch/chapters/models/playback_chapter.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
+import 'package:anymex/utils/subtitle_loader.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
@@ -394,7 +394,7 @@ class MediaKitPlayer extends base.BasePlayer {
     if (track.data != null && track.data!.isNotEmpty) {
       await _player.setSubtitleTrack(
         SubtitleTrack.data(
-          track.data!,
+          normalizeSubtitleContent(track.data!),
           title: track.title,
           language: track.language,
         ),
@@ -410,12 +410,7 @@ class MediaKitPlayer extends base.BasePlayer {
       if (localFile.existsSync()) {
         try {
           final bytes = await localFile.readAsBytes();
-          String content;
-          try {
-            content = utf8.decode(bytes);
-          } catch (_) {
-            content = latin1.decode(bytes);
-          }
+          final content = normalizeSubtitleContent(decodeSubtitleBytes(bytes));
           await _player.setSubtitleTrack(
             SubtitleTrack.data(
               content,
@@ -425,6 +420,24 @@ class MediaKitPlayer extends base.BasePlayer {
           );
           return;
         } catch (_) {}
+      }
+
+      if (track.url!.startsWith('http://') ||
+          track.url!.startsWith('https://')) {
+        final fetched = await fetchSubtitleContent(
+          track.url!,
+          headers: track.headers,
+        );
+        if (fetched != null) {
+          await _player.setSubtitleTrack(
+            SubtitleTrack.data(
+              fetched,
+              title: track.title,
+              language: track.language,
+            ),
+          );
+          return;
+        }
       }
 
       await _player.setSubtitleTrack(

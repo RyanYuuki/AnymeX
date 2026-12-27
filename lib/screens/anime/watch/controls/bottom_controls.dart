@@ -1,11 +1,19 @@
 import 'dart:io';
 
+import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_downloads_panel.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
+import 'package:anymex/services/media_tools/external_tools_service.dart';
+import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
@@ -420,6 +428,8 @@ class BottomControls extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   ...leftButtons,
+                  const SizedBox(width: 8),
+                  _PlayerProviderButton(controller: controller),
                   if (leftButtons.isNotEmpty && rightButtons.isNotEmpty)
                     const SizedBox(width: 16),
                   ...rightButtons,
@@ -482,6 +492,12 @@ class BottomControls extends StatelessWidget {
                   ),
                   if (leftButtons.isNotEmpty) const SizedBox(width: 16),
                   ...leftButtons,
+                  if (Platform.isWindows) ...[
+                    const SizedBox(width: 12),
+                    _WindowsClipAndDownloadBar(controller: controller),
+                  ],
+                  const SizedBox(width: 8),
+                  _PlayerProviderButton(controller: controller),
                 ],
               ),
               const Spacer(),
@@ -520,6 +536,290 @@ class BottomControls extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _PlayerProviderButton extends StatelessWidget {
+  final PlayerController controller;
+
+  const _PlayerProviderButton({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
+    return Obx(() {
+      if (controller.isOffline.value ||
+          controller.isPreview ||
+          LocalLibraryPaths.isLocalMediaId(controller.anilistData.id)) {
+        return const SizedBox.shrink();
+      }
+      final sc = Get.find<SourceController>();
+      final installed = sc.installedExtensions.toList();
+      if (installed.isEmpty) {
+        return const SizedBox.shrink();
+      }
+      final active = sc.activeSource.value ?? installed.first;
+      final isSwitching = controller.isSwitchingProvider.value;
+      final label = (active.name ?? 'Provider').trim();
+      final iconUrl = active.iconUrl ?? active.managerIcon;
+
+      return Tooltip(
+        message: isSwitching
+            ? 'Switching provider...'
+            : 'Switch provider ($label)',
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: isSwitching
+                ? null
+                : () {
+                    controller.isProviderSheetOpened.value = true;
+                    controller.showControls.value = true;
+                    SourceSelectorWidget.openSheet(
+                      context,
+                      activeSource: active,
+                      installedSources: installed,
+                      isManga: false,
+                      onSourceSelected: (source) {
+                        controller.switchProvider(source);
+                      },
+                      onSubSourceSelected: (sub) {
+                        controller.switchProvider(sub);
+                      },
+                    ).whenComplete(() {
+                      controller.isProviderSheetOpened.value = false;
+                    });
+                  },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? theme.colorScheme.surfaceVariant.opaque(0.28)
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: isSwitching
+                      ? primary.withValues(alpha: 0.45)
+                      : (isDark
+                          ? theme.colorScheme.outline.opaque(0.2)
+                          : theme.colorScheme.outline.opaque(0.35)),
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (isSwitching)
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: primary,
+                      ),
+                    )
+                  else if (iconUrl.isNotEmpty)
+                    AnymeXImage(
+                      imageUrl: iconUrl,
+                      width: 15,
+                      height: 15,
+                      radius: 4,
+                    )
+                  else
+                    Icon(
+                      Icons.extension_rounded,
+                      size: 15,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  const SizedBox(width: 6),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 110),
+                    child: Text(
+                      isSwitching ? 'Switching' : label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: isSwitching
+                            ? primary
+                            : theme.colorScheme.onSurface,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 2),
+                  Icon(
+                    Icons.unfold_more_rounded,
+                    size: 14,
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _WindowsClipAndDownloadBar extends StatelessWidget {
+  final PlayerController controller;
+
+  const _WindowsClipAndDownloadBar({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+    final downloader = YtDlpDownloaderService.to;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: isDark
+            ? theme.colorScheme.surfaceVariant.opaque(0.28)
+            : theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isDark
+              ? theme.colorScheme.outline.opaque(0.2)
+              : theme.colorScheme.outline.opaque(0.35),
+          width: 0.5,
+        ),
+      ),
+      child: Obx(() {
+        final start = controller.clipStartSec.value;
+        final end = controller.clipEndSec.value;
+        final activeDownloads = downloader.tasks
+            .where((t) => t.status.value == YtDlpTaskStatus.downloading)
+            .length;
+        final hasRange = start != null && end != null && end > start;
+        final rangeTooltip = hasRange
+            ? '${ExternalToolsService.formatTimestamp(start)} → ${ExternalToolsService.formatTimestamp(end)} (${(end - start).toStringAsFixed(0)}s)'
+            : 'Save Clip (FFmpeg)';
+
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _MiniPillButton(
+              label: start != null
+                  ? '[ ${ExternalToolsService.formatTimestamp(start)}'
+                  : '[ IN',
+              tooltip: 'Mark clip start ([)',
+              active: start != null,
+              primary: primary,
+              onTap: controller.markClipIn,
+            ),
+            const SizedBox(width: 4),
+            _MiniPillButton(
+              label: end != null
+                  ? '${ExternalToolsService.formatTimestamp(end)} ]'
+                  : '] OUT',
+              tooltip: 'Mark clip end (])',
+              active: end != null,
+              primary: primary,
+              onTap: controller.markClipOut,
+            ),
+            const SizedBox(width: 4),
+            _MiniPillButton(
+              icon: Icons.content_cut_rounded,
+              label: 'Clip',
+              tooltip: rangeTooltip,
+              active: hasRange,
+              primary: primary,
+              onTap: () => controller.openClipDialog(context),
+            ),
+            const SizedBox(width: 4),
+            _MiniPillButton(
+              icon: activeDownloads > 0
+                  ? Icons.downloading_rounded
+                  : Icons.download_rounded,
+              label: activeDownloads > 0 ? '$activeDownloads' : null,
+              tooltip: activeDownloads > 0
+                  ? '$activeDownloads active AnymeX Downloader task(s), click to view'
+                  : 'Download with AnymeX Downloader (right/long-press for queue)',
+              active: activeDownloads > 0,
+              primary: primary,
+              onTap: () => activeDownloads > 0
+                  ? YtDlpDownloadsPanel.show(context)
+                  : controller.downloadCurrentEpisodeWithYtDlp(context: context),
+              onLongPress: () => YtDlpDownloadsPanel.show(context),
+            ),
+          ],
+        );
+      }),
+    );
+  }
+}
+
+class _MiniPillButton extends StatelessWidget {
+  final String? label;
+  final IconData? icon;
+  final String tooltip;
+  final bool active;
+  final Color primary;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+
+  const _MiniPillButton({
+    this.label,
+    this.icon,
+    required this.tooltip,
+    required this.active,
+    required this.primary,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final fg = active ? primary : context.theme.colorScheme.onSurface;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          onLongPress: onLongPress,
+          borderRadius: BorderRadius.circular(12),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: label != null ? 8 : 6,
+              vertical: 5,
+            ),
+            decoration: BoxDecoration(
+              color: active
+                  ? primary.withValues(alpha: 0.2)
+                  : Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) Icon(icon, size: 15, color: fg),
+                if (icon != null && label != null) const SizedBox(width: 4),
+                if (label != null)
+                  Text(
+                    label!,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -127,35 +127,45 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   void handleDefaultSwitch(bool value) {
     if (value) {
+      final themeController = Get.find<ThemeController>();
+      themeController.setDefaultTheme();
       setState(() {
         defaultTheme = true;
         materialTheme = false;
         customTheme = false;
+        selectedVariantIndex = themeController.selectedVariantIndex;
       });
-      Get.find<ThemeController>().setDefaultTheme();
     }
   }
 
   void handleMaterialSwitch(bool value) {
     if (value) {
+      final themeController = Get.find<ThemeController>();
       setState(() {
         materialTheme = true;
         defaultTheme = false;
         customTheme = false;
       });
-      Get.find<ThemeController>().loadDynamicTheme();
+      themeController.loadDynamicTheme().then((_) {
+        if (mounted) {
+          setState(() {
+            selectedVariantIndex = themeController.selectedVariantIndex;
+          });
+        }
+      });
     }
   }
 
   void handleCustomThemeSwitch(bool value) {
     if (value) {
+      final themeController = Get.find<ThemeController>();
+      themeController.setCustomSeedColor(selectedColorIndex);
       setState(() {
         customTheme = true;
         defaultTheme = false;
         materialTheme = false;
+        selectedVariantIndex = themeController.selectedVariantIndex;
       });
-      Get.find<ThemeController>()
-          .setCustomSeedColor(selectedColorIndex);
     }
   }
 
@@ -175,11 +185,12 @@ class _SettingsThemeState extends State<SettingsTheme> {
   }
 
   void handleColorSelection(int index) {
+    final themeController = Get.find<ThemeController>();
+    themeController.setCustomSeedColor(index);
     setState(() {
       selectedColorIndex = index;
+      selectedVariantIndex = themeController.selectedVariantIndex;
     });
-    Get.find<ThemeController>()
-        .setCustomSeedColor(selectedColorIndex);
   }
 
   @override
@@ -278,7 +289,16 @@ class _SettingsThemeState extends State<SettingsTheme> {
             AnymeXTile(
               icon: HugeIcons.strokeRoundedPaintBoard,
               title: context.l10n.palette,
-              subtitle: context.l10n.chooseYourFavouritePalette,
+              subtitle: () {
+                final safeIdx = selectedVariantIndex.clamp(
+                    0, dynamicSchemeVariantKeys.length - 1);
+                final name = dynamicSchemeVariantKeys[safeIdx];
+                if (dynamicSchemeVariantList[safeIdx] ==
+                    DynamicSchemeVariant.monochrome) {
+                  return '$name (grayscale: hides theme colors)';
+                }
+                return name;
+              }(),
               onTap: () {
                 showPaletteSelectionDialog(context);
               },
@@ -323,6 +343,18 @@ class _SettingsThemeState extends State<SettingsTheme> {
               subtitle: context.l10n.goSuperDarkMode,
               value: isOled,
               onChanged: handleOledSwitch,
+            ),
+            AnymeXTile.slider(
+              icon: Icons.brightness_6_rounded,
+              title: 'Brightness',
+              subtitle: 'Adjust surface brightness for light & dark themes',
+              value: Get.find<ThemeController>().themeBrightness,
+              min: 0.5,
+              max: 1.5,
+              divisions: 20,
+              valueTransformer: (v) => '${(v * 100).round()}%',
+              onChanged: (v) =>
+                  Get.find<ThemeController>().setThemeBrightness(v),
             ),
           ],
         ),
@@ -462,9 +494,11 @@ class _SettingsThemeState extends State<SettingsTheme> {
           final seedColor = themeController.seedColor;
           final brightness = Theme.of(context).brightness;
 
+          final safeIdx = selectedVariantIndex.clamp(
+              0, dynamicSchemeVariantKeys.length - 1);
           return AnymeXTileBuilder<String>(
             items: dynamicSchemeVariantKeys,
-            selectedItem: dynamicSchemeVariantKeys[selectedVariantIndex],
+            selectedItem: dynamicSchemeVariantKeys[safeIdx],
             getTitle: (label) => label,
             getLeading: (label) {
               final variant = dynamicSchemeVariantMap[label] ??
@@ -492,31 +526,64 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   static final Map<String, ColorScheme> _seedSchemeCache = {};
 
-  static ColorScheme _getSeedScheme(Color color, Brightness brightness) {
-    final key = '${color.toARGB32()}_${brightness.name}';
+  static ColorScheme _getSeedScheme(
+    Color color,
+    Brightness brightness, {
+    DynamicSchemeVariant variant = DynamicSchemeVariant.tonalSpot,
+    bool isCustom = false,
+  }) {
+    final effective = ThemeController.effectiveVariantForSeed(
+      color,
+      variant,
+      isCustom: isCustom,
+    );
+    final key =
+        '${color.toARGB32()}_${brightness.name}_${effective.name}_${variant.name}_$isCustom';
     return _seedSchemeCache.putIfAbsent(
       key,
-      () => ColorScheme.fromSeed(seedColor: color, brightness: brightness),
+      () => ThemeController.applyFaithfulSeedAccent(
+        ColorScheme.fromSeed(
+          seedColor: color,
+          brightness: brightness,
+          dynamicSchemeVariant: effective,
+        ),
+        color,
+        isCustom: isCustom,
+        selectedVariant: variant,
+      ),
     );
   }
 
   Widget _buildModeTemplates() {
+    final themeController = Get.find<ThemeController>();
+    final safeVariantIdx = selectedVariantIndex.clamp(
+        0, dynamicSchemeVariantList.length - 1);
+    final activeVariant = dynamicSchemeVariantList[safeVariantIdx];
+    final seedColor = themeController.seedColor;
+    final isCustom = themeController.currentThemeMode == "custom";
+
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: themeModes.map<Widget>((theme) {
           final isDark = theme['label'] == "Dark";
           final ColorScheme colorScheme = _getSeedScheme(
-            context.colors.primary,
+            seedColor,
             isDark ? Brightness.dark : Brightness.light,
+            variant: activeVariant,
+            isCustom: isCustom,
           );
           final ColorScheme lightScheme = _getSeedScheme(
-            context.colors.primary,
+            seedColor,
             Brightness.light,
+            variant: activeVariant,
+            isCustom: isCustom,
           );
           final ColorScheme darkScheme = _getSeedScheme(
-            context.colors.primary,
+            seedColor,
             Brightness.dark,
+            variant: activeVariant,
+            isCustom: isCustom,
           );
           bool isSelected = themeMode == theme['label'];
           bool isSystem = theme['label'] == "System";
@@ -768,15 +835,16 @@ class _SettingsThemeState extends State<SettingsTheme> {
   }
 
   void handleCustomColorSelection(Color color) {
+    final themeController = Get.find<ThemeController>();
+    themeController.setCustomSeedColor(-1, customColor: color);
     setState(() {
       selectedColorIndex = -1;
+      selectedVariantIndex = themeController.selectedVariantIndex;
     });
-    Get.find<ThemeController>()
-        .setCustomSeedColor(-1, customColor: color);
   }
 
   void _showCustomColorPicker() {
-    String initialHex = ThemeKeys.customHexColor.get<String>("#FFFFFF");
+    String initialHex = ThemeKeys.customHexColor.get<String>("#673AB7");
     final controller = TextEditingController(text: initialHex);
 
     showDialog(
@@ -1007,13 +1075,18 @@ class _SettingsThemeState extends State<SettingsTheme> {
           final ColorScheme colorScheme;
 
           if (index == 0) {
-            final hexStr = ThemeKeys.customHexColor.get<String>("#FFFFFF");
-            seedColor = Color(int.parse(hexStr.replaceFirst('#', '0xff')));
+            final hexStr = ThemeKeys.customHexColor.get<String>("#673AB7");
+            Color parsedColor = Colors.deepPurple;
+            try {
+              parsedColor = Color(int.parse(hexStr.replaceFirst('#', '0xff')));
+            } catch (_) {}
+            seedColor = parsedColor;
             label = "Custom";
             isSelected = selectedColorIndex == -1;
             colorScheme = _getSeedScheme(
               seedColor,
               Theme.of(context).brightness,
+              isCustom: true,
             );
           } else {
             final entry = colorMap.entries.toList()[index - 1];
@@ -1023,6 +1096,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
             colorScheme = _getSeedScheme(
               seedColor,
               Theme.of(context).brightness,
+              isCustom: true,
             );
           }
 

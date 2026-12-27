@@ -1,20 +1,23 @@
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/utils/subtitle_loader.dart';
 import 'package:subtitle/subtitle.dart';
 
 class SubParser {
   static Future<List<SubtitleCue>> parseSubtitles(String content) async {
-    final normalizedContent = content.replaceAll('\r\n', '\n');
+    final normalizedContent = normalizeSubtitleContent(content);
 
     if (normalizedContent.contains('[Script Info]') ||
         normalizedContent.contains('Dialogue:')) {
       return _parseAssSubtitles(normalizedContent);
     }
 
+    final isVtt = normalizedContent.trimLeft().startsWith('WEBVTT');
+
     try {
       final controller = SubtitleController(
         provider: SubtitleProvider.fromString(
-          data: content,
-          type: SubtitleType.srt,
+          data: normalizedContent,
+          type: isVtt ? SubtitleType.vtt : SubtitleType.srt,
         ),
       );
 

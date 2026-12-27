@@ -82,10 +82,18 @@ class SourceSelectorWidget extends StatelessWidget {
     this.bottomWidget,
   });
 
-  void _openSheet(BuildContext context) {
+  static Future<void> openSheet(
+    BuildContext context, {
+    required Source? activeSource,
+    required List<Source> installedSources,
+    required void Function(Source source) onSourceSelected,
+    void Function(Source sub)? onSubSourceSelected,
+    bool isManga = false,
+    String? label,
+  }) {
     FocusManager.instance.primaryFocus?.unfocus();
     final theme = Theme.of(context);
-    AnymeXSheet.custom(
+    return AnymeXSheet.custom<void>(
       Theme(
         data: theme,
         child: _SourceSheetContent(
@@ -93,19 +101,23 @@ class SourceSelectorWidget extends StatelessWidget {
           installedSources: installedSources,
           isManga: isManga,
           label: label,
-          onSourceSelected: (source) {
+          onSourceSelected: (source, sheetContext) {
             FocusManager.instance.primaryFocus?.unfocus();
-            Navigator.of(context, rootNavigator: true).pop();
+            if (sheetContext.mounted) {
+              Navigator.of(sheetContext).pop();
+            }
             WidgetsBinding.instance.addPostFrameCallback((_) {
               onSourceSelected(source);
             });
           },
           onSubSourceSelected: onSubSourceSelected != null
-              ? (sub) {
+              ? (sub, sheetContext) {
                   FocusManager.instance.primaryFocus?.unfocus();
-                  Navigator.of(context, rootNavigator: true).pop();
+                  if (sheetContext.mounted) {
+                    Navigator.of(sheetContext).pop();
+                  }
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    onSubSourceSelected!(sub);
+                    onSubSourceSelected(sub);
                   });
                 }
               : null,
@@ -113,6 +125,18 @@ class SourceSelectorWidget extends StatelessWidget {
       ),
       context,
       showDragHandle: true,
+    );
+  }
+
+  void _openSheet(BuildContext context) {
+    openSheet(
+      context,
+      activeSource: activeSource,
+      installedSources: installedSources,
+      isManga: isManga,
+      label: label,
+      onSourceSelected: onSourceSelected,
+      onSubSourceSelected: onSubSourceSelected,
     );
   }
 
@@ -454,8 +478,8 @@ class _SourceSheetContent extends StatefulWidget {
   final List<Source> installedSources;
   final bool isManga;
   final String? label;
-  final void Function(Source) onSourceSelected;
-  final void Function(Source)? onSubSourceSelected;
+  final void Function(Source, BuildContext) onSourceSelected;
+  final void Function(Source, BuildContext)? onSubSourceSelected;
 
   const _SourceSheetContent({
     required this.activeSource,
@@ -729,7 +753,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
                     return _SourceTile(
                       source: s,
                       isSelected: isSelected,
-                      onTap: () => widget.onSourceSelected(s),
+                      onTap: () => widget.onSourceSelected(s, context),
                     );
                   },
                 ),
@@ -743,7 +767,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
           ),
           _LangSubPicker(
             activeSource: widget.activeSource! as ASource,
-            onSubSelected: widget.onSubSourceSelected!,
+            onSubSelected: (sub) => widget.onSubSourceSelected!(sub, context),
           ),
         ],
         const SizedBox(height: 12),
