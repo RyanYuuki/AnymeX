@@ -13,6 +13,7 @@ import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -40,10 +41,17 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
   Widget build(BuildContext context) {
     final colorScheme = context.colors;
     final bottomSpace = MediaQuery.sizeOf(context).width > 900 ? 32.0 : 120.0;
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final showAnime = serviceType.supportsAnime;
+    final showManga = serviceType.supportsManga;
+    if (showAnime && !showManga) {
+      _isAnime = true;
+    } else if (!showAnime && showManga) {
+      _isAnime = false;
+    }
     final anime = widget.user.stats?.animeStats;
     final manga = widget.user.stats?.mangaStats;
 
-    // Voice Actors & Studios (Anime only)
     final visibleTabs = _StatsSubTab.values.where((t) {
       if (t == _StatsSubTab.voiceActors && !_isAnime) return false;
       if (t == _StatsSubTab.studios && !_isAnime) return false;
@@ -62,75 +70,49 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          Container(
-            height: 50,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(25),
-              border: Border.all(
-                color: Theme.of(context).dividerColor.withOpacity(0.05),
-              ),
-            ),
-            child: Row(
-              children: [
-                _segmentBtn('Anime', _isAnime, () {
-                  setState(() => _isAnime = true);
-                }),
-                _segmentBtn('Manga', !_isAnime, () {
-                  setState(() => _isAnime = false);
-                }),
+          if (showAnime && showManga) ...[
+            AnymeXSelectableGrid<bool>(
+              columns: 2,
+              itemHeight: 46,
+              selectedValue: _isAnime,
+              onSelected: (value) => setState(() => _isAnime = value),
+              items: [
+                AnymeXGridItem(value: true, label: context.l10n.anime),
+                AnymeXGridItem(value: false, label: context.l10n.manga),
               ],
             ),
+            const SizedBox(height: 20),
+          ],
+          AnymeXSelectableGrid<_StatsSubTab>(
+            scrollable: true,
+            itemHeight: 38,
+            spacing: 6,
+            labelSize: 13,
+            selectedValue: _subTab,
+            onSelected: (tab) => setState(() => _subTab = tab),
+            items: [
+              for (final tab in visibleTabs)
+                AnymeXGridItem(value: tab, label: _tabLabel(tab)),
+            ],
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: visibleTabs.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) {
-                final tab = visibleTabs[i];
-                final selected = _subTab == tab;
-                return GestureDetector(
-                  onTap: () => setState(() => _subTab = tab),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? colorScheme.primary.withOpacity(0.15)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: selected
-                            ? colorScheme.primary.withOpacity(0.3)
-                            : colorScheme.outlineVariant.withOpacity(0.3),
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: AnymeXText(_tabLabel(tab),
-                      size: 13,
-                      variant:
-                          selected ? TextVariant.semiBold : TextVariant.regular,
-                      color: selected
-                          ? colorScheme.primary
-                          : colorScheme.onSurface.withOpacity(0.6),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              _metricPill('Count', _StatMetric.count),
-              const SizedBox(width: 6),
-              _metricPill(context.l10n.timeLabel, _StatMetric.time),
-              const SizedBox(width: 6),
-              _metricPill('Score', _StatMetric.meanScore),
+          const SizedBox(height: 14),
+          AnymeXSelectableGrid<_StatMetric>(
+            scrollable: true,
+            itemHeight: 36,
+            spacing: 6,
+            labelSize: 12.5,
+            selectedValue: _metric,
+            onSelected: (m) => setState(() => _metric = m),
+            items: [
+              const AnymeXGridItem(value: _StatMetric.count, label: 'Count'),
+              AnymeXGridItem(
+                value: _StatMetric.time,
+                label: context.l10n.timeLabel,
+              ),
+              const AnymeXGridItem(
+                value: _StatMetric.meanScore,
+                label: 'Score',
+              ),
             ],
           ),
           const SizedBox(height: 16),

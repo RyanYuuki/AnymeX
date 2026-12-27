@@ -601,15 +601,40 @@ class _ExpandableTitleState extends State<_ExpandableTitle> {
 
 class MediaHeaderTopBar extends StatelessWidget {
   final Media? data;
+  final String? title;
   final VoidCallback? onShare;
+  final List<Widget>? actions;
   final bool showTitle;
 
   const MediaHeaderTopBar({
     super.key,
     this.data,
+    this.title,
     this.onShare,
+    this.actions,
     this.showTitle = false,
   });
+
+  static Widget buildActionButton({
+    required BuildContext context,
+    required IconData icon,
+    required VoidCallback onTap,
+    double size = 17,
+  }) {
+    return AnymexOnTap(
+      onTap: onTap,
+      margin: 0,
+      child: SizedBox(
+        width: 34,
+        height: 32,
+        child: Icon(
+          icon,
+          size: size,
+          color: context.colors.onSurface,
+        ),
+      ),
+    );
+  }
 
   Widget _buildFrostedPill(
     BuildContext context, {
@@ -644,7 +669,7 @@ class MediaHeaderTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final isDesktop = MediaQuery.sizeOf(context).width > 700;
-    final title = data?.displayTitle ?? data?.title ?? '';
+    final resolvedTitle = title ?? data?.displayTitle ?? data?.title ?? '';
 
     return Row(
       children: [
@@ -689,9 +714,9 @@ class MediaHeaderTopBar extends StatelessWidget {
                 child: child,
               ),
             ),
-            child: showTitle && title.isNotEmpty
+            child: showTitle && resolvedTitle.isNotEmpty
                 ? Align(
-                    key: ValueKey(title),
+                    key: ValueKey(resolvedTitle),
                     alignment: Alignment.centerLeft,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
@@ -705,7 +730,7 @@ class MediaHeaderTopBar extends StatelessWidget {
                         child: Center(
                           widthFactor: 1,
                           child: AnymeXText(
-                            title,
+                            resolvedTitle,
                             variant: TextVariant.semiBold,
                             size: 13,
                             color: colors.onSurface,
@@ -726,49 +751,27 @@ class MediaHeaderTopBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
           child: Row(
             mainAxisSize: MainAxisSize.min,
-            children: [
-              if (onShare != null)
-                AnymexOnTap(
-                  onTap: onShare,
-                  margin: 0,
-                  child: SizedBox(
-                    width: 34,
-                    height: 32,
-                    child: Icon(
-                      Icons.ios_share_rounded,
-                      size: 17,
-                      color: colors.onSurface,
+            children: actions ??
+                [
+                  if (onShare != null)
+                    buildActionButton(
+                      context: context,
+                      icon: Icons.ios_share_rounded,
+                      onTap: onShare!,
                     ),
-                  ),
-                ),
-              AnymexOnTap(
-                onTap: () => navigateWithAnimation(
-                    () => SettingsUiDetails(media: data)),
-                margin: 0,
-                child: SizedBox(
-                  width: 34,
-                  height: 32,
-                  child: Icon(
-                    Iconsax.brush_4,
+                  buildActionButton(
+                    context: context,
+                    icon: Iconsax.brush_4,
                     size: 16,
-                    color: colors.onSurface,
+                    onTap: () => navigateWithAnimation(
+                        () => SettingsUiDetails(media: data)),
                   ),
-                ),
-              ),
-              AnymexOnTap(
-                onTap: Get.back,
-                margin: 0,
-                child: SizedBox(
-                  width: 34,
-                  height: 32,
-                  child: Icon(
-                    Icons.close_rounded,
-                    size: 17,
-                    color: colors.onSurface,
+                  buildActionButton(
+                    context: context,
+                    icon: Icons.close_rounded,
+                    onTap: Get.back,
                   ),
-                ),
-              ),
-            ],
+                ],
           ),
         ),
       ],

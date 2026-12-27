@@ -3,11 +3,13 @@ import 'package:anymex/l10n/app_localizations.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -259,79 +261,32 @@ class _ClosetPageState extends State<ClosetPage> {
   void _openCategoryPicker() {
     final l10n = context.l10n;
     final colorScheme = context.colors;
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return Container(
-          margin: const EdgeInsets.all(12),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          decoration: BoxDecoration(
-            color: colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(20),
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: CircleAvatar(
+        radius: 22,
+        backgroundColor:
+            colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Icon(Icons.category_rounded, color: colorScheme.primary, size: 22),
+      ),
+      heroTitle: l10n.allCategories,
+      customWidget: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+        ),
+        child: SingleChildScrollView(
+          child: AnymeXTileBuilder<String>(
+            items: _categories,
+            selectedItem: _categoryFilter,
+            getTitle: (cat) => cat == 'All' ? l10n.allCategories : cat,
+            onItemPressed: (cat) {
+              setState(() => _categoryFilter = cat);
+              Navigator.pop(context);
+            },
           ),
-          child: SafeArea(
-            top: false,
-            child: SizedBox(
-              height: MediaQuery.of(ctx).size.height * 0.6,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: colorScheme.outlineVariant.withOpacity(0.4),
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AnymeXText(l10n.allCategories,
-                      size: 16,
-                      variant: TextVariant.bold,
-                      color: colorScheme.onSurface),
-                  const SizedBox(height: 10),
-                  Expanded(
-                    child: ListView.builder(
-                      itemCount: _categories.length,
-                      itemBuilder: (context, index) {
-                        final cat = _categories[index];
-                        final selected = cat == _categoryFilter;
-                        final label = cat == 'All' ? l10n.allCategories : cat;
-                        return ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: AnymeXText(
-                            label,
-                            size: 14,
-                            variant:
-                                selected ? TextVariant.bold : TextVariant.regular,
-                            color: selected
-                                ? colorScheme.primary
-                                : colorScheme.onSurface,
-                          ),
-                          trailing: selected
-                              ? Icon(Icons.check_rounded,
-                                  color: colorScheme.primary)
-                              : null,
-                          onTap: () {
-                            setState(() => _categoryFilter = cat);
-                            Navigator.pop(ctx);
-                          },
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
-    );
+        ),
+      ),
+    ).show(context);
   }
 
   Widget _buildTypeTabs(ColorScheme colorScheme, AppLocalizations l10n) {
@@ -349,6 +304,7 @@ class _ClosetPageState extends State<ClosetPage> {
         selectTabs: types.map((t) => t.value).toList(),
         selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
         height: 40,
+        minTabWidth: 96,
         activeColor: colorScheme.primary,
         activeTextColor: colorScheme.onPrimary,
         inactiveTextColor: colorScheme.onSurfaceVariant,
@@ -377,13 +333,73 @@ class _ClosetPageState extends State<ClosetPage> {
   }
 
   Widget _buildItemsList(List<_ClosetItem> items, ColorScheme colorScheme) {
-    return ListView.builder(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _buildItemRow(item, colorScheme);
-      },
+      child: AnymeXTileBuilder<_ClosetItem>(
+        items: items,
+        lazy: true,
+        isSelection: false,
+        isRadio: false,
+        showChevron: (_) => false,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.category,
+        getLeading: (item) => ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: item.previewUrl.isNotEmpty
+                ? AnymeXImage(
+                    imageUrl: item.previewUrl,
+                    fit: BoxFit.cover,
+                    radius: 8,
+                  )
+                : Icon(
+                    Icons.image_outlined,
+                    size: 20,
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+          ),
+        ),
+        getTrailing: (item) {
+          final unlocked = _isUnlocked(item);
+          final wishlisted = _isWishlisted(item.id);
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!unlocked)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.opaque(0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: AnymeXText(
+                    '★ ${item.pointsRequired}',
+                    size: 10,
+                    variant: TextVariant.bold,
+                    color: colorScheme.primary,
+                  ),
+                ),
+              IconButton(
+                onPressed: () => _toggleWishlist(item),
+                icon: Icon(
+                  wishlisted ? Icons.star_rounded : Icons.star_border_rounded,
+                  color: wishlisted
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+                tooltip: wishlisted
+                    ? context.l10n.removeFromWhitelist
+                    : context.l10n.addToWhitelist,
+              ),
+            ],
+          );
+        },
+        onItemPressed: _openItemPopup,
+      ),
     );
   }
 
@@ -394,10 +410,10 @@ class _ClosetPageState extends State<ClosetPage> {
       onTap: () => _openItemPopup(item),
       child: Container(
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
+          color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
-            color: colorScheme.outline.withOpacity(0.08),
+            color: colorScheme.outline.opaque(0.08, iReallyMeanIt: true),
             width: 1.0,
           ),
         ),
@@ -471,91 +487,6 @@ class _ClosetPageState extends State<ClosetPage> {
     );
   }
 
-  Widget _buildItemRow(_ClosetItem item, ColorScheme colorScheme) {
-    final unlocked = _isUnlocked(item);
-    final wishlisted = _isWishlisted(item.id);
-    return GestureDetector(
-      onTap: () => _openItemPopup(item),
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainer,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: colorScheme.outline.withOpacity(0.08)),
-        ),
-        child: Row(
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: SizedBox(
-                width: 56,
-                height: 56,
-                child: item.previewUrl.isNotEmpty
-                    ? AnymeXImage(
-                        imageUrl: item.previewUrl,
-                        fit: BoxFit.cover,
-                        radius: 8,
-                      )
-                    : Icon(Icons.image_outlined,
-                        size: 20, color: colorScheme.onSurfaceVariant),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnymeXText(
-                    item.title,
-                    size: 13,
-                    variant: TextVariant.semiBold,
-                    color: colorScheme.onSurface,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 2),
-                  AnymeXText(
-                    item.category,
-                    size: 11,
-                    color: colorScheme.onSurfaceVariant,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            if (!unlocked)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                margin: const EdgeInsets.only(right: 8),
-                decoration: BoxDecoration(
-                  color: colorScheme.primary.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: AnymeXText(
-                  '★ ${item.pointsRequired}',
-                  size: 10,
-                  variant: TextVariant.bold,
-                  color: colorScheme.primary,
-                ),
-              ),
-            IconButton(
-              onPressed: () => _toggleWishlist(item),
-              icon: Icon(
-                wishlisted ? Icons.star_rounded : Icons.star_border_rounded,
-                color: wishlisted ? colorScheme.primary : colorScheme.onSurfaceVariant,
-              ),
-              tooltip: wishlisted
-                  ? context.l10n.removeFromWhitelist
-                  : context.l10n.addToWhitelist,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _toggleWishlist(_ClosetItem item) async {
     final ok = await _commentumService.toggleCustomizationInWishlist(item.id);
     if (!mounted) return;
@@ -564,17 +495,16 @@ class _ClosetPageState extends State<ClosetPage> {
   }
 
   void _openItemPopup(_ClosetItem item) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => _ClosetItemPopup(
+    AnymeXSheet.custom(
+      _ClosetItemPopup(
         item: item,
         service: _commentumService,
         onChanged: () {
           if (mounted) setState(() {});
         },
       ),
+      context,
+      showDragHandle: true,
     );
   }
 }
@@ -630,32 +560,15 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
     final unlocked = _unlocked;
     final wishlisted = _wishlisted;
 
-    return Container(
-      margin: const EdgeInsets.all(12),
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-      decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colorScheme.outlineVariant.withOpacity(0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
                 children: [
                   Expanded(
                     child: Column(
@@ -776,8 +689,7 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
                         ),
                 ),
               ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -811,8 +723,10 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
       height: 150,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(16),
-        color: colorScheme.surfaceContainerHigh,
-        border: Border.all(color: colorScheme.outline.withOpacity(0.12)),
+        color: colorScheme.surfaceContainerHigh.opaque(0.45, iReallyMeanIt: true),
+        border: Border.all(
+          color: colorScheme.outline.opaque(0.12, iReallyMeanIt: true),
+        ),
         image: bannerUrl != null && bannerUrl.isNotEmpty
             ? DecorationImage(
                 image: CachedNetworkImageProvider(bannerUrl),

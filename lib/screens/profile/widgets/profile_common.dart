@@ -1,9 +1,21 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/models/Anilist/anilist_profile.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
+import 'package:anymex/screens/profile/compatibility/compatibility_input_page.dart';
+import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:iconsax/iconsax.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher_string.dart';
 
 String getFollowLabel({bool? isFollowing, bool? isFollower}) {
   if (isFollowing == true && isFollower == true) {
@@ -24,56 +36,102 @@ Future<bool> confirmDiscardComposer(
       (composerKey.currentState?.text.trim().isNotEmpty ?? false);
   if (!hasUnsavedText) return true;
 
-  final discard = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: AnymeXText(discardTitle),
-          content: AnymeXText(discardMessage),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: AnymeXText(context.l10n.keepEditing),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: AnymeXText(context.l10n.discard),
-            ),
-          ],
-        ),
-      ) ??
-      false;
+  bool discard = false;
+  await AnymeXDialog(
+    title: discardTitle,
+    message: discardMessage,
+    confirmText: context.l10n.discard,
+    cancelText: context.l10n.keepEditing,
+    onConfirm: () => discard = true,
+  ).show(context);
 
   return discard;
 }
 
-Widget buildProfileSheetOption(
-  BuildContext context, {
-  required IconData icon,
-  required String label,
-  required VoidCallback onTap,
+void showPublicProfileOptionsSheet(
+  BuildContext context,
+  Profile user, {
+  required String name,
+  bool includeLeaderboard = true,
 }) {
-  return InkWell(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    child: Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
-      child: Row(
-        children: [
-          Icon(icon,
-              size: 20, color: context.theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 14),
-          AnymeXText(
-            label,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w500,
-              color: context.theme.colorScheme.onSurface,
-            ),
-          ),
-        ],
-      ),
+  final colors = context.colors;
+  final options = <(String, IconData, VoidCallback)>[
+    (
+      context.l10n.viewOnAnilist,
+      Icons.north_east_rounded,
+      () {
+        Navigator.pop(context);
+        launchUrlString('https://anilist.co/user/$name');
+      },
     ),
-  );
+    (
+      context.l10n.shareProfile,
+      Iconsax.export,
+      () {
+        Navigator.pop(context);
+        Share.share('https://anilist.co/user/$name');
+      },
+    ),
+    (
+      context.l10n.copyUserId,
+      Iconsax.copy,
+      () async {
+        Navigator.pop(context);
+        await Clipboard.setData(ClipboardData(text: user.id.toString()));
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: AnymeXText(context.l10n.userIdCopiedToClipboard),
+              backgroundColor: colors.surfaceContainerHighest,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      },
+    ),
+    (
+      context.l10n.checkCompatibility,
+      Iconsax.heart4,
+      () {
+        Navigator.pop(context);
+        navigate(
+          () => CompatibilityInputPage(
+            prefillProfile: user,
+            prefillUsername: name,
+            useLoggedInUser: true,
+          ),
+        );
+      },
+    ),
+    if (includeLeaderboard)
+      (
+        context.l10n.communityLeaderboard,
+        Icons.emoji_events_outlined,
+        () {
+          Navigator.pop(context);
+          LeaderboardSheet.show(context);
+        },
+      ),
+  ];
+
+  AnymeXSheet(
+    showDragHandle: true,
+    headerIcon: CircleAvatar(
+      radius: 22,
+      backgroundColor: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      child: Icon(Icons.more_horiz_rounded, color: colors.primary, size: 22),
+    ),
+    heroTitle: context.l10n.moreOptions,
+    heroSubtitle: name,
+    customWidget: AnymeXTileBuilder<(String, IconData, VoidCallback)>(
+      items: options,
+      isSelection: false,
+      showChevron: (_) => true,
+      getTitle: (item) => item.$1,
+      getIcon: (item) => item.$2,
+      onItemPressed: (item) => item.$3(),
+    ),
+  ).show(context);
 }
 
 class PlaceholderTab extends StatelessWidget {
@@ -193,103 +251,63 @@ void showActivityFilterSheet(
     'MESSAGE': context.l10n.messagesLabel,
   };
 
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: context.theme.colorScheme.surfaceContainer,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  final colors = context.colors;
+  final keys = availableFilters.keys.toList();
+
+  AnymeXSheet(
+    showDragHandle: true,
+    headerIcon: CircleAvatar(
+      radius: 22,
+      backgroundColor: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      child: Icon(Icons.filter_list_rounded, color: colors.primary, size: 22),
     ),
-    builder: (context) {
-      return StatefulBuilder(
-        builder: (context, setModalState) {
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.all(20.0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnymeXText(
-                    context.l10n.filterActivity,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: context.theme.colorScheme.onSurface,
-                    ),
+    heroTitle: context.l10n.filterActivity,
+    customWidget: StatefulBuilder(
+      builder: (ctx, setModalState) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnymeXTileBuilder<String>(
+              items: keys,
+              isRadio: false,
+              isSelection: true,
+              selectedItems: activityFilters,
+              getTitle: (key) => availableFilters[key] ?? key,
+              onItemPressed: (key) {
+                setModalState(() {
+                  if (activityFilters.contains(key)) {
+                    activityFilters.remove(key);
+                  } else {
+                    activityFilters.add(key);
+                  }
+                });
+              },
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onApply();
+                },
+                style: FilledButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                  const SizedBox(height: 10),
-                  CheckboxListTile(
-                    title: AnymeXText(context.l10n.all),
-                    value: activityFilters.length == 4,
-                    activeColor: context.theme.colorScheme.primary,
-                    checkboxShape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    onChanged: (val) {
-                      setModalState(() {
-                        if (val == true) {
-                          activityFilters
-                            ..clear()
-                            ..addAll(availableFilters.keys);
-                        } else {
-                          activityFilters.clear();
-                        }
-                      });
-                    },
-                  ),
-                  ...availableFilters.entries.map((entry) {
-                    final isSelected = activityFilters.contains(entry.key);
-                    return CheckboxListTile(
-                      title: AnymeXText(entry.value),
-                      value: isSelected,
-                      activeColor: context.theme.colorScheme.primary,
-                      checkboxShape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      onChanged: (val) {
-                        setModalState(() {
-                          if (val == true) {
-                            activityFilters.add(entry.key);
-                          } else {
-                            activityFilters.remove(entry.key);
-                          }
-                        });
-                      },
-                    );
-                  }),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: context.theme.colorScheme.primary,
-                        foregroundColor: context.theme.colorScheme.onPrimary,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      onPressed: () {
-                        Navigator.pop(context);
-                        onApply();
-                      },
-                      child: AnymeXText(
-                        context.l10n.applyFilters,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
+                child: AnymeXText(
+                  context.l10n.applyFilters,
+                  variant: TextVariant.bold,
+                ),
               ),
             ),
-          );
-        },
-      );
-    },
-  );
+          ],
+        );
+      },
+    ),
+  ).show(context);
 }
 
 class ProfileDesktopTabs extends StatelessWidget {

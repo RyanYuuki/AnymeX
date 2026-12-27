@@ -1,3 +1,4 @@
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/screens/profile/widgets/user_media_list_page.dart';
@@ -36,64 +37,71 @@ class DesktopStatsGrid extends StatelessWidget {
         [];
 
     final userId = int.tryParse(user.id ?? '') ?? 0;
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
 
     final items = [
-      _StatCard(
-        label: context.l10n.animeUpper,
-        value: anime?.animeCount ?? '0',
-        sub: 'entries',
-        color: context.theme.colorScheme.primary,
-        thumbnails: animeThumbs,
-        onTap: () => navigate(
-          () => UserMediaListPage(
-            userId: userId,
-            type: 'ANIME',
-            userName: user.name ?? 'User',
-            favourites: user.favourites?.anime,
-            sectionOrder: user.animeSectionOrder,
+      if (serviceType.supportsAnime) ...[
+        _StatCard(
+          label: (serviceType.isSimkl || serviceType.isTrakt)
+              ? 'MOVIES & SHOWS'
+              : context.l10n.animeUpper,
+          value: anime?.animeCount ?? '0',
+          sub: 'entries',
+          color: context.theme.colorScheme.primary,
+          thumbnails: animeThumbs,
+          onTap: () => navigate(
+            () => UserMediaListPage(
+              userId: userId,
+              type: 'ANIME',
+              userName: user.name ?? 'User',
+              favourites: user.favourites?.anime,
+              sectionOrder: user.animeSectionOrder,
+            ),
           ),
         ),
-      ),
-      _StatCard(
-        label: context.l10n.days,
-        value: days.toString(),
-        sub: 'watched',
-        color: context.theme.colorScheme.onSurface,
-      ),
-      _StatCard(
-        label: context.l10n.mean,
-        value: meanScore,
-        sub: 'score',
-        color: context.theme.colorScheme.primary,
-      ),
-      _StatCard(
-        label: context.l10n.chaptersUpper,
-        value: manga?.chaptersRead ?? '0',
-        sub: 'read',
-        color: context.theme.colorScheme.primary,
-        thumbnails: mangaThumbs,
-        onTap: () => navigate(
-          () => UserMediaListPage(
-            userId: userId,
-            type: 'MANGA',
-            userName: user.name ?? 'User',
-            favourites: user.favourites?.manga,
-            sectionOrder: user.mangaSectionOrder,
+        _StatCard(
+          label: context.l10n.days,
+          value: days.toString(),
+          sub: 'watched',
+          color: context.theme.colorScheme.onSurface,
+        ),
+        _StatCard(
+          label: context.l10n.mean,
+          value: meanScore,
+          sub: 'score',
+          color: context.theme.colorScheme.primary,
+        ),
+      ],
+      if (serviceType.supportsManga) ...[
+        _StatCard(
+          label: context.l10n.chaptersUpper,
+          value: manga?.chaptersRead ?? '0',
+          sub: 'read',
+          color: context.theme.colorScheme.primary,
+          thumbnails: mangaThumbs,
+          onTap: () => navigate(
+            () => UserMediaListPage(
+              userId: userId,
+              type: 'MANGA',
+              userName: user.name ?? 'User',
+              favourites: user.favourites?.manga,
+              sectionOrder: user.mangaSectionOrder,
+            ),
           ),
         ),
-      ),
-      _StatCard(
-        label: context.l10n.volumes,
-        value: manga?.volumesRead ?? '0',
-        sub: 'read',
-        color: context.theme.colorScheme.onSurface,
-      ),
-      _StatCard(
-        label: context.l10n.mean,
-        value: manga?.meanScore ?? '0',
-        sub: 'score',
-        color: context.theme.colorScheme.primary,
-      ),
+        _StatCard(
+          label: context.l10n.volumes,
+          value: manga?.volumesRead ?? '0',
+          sub: 'read',
+          color: context.theme.colorScheme.onSurface,
+        ),
+        _StatCard(
+          label: context.l10n.mean,
+          value: manga?.meanScore ?? '0',
+          sub: 'score',
+          color: context.theme.colorScheme.primary,
+        ),
+      ],
     ];
 
     return Center(
@@ -102,8 +110,8 @@ class DesktopStatsGrid extends StatelessWidget {
         child: GridView.builder(
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 6,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: items.isEmpty ? 1 : items.length,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
             childAspectRatio: 2.0,

@@ -18,7 +18,10 @@ import 'package:get/get.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 const _animeStandardOrder = [
   'Watching',
@@ -320,99 +323,65 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   void _showSortMenu(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    final colors = context.colors;
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: CircleAvatar(
+        radius: 22,
+        backgroundColor:
+            colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Icon(Icons.sort_rounded, color: colors.primary, size: 22),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
+      heroTitle: context.l10n.sortBy2,
+      customWidget: StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: colors.onSurfaceVariant.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Icon(Icons.sort_rounded, color: colors.primary, size: 20),
-                    const SizedBox(width: 10),
-                    AnymeXText(context.l10n.sortBy2,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontFamily: 'Linotte',
-                          fontWeight: FontWeight.bold,
-                          color: colors.onSurface,
-                        )),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () {
-                        setState(() => _sortAscending = !_sortAscending);
+              AnymeXTileBuilder<_SortMode>(
+                items: _SortMode.values,
+                selectedItem: _sortMode,
+                getTitle: (mode) => switch (mode) {
+                  _SortMode.lastUpdated => Get.context!.l10n.lastUpdated,
+                  _SortMode.score => 'Score',
+                  _SortMode.title => context.l10n.title,
+                  _SortMode.releaseDate => 'Release Date',
+                },
+                getIcon: (mode) => switch (mode) {
+                  _SortMode.lastUpdated => Icons.update_rounded,
+                  _SortMode.score => Icons.star_rounded,
+                  _SortMode.title => Icons.sort_by_alpha_rounded,
+                  _SortMode.releaseDate => Icons.calendar_today_rounded,
+                },
+                onItemPressed: (mode) {
+                  setState(() => _sortMode = mode);
+                  Navigator.pop(ctx);
+                },
+                footerChildren: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: AnymeXTileBuilder<bool>(
+                      items: const [true, false],
+                      selectedItem: _sortAscending,
+                      getTitle: (asc) => asc
+                          ? context.l10n.ascending
+                          : context.l10n.descending,
+                      getIcon: (asc) => asc
+                          ? Icons.arrow_upward_rounded
+                          : Icons.arrow_downward_rounded,
+                      onItemPressed: (asc) {
+                        setState(() => _sortAscending = asc);
                         Navigator.pop(ctx);
                       },
-                      icon: Icon(
-                        _sortAscending
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        size: 16,
-                      ),
-                      label: AnymeXText(_sortAscending ? context.l10n.ascending : context.l10n.descending,
-                          style: const TextStyle(fontSize: 12)),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              ..._SortMode.values.map((mode) {
-                final selected = _sortMode == mode;
-                final label = {
-                  _SortMode.lastUpdated: Get.context!.l10n.lastUpdated,
-                  _SortMode.score: 'Score',
-                  _SortMode.title: context.l10n.title,
-                  _SortMode.releaseDate: 'Release Date',
-                }[mode]!;
-                final icon = {
-                  _SortMode.lastUpdated: Icons.update_rounded,
-                  _SortMode.score: Icons.star_rounded,
-                  _SortMode.title: Icons.sort_by_alpha_rounded,
-                  _SortMode.releaseDate: Icons.calendar_today_rounded,
-                }[mode]!;
-                return ListTile(
-                  leading: Icon(icon,
-                      color:
-                          selected ? colors.primary : colors.onSurfaceVariant),
-                  title: AnymeXText(label,
-                      style: TextStyle(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? colors.primary : colors.onSurface,
-                      )),
-                  trailing: selected
-                      ? Icon(Icons.check_rounded,
-                          color: colors.primary, size: 20)
-                      : null,
-                  onTap: () {
-                    setState(() => _sortMode = mode);
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
             ],
-          ),
-        ),
+          );
+        },
       ),
-    );
+    ).show(context);
   }
 
   void _showGenreFilter(BuildContext context) {
@@ -421,131 +390,94 @@ class _UserMediaListPageState extends State<UserMediaListPage>
 
     final tempSelected = Set<String>.from(_selectedGenres);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colors.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: CircleAvatar(
+        radius: 22,
+        backgroundColor:
+            colors.surfaceContainer.withValues(alpha: 0.45),
+        child: Icon(Iconsax.filter, color: colors.primary, size: 20),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.onSurfaceVariant.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: Row(
-                    children: [
-                      Icon(Iconsax.filter, color: colors.primary, size: 20),
-                      const SizedBox(width: 10),
-                      AnymeXText(context.l10n.filterByGenre,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontFamily: 'Linotte',
-                            fontWeight: FontWeight.bold,
-                            color: colors.onSurface,
-                          )),
-                      const Spacer(),
-                      if (tempSelected.isNotEmpty)
-                        TextButton(
-                          onPressed: () =>
-                              setSheetState(() => tempSelected.clear()),
-                          child: AnymeXText(context.l10n.clear,
-                              style: const TextStyle(fontSize: 12)),
+      heroTitle: context.l10n.filterByGenre,
+      customWidget: StatefulBuilder(
+        builder: (ctx, setSheetState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: sortedGenres.map((genre) {
+                      final isSelected = tempSelected.contains(genre);
+                      return FilterChip(
+                        label: AnymeXText(
+                          genre,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                          color: isSelected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
                         ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: sortedGenres.map((genre) {
-                        final isSelected = tempSelected.contains(genre);
-                        return FilterChip(
-                          label: AnymeXText(genre,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? colors.onPrimaryContainer
-                                    : colors.onSurfaceVariant,
-                              )),
-                          selected: isSelected,
-                          onSelected: (val) {
-                            setSheetState(() {
-                              if (val) {
-                                tempSelected.add(genre);
-                              } else {
-                                tempSelected.remove(genre);
-                              }
-                            });
-                          },
-                          backgroundColor: colors.surfaceContainer,
-                          selectedColor: colors.primaryContainer,
-                          checkmarkColor: colors.onPrimaryContainer,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected
-                                  ? colors.primary.withOpacity(0.5)
-                                  : colors.outlineVariant.withOpacity(0.3),
-                            ),
+                        selected: isSelected,
+                        onSelected: (val) {
+                          setSheetState(() {
+                            if (val) {
+                              tempSelected.add(genre);
+                            } else {
+                              tempSelected.remove(genre);
+                            }
+                          });
+                        },
+                        backgroundColor: colors.surfaceContainer,
+                        selectedColor: colors.primaryContainer,
+                        checkmarkColor: colors.onPrimaryContainer,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: isSelected
+                                ? colors.primary.withValues(alpha: 0.5)
+                                : colors.outlineVariant.withValues(alpha: 0.3),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 2),
-                        );
-                      }).toList(),
-                    ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                      );
+                    }).toList(),
                   ),
                 ),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        setState(
-                            () => _selectedGenres = Set.from(tempSelected));
-                        Navigator.pop(ctx);
-                      },
-                      style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14))),
-                      child: AnymeXText(
-                        tempSelected.isEmpty
-                            ? context.l10n.showAll
-                            : context.l10n.applyCount(tempSelected.length),
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    setState(() => _selectedGenres = Set.from(tempSelected));
+                    Navigator.pop(ctx);
+                  },
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
+                  child: AnymeXText(
+                    tempSelected.isEmpty
+                        ? context.l10n.showAll
+                        : context.l10n.applyCount(tempSelected.length),
+                    variant: TextVariant.semiBold,
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    );
+    ).show(context);
   }
 
   @override
