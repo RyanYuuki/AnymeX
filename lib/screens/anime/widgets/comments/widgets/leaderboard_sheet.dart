@@ -101,7 +101,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       height: MediaQuery.of(context).size.height * 0.8,
       child: Column(
         children: [
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Center(
             child: AnymeXContainer(
               width: 40,
@@ -110,9 +110,9 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
               radius: 2,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
               children: [
                 M3EShapeContainer(
@@ -211,7 +211,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                         ),
                       )
                     : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                        padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
                         itemCount: _entries.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 3),
                         itemBuilder: (context, index) {
@@ -239,7 +239,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
               return SafeArea(
                 top: false,
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+                  padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
                   child: Container(
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer
@@ -255,7 +255,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                     clipBehavior: Clip.antiAlias,
                     child: AnymeXContainer(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 12),
+                          horizontal: 12, vertical: 10),
                       color: nameplateImg != null
                           ? Colors.black.withValues(alpha: 0.55)
                           : Colors.transparent,
@@ -445,7 +445,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
               borderRadius: tileRadius,
             ),
             child: AnymeXContainer(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               color: nameplateImg != null
                   ? Colors.black.withOpacity(0.52)
                   : Colors.transparent,
