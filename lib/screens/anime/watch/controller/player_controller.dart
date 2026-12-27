@@ -190,7 +190,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       ActiveServerStream? activeServerStream}) {
     selectedVideo.value = video;
     currentEpisode.value = episode;
-    episodeTracks.value = episodes;
+    episodeTracks.assignAll(List<model.Video>.from(episodes));
     isOffline.value = offline;
     if (!isPreview) {
       final savedStamp = episode.timeStampInMilliseconds ??
@@ -217,17 +217,19 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   void _attachServerStream(ActiveServerStream stream) {
     _detachServerStream(cancel: true);
     _activeServerStream = stream;
-    isServerStreamLoading.value = stream.isLoading.value;
+    isServerStreamLoading.value =
+        stream.isLoading.value && stream.subscription != null;
     if (stream.tracks.isNotEmpty) {
-      episodeTracks.assignAll(stream.tracks);
+      episodeTracks.assignAll(List<model.Video>.from(stream.tracks));
     }
     _serverStreamTracksWorker = ever<List<model.Video>>(
       stream.tracks,
-      (list) => episodeTracks.assignAll(list),
+      (list) => episodeTracks.assignAll(List<model.Video>.from(list)),
     );
     _serverStreamLoadingWorker = ever<bool>(
       stream.isLoading,
-      (loading) => isServerStreamLoading.value = loading,
+      (loading) =>
+          isServerStreamLoading.value = loading && stream.subscription != null,
     );
   }
 
@@ -1763,6 +1765,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         .listen((pos) {
       if (_isReloadingPlayer.value) return;
       if (isSeeking.value) return;
+      if (isLoadingVideo.value && pos == Duration.zero) return;
       currentPosition.value = pos;
       currentEpisode.value.timeStampInMilliseconds = pos.inMilliseconds;
       currentEpisode.value.durationInMilliseconds =
@@ -1809,6 +1812,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     _playerSubscriptions.add(_basePlayer.durationStream.listen((dur) {
       if (_isReloadingPlayer.value) return;
+      if (isLoadingVideo.value && dur == Duration.zero) return;
       episodeDuration.value = dur;
       if (dur > Duration.zero) {
         isLoadingVideo.value = false;
@@ -3767,7 +3771,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       final maxPreviewHeight = (MediaQuery.sizeOf(context).height * 0.45)
           .clamp(120.0, 320.0)
           .toDouble();
-      bool includeSubtitles = true;
       Uint8List? previewBytes;
       Uint8List? bytesToSave;
       bool loading = true;
@@ -3785,16 +3788,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         },
         contentWidget: StatefulBuilder(
           builder: (ctx, setState) {
-            Future<void> refreshPreview(bool value,
-                {bool initial = false}) async {
-              if (!initial) {
-                setState(() {
-                  includeSubtitles = value;
-                  loading = true;
-                });
-              }
+            Future<void> capturePreview() async {
               final bytes = await _basePlayer.screenshot(
-                includeSubtitles: value,
+                includeSubtitles: true,
                 format: 'image/png',
               );
               if (!ctx.mounted) return;
@@ -3818,66 +3814,45 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
               started = true;
               WidgetsBinding.instance.addPostFrameCallback((_) {
                 if (ctx.mounted) {
-                  refreshPreview(includeSubtitles, initial: true);
+                  capturePreview();
                 }
               });
             }
 
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxHeight: maxPreviewHeight),
-                    child: AspectRatio(
-                      aspectRatio: 16 / 9,
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (previewBytes != null)
-                            Image.memory(
-                              previewBytes!,
-                              fit: BoxFit.contain,
-                              gaplessPlayback: true,
-                            )
-                          else
-                            const ColoredBox(color: Colors.black),
-                          if (loading)
-                            const ColoredBox(
-                              color: Color(0x66000000),
-                              child: Center(
-                                child: SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+            return ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: maxPreviewHeight),
+                child: AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (previewBytes != null)
+                        Image.memory(
+                          previewBytes!,
+                          fit: BoxFit.contain,
+                          gaplessPlayback: true,
+                        )
+                      else
+                        const ColoredBox(color: Colors.black),
+                      if (loading)
+                        const ColoredBox(
+                          color: Color(0x66000000),
+                          child: Center(
+                            child: SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
                               ),
                             ),
-                        ],
-                      ),
-                    ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                SwitchListTile.adaptive(
-                  contentPadding: EdgeInsets.zero,
-                  title: AnymeXText(
-                    ctx.l10n.includeSubtitles,
-                    variant: TextVariant.semiBold,
-                  ),
-                  subtitle: AnymeXText(
-                    ctx.l10n.includeSubtitlesDesc,
-                    size: 12,
-                    color: ctx.colors.onSurfaceVariant,
-                  ),
-                  value: includeSubtitles,
-                  onChanged: loading ? null : refreshPreview,
-                ),
-              ],
+              ),
             );
           },
         ),
