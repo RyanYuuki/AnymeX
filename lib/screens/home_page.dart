@@ -65,7 +65,7 @@ class _HomePageState extends State<HomePage> {
               status == 'REPEATING' ||
               status == 'REWATCHING';
 
-          if (!isWatching || latestReleased <= 0 || latestReleased < watched) {
+          if (!isWatching || latestReleased <= 0 || latestReleased <= watched) {
             continue;
           }
 
@@ -98,7 +98,7 @@ class _HomePageState extends State<HomePage> {
       final horizontalPadding = isDesktop ? 24.0 : 20.0;
 
       return Padding(
-        padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: 10.0),
+        padding: const EdgeInsets.symmetric(vertical: 10.0),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -107,7 +107,10 @@ class _HomePageState extends State<HomePage> {
               child: RepaintBoundary(
                 child: ListView.builder(
                   scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(right: 15),
+                  padding: EdgeInsets.only(
+                    left: horizontalPadding - 15,
+                    right: 15,
+                  ),
                   itemCount: entries.length,
                   itemBuilder: (context, i) => NewEpisodeReleaseCard(
                     media: entries[i].$1,

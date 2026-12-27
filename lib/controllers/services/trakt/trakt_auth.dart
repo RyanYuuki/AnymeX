@@ -12,9 +12,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 class TraktAuth {
-  static const String clientId =
-      'IPSuTHAh8knD7I_6NxvMk38BNdju2COVwVXQRJmgNo0-s';
-  static const String redirectUri = 'anymex://callback';
+  static const String clientId = 'IPSuTHAh8knD7I_6NxvMk38BNdju2COVwVXQRJmgNo0';
+  static const String redirectUri =
+      'https://ryanyuuki.github.io/anymex-login/';
   static const String callbackScheme = 'anymex';
   static const String authorizeEndpoint = 'https://trakt.tv/oauth/authorize';
   static const String tokenEndpoint = 'https://api.trakt.tv/oauth/token';
