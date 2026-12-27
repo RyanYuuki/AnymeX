@@ -10,6 +10,14 @@ class TraktModels {
     String url = '';
     if (raw is List && raw.isNotEmpty) {
       url = raw.first?.toString().trim() ?? '';
+    } else if (raw is Map) {
+      url = (raw['medium'] ??
+                  raw['full'] ??
+                  raw['thumb'] ??
+                  raw.values.firstWhere((v) => v != null, orElse: () => ''))
+              ?.toString()
+              .trim() ??
+          '';
     } else if (raw is String) {
       url = raw.trim();
     }
@@ -60,9 +68,13 @@ class TraktModels {
     final ids = (item['ids'] as Map<String, dynamic>?) ?? const {};
     final traktId = ids['trakt']?.toString() ?? ids['slug']?.toString() ?? '';
     final images = (item['images'] as Map<String, dynamic>?) ?? const {};
-    final poster = normalizeImageUrl(images['poster']);
     final fanart = normalizeImageUrl(images['fanart']);
     final banner = normalizeImageUrl(images['banner']);
+    final thumb = normalizeImageUrl(images['thumb']);
+    final rawPoster = normalizeImageUrl(images['poster']);
+    final poster = rawPoster.isNotEmpty
+        ? rawPoster
+        : (thumb.isNotEmpty ? thumb : (fanart.isNotEmpty ? fanart : banner));
     final cover = fanart.isNotEmpty
         ? fanart
         : (banner.isNotEmpty ? banner : poster);
@@ -104,6 +116,7 @@ class TraktModels {
   }) {
     final media = itemToMedia(json, forceIsMovie: isMovie);
     final listedAt = json['listed_at']?.toString() ??
+        json['last_watched_at']?.toString() ??
         json['watched_at']?.toString() ??
         json['rated_at']?.toString();
     final updatedAt = listedAt != null

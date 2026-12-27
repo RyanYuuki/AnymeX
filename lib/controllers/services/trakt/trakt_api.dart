@@ -218,7 +218,7 @@ class TraktApi {
       requiresAuth: true,
     );
     if (json is! List) return [];
-    return json
+    final items = json
         .whereType<Map<String, dynamic>>()
         .map((e) => TraktModels.trackedFromWatchlistItem(
               e,
@@ -228,6 +228,7 @@ class TraktApi {
               userAvatar: userAvatar,
             ))
         .toList();
+    return _hydrateMissingPosters(items, isMovie: isMovie);
   }
 
   Future<List<TrackedMedia>> fetchWatched({
@@ -243,7 +244,7 @@ class TraktApi {
       requiresAuth: true,
     );
     if (json is! List) return [];
-    return json
+    final items = json
         .whereType<Map<String, dynamic>>()
         .map((e) => TraktModels.trackedFromWatchlistItem(
               e,
@@ -251,8 +252,70 @@ class TraktApi {
               watchingStatus: isMovie ? 'COMPLETED' : 'CURRENT',
               userName: userName,
               userAvatar: userAvatar,
+              progress: _extractWatchedProgress(e, isMovie: isMovie),
             ))
         .toList();
+    return _hydrateMissingPosters(items, isMovie: isMovie);
+  }
+
+  int _extractWatchedProgress(
+    Map<String, dynamic> item, {
+    required bool isMovie,
+  }) {
+    if (isMovie) {
+      final plays = (item['plays'] as num?)?.toInt() ?? 1;
+      return plays > 0 ? 1 : 0;
+    }
+    final seasons = item['seasons'];
+    if (seasons is List && seasons.isNotEmpty) {
+      int regularCount = 0;
+      int specialsCount = 0;
+      for (final s in seasons) {
+        if (s is! Map) continue;
+        final seasonNum = (s['number'] as num?)?.toInt();
+        final episodes = s['episodes'];
+        final count = episodes is List ? episodes.length : 0;
+        if (seasonNum == 0) {
+          specialsCount += count;
+        } else {
+          regularCount += count;
+        }
+      }
+      if (regularCount > 0) return regularCount;
+      if (specialsCount > 0) return specialsCount;
+    }
+    return (item['plays'] as num?)?.toInt() ?? 0;
+  }
+
+  Future<List<TrackedMedia>> _hydrateMissingPosters(
+    List<TrackedMedia> items, {
+    required bool isMovie,
+  }) async {
+    final missingIndices = <int>[];
+    for (int i = 0; i < items.length; i++) {
+      final poster = items[i].poster ?? '';
+      final id = items[i].id ?? '';
+      if (poster.isEmpty && id.isNotEmpty) {
+        missingIndices.add(i);
+      }
+    }
+    if (missingIndices.isEmpty) return items;
+
+    const batchSize = 6;
+    for (int i = 0; i < missingIndices.length; i += batchSize) {
+      final batch = missingIndices.sublist(
+        i,
+        (i + batchSize).clamp(0, missingIndices.length),
+      );
+      await Future.wait(batch.map((idx) async {
+        final item = items[idx];
+        final details = await fetchDetails(item.id!, isMovie: isMovie);
+        if (details != null && details.poster.isNotEmpty) {
+          item.poster = details.poster;
+        }
+      }));
+    }
+    return items;
   }
 
   Future<bool> syncWatchlist({
