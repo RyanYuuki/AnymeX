@@ -736,6 +736,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       _singleSourceCache.clear();
       if (applied.isNotEmpty) {
         _extensionBrowseMode = _ExtensionBrowseMode.search;
+      } else if (_searchController.text.trim().isEmpty &&
+          _selectedSource != null) {
+        if (_selectedSource!.supportsPopular == true) {
+          _extensionBrowseMode = _ExtensionBrowseMode.popular;
+        } else if (_selectedSource!.supportsLatest == true) {
+          _extensionBrowseMode = _ExtensionBrowseMode.latest;
+        }
       }
     });
     _performSearch();
