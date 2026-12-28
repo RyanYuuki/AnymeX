@@ -1,7 +1,7 @@
 name: anymex
-description: "An Multiservice Tracking Client"
-publish_to: "https://github.com/RyanYuuki/AnymeX"
-version: 3.2.3+45
+description: "AnymeZ: Windows tracking client for AniList, MyAnimeList, Simkl, and Trakt (fork of AnymeX)"
+publish_to: none
+version: 1.0.0+1
 
 environment:
     sdk: ">=3.4.4 <4.0.0"
@@ -192,10 +192,7 @@ dependency_overrides:
       ref: main
       path: ./libs/android/media_kit_libs_android_video
   media_kit_libs_windows_video:
-    git:
-      url: https://github.com/RyanYuuki/media-kit.git
-      ref: main
-      path: ./libs/windows/media_kit_libs_windows_video
+    path: packages/media_kit_libs_windows_video
   media_kit_libs_macos_video:
     git:
       url: https://github.com/RyanYuuki/media-kit.git
@@ -257,7 +254,7 @@ flutter:
 inno_bundle:
     id: 8fbd47cb-d6e1-5343-a9f6-61661647c94c
     publisher: Ryan Yuuki
-    name: AnymeX
+    name: AnymeZ
     version: 3.2.3
     admin: auto
     installer_icon: ./anymex.ico

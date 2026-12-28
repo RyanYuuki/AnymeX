@@ -1,38 +1,18 @@
-# Development Setup Guide
+# Development Setup Guide (Windows)
 
-Looking to contribute? Great! Here's some actions that are required to get started.
+AnymeZ is a Windows-only fork of AnymeX built with Flutter. Android, iOS, Linux, macOS, and web targets have been removed from this fork.
 
-## Flutter
+## Prerequisites
 
-The bread and butter! Flutter is an open source framework for building beautiful, natively compiled, multi-platform applications from a single codebase. It's also how we make AnymeX.  
-Follow the installation guide based on your development platform: [Install | Flutter](https://docs.flutter.dev/get-started/install)
+- **Windows 10 or Windows 11 (x64)** with **Developer Mode** enabled (required for Flutter plugin symlinks)
+- **Flutter SDK `3.50.4`** (stable) from [docs.flutter.dev/get-started/install](https://docs.flutter.dev/get-started/install). Note that `.fvmrc` in the upstream repo is stale; use Flutter `3.50.x` to satisfy `pubspec.lock`.
+- **Visual Studio 2022 or Build Tools 2022** with the **Desktop development with C++** workload
+- **NuGet** (`Microsoft.NuGet`, required by `flutter_tts`)
+- **Inno Setup 6** from [jrsoftware.org/isinfo.php](https://jrsoftware.org/isinfo.php) (only needed if you want to build the Windows installer)
 
-> [!NOTE]  
-> This project currently uses Flutter SDK 3.41.6.  
-> If you'd like to use multiple versions on your machine, a suggestion is to use [fvm](https://fvm.app/) to manage your different versions
+## Environment file (`.env`)
 
-## Java JDK
-
-At the time of writing, you need to install the Java 19 JDK.  
-If you maintain multiple versions, you can specify the path directly for Flutter with `flutter config --jdk-dir=/path/to/jdk`.
-
-> [!NOTE]  
-> For users of Homebrew (MacOS), you'll need to install the JDK manually  
-> This is because Java 19 is EoL and the cask has been pruned  
-> If you'd like to use multiple versions on your machine, a suggestion is to use [jEnv](https://github.com/jenv/jenv) to manage your different versions
-
-## Simulators
-
-If you're looking to test your changes on a virtual device, we recommend you get set up with [Android Studio (Android)](https://developer.android.com/studio) and/or [Xcode (iOS)](https://developer.apple.com/xcode/).
-
-> [!NOTE]  
-> Xcode and the iOS simulator is only available on MacOS (or via. VM)
-
-## .env file
-
-Flutter will not run/build the app if the environment file is missing.  
-You can stub these values for local development purposes.  
-To do so, create a `.env` file with the following content:
+Flutter fails to bundle assets if `.env` is missing. Create `.env` in the repository root before running or building:
 
 ```env
 AL_CLIENT_ID=0
@@ -45,122 +25,54 @@ CALLBACK_SCHEME=anymex://callback
 COMMENTS_BASE_URL=http://anymex.duckdns.org:8000/functions/v1
 ```
 
-You can however create your own API keys and populate the values as necessary.
+Stubbed zeros let the app compile and run locally. To enable account logins, register your own OAuth apps on AniList, MyAnimeList, or Simkl using the redirect URL `anymex://callback` and fill in the keys locally. Never commit `.env`.
 
-### AniList
+## Run locally
 
-| Key         | Value             |
-| ------------| ----------------- |
-| Name        | *any*             |
-| Redirect URL| anymex://callback |
-
-### Simlk
-
-| Key         | Value             |
-| ------------| ----------------- |
-| tbd         | *tbd*             |
-| tbd         | tbd               |
-
-### My Anime List
-
-| Key         | Value             |
-| ------------| ----------------- |
-| tbd         | *tbd*             |
-| tbd         | tbd               |
-
-
-## Run the App
-
-Time to see your changes come to life? If you've made any changes to the packages it's best to run `clean` and then `pub get`.
-
-```sh
-flutter clean
+```powershell
 flutter pub get
-flutter run
+flutter run -d windows
 ```
 
-## Build the App
+## Build a Windows release
 
-Release builds need the `.env` file above. Each platform must be built on its own OS (macOS for iOS/macOS, Windows for Windows, Linux for Linux).
-
-### Android
-
-Release builds are signed with the key in `android/key.properties` (git-ignored, never commit it):
-
-```properties
-storeFile=C:/path/to/your-release.jks
-storePassword=your-store-password
-keyAlias=your-key-alias
-keyPassword=your-key-password
+```powershell
+flutter build windows --release
 ```
 
-No keystore yet? Create one with `keytool -genkey -v -keystore release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias anymex`.
+The compiled app bundle is written to `build\windows\x64\runner\Release\`.
 
-```sh
-flutter build apk --release                                  # universal APK
-flutter build apk --release --split-per-abi                  # one APK per CPU (smaller)
-flutter build apk --release --target-platform android-arm64  # modern phones only
+To build an installer with Inno Setup 6:
+
+```powershell
+dart run inno_bundle:build --release
 ```
 
-Output: `build/app/outputs/flutter-apk/`.
+### Optional external tools for portable releases
 
-> [!NOTE]  
-> Android only lets you update an app signed with the same key. Switching keys means uninstalling first, which wipes app data.
+The Windows downloader, clip recorder, and extra upscaler shaders look for these optional files (missing files are handled gracefully):
 
-### Windows
+- `ffmpeg.exe` in `bin\` beside the executable (or configured in **Settings > Downloads**)
+- `yt-dlp.exe` (with `_internal\`) in `yt-dlp\` beside the executable (or configured in **Settings > Downloads**)
+- D3D11-compatible `.glsl` / `.hook` shaders in `Documents\AnymeX\Shaders\` (or the path configured in Settings)
 
-Needs Visual Studio with the **Desktop development with C++** workload, plus [Inno Setup 6](https://jrsoftware.org/isinfo.php) for the installer.
+## Build with GitHub Actions
 
-```sh
-flutter build windows --release            # app in build/windows/x64/runner/Release
-dart run inno_bundle:build --release       # generates the installer script
-```
+The **Build and Release AnymeZ (Windows)** workflow (`.github/workflows/build.yml`) builds only Windows x64, produces `AnymeZ-Windows.zip` and an Inno Setup installer, and creates a GitHub Release when triggered by a `v*` tag.
 
-### Linux
-
-```sh
-sudo apt-get install ninja-build cmake clang mpv libgtk-3-dev libblkid-dev liblzma-dev pkg-config libmpv-dev webkit2gtk-4.1
-flutter build linux --release              # app in build/linux/x64/release/bundle
-```
-
-### macOS / iOS
-
-Needs Xcode.
-
-```sh
-flutter build macos --release
-flutter build ios --release --no-codesign  # unsigned; sign or sideload the .ipa yourself
-```
-
-### Build every platform with GitHub Actions
-
-The **Build and Release AnymeX** workflow (`.github/workflows/build.yml`) builds Android, iOS, Linux, Windows and macOS, then publishes a GitHub Release.
-
-1. On a fork, enable Actions first: **Actions** tab → *I understand my workflows, go ahead and enable them*.
-2. Add repository secrets under **Settings → Secrets and variables → Actions**:
-
-   | Secret | Purpose |
-   | --- | --- |
-   | `KEYSTORE_BASE64` | Android keystore, base64-encoded (`base64 -w0 release.jks`) |
-   | `KEYSTORE_PASSWORD` | Keystore password (also used as the key password) |
-   | `KEY_ALIAS` | Key alias |
-   | `AL_CLIENT_ID`, `AL_CLIENT_SECRET` | AniList login |
-   | `MAL_CLIENT_ID`, `MAL_CLIENT_SECRET` | MyAnimeList login |
-   | `SIMKL_CLIENT_ID`, `SIMKL_CLIENT_SECRET` | Simkl login |
-   | `CALLBACK_SCHEME`, `COMMENTS_BASE_URL` | Same values as your `.env` |
-
-   The Android build fails without the three keystore secrets; missing login secrets only disable those logins.
-3. Run it: **Actions → Build and Release AnymeX → Run workflow → `main`**, or push a tag like `v1.2.3`.
-
-Artifacts appear on the run page; the release appears under **Releases** once every platform succeeds. The AUR/Scoop/Chocolatey publish step fails on forks without those tokens, which doesn't affect the release.
+1. In your fork on GitHub, open the **Actions** tab and enable workflows.
+2. Add any needed repository secrets under **Settings > Secrets and variables > Actions**:
+   - `AL_CLIENT_ID`, `AL_CLIENT_SECRET` (AniList login)
+   - `MAL_CLIENT_ID`, `MAL_CLIENT_SECRET` (MyAnimeList login)
+   - `SIMKL_CLIENT_ID`, `SIMKL_CLIENT_SECRET` (Simkl login)
+   - `CALLBACK_SCHEME`, `COMMENTS_BASE_URL` (same values as `.env`)
+   - Missing login secrets simply leave those logins disabled; the Windows build still succeeds.
+3. Push a version tag like `v3.2.3-win.1`, or trigger **Actions > Build and Release AnymeZ (Windows) > Run workflow**.
 
 ## Troubleshooting
 
-### Flutter Related
-
-Your first course of action should always be `flutter doctor`.  
-We'd also recommend reading and parsing the error output, as Flutter is quite verbose and helpful when it comes to the stack trace.
+Run `flutter doctor` first to verify Flutter, Visual Studio C++ tooling, and Windows Developer Mode. If MSBuild reports locked DLLs while rebuilding, close any running instance of the app first.
 
 ## Community
 
-Feel free to reach out on Discord, we're always happy to assist someone who's trying to contribute to the project.
+For general AnymeX questions and upstream discussions, see the Discord and Telegram links in [README.md](./README.md#upstream-credits--community).

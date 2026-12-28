@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "anymex" "\0"
+            VALUE "FileDescription", "AnymeZ" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "anymex" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2024 com.example. All rights reserved." "\0"
+            VALUE "InternalName", "anymez" "\0"
+            VALUE "LegalCopyright", "MIT License. Original copyright (C) 2024 Ryan _. AnymeZ Windows fork." "\0"
             VALUE "OriginalFilename", "anymex.exe" "\0"
-            VALUE "ProductName", "anymex" "\0"
+            VALUE "ProductName", "AnymeZ" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

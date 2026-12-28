@@ -1,11 +1,11 @@
-# AnymeX Terms of Service and Disclaimer
+# AnymeZ Terms of Service and Disclaimer
 
-**Last Updated: August 01, 2026**
+**Last Updated: December 28, 2026**
 
 ## Introduction
-Welcome to **AnymeX**, a multiservice tracking client designed exclusively for managing and tracking anime, manga, novels, movies, and series through integration with the official APIs of **AniList**, **MyAnimeList (MAL)**, and **Simkl**. These Terms of Service ("ToS") and Disclaimer govern your use of AnymeX. By using AnymeX, you agree to comply with these terms and conditions. If you disagree, please do not use the app.
+Welcome to **AnymeZ**, a Windows-focused fork of [AnymeX](https://github.com/RyanYuuki/AnymeX). AnymeZ is a multiservice tracking client designed exclusively for managing and tracking anime, manga, novels, movies, and series through integration with the official APIs of **AniList**, **MyAnimeList (MAL)**, **Simkl**, and **Trakt**. These Terms of Service ("ToS") and Disclaimer govern your use of AnymeZ. By using AnymeZ, you agree to comply with these terms and conditions. If you disagree, please do not use the app.
 
-AnymeX is developed and maintained by Ryan Yuuki ("the Developer"). This document outlines the scope of AnymeX's functionality, user responsibilities, and disclaimers regarding third-party services and content.
+Upstream AnymeX is developed and maintained by Ryan Yuuki. AnymeZ keeps the MIT license and original copyright notice (`Ryan _`). This document outlines the scope of AnymeZ's functionality, user responsibilities, and disclaimers regarding third-party services and content.
 
 ## Scope of AnymeX
 AnymeX is a client application designed solely for tracking anime, manga, novels, movies, and series by connecting to the official APIs of AniList, MyAnimeList, and Simkl. It provides a user interface to access, view, and manage your tracking data hosted by these third-party services.
@@ -212,18 +212,21 @@ Users are solely responsible for directing legal concerns, including DMCA claims
 Under applicable data protection laws (e.g., GDPR, CCPA), you may have rights to access, modify, or request deletion of data associated with your use of third-party services. As AnymeX does not store personal data on our servers, any such requests should be directed to AniList, MyAnimeList, Simkl, or Trakt, as applicable. For assistance or inquiries about AnymeX, contact the Developer (details below).
 
 ## Intellectual Property
-AnymeX is licensed under the MIT License. See the [LICENSE](https://github.com/RyanYuuki/AnymeX/blob/main/LICENSE.md) file for details. AnymeX does not own, claim ownership of, or facilitate access to any content provided by AniList, MyAnimeList, Simkl, or licensed streaming platforms like Crunchyroll, Funimation, Netflix, Hulu, or HIDIVE. All content accessed through these services is subject to the respective terms, policies, and copyright protections of those services.
+AnymeZ is a Windows fork of AnymeX and is licensed under the MIT License. See the [LICENSE](./LICENSE.md) file for details (original copyright `Ryan _`). AnymeZ does not own, claim ownership of, or facilitate access to any content provided by AniList, MyAnimeList, Simkl, Trakt, or licensed streaming platforms like Crunchyroll, Funimation, Netflix, Hulu, or HIDIVE. All content accessed through these services is subject to the respective terms, policies, and copyright protections of those services.
 
 ## Changes to These Terms
 We may update these Terms of Service and Disclaimer from time to time. Changes will be posted on this page, accompanied by an updated "Last Updated" date. Your continued use of AnymeX after changes are posted constitutes acceptance of the updated terms.
 
 ## Contact Us
-For questions, support, or inquiries about AnymeX or these terms, contact the Developer:
+For issues specific to this Windows fork:
+- **GitHub Issues**: [AnymeZ Issues](https://github.com/blackravenbackup-design/AnymeX/issues)
+
+For upstream AnymeX inquiries and community channels:
 - **Email**: [rehank220358@gmail.com](mailto:rehank220358@gmail.com)
 - **AniList**: [@RyanYuuki](https://anilist.co/user/5965508)
 - **Discord**: [@ryan_yuuki](https://discord.com/users/535831876766793738)
-- **GitHub Issues**: [AnymeX Issues](https://github.com/RyanYuuki/AnymeX/issues)
-- **Official Communities**:
+- **Upstream GitHub Issues**: [AnymeX Issues](https://github.com/RyanYuuki/AnymeX/issues)
+- **Upstream Communities**:
   - [Discord Server](https://discord.gg/5gAHhMvTcx)
   - [Telegram Group](https://t.me/AnymeX_Discussion)
   - [Reddit](https://www.reddit.com/r/AnymeX_/)

@@ -61,6 +61,71 @@ List<_ForkInfo> _forks = [
   ),
 ];
 
+class _AddedFeatureItem {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+
+  const _AddedFeatureItem({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+  });
+}
+
+const List<_AddedFeatureItem> _windowsForkFeatures = [
+  _AddedFeatureItem(
+    icon: Icons.movie_creation_outlined,
+    title: 'In-player clip recorder',
+    subtitle: 'Set IN and OUT with [ and ], fast FFmpeg copy, burned-sub Share Mode, and yt-dlp fallback.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.download_for_offline_outlined,
+    title: 'AnymeX Downloader (yt-dlp)',
+    subtitle: 'Direct MKV/MP4 downloads, multi-audio preservation, separate/soft/hard subs, season range slider, and Downloads tab.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.video_library_outlined,
+    title: 'Local media hub & Fix Match',
+    subtitle: 'Automatic cover and metadata matching, search, sorting, and manual cover/series linking for local folders.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.auto_fix_high_outlined,
+    title: 'Expanded D3D11 shaders',
+    subtitle: 'Anime4K Ultra, bilateral denoise pre-pass, ArtCNN, CuNNy, FSRCNNX, RAVU, KrigBilateral, and SSimDownscaler.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.cloud_off_outlined,
+    title: 'Offline-first sync queue',
+    subtitle: 'Queues AniList and MAL progress updates offline with automatic retry and conflict checks.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.skip_next_outlined,
+    title: 'Next-episode preloader & mini-player',
+    subtitle: 'Preloads the next episode 30 seconds early and keeps video running in a corner PiP window.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.swap_horiz_rounded,
+    title: 'Provider switcher, jump dock & servers',
+    subtitle: 'Switch provider mid-episode keeping position, Go to Top/EP/Bottom dock, global default/backup servers, and quick server pill.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.subtitles_outlined,
+    title: 'Subtitle & navigation upgrades',
+    subtitle: 'Header-aware fetching, UTF-8/WebVTT fixes, English-first ranking, audio-based auto policy, Back/Forward history, and mouse side buttons.',
+  ),
+  _AddedFeatureItem(
+    icon: Icons.brightness_6_outlined,
+    title: 'Theme fixes & brightness slider',
+    subtitle: 'Light, OLED, and Liquid Mode fixes, faithful custom/monochrome colors, 50% to 150% brightness slider, and pinned Settings button.',
+  ),
+];
+
+const String _upstreamRepoUrl = 'https://github.com/RyanYuuki/AnymeX';
+const String _forkRepoUrl = 'https://github.com/blackravenbackup-design/AnymeX';
+const String _forkMaintainerUrl = 'https://github.com/blackravenbackup-design';
+const String _upstreamBaseVersion = 'v3.2.3+45';
+
 class AboutPage extends StatefulWidget {
   const AboutPage({super.key});
 
@@ -114,29 +179,50 @@ class _AboutPageState extends State<AboutPage> {
                                           ? '${snapshot.data!.version}+${snapshot.data!.buildNumber}'
                                           : '';
                                       return ProfileInfo(
-                                        username: "AnymeX",
+                                        username: "AnymeZ",
                                         version: "v$version",
-                                        subtitle: "",
+                                        subtitle:
+                                            "Windows fork of AnymeX (based on $_upstreamBaseVersion)",
                                       );
                                     },
                                   ),
+                                  const SizedBox(height: 8),
                                   InfoCard(
                                     onTap: () async {
-                                      await launchUrlHelper(
-                                          'https://github.com/RyanYuuki');
+                                      await launchUrlHelper(_upstreamRepoUrl);
                                     },
                                     leading: const CircleAvatar(
                                       backgroundImage: NetworkImage(
                                           'https://avatars.githubusercontent.com/u/108048963?s=400&u=7f67531c27c5ebbbcde943f9576a0bfdb98909c8&v=4'),
                                     ),
-                                    title: context.l10n.developer,
-                                    subtitle: context.l10n.ryanyuuki,
+                                    title: 'Original Author & Team (All Credit)',
+                                    subtitle:
+                                        'RyanYuuki & the AnymeX team created the core app, UI, and tracking engine.',
                                     trailing: IconButton(
                                       onPressed: () async {
-                                        await launchUrlHelper(
-                                            'https://github.com/RyanYuuki');
+                                        await launchUrlHelper(_upstreamRepoUrl);
                                       },
                                       icon: const Icon(Iconsax.code5),
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                  InfoCard(
+                                    onTap: () async {
+                                      await launchUrlHelper(_forkMaintainerUrl);
+                                    },
+                                    leading: const CircleAvatar(
+                                      backgroundImage: NetworkImage(
+                                          'https://avatars.githubusercontent.com/u/280568437?v=4'),
+                                    ),
+                                    title: 'Windows Fork Maintainer',
+                                    subtitle:
+                                        'RAVEN (blackravenbackup-design) · Windows features, fixes, and builds.',
+                                    trailing: IconButton(
+                                      onPressed: () async {
+                                        await launchUrlHelper(_forkRepoUrl);
+                                      },
+                                      icon: const Icon(
+                                          HugeIcons.strokeRoundedGithub),
                                       color: theme.colorScheme.primary,
                                     ),
                                   ),
@@ -180,13 +266,36 @@ class _AboutPageState extends State<AboutPage> {
                     Container(
                       margin: const EdgeInsets.symmetric(horizontal: 4),
                       decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainer.opaque(0.5),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: CustomSection(
+                        icon: Icons.desktop_windows_rounded,
+                        title: 'Added in AnymeZ (Windows)',
+                        subtitle:
+                            'Windows features added on top of upstream AnymeX $_upstreamBaseVersion',
+                        items: _windowsForkFeatures
+                            .map(
+                              (feature) => CustomListTile(
+                                leading: Icon(feature.icon),
+                                title: feature.title,
+                                subtitle: feature.subtitle,
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      decoration: BoxDecoration(
                           color: context.colors.surfaceContainer.opaque(0.5),
                           borderRadius: BorderRadius.circular(12)),
                       child: CustomSection(
                         icon: Iconsax.link_circle,
                         title: context.l10n.social,
                         subtitle:
-                            context.l10n.joinUsForDroppingFeedbackOr,
+                            'Upstream AnymeX community channels',
                         items: [
                           CustomListTile(
                             onTap: () async {
@@ -230,20 +339,39 @@ class _AboutPageState extends State<AboutPage> {
                         items: [
                           CustomListTile(
                             onTap: () async {
-                              await launchUrlHelper(
-                                  'https://github.com/RyanYuuki/AnymeX');
+                              await launchUrlHelper(_forkRepoUrl);
                             },
                             leading: const Icon(HugeIcons.strokeRoundedGithub),
-                            title: context.l10n.github,
-                            subtitle: context.l10n.viewSourceCodeOnGithub,
+                            title: 'AnymeZ GitHub',
+                            subtitle:
+                                'Windows fork source code and releases (blackravenbackup-design/AnymeX)',
+                          ),
+                          CustomListTile(
+                            onTap: () async {
+                              await launchUrlHelper('$_forkRepoUrl/issues');
+                            },
+                            leading: const Icon(Icons.bug_report),
+                            title: 'AnymeZ Issues',
+                            subtitle:
+                                'Report bugs or request Windows fork features',
+                          ),
+                          CustomListTile(
+                            onTap: () async {
+                              await launchUrlHelper(_upstreamRepoUrl);
+                            },
+                            leading: const Icon(Iconsax.code5),
+                            title: 'Upstream AnymeX (RyanYuuki)',
+                            subtitle:
+                                'Original repository and multi-platform project',
                           ),
                           CustomListTile(
                             onTap: () {
                               navigate(() => const ContributorsPage());
                             },
                             leading: const Icon(Icons.group_rounded),
-                            title: context.l10n.contributors,
-                            subtitle: context.l10n.seePeopleWhoContributedToAnymex,
+                            title: 'Upstream Contributors',
+                            subtitle:
+                                'RyanYuuki and the AnymeX team who built the core app',
                           ),
                           CustomListTile(
                             onTap: () {
@@ -251,19 +379,8 @@ class _AboutPageState extends State<AboutPage> {
                             },
                             leading: const Icon(Icons.favorite_rounded,
                                 color: Colors.pinkAccent),
-                            title: context.l10n.supportAnymex,
-                            subtitle:
-                                context.l10n.donateViaUpiOrPaypalTo,
-                          ),
-                          CustomListTile(
-                            onTap: () async {
-                              await launchUrlHelper(
-                                  'https://github.com/RyanYuuki/AnymeX/issues');
-                            },
-                            leading: const Icon(Icons.bug_report),
-                            title: context.l10n.featuresIssues,
-                            subtitle:
-                                context.l10n.ifYouHaveAnIssueOr,
+                            title: 'Support Upstream AnymeX',
+                            subtitle: context.l10n.donateViaUpiOrPaypalTo,
                           ),
                           CustomListTile(
                             onTap: () {
@@ -319,11 +436,13 @@ class _AboutPageState extends State<AboutPage> {
                             },
                             leading: const Icon(Icons.system_update),
                             title: context.l10n.checkForUpdates,
+                            subtitle:
+                                'Checks AnymeZ releases on blackravenbackup-design/AnymeX',
                           ),
                           CustomListTile(
                             leading: const Icon(Iconsax.toggle_on),
                             title: context.l10n.enableBetaUpdates,
-                            subtitle: context.l10n.checkUpdatesFromBetaChannel,
+                            subtitle: 'Checks AnymeZ pre-releases on GitHub',
                             trailing: Obx(
                               () => Switch(
                                 value: Get.find<Settings>()

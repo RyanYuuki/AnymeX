@@ -2,17 +2,12 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io' show Platform;
 import 'dart:ui';
 import 'package:anymex/controllers/services/torrent/torrent_service.dart';
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/Models/TorrentInfo.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
-import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/string_extensions.dart';
-import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
-import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -224,9 +219,6 @@ class EpisodesPane extends StatefulWidget {
 class _EpisodesPaneState extends State<EpisodesPane> {
   final ScrollController _scrollController = ScrollController();
   GlobalKey _currentEpisodeKey = GlobalKey();
-  int _selectedChunkIndex = 0;
-  bool _initializedForOpen = false;
-  bool _isDescending = false;
   String? _lastScrollSignature;
   int _scrollGeneration = 0;
 
@@ -246,7 +238,8 @@ class _EpisodesPaneState extends State<EpisodesPane> {
     required int targetIndex,
     required int totalCount,
     required bool isGrid,
-    required double estimatedItemHeight,
+    required int crossAxisCount,
+    required double estimatedRowHeight,
     required bool animate,
     int attempt = 0,
     int? generation,
@@ -265,7 +258,8 @@ class _EpisodesPaneState extends State<EpisodesPane> {
             targetIndex: targetIndex,
             totalCount: totalCount,
             isGrid: isGrid,
-            estimatedItemHeight: estimatedItemHeight,
+            crossAxisCount: crossAxisCount,
+            estimatedRowHeight: estimatedRowHeight,
             animate: animate,
             attempt: attempt + 1,
             generation: activeGen,
@@ -288,87 +282,23 @@ class _EpisodesPaneState extends State<EpisodesPane> {
 
       final position = _scrollController.position;
       final viewport = position.viewportDimension;
-      double estimatedOffset;
-      if (isGrid) {
-        final isDesktop = !Platform.isAndroid && !Platform.isIOS;
-        final panelWidth =
-            MediaQuery.sizeOf(context).width * (isDesktop ? 0.4 : 0.6);
-        final availableWidth = (panelWidth - 32).clamp(76.0, double.infinity);
-        final crossAxisCount =
-            ((availableWidth + 10.0) / (76.0 + 10.0)).ceil().clamp(1, 50);
-        final row = targetIndex ~/ crossAxisCount;
-        estimatedOffset = row * 78.0 - viewport * 0.35;
-      } else {
-        estimatedOffset = targetIndex * estimatedItemHeight - viewport * 0.35;
-      }
-
-      final clamped = estimatedOffset.clamp(0.0, position.maxScrollExtent);
-      _scrollController.jumpTo(clamped);
+      final row = isGrid ? (targetIndex ~/ crossAxisCount.clamp(1, 50)) : targetIndex;
+      final estimatedOffset = row * estimatedRowHeight - viewport * 0.35;
+      _scrollController.jumpTo(estimatedOffset.clamp(0.0, position.maxScrollExtent));
 
       if (attempt < 3) {
         _scheduleScrollToCurrent(
           targetIndex: targetIndex,
           totalCount: totalCount,
           isGrid: isGrid,
-          estimatedItemHeight: estimatedItemHeight,
+          crossAxisCount: crossAxisCount,
+          estimatedRowHeight: estimatedRowHeight,
           animate: false,
           attempt: attempt + 1,
           generation: activeGen,
         );
       }
     });
-  }
-
-  int _findChunkIndexForCurrent(
-    List<List<Episode>> chunkedEpisodes,
-    Episode current,
-  ) {
-    for (var i = 1; i < chunkedEpisodes.length; i++) {
-      final found = chunkedEpisodes[i].any((e) =>
-          controller.isOffline.value
-              ? e.link == controller.selectedVideo.value?.url
-              : e.isSameEpisode(current));
-      if (found) return i;
-    }
-    return 0;
-  }
-
-  Widget _buildDropdownPill({
-    required BuildContext context,
-    required String label,
-  }) {
-    final colors = context.colors;
-    final containerBg = Color.lerp(
-            colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
-        .opaque(0.3, iReallyMeanIt: true);
-    return Container(
-      height: 36,
-      padding: const EdgeInsets.symmetric(horizontal: 14),
-      decoration: BoxDecoration(
-        color: containerBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: colors.outline.opaque(0.12, iReallyMeanIt: true),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnymeXText(
-            label,
-            size: 12.5,
-            variant: TextVariant.semiBold,
-            color: colors.onSurface,
-          ),
-          const SizedBox(width: 4),
-          Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 18,
-            color: colors.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
   }
 
   String _formatFileSize(int bytes) {
@@ -422,13 +352,13 @@ class _EpisodesPaneState extends State<EpisodesPane> {
     if (currentStyle.isGrid) {
       final crossAxisCount = getResponsiveCrossAxisCount(
         context,
-        baseColumns: 3,
-        maxColumns: 6,
-        mobileItemWidth: 76,
-        tabletItemWidth: 76,
-        desktopItemWidth: 76,
+        baseColumns: 1,
+        maxColumns: 2,
+        mobileItemWidth: 200,
+        tabletItemWidth: 200,
+        desktopItemWidth: 200,
       );
-      const extent = 68.0;
+      final extent = currentStyle.id == 'minimal' ? 65.0 : 100.0;
       if (nested) {
         final rows = <Widget>[];
         for (var i = 0; i < files.length; i += crossAxisCount) {
@@ -653,8 +583,34 @@ class _EpisodesPaneState extends State<EpisodesPane> {
           child: WatchSettingsPane(
             title: context.l10n.episodes,
             onClose: _closePane,
+            actions: [
+              IconButton(
+                onPressed: () {
+                  final styles = EpisodeStyleRegistry.styles;
+                  final currentId = EpisodeStyleRegistry.currentStyleId.value;
+                  final currentIndex = styles.indexWhere((s) => s.id == currentId);
+                  final nextIndex = (currentIndex + 1) % styles.length;
+                  EpisodeStyleRegistry.setStyle(styles[nextIndex].id);
+                },
+                style: IconButton.styleFrom(
+                  backgroundColor: context.theme.colorScheme.surfaceContainerHigh,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                icon: Obx(() {
+                  final currentId = EpisodeStyleRegistry.currentStyleId.value;
+                  final icon = currentId == 'minimal'
+                      ? Icons.list_rounded
+                      : currentId == 'compact'
+                          ? Icons.grid_view_rounded
+                          : Icons.view_stream_rounded;
+                  return Icon(icon, color: context.theme.colorScheme.onSurface);
+                }),
+              ),
+            ],
             child: Obx(() {
-              final _ = controller.episodeListVersion.value;
+              final listVersion = controller.episodeListVersion.value;
               final torrentFiles = TorrentService.instance.activeTorrentFiles;
               final isTorrentPlaylist =
                   controller.currentTorrentFile.value != null &&
@@ -667,31 +623,8 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                 return const SizedBox.shrink();
               }
               final currentStyle = EpisodeStyleRegistry.activeStyle;
-              final currentDetailMode = settingsController.entryTileMode;
-              final allEpisodes = controller.episodeList;
-              final chunkSize = calculateChunkSize(allEpisodes);
-              final chunkedEpisodes = chunkEpisodes(allEpisodes, chunkSize);
+              final episodes = controller.episodeList;
               final isOpen = controller.isEpisodePaneOpened.value;
-
-              if (!isOpen) {
-                _initializedForOpen = false;
-                _lastScrollSignature = null;
-              } else if (!_initializedForOpen && chunkedEpisodes.isNotEmpty) {
-                _initializedForOpen = true;
-                _selectedChunkIndex = _findChunkIndexForCurrent(
-                  chunkedEpisodes,
-                  controller.currentEpisode.value,
-                );
-              }
-
-              final safeChunkIndex = chunkedEpisodes.isNotEmpty
-                  ? _selectedChunkIndex.clamp(0, chunkedEpisodes.length - 1)
-                  : 0;
-              final rawEpisodes = chunkedEpisodes.isNotEmpty
-                  ? chunkedEpisodes[safeChunkIndex]
-                  : allEpisodes;
-              final episodes =
-                  _isDescending ? rawEpisodes.reversed.toList() : rawEpisodes;
 
               final matchedIndex = episodes.indexWhere((e) =>
                   controller.isOffline.value
@@ -700,20 +633,32 @@ class _EpisodesPaneState extends State<EpisodesPane> {
               final hasCurrentInView = matchedIndex >= 0;
               final initialIndex = hasCurrentInView ? matchedIndex : 0;
 
-              final double estimatedItemHeight =
-                  currentDetailMode == MediaEntryTileMode.minimal.name
-                      ? 72.0
-                      : currentDetailMode == MediaEntryTileMode.simple.name
-                          ? 96.0
-                          : 120.0;
+              final gridCrossAxisCount = getResponsiveCrossAxisCount(
+                context,
+                baseColumns: 1,
+                maxColumns: 2,
+                mobileItemWidth: 200,
+                tabletItemWidth: 200,
+                desktopItemWidth: 200,
+              );
+              final gridExtent = currentStyle.id == 'minimal' ? 65.0 : 100.0;
+              final double estimatedRowHeight = currentStyle.isGrid
+                  ? (gridExtent + 10.0)
+                  : (currentStyle.id == 'minimal'
+                      ? 75.0
+                      : currentStyle.id == 'compact'
+                          ? 110.0
+                          : 120.0);
 
               final currentKeyId = controller.isOffline.value
                   ? (controller.selectedVideo.value?.url ?? '')
                   : '${controller.currentEpisode.value.number}_${controller.currentEpisode.value.link ?? ''}';
               final scrollSignature =
-                  '$isOpen|$currentKeyId|$safeChunkIndex|$_isDescending|${currentStyle.id}|$currentDetailMode|${controller.episodeListVersion.value}';
+                  '$isOpen|$currentKeyId|${currentStyle.id}|$listVersion';
 
-              if (isOpen && scrollSignature != _lastScrollSignature) {
+              if (!isOpen) {
+                _lastScrollSignature = null;
+              } else if (scrollSignature != _lastScrollSignature) {
                 final hadPrevious = _lastScrollSignature != null;
                 _lastScrollSignature = scrollSignature;
                 _currentEpisodeKey = GlobalKey();
@@ -722,25 +667,29 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                     targetIndex: initialIndex,
                     totalCount: episodes.length,
                     isGrid: currentStyle.isGrid,
-                    estimatedItemHeight: estimatedItemHeight,
+                    crossAxisCount: gridCrossAxisCount,
+                    estimatedRowHeight: estimatedRowHeight,
                     animate: hadPrevious,
                   );
                 }
               }
 
-              final Widget listWidget;
               if (currentStyle.isGrid) {
-                listWidget = GridView.builder(
+                return GridView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.all(16),
-                  gridDelegate: buildMediaEntryGridDelegate(context),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: gridCrossAxisCount,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    mainAxisExtent: gridExtent,
+                  ),
                   itemCount: episodes.length,
                   itemBuilder: (context, index) {
                     final episode = episodes[index];
                     final isSelected = controller.isOffline.value
                         ? episode.link == controller.selectedVideo.value?.url
-                        : episode.isSameEpisode(
-                            controller.currentEpisode.value);
+                        : episode.isSameEpisode(controller.currentEpisode.value);
                     final watchedEpisodes = controller.offlineStorage
                         .getAnimeById(controller.anilistData.id)
                         ?.watchedEpisodes;
@@ -779,7 +728,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                   },
                 );
               } else {
-                listWidget = ListView.builder(
+                return ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.all(16),
                   itemCount: episodes.length,
@@ -787,8 +736,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                     final episode = episodes[index];
                     final isSelected = controller.isOffline.value
                         ? episode.link == controller.selectedVideo.value?.url
-                        : episode.isSameEpisode(
-                            controller.currentEpisode.value);
+                        : episode.isSameEpisode(controller.currentEpisode.value);
                     final watchedEpisodes = controller.offlineStorage
                         .getAnimeById(controller.anilistData.id)
                         ?.watchedEpisodes;
@@ -807,9 +755,8 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                       }
                     }
 
-                    final isLast = index == episodes.length - 1;
                     final tile = Padding(
-                      padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: currentStyle.builder(
                         context,
                         episode,
@@ -819,8 +766,6 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                         controller.anilistData,
                         () => controller.changeEpisode(episode),
                         null,
-                        isFirst: index == 0,
-                        isLast: isLast,
                       ),
                     );
                     if (hasCurrentInView && index == initialIndex) {
@@ -833,193 +778,6 @@ class _EpisodesPaneState extends State<EpisodesPane> {
                   },
                 );
               }
-
-              if (chunkedEpisodes.isEmpty) {
-                return listWidget;
-              }
-
-              final chunkLabel = safeChunkIndex == 0
-                  ? context.l10n.all
-                  : context.l10n.epRange(
-                      formatEpisodeNumberLabel(
-                          chunkedEpisodes[safeChunkIndex].first.number),
-                      formatEpisodeNumberLabel(
-                          chunkedEpisodes[safeChunkIndex].last.number),
-                    );
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          AnymeXPopupMenuButton<int>(
-                            title: context.l10n.episodeRange,
-                            theme: Theme.of(context),
-                            items: List.generate(chunkedEpisodes.length,
-                                (index) {
-                              final isSelected = safeChunkIndex == index;
-                              final label = index == 0
-                                  ? context.l10n
-                                      .allWithCount('${allEpisodes.length}')
-                                  : context.l10n.epRangeWithCount(
-                                      formatEpisodeNumberLabel(
-                                          chunkedEpisodes[index].first.number),
-                                      formatEpisodeNumberLabel(
-                                          chunkedEpisodes[index].last.number),
-                                      '${chunkedEpisodes[index].length}',
-                                    );
-                              return AnymeXMenuItem<int>(
-                                title: label,
-                                value: index,
-                                trailing: isSelected
-                                    ? Icon(Icons.check_rounded,
-                                        size: 16,
-                                        color: context.colors.primary)
-                                    : null,
-                                color:
-                                    isSelected ? context.colors.primary : null,
-                                onTap: () {
-                                  if (_selectedChunkIndex != index) {
-                                    setState(() => _selectedChunkIndex = index);
-                                  }
-                                },
-                              );
-                            }),
-                            child: _buildDropdownPill(
-                              context: context,
-                              label: chunkLabel,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          AnymeXPopupMenuButton<bool>(
-                            title: 'Order',
-                            theme: Theme.of(context),
-                            items: [
-                              AnymeXMenuItem<bool>(
-                                title: 'Ascending',
-                                value: false,
-                                leadingIcon: Icons.arrow_upward_rounded,
-                                trailing: !_isDescending
-                                    ? Icon(Icons.check_rounded,
-                                        size: 16,
-                                        color: context.colors.primary)
-                                    : null,
-                                color: !_isDescending
-                                    ? context.colors.primary
-                                    : null,
-                                onTap: () {
-                                  if (_isDescending) {
-                                    setState(() => _isDescending = false);
-                                  }
-                                },
-                              ),
-                              AnymeXMenuItem<bool>(
-                                title: 'Descending',
-                                value: true,
-                                leadingIcon: Icons.arrow_downward_rounded,
-                                trailing: _isDescending
-                                    ? Icon(Icons.check_rounded,
-                                        size: 16,
-                                        color: context.colors.primary)
-                                    : null,
-                                color: _isDescending
-                                    ? context.colors.primary
-                                    : null,
-                                onTap: () {
-                                  if (!_isDescending) {
-                                    setState(() => _isDescending = true);
-                                  }
-                                },
-                              ),
-                            ],
-                            child: _buildDropdownPill(
-                              context: context,
-                              label: _isDescending ? 'Descending' : 'Ascending',
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Obx(() {
-                            final activeTheme = MediaEntryTileTheme.fromId(
-                              EpisodeStyleRegistry.currentStyleId.value,
-                            );
-                            final activeMode = MediaEntryTileMode.fromId(
-                              settingsController.entryTileMode,
-                            );
-                            return Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (activeTheme != MediaEntryTileTheme.grid) ...[
-                                  AnymeXPopupMenuButton<MediaEntryTileMode>(
-                                    title: 'Detail Mode',
-                                    theme: Theme.of(context),
-                                    items: MediaEntryTileMode.values.map((mode) {
-                                      final isSelected = activeMode == mode;
-                                      return AnymeXMenuItem<MediaEntryTileMode>(
-                                        title: mode.displayName,
-                                        value: mode,
-                                        trailing: isSelected
-                                            ? Icon(Icons.check_rounded,
-                                                size: 16,
-                                                color: context.colors.primary)
-                                            : null,
-                                        color: isSelected
-                                            ? context.colors.primary
-                                            : null,
-                                        onTap: () {
-                                          settingsController.entryTileMode =
-                                              mode.name;
-                                        },
-                                      );
-                                    }).toList(),
-                                    child: _buildDropdownPill(
-                                      context: context,
-                                      label: activeMode.displayName,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                ],
-                                AnymeXPopupMenuButton<MediaEntryTileTheme>(
-                                  title: context.l10n.layoutStyle,
-                                  theme: Theme.of(context),
-                                  items:
-                                      MediaEntryTileTheme.values.map((theme) {
-                                    final isSelected = activeTheme == theme;
-                                    return AnymeXMenuItem<MediaEntryTileTheme>(
-                                      title: theme.displayName,
-                                      value: theme,
-                                      trailing: isSelected
-                                          ? Icon(Icons.check_rounded,
-                                              size: 16,
-                                              color: context.colors.primary)
-                                          : null,
-                                      color: isSelected
-                                          ? context.colors.primary
-                                          : null,
-                                      onTap: () {
-                                        EpisodeStyleRegistry.setStyle(
-                                            theme.name);
-                                      },
-                                    );
-                                  }).toList(),
-                                  child: _buildDropdownPill(
-                                    context: context,
-                                    label: activeTheme.displayName,
-                                  ),
-                                ),
-                              ],
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ),
-                  Expanded(child: listWidget),
-                ],
-              );
             }),
           ),
         ));

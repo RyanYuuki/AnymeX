@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
+import 'package:anymex/screens/anime/watch/controller/server_preference_helper.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
@@ -243,9 +244,6 @@ class BottomControls extends StatelessWidget {
         List<String>.from(decodedConfig['leftButtonIds'] ?? []);
     final List<String> rightButtonIds =
         List<String>.from(decodedConfig['rightButtonIds'] ?? []);
-    final List<String> popupIds = resolvePlayerPopupButtonIds(decodedConfig)
-        .where((id) => shouldDisplayPlayerControl(id, controller))
-        .toList();
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
     bool isVisible(String id) =>
@@ -305,8 +303,7 @@ class BottomControls extends StatelessWidget {
 
     if (controller.isTorrentStream.value &&
         !leftButtonIds.contains('torrent') &&
-        !rightButtonIds.contains('torrent') &&
-        !popupIds.contains('torrent')) {
+        !rightButtonIds.contains('torrent')) {
       final torrentBtn = buttonWidgets['torrent'];
       if (torrentBtn != null) {
         if (leftButtons.isNotEmpty) {
@@ -322,20 +319,13 @@ class BottomControls extends StatelessWidget {
     final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
             isVisible('watch_together')) ||
         (rightButtonIds.contains('watch_together') &&
-            isVisible('watch_together')) ||
-        popupIds.contains('watch_together');
+            isVisible('watch_together'));
     if (inWatchTogetherRoom && !watchTogetherPresent) {
       final watchTogetherBtn = buttonWidgets['watch_together'];
       if (watchTogetherBtn != null &&
           shouldDisplayPlayerControl('watch_together', controller)) {
         rightButtons.add(watchTogetherBtn);
       }
-    }
-
-    if (popupIds.isNotEmpty) {
-      rightButtons.add(
-        buildPlayerPopupMenuButton(context, controller, popupIds),
-      );
     }
 
     final isPortrait =
@@ -430,6 +420,8 @@ class BottomControls extends StatelessWidget {
                   ...leftButtons,
                   const SizedBox(width: 8),
                   _PlayerProviderButton(controller: controller),
+                  const SizedBox(width: 8),
+                  _PlayerServerButton(controller: controller),
                   if (leftButtons.isNotEmpty && rightButtons.isNotEmpty)
                     const SizedBox(width: 16),
                   ...rightButtons,
@@ -498,6 +490,8 @@ class BottomControls extends StatelessWidget {
                   ],
                   const SizedBox(width: 8),
                   _PlayerProviderButton(controller: controller),
+                  const SizedBox(width: 8),
+                  _PlayerServerButton(controller: controller),
                 ],
               ),
               const Spacer(),
@@ -658,6 +652,125 @@ class _PlayerProviderButton extends StatelessWidget {
                     size: 14,
                     color: theme.colorScheme.onSurface.withValues(alpha: 0.7),
                   ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+class _PlayerServerButton extends StatelessWidget {
+  final PlayerController controller;
+
+  const _PlayerServerButton({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.theme;
+    final isDark = theme.brightness == Brightness.dark;
+    final primary = theme.colorScheme.primary;
+
+    return Obx(() {
+      if (controller.isOffline.value ||
+          controller.isPreview ||
+          LocalLibraryPaths.isLocalMediaId(controller.anilistData.id)) {
+        return const SizedBox.shrink();
+      }
+      final tracks = controller.episodeTracks.toList();
+      if (tracks.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      final current = controller.selectedVideo.value ?? tracks.first;
+      final defaultLabel = controller.defaultServerQuality.value;
+      final backupLabel = controller.backupServerQuality.value;
+      final toggle = ServerPreferenceHelper.resolveQuickToggleTarget(
+        tracks: tracks,
+        current: current,
+        defaultLabel: defaultLabel,
+        backupLabel: backupLabel,
+      );
+      final currentShort =
+          ServerPreferenceHelper.shortLabel(current, allTracks: tracks);
+      final targetShort = toggle.target != null
+          ? ServerPreferenceHelper.shortLabel(toggle.target!, allTracks: tracks)
+          : null;
+      final fullName = (current.quality ?? currentShort).trim();
+      final tooltip = toggle.target != null
+          ? '$fullName — Click: $targetShort • Long-press: All servers'
+          : '$fullName — Click or long-press: All servers';
+      final fg = toggle.isCurrentlyBackup
+          ? primary
+          : theme.colorScheme.onSurface;
+
+      return Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: () {
+              controller.showControls.value = true;
+              final target = toggle.target;
+              if (target != null) {
+                controller.setServerTrack(target);
+              } else {
+                controller.isSourcePaneOpened.value = true;
+              }
+            },
+            onLongPress: () {
+              controller.showControls.value = true;
+              controller.isSourcePaneOpened.value = true;
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: isDark
+                    ? theme.colorScheme.surfaceVariant.opaque(0.28)
+                    : theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                  color: toggle.isCurrentlyBackup
+                      ? primary.withValues(alpha: 0.45)
+                      : (isDark
+                          ? theme.colorScheme.outline.opaque(0.2)
+                          : theme.colorScheme.outline.opaque(0.35)),
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.dns_rounded,
+                    size: 14,
+                    color: fg,
+                  ),
+                  const SizedBox(width: 5),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 72),
+                    child: Text(
+                      currentShort,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: fg,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  if (toggle.target != null) ...[
+                    const SizedBox(width: 4),
+                    Icon(
+                      Icons.swap_horiz_rounded,
+                      size: 13,
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.65),
+                    ),
+                  ],
                 ],
               ),
             ),

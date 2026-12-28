@@ -1,88 +1,32 @@
-# Installation Guide for AnymeX
+# Installation Guide for AnymeZ (Windows)
 
-## 📌 Which Version Should You Download?
+AnymeZ targets **Windows 10 and Windows 11 (x64)**.
 
-| Platform | Use this if... |
-|----------|----------------|
-| **Android (ARM64)** | You're using a modern phone (2016+). |
-| **Android (ARMEABI-v7a)** | You're on an older or budget Android device. |
-| **Android (Universal)** | You're unsure about your device—works on all. |
-| **Android (x86_64)** | You use a tablet or emulator with a 64-bit Intel chip. |
-| **iOS** | You want to install on iPhone or iPad (via AltStore/sideload). |
-| **Linux (AppImage)** | You want a standalone, click-to-run file. |
-| **Linux (RPM)** | You're on Fedora, CentOS, or another RPM-based distro. |
-| **Linux (ZIP)** | You prefer manual setup or portable use. |
-| **Linux ([AUR](https://aur.archlinux.org/))** | You're on Arch Linux — use [`anymex-bin`](https://aur.archlinux.org/packages/anymex-bin). |
-| **Windows (ZIP)** | You want a portable version (no installer). |
-| **Windows (Installer)** | You prefer the standard install process. |
+## Download options
 
----
+Get the latest build from [GitHub Releases](https://github.com/blackravenbackup-design/AnymeX/releases/latest):
 
-## ✅ Tips for Installation
+| Package | When to use it |
+| --- | --- |
+| **Windows Portable (ZIP)** | Extract anywhere and run without installing. Keep all DLLs and subfolders (`data\`, `bin\`, `yt-dlp\`, `Shaders\` if included) together. |
+| **Windows Installer (`.exe`)** | Standard setup wizard that installs AnymeZ and creates shortcuts. |
 
-### 🔹 Android
+## Quick start (portable ZIP)
 
-Use [CPU-Z](https://play.google.com/store/apps/details?id=com.cpuid.cpu_z) or [Droid Info](https://play.google.com/store/apps/details?id=com.inkwired.droidinfo) to check your device's architecture.
+1. Download the Windows ZIP archive from the latest release.
+2. Extract the entire archive to a regular folder (do not launch the app from inside the ZIP viewer).
+3. Run `anymex.exe` inside the extracted folder.
 
----
+## Requirements
 
-### 🔹 Windows (via Chocolatey)
+- Windows 10 or Windows 11 (x64)
+- Microsoft Visual C++ 2015 to 2022 Redistributable (x64)
+- Microsoft Edge WebView2 Runtime (already installed on most Windows 10/11 systems)
 
-**Install using Chocolatey (recommended for package management):**
+## Local data
 
-1. **Install Chocolatey (if not already):**
-   Open Command Prompt (`cmd`) or PowerShell (`pwsh`) as Administrator and run:
-   ```powershell
-   Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
-   ```
-2. **Install AnymeX:**
-   In Command Prompt or PowerShell, run:
-   ```powershell
-   choco install com.ryan.anymex
-   ```
-3. **Update later with:**
-   In Command Prompt or PowerShell, run:
-   ```powershell
-   choco upgrade com.ryan.anymex
-   ```
----
+AnymeZ stores settings, tracking tokens, history, and optional local files inside your Windows user profile (`Documents\AnymeX\` and `%APPDATA%`).
 
-### 🔹 Windows (via Scoop)
-**Install using Scoop (recommended for power users):**
+## Other platforms and package managers
 
-1. **Install Scoop (if not already):**
-   Open Command Prompt (`cmd`) or PowerShell (`pwsh`) and run:
-   ```powershell
-   Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-   irm get.scoop.sh | iex
-   ```
-2. **Add the Anymex bucket:**
-   In Command Prompt or PowerShell, run:
-   ```powershell
-   scoop bucket add Anymex https://github.com/MiraiEnoki/Anymex_Scoop
-   ```
-3. **Install the app:**
-   In Command Prompt or PowerShell, run:
-   ```powershell
-   scoop install anymex
-   ```
-4. **Update later with:**
-   In Command Prompt or PowerShell, run:
-   ```powershell
-   scoop update anymex
-   ```
----
-
-### 🔹 Windows (ZIP or Installer)
-- **ZIP**: Download `AnymeX-Windows.zip`, extract, and run `anymex.exe`.
-- **Installer**: Use `AnymeX-x86_64-<version>-Installer.exe` for full setup.
----
-
-### 🔹 Linux
-- **AppImage**: Make it executable and run:
-  ```bash
-  chmod +x AnymeX.AppImage
-  ./AnymeX.AppImage
-  ```
-- **RPM/ZIP**: Choose based on your distro or install style.
----
+This fork focuses on Windows x64 builds only. For Android, iOS, Linux, macOS, Scoop, or Chocolatey packages, use upstream [AnymeX](https://github.com/RyanYuuki/AnymeX).

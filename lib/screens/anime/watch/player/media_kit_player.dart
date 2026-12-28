@@ -152,6 +152,12 @@ class MediaKitPlayer extends base.BasePlayer {
         await mpv.setProperty("vd-lavc-threads", "4");
       }
       await mpv.setProperty("cache", "yes");
+      if (Platform.isWindows) {
+        await mpv.setProperty(
+          "demuxer-lavf-o",
+          "extension_picky=0,allowed_extensions=ALL,allowed_segment_extensions=ALL",
+        );
+      }
       final savedAudioLayout =
           PlayerKeys.audioChannelLayout.get<String>('auto');
       if (savedAudioLayout != 'auto') {
@@ -202,7 +208,7 @@ class MediaKitPlayer extends base.BasePlayer {
                 ))
             .toList(),
         subtitle: tracks.subtitle
-            .where((e) => e.title != null && e.language != null)
+            .where((e) => e.id != 'no' && e.id != 'auto')
             .map((t) {
           return base.SubtitleTrack(
             id: t.id,

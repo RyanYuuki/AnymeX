@@ -3,7 +3,6 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
-import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -16,8 +15,6 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
-import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/no_source.dart';
@@ -132,30 +129,6 @@ class EpisodeSection extends StatelessWidget {
                         ),
                       );
                     }),
-                    if (EpisodeStyleRegistry.currentStyleId.value !=
-                        MediaEntryTileTheme.grid.name) ...[
-                      const SizedBox(height: 16),
-                      const AnymeXText(
-                        'Detail Mode',
-                        variant: TextVariant.bold,
-                        size: 14,
-                      ),
-                      const SizedBox(height: 8),
-                      AnymeXSelectableGrid<MediaEntryTileMode>(
-                        selectedValue: MediaEntryTileMode.fromId(
-                          settingsController.entryTileMode,
-                        ),
-                        itemHeight: 40,
-                        onSelected: (mode) {
-                          settingsController.entryTileMode = mode.name;
-                        },
-                        items: [
-                          for (final mode in MediaEntryTileMode.values)
-                            AnymeXGridItem(
-                                value: mode, label: mode.displayName),
-                        ],
-                      ),
-                    ],
                     const SizedBox(height: 16),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -470,13 +443,6 @@ class EpisodeSection extends StatelessWidget {
         onSeasonSelected: controller.selectSeason,
         onSettingsTap: () => _showEpisodeSettingsDialog(context),
         jumpController: jumpController,
-        onEpisodeOpened: (episode) {
-          if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
-            Get.find<MediaDetailsController>(tag: tag)
-                .bumpCurrentContentProgress(
-                    (double.tryParse(episode.number) ?? 0).toInt());
-          }
-        },
       );
     });
   }

@@ -2,11 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:flutter/gestures.dart';
-import 'package:anymex/services/navigation/app_nav_history.dart';
-import 'package:anymex/services/player/mini_player_service.dart';
-import 'package:anymex/screens/anime/watch/controls/widgets/mini_player_overlay.dart';
-
 import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
@@ -40,6 +35,9 @@ import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
 import 'package:anymex/controllers/sync/offline_sync_queue_service.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/ytdlp_floating_indicator.dart';
 import 'package:anymex/services/media_tools/ytdlp_downloader_service.dart';
+import 'package:anymex/services/navigation/app_nav_history.dart';
+import 'package:anymex/services/player/mini_player_service.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/mini_player_overlay.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/controllers/ui/greeting.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -70,7 +68,6 @@ import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
 import 'package:anymex/widgets/header/header.dart' show showLibrarySortSheet;
 import 'package:anymex/widgets/common/home_continue_button.dart';
-import 'package:flutter/foundation.dart';
 import 'package:anymex/controllers/media_mode_controller.dart';
 import 'package:anymex/services/fcm_service.dart'
     hide firebaseMessagingBackgroundHandler;
@@ -87,6 +84,7 @@ import 'package:anymex/utils/register_protocol/register_protocol.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/fps_meter.dart';
 import 'package:anymex/widgets/common/navbar.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_splash_screen.dart';
@@ -98,6 +96,7 @@ import 'package:app_links/app_links.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -293,7 +292,7 @@ void main(List<String> args) async {
                     size: 36, color: Colors.redAccent),
                 const SizedBox(height: 12),
                 Text(
-                  Get.context?.l10n.errorGeneric ?? 'Something went wrong',
+                  Get.context!.l10n.errorGeneric,
                   style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
@@ -302,9 +301,7 @@ void main(List<String> args) async {
                     Clipboard.setData(
                         ClipboardData(text: details.exceptionAsString()));
                   },
-                  child: Text(
-                    Get.context?.l10n.copyErrorDetails ?? 'Copy error details',
-                  ),
+                  child: Text(Get.context!.l10n.copyErrorDetails),
                 ),
               ],
             ),
@@ -328,65 +325,52 @@ void main(List<String> args) async {
   ));
 }
 
-void _initializeGetxController() {
-  void register(String name, dynamic Function() fn) {
-    try {
-      fn();
-    } catch (e, stack) {
-      debugPrint('Failed to register $name: $e\n$stack');
-      Logger.e('Failed to register $name: $e', stackTrace: stack);
-    }
-  }
-
-  register('ThemeController', () => Get.put(ThemeController(), permanent: true));
-  register('Settings', () => Get.put(Settings()));
-  register('LocaleController', () => Get.put(LocaleController()));
-  register('OfflineStorageController', () => Get.put(OfflineStorageController()));
-  register('LocalLibraryController', () => Get.put(LocalLibraryController(), permanent: true));
-  register('SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
-  register('AnilistAuth', () => Get.put(AnilistAuth()));
-  register('CommunityService', () => Get.put(CommunityService()));
-  register('AnilistData', () => Get.put(AnilistData()));
-  register('SimklService', () => Get.put(SimklService()));
-  register('TraktService', () => Get.put(TraktService()));
-  register('MalService', () => Get.put(MalService()));
-  register('MangaBakaService', () => Get.put(MangaBakaService()));
-  register('MangaUpdatesService', () => Get.put(MangaUpdatesService()));
-  register('KitsuService', () => Get.put(KitsuService()));
-  register('OfflineMediaService', () => Get.put(OfflineMediaService()));
-  register('DiscordRPCController', () => Get.put(DiscordRPCController()));
-  register('SourceController', () {
+void _initializeGetxController() async {
+  await safeCall(() {
+    Get.put(ThemeController(), permanent: true);
+    Get.put(Settings());
+    Get.put(LocaleController());
+    Get.put(OfflineStorageController());
+    Get.put(LocalLibraryController(), permanent: true);
+    Get.put(SectionRegistry(), permanent: true);
+    Get.put(AnilistAuth());
+    Get.put(CommunityService());
+    Get.put(AnilistData());
+    Get.put(SimklService());
+    Get.put(TraktService());
+    Get.put(MalService());
+    Get.put(MangaBakaService());
+    Get.put(MangaUpdatesService());
+    Get.put(KitsuService());
+    Get.put(OfflineMediaService());
+    Get.put(DiscordRPCController());
     if (!Get.isRegistered<SourceController>()) {
       Get.put(SourceController());
     }
-  });
-  register('ServiceHandler', () => Get.put(ServiceHandler()));
-  register('TrackBindingController', () => Get.put(TrackBindingController()));
-  register('GreetingController', () => Get.put(GreetingController()));
-  register('CommentumService', () => Get.put(CommentumService()));
-  register('CommentPreloader', () => Get.put(CommentPreloader()));
-  register('WatchiumService', () => Get.put(WatchiumService(), permanent: true));
-  register('GistSyncController', () => Get.put(GistSyncController(), permanent: true));
-  register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
-  register('DownloadController', () => Get.put(DownloadController(), permanent: true));
-  register('YtDlpDownloaderService', () => Get.put(YtDlpDownloaderService(), permanent: true));
-  register('MiniPlayerService', () => Get.put(MiniPlayerService(), permanent: true));
-  register('OfflineSyncQueueService', () => Get.put(OfflineSyncQueueService(), permanent: true));
-  register('NotificationService', () => Get.put(NotificationService(), permanent: true));
-  register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
-  register('NotificationController', () => Get.put(NotificationController(), permanent: true));
-  register('StatsTracker', () => Get.put(StatsTracker()));
-  register('ShortcutService', () => Get.put(ShortcutService(), permanent: true));
-  register('CacheController', () => Get.lazyPut(() => CacheController()));
-  register('MediaModeController', () => Get.lazyPut(() => MediaModeController()));
-  register('DownloadSearchController', () => Get.lazyPut(() => DownloadSearchController()));
+    Get.put(ServiceHandler());
+    Get.put(TrackBindingController());
+    Get.put(GreetingController());
+    Get.put(CommentumService());
+    Get.put(CommentPreloader());
+    Get.put(WatchiumService(), permanent: true);
+    Get.put(GistSyncController(), permanent: true);
+    Get.put(CloudSyncController(), permanent: true);
+    Get.put(DownloadController(), permanent: true);
+    Get.put(YtDlpDownloaderService(), permanent: true);
+    Get.put(MiniPlayerService(), permanent: true);
+    Get.put(OfflineSyncQueueService(), permanent: true);
+    Get.put(NotificationService(), permanent: true);
+    Get.put(AnilistNotificationService(), permanent: true);
+    Get.put(NotificationController(), permanent: true);
+    Get.put(StatsTracker());
+    Get.put(ShortcutService(), permanent: true);
+    Get.lazyPut(() => CacheController());
+    Get.lazyPut(() => MediaModeController());
+    Get.lazyPut(() => DownloadSearchController());
+  }, errorMessage: 'Failed to register GetX controllers');
 
-  unawaited(
-    safeCall(
-      () => StorageManagerService().enforceImageCacheLimit(),
-      errorMessage: 'Failed to enforce image cache limit',
-    ),
-  );
+  await safeCall(() => StorageManagerService().enforceImageCacheLimit(),
+      errorMessage: 'Failed to enforce image cache limit');
 }
 
 class MainApp extends StatefulWidget {
@@ -437,7 +421,7 @@ class _MainAppState extends State<MainApp> {
         } else {
           BuildContext escapeContext = Get.context!;
           if (Navigator.of(escapeContext).canPop()) {
-            Navigator.pop(escapeContext);
+            Navigator.maybePop(escapeContext);
           }
         }
         return KeyEventResult.handled;
@@ -501,15 +485,13 @@ class _MainAppState extends State<MainApp> {
       });
     }
 
-    if (!kDebugMode) {
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) {
-          setState(() {
-            _showMainApp = true;
-          });
-        }
-      });
-    }
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted) {
+        setState(() {
+          _showMainApp = true;
+        });
+      }
+    });
   }
 
   @override
@@ -527,10 +509,10 @@ class _MainAppState extends State<MainApp> {
         focusNode: focusNode,
         onKeyEvent: _handleKeyEvent,
         child: GetMaterialApp(
+          navigatorObservers: [AppNavHistory.instance],
           scrollBehavior: MyCustomScrollBehavior(),
           debugShowCheckedModeBanner: false,
-          navigatorObservers: [AppNavHistory.instance],
-          title: "AnymeX",
+          title: "AnymeZ",
           localizationsDelegates: const [
             ...AppLocalizations.localizationsDelegates,
             EnglishMaterialDelegate(),
@@ -540,15 +522,8 @@ class _MainAppState extends State<MainApp> {
           theme: themeCtrl.lightTheme,
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
-          home: _showMainApp
-              ? const FilterScreen()
-              : (kDebugMode
-                  ? GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => setState(() => _showMainApp = true),
-                      child: const AnymeXSplashScreen(),
-                    )
-                  : const AnymeXSplashScreen()),
+          home:
+              _showMainApp ? const FilterScreen() : const AnymeXSplashScreen(),
           builder: (context, child) {
             if (child == null) return const SizedBox.shrink();
             final isDesktop = AnymeXTitleBar.isSupported;
@@ -656,8 +631,6 @@ class _FilterScreenState extends State<FilterScreen> {
 
   int _selectedIndex = 1;
   int _mobileSelectedIndex = 0;
-  final NavBarCollapseController _navCollapseController =
-      NavBarCollapseController();
   int? _lastDesktopTapIndex;
   DateTime? _lastDesktopTapTime;
   int? _lastMobileTapIndex;
@@ -667,10 +640,7 @@ class _FilterScreenState extends State<FilterScreen> {
   void initState() {
     super.initState();
     final settings = Get.find<Settings>();
-    final serviceHandler = Get.isRegistered<ServiceHandler>()
-        ? Get.find<ServiceHandler>()
-        : Get.put(ServiceHandler());
-    final tabs = _getNavTabs(serviceHandler, settings);
+    final tabs = _getNavTabs(Get.find<ServiceHandler>(), settings);
     final defaultIdx = tabs.indexOf(settings.defaultHomeTab);
     final initialIdx = defaultIdx >= 0 ? defaultIdx : 0;
     _mobileSelectedIndex = initialIdx;
@@ -686,7 +656,7 @@ class _FilterScreenState extends State<FilterScreen> {
       'nav.history': () => _goToTab('History'),
       'nav.stats': () => _goToTab('Stats'),
       'nav.extensions': () => _goToTab('Extensions'),
-      'nav.search': () => showMediaSearchPickerSheet(context, autoFocus: true),
+      'nav.search': () => _handleTabDoubleTap('Home'),
       'library.search': _openLibrarySearch,
       'library.sortOptions': _openLibrarySortOptions,
       'library.openLocal': _openLocalLibrary,
@@ -921,29 +891,15 @@ class _FilterScreenState extends State<FilterScreen> {
       {bool isDesktop = false}) {
     final settings = Get.find<Settings>();
     Widget? subWidget;
-    bool collapsibleSubWidget = false;
     final mediaModeController = Get.isRegistered<MediaModeController>()
         ? Get.find<MediaModeController>()
         : Get.put(MediaModeController());
 
-    final continueScope = switch (tabKey) {
-      'Home' => null,
-      'Anime' => ItemType.anime,
-      'Manga' => ItemType.manga,
-      'Novel' => ItemType.novel,
-      _ => null,
-    };
-    final supportsContinueBar = tabKey == 'Home' ||
-        tabKey == 'Anime' ||
-        tabKey == 'Manga' ||
-        tabKey == 'Novel';
-
-    if (supportsContinueBar) {
+    if (tabKey == 'Home') {
       if (!isDesktop &&
           settings.showHomeContinueWatching.value &&
-          mediaModeController.continueItemsFor(continueScope).isNotEmpty) {
-        subWidget = HomeContinueWatchingBar(scope: continueScope);
-        collapsibleSubWidget = true;
+          mediaModeController.continueWatchingAnime.isNotEmpty) {
+        subWidget = const HomeContinueWatchingBar();
       }
     } else if (!settings.useLegacyNavbar) {
       if (tabKey == 'Discover') {
@@ -985,7 +941,6 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: context.l10n.navHome,
           subWidget: subWidget,
-          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Discover':
         return NavItem(
@@ -1026,7 +981,6 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: isSimkl ? context.l10n.navMovies : context.l10n.navAnime,
           subWidget: subWidget,
-          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Manga':
         return NavItem(
@@ -1035,7 +989,6 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: isSimkl ? context.l10n.navSeries : context.l10n.navManga,
           subWidget: subWidget,
-          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Novel':
         return NavItem(
@@ -1044,7 +997,6 @@ class _FilterScreenState extends State<FilterScreen> {
           onTap: onTap,
           label: context.l10n.navNovel,
           subWidget: subWidget,
-          collapsibleSubWidget: collapsibleSubWidget,
         );
       case 'Extensions':
         return NavItem(
@@ -1076,7 +1028,6 @@ class _FilterScreenState extends State<FilterScreen> {
   @override
   void dispose() {
     _unregisterShortcuts?.call();
-    _navCollapseController.dispose();
     Logger.dispose();
     super.dispose();
   }
@@ -1108,7 +1059,7 @@ class _FilterScreenState extends State<FilterScreen> {
             final isSimkl = authService.serviceType.value == ServicesType.simkl ||
                 authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
-            final navRailWidth = settings.navBarStyle >= 2 ? 132.0 : 120.0;
+            final navRailWidth = settings.navBarStyle == 0 ? 120.0 : 120.0;
             final validIndex = _selectedIndex.clamp(0, navTabs.length + 1);
 
             return SizedBox(
@@ -1122,6 +1073,7 @@ class _FilterScreenState extends State<FilterScreen> {
                             isDesktop: true,
                             currentIndex: validIndex,
                             margin: const EdgeInsets.fromLTRB(12, 18, 12, 10),
+                            borderRadius: BorderRadius.circular(50),
                             items: [
                               NavItem(
                                   unselectedIcon: IconlyBold.profile,
@@ -1150,7 +1102,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                       }
                                     } catch (_) {}
                                     final avatar = CircleAvatar(
-                                        radius: 21,
+                                        radius: 24,
                                         backgroundColor: Theme.of(context)
                                             .colorScheme
                                             .surfaceContainer
@@ -1158,7 +1110,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                         child: authService.isLoggedIn.value
                                             ? ClipRRect(
                                                 borderRadius:
-                                                    BorderRadius.circular(21),
+                                                    BorderRadius.circular(59),
                                                 child: AnymeXImage(
                                                     width: 40,
                                                     height: 40,
@@ -1170,23 +1122,21 @@ class _FilterScreenState extends State<FilterScreen> {
                                                             .avatar ??
                                                         ''),
                                               )
-                                            : const Icon(
-                                                IconlyBold.profile,
-                                                size: 22,
-                                              ));
+                                            : const Icon((IconlyBold.profile)));
                                     if (unread > 0) {
                                       return AnymeXBadge(
                                         label: unread > 99 ? '99+' : '$unread',
                                         backgroundColor:
                                             Theme.of(context).colorScheme.error,
-                                        offset: const Offset(-4, -4),
+                                        textColor: Colors.white,
+                                        offset: const Offset(0, 0),
                                         child: avatar,
                                       );
                                     }
                                     if (count > 0) {
                                       return AnymeXBadge(
                                         label: count.toString(),
-                                        offset: const Offset(-4, -4),
+                                        offset: const Offset(0, 0),
                                         child: avatar,
                                       );
                                     }
@@ -1301,42 +1251,9 @@ class _FilterScreenState extends State<FilterScreen> {
               ];
               final validIndex =
                   _selectedIndex.clamp(0, desktopRoutes.length - 1);
-              final activeTabIndex = validIndex - 1;
-              final activeTabKey =
-                  (activeTabIndex >= 0 && activeTabIndex < navTabs.length)
-                      ? navTabs[activeTabIndex]
-                      : null;
-              final desktopContinueScope = switch (activeTabKey) {
-                'Home' => null,
-                'Anime' => ItemType.anime,
-                'Manga' => ItemType.manga,
-                'Novel' => ItemType.novel,
-                _ => null,
-              };
-              final showDesktopContinue =
-                  settings.showHomeContinueWatching.value &&
-                      (activeTabKey == 'Home' ||
-                          activeTabKey == 'Anime' ||
-                          activeTabKey == 'Manga' ||
-                          activeTabKey == 'Novel');
-              return Stack(
-                children: [
-                  LazyIndexedStack(
-                    index: validIndex,
-                    children: desktopRoutes,
-                  ),
-                  if (showDesktopContinue)
-                    Positioned(
-                      right: 20,
-                      bottom: 20,
-                      child: SizedBox(
-                        width: 340,
-                        child: HomeContinueWatchingBar(
-                          scope: desktopContinueScope,
-                        ),
-                      ),
-                    ),
-                ],
+              return LazyIndexedStack(
+                index: validIndex,
+                children: desktopRoutes,
               );
             }),
           ),
@@ -1375,28 +1292,9 @@ class _FilterScreenState extends State<FilterScreen> {
             resizeToAvoidBottomInset: false,
             body: Stack(
               children: [
-                NotificationListener<ScrollUpdateNotification>(
-                  onNotification: (notification) {
-                    if (!settings.navBarCollapseAnimation) {
-                      _navCollapseController.expand();
-                      return false;
-                    }
-                    if (notification.metrics.axis == Axis.vertical &&
-                        notification.scrollDelta != null) {
-                      final delta = notification.scrollDelta!;
-                      if (delta > 12 && notification.metrics.pixels > 24) {
-                        _navCollapseController.collapse();
-                      } else if (delta < -14 ||
-                          notification.metrics.pixels <= 4) {
-                        _navCollapseController.expand();
-                      }
-                    }
-                    return false;
-                  },
-                  child: LazyIndexedStack(
-                    index: validIndex,
-                    children: mobileRoutes,
-                  ),
+                LazyIndexedStack(
+                  index: validIndex,
+                  children: mobileRoutes,
                 ),
                 Positioned(
                   left: 0,
@@ -1405,7 +1303,6 @@ class _FilterScreenState extends State<FilterScreen> {
                   child: ResponsiveNavBar(
                     isDesktop: false,
                     currentIndex: validIndex,
-                    collapseController: _navCollapseController,
                     margin: EdgeInsets.only(
                         bottom: settings.bottomNavBarMargin,
                         left: 32,

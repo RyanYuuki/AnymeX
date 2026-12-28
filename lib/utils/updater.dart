@@ -22,16 +22,20 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 
 class UpdateManager {
+  static const String forkRepoSlug = 'blackravenbackup-design/AnymeX';
   static const String _stableRepoUrl =
-      'https://api.github.com/repos/RyanYuuki/AnymeX/releases/latest';
-
-  static const String _betaRepoUrl =
-      'https://api.github.com/repos/Shebyyy/AnymeX-Preview/releases/latest';
+      'https://api.github.com/repos/$forkRepoSlug/releases/latest';
+  static const String _releasesListUrl =
+      'https://api.github.com/repos/$forkRepoSlug/releases';
+  static const String _releasesPageUrl =
+      'https://github.com/$forkRepoSlug/releases';
 
   String getDownloadUrlByArch(List<dynamic> assets, String arch) {
+    final target = arch.toLowerCase();
     for (var asset in assets) {
-      if (asset['name']?.contains(arch) == true) {
-        return asset['browser_download_url'] ?? '';
+      final name = (asset['name'] ?? '').toString().toLowerCase();
+      if (name.contains(target)) {
+        return (asset['browser_download_url'] ?? '').toString();
       }
     }
     return '';
@@ -40,25 +44,31 @@ class UpdateManager {
   void showTestUpdateSheet(BuildContext context) {
     _showUpdateBottomSheet(
       context,
-      '1.2.0',
-      '1.3.0',
-      '### What\'s New in v1.3.0\n'
-          '- **Universal Video Casting**: Cast videos to Smart TVs, Chromecast, and PCs.\n',
+      '1.0.0+1',
+      '1.1.0',
+      '### What\'s New in AnymeZ v1.1.0\n'
+          '- Sample Windows fork update preview.\n',
       {
-        'android_arm64': 'https://github.com/RyanYuuki/AnymeX/releases',
-        'android_universal': 'https://github.com/RyanYuuki/AnymeX/releases',
+        'windows': _releasesPageUrl,
+        'release_page': _releasesPageUrl,
       },
     );
   }
 
-  Map<String, String> _buildDownloadUrls(List<dynamic> assets) {
+  Map<String, String> _buildDownloadUrls(
+    List<dynamic> assets, {
+    String releasePageUrl = _releasesPageUrl,
+  }) {
+    final windowsExe = getDownloadUrlByArch(assets, '.exe');
+    final windowsZip = getDownloadUrlByArch(assets, '.zip');
     return {
       'android_arm64': getDownloadUrlByArch(assets, 'arm64'),
       'android_arm32': getDownloadUrlByArch(assets, 'v7a'),
       'android_universal': getDownloadUrlByArch(assets, 'universal'),
-      'windows': getDownloadUrlByArch(assets, '.exe'),
+      'windows': windowsExe.isNotEmpty ? windowsExe : windowsZip,
       'macos': getDownloadUrlByArch(assets, '.dmg'),
       'linux': getDownloadUrlByArch(assets, '.AppImage'),
+      'release_page': releasePageUrl,
     };
   }
 
@@ -72,75 +82,10 @@ class UpdateManager {
       canShowUpdate.value = false;
 
       try {
-        final packageInfo = await PackageInfo.fromPlatform();
-        final isBetaApp = packageInfo.packageName == 'com.ryan.anymexbeta';
         final currentVersion = await _getCurrentVersion();
+        final release = await _fetchLatestRelease(isBeta: isBeta);
 
-        if (isBetaApp) {
-          final betaRelease = await _fetchLatestRelease(isBeta: true);
-          final stableRelease = await _fetchLatestRelease(isBeta: false);
-
-          if (betaRelease == null && stableRelease == null) {
-            Logger.i("Failed to check for updates");
-            if (manualCheck) {
-              snackBar(Get.context!.l10n.failedToCheckForUpdates3);
-            }
-            return;
-          }
-
-          if (betaRelease != null &&
-              _shouldUpdate(currentVersion, betaRelease['tag_name'] ?? '',
-                  isBeta: true)) {
-            final downloadUrls =
-                _buildDownloadUrls(betaRelease['assets'] ?? []);
-            if (context.mounted) {
-              _showUpdateBottomSheet(
-                context,
-                currentVersion,
-                betaRelease['tag_name'] ?? '',
-                betaRelease['body'] ?? '',
-                downloadUrls,
-              );
-            }
-            return;
-          }
-
-          if (stableRelease != null &&
-              _shouldUpdate(currentVersion, stableRelease['tag_name'] ?? '',
-                  isBeta: false)) {
-            snackBar(
-                Get.context!.l10n.newStableUpdateAvailable(stableRelease['tag_name'] ?? ''));
-            return;
-          }
-
-          if (manualCheck) {
-            snackBar(Get.context!.l10n.noUpdatesAvailable);
-          }
-          return;
-        }
-
-        if (isBeta) {
-          final betaRelease = await _fetchLatestRelease(isBeta: true);
-          if (betaRelease != null &&
-              _shouldUpdate(currentVersion, betaRelease['tag_name'] ?? '',
-                  isBeta: true)) {
-            final downloadUrls =
-                _buildDownloadUrls(betaRelease['assets'] ?? []);
-            if (context.mounted) {
-              _showUpdateBottomSheet(
-                context,
-                currentVersion,
-                betaRelease['tag_name'] ?? '',
-                betaRelease['body'] ?? '',
-                downloadUrls,
-              );
-            }
-            return;
-          }
-        }
-
-        final stableRelease = await _fetchLatestRelease(isBeta: false);
-        if (stableRelease == null) {
+        if (release == null) {
           Logger.i("Failed to check for updates");
           if (manualCheck) {
             snackBar(Get.context!.l10n.failedToCheckForUpdates3);
@@ -148,16 +93,20 @@ class UpdateManager {
           return;
         }
 
-        if (_shouldUpdate(currentVersion, stableRelease['tag_name'] ?? '',
-            isBeta: false)) {
-          final downloadUrls =
-              _buildDownloadUrls(stableRelease['assets'] ?? []);
+        final latestTag = (release['tag_name'] ?? '').toString();
+        if (shouldUpdate(currentVersion, latestTag, isBeta: isBeta)) {
+          final releasePageUrl =
+              (release['html_url'] ?? _releasesPageUrl).toString();
+          final downloadUrls = _buildDownloadUrls(
+            release['assets'] ?? [],
+            releasePageUrl: releasePageUrl,
+          );
           if (context.mounted) {
             _showUpdateBottomSheet(
               context,
               currentVersion,
-              stableRelease['tag_name'] ?? '',
-              stableRelease['body'] ?? '',
+              latestTag,
+              (release['body'] ?? '').toString(),
               downloadUrls,
             );
           }
@@ -165,7 +114,7 @@ class UpdateManager {
           if (manualCheck) {
             snackBar(Get.context!.l10n.noUpdatesAvailable);
           }
-          debugPrint("You are already using the latest version!");
+          debugPrint("You are already using the latest AnymeZ version!");
         }
       } catch (e) {
         debugPrint('Error checking for updates: $e');
@@ -176,26 +125,39 @@ class UpdateManager {
     }
   }
 
-  final bool _currentVersionIncludesHotfix = true;
+  static bool shouldUpdate(
+    String currentVersion,
+    String latestVersion, {
+    bool isBeta = false,
+    bool currentVersionIncludesHotfix = true,
+  }) {
+    final currentClean = currentVersion.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    final latestClean = latestVersion.trim().replaceFirst(RegExp(r'^[vV]'), '');
+    if (latestClean.isEmpty) return false;
 
-  bool _shouldUpdate(String currentVersion, String latestVersion,
-      {bool isBeta = false}) {
-    currentVersion = currentVersion.replaceFirst(RegExp(r'^v'), '');
-    latestVersion = latestVersion.replaceFirst(RegExp(r'^v'), '');
+    final currentSplit = currentClean.split('-');
+    final latestSplit = latestClean.split('-');
 
-    final currentSplit = currentVersion.split('-');
-    final latestSplit = latestVersion.split('-');
+    List<int> parseCore(String raw) {
+      final core = raw.split('+')[0].trim();
+      final parts = core.split('.');
+      return [
+        for (int i = 0; i < 3; i++)
+          i < parts.length ? (int.tryParse(parts[i]) ?? 0) : 0,
+      ];
+    }
 
-    final currentNums =
-        currentSplit[0].split('+')[0].split('.').map(int.parse).toList();
-    final latestNums =
-        latestSplit[0].split('+')[0].split('.').map(int.parse).toList();
+    final currentNums = parseCore(currentSplit[0]);
+    final latestNums = parseCore(latestSplit[0]);
+
+    // Ignore legacy CalVer tags (e.g. v2026.12.27-windows) when running SemVer.
+    if (currentNums[0] < 2000 && latestNums[0] >= 2000) {
+      return false;
+    }
 
     for (int i = 0; i < 3; i++) {
-      final c = i < currentNums.length ? currentNums[i] : 0;
-      final l = i < latestNums.length ? latestNums[i] : 0;
-      if (l > c) return true;
-      if (l < c) return false;
+      if (latestNums[i] > currentNums[i]) return true;
+      if (latestNums[i] < currentNums[i]) return false;
     }
 
     int getBuildNumber(String version) {
@@ -206,16 +168,16 @@ class UpdateManager {
       return int.tryParse(digitsOnly) ?? 0;
     }
 
-    final currentBuild = getBuildNumber(currentVersion);
-    final latestBuild = getBuildNumber(latestVersion);
+    final currentBuild = getBuildNumber(currentClean);
+    final latestBuild = getBuildNumber(latestClean);
     if (latestBuild > currentBuild) return true;
     if (latestBuild < currentBuild) return false;
 
-    final currentHasTag = currentSplit.length == 2;
-    final latestHasTag = latestSplit.length == 2;
+    final currentHasTag = currentSplit.length >= 2;
+    final latestHasTag = latestSplit.length >= 2;
 
     if (latestHasTag && latestSplit[1].toLowerCase() == 'hotfix') {
-      if (_currentVersionIncludesHotfix) return false;
+      if (currentVersionIncludesHotfix) return false;
       if (currentHasTag && currentSplit[1].toLowerCase() == 'hotfix') {
         return false;
       }
@@ -233,8 +195,8 @@ class UpdateManager {
 
     if (currentHasTag && latestHasTag) {
       final priority = ['alpha', 'beta', 'rc'];
-      final currentTag = currentSplit[1].toLowerCase();
-      final latestTag = latestSplit[1].toLowerCase();
+      final currentTag = currentSplit[1].toLowerCase().split('.')[0];
+      final latestTag = latestSplit[1].toLowerCase().split('.')[0];
 
       final currentIndex = priority.indexOf(currentTag);
       final latestIndex = priority.indexOf(latestTag);
@@ -244,13 +206,18 @@ class UpdateManager {
       }
     }
 
-    Logger.i('Current version ($currentVersion) is up to date.');
+    Logger.i('Current version ($currentClean) is up to date.');
     return false;
   }
 
   Future<String> _getCurrentVersion() async {
     final packageInfo = await PackageInfo.fromPlatform();
-    return packageInfo.version;
+    final version = packageInfo.version.trim();
+    final build = packageInfo.buildNumber.trim();
+    if (build.isNotEmpty && !version.contains('+')) {
+      return '$version+$build';
+    }
+    return version;
   }
 
   Future<Map<String, dynamic>?> _fetchLatestRelease({
@@ -258,31 +225,30 @@ class UpdateManager {
   }) async {
     try {
       if (isBeta) {
-        const betaReleasesListUrl =
-            'https://api.github.com/repos/Shebyyy/AnymeX-Preview/releases';
         final response = await http.get(
-          Uri.parse(betaReleasesListUrl),
+          Uri.parse(_releasesListUrl),
           headers: {'Accept': 'application/vnd.github.v3+json'},
         );
         if (response.statusCode == 200) {
           final List<dynamic> list = json.decode(response.body);
-          if (list.isNotEmpty) {
-            return list.first as Map<String, dynamic>;
+          for (final item in list) {
+            if (item is Map<String, dynamic> && item['draft'] != true) {
+              return item;
+            }
           }
         }
       }
 
-      final url = isBeta ? _betaRepoUrl : _stableRepoUrl;
       final response = await http.get(
-        Uri.parse(url),
+        Uri.parse(_stableRepoUrl),
         headers: {'Accept': 'application/vnd.github.v3+json'},
       );
 
       if (response.statusCode == 200) {
-        return json.decode(response.body);
+        return json.decode(response.body) as Map<String, dynamic>;
       }
     } catch (e) {
-      debugPrint('Error fetching latest release: $e');
+      debugPrint('Error fetching latest AnymeZ release: $e');
     }
     return null;
   }
@@ -375,7 +341,9 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
           return widget.downloadUrls['android_universal']!;
       }
     } else if (Platform.isWindows) {
-      return widget.downloadUrls['windows']!;
+      final winUrl = widget.downloadUrls['windows'] ?? '';
+      if (winUrl.isNotEmpty) return winUrl;
+      return widget.downloadUrls['release_page'] ?? '';
     } else if (Platform.isMacOS) {
       return widget.downloadUrls['macos']!;
     } else if (Platform.isLinux) {
@@ -462,14 +430,34 @@ class _UpdateBottomSheetState extends State<UpdateBottomSheet>
   }
 
   Future<void> _downloadWindows(String downloadUrl) async {
+    if (downloadUrl.isEmpty ||
+        (!downloadUrl.toLowerCase().contains('.exe') &&
+            !downloadUrl.toLowerCase().contains('.zip'))) {
+      final target = Uri.parse(
+        downloadUrl.isNotEmpty
+            ? downloadUrl
+            : UpdateManager._releasesPageUrl,
+      );
+      if (await canLaunchUrl(target)) {
+        await launchUrl(target, mode: LaunchMode.externalApplication);
+      }
+      return;
+    }
+
+    final isZip = downloadUrl.toLowerCase().contains('.zip');
     setState(() {
-      _downloadStatus = Get.context!.l10n.downloadingInstaller;
+      _downloadStatus = isZip
+          ? 'Downloading portable ZIP...'
+          : Get.context!.l10n.downloadingInstaller;
     });
 
     final dio = Dio();
     final downloadsDir = await getDownloadsDirectory();
+    final ext = isZip ? '.zip' : '.exe';
+    final safeVersion =
+        widget.newVersion.replaceAll(RegExp(r'[^a-zA-Z0-9._+-]'), '_');
     final savePath =
-        '${downloadsDir?.path ?? ''}/app_update_${widget.newVersion}.exe';
+        '${downloadsDir?.path ?? ''}/AnymeZ_update_$safeVersion$ext';
 
     await dio.download(
       downloadUrl,

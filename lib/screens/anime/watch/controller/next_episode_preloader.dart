@@ -28,13 +28,24 @@ class PreloadedEpisode {
 }
 
 class NextEpisodePreloadHelper {
-  static const Duration triggerThreshold = Duration(seconds: 30);
+  static const Duration triggerThreshold = Duration(seconds: 150);
   static const Duration minEpisodeDuration = Duration(seconds: 45);
+  static const Duration minElapsedPosition = Duration(seconds: 30);
   static const Duration maxPreloadAge = Duration(minutes: 10);
+  static const Duration failureCooldown = Duration(seconds: 60);
   static const Duration warmUpTimeout = Duration(seconds: 3);
 
   static String buildKey(Episode episode) =>
       '${episode.number}|${episode.link ?? ''}';
+
+  static bool isPlayableUrl(String? url) {
+    final trimmed = url?.trim() ?? '';
+    if (trimmed.isEmpty) return false;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null) return false;
+    return (uri.scheme == 'http' || uri.scheme == 'https') &&
+        uri.host.isNotEmpty;
+  }
 
   static bool isEligibleTarget(Episode? target) {
     if (target == null) return false;
@@ -52,10 +63,13 @@ class NextEpisodePreloadHelper {
     required Episode? target,
     required String? preloadingKey,
     required PreloadedEpisode? preloaded,
+    String? failedKey,
+    DateTime? failedAt,
     DateTime? now,
   }) {
     if (!isPlaying || isOffline) return false;
     if (duration <= minEpisodeDuration) return false;
+    if (position < minElapsedPosition) return false;
     if (!isEligibleTarget(target)) return false;
 
     final remaining = duration - position;
@@ -63,11 +77,17 @@ class NextEpisodePreloadHelper {
       return false;
     }
 
+    final currentTime = now ?? DateTime.now();
     final targetKey = buildKey(target!);
     if (preloadingKey == targetKey) return false;
+    if (failedKey == targetKey &&
+        failedAt != null &&
+        currentTime.difference(failedAt) < failureCooldown) {
+      return false;
+    }
     if (preloaded != null &&
         preloaded.key == targetKey &&
-        preloaded.isFresh(now: now)) {
+        preloaded.isFresh(now: currentTime)) {
       return false;
     }
     return true;
@@ -81,7 +101,7 @@ class NextEpisodePreloadHelper {
     if (preloaded == null) return false;
     if (preloaded.key != buildKey(episode)) return false;
     if (preloaded.tracks.isEmpty) return false;
-    if ((preloaded.matchedVideo.url ?? '').isEmpty) return false;
+    if (!isPlayableUrl(preloaded.matchedVideo.url)) return false;
     return preloaded.isFresh(now: now);
   }
 
