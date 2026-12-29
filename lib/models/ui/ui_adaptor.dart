@@ -28,12 +28,19 @@ class UISettings {
   bool usePosterColor;
   bool enablePosterKenBurns;
   int carouselStyle;
+  bool useArtworkFetcher;
   bool useLegacyHeader;
   bool useGrainTexture;
   double grainIntensity;
   bool enableImmersiveMode;
   int navBarStyle;
+  bool navBarCollapseAnimation;
+  int seasonalEffect;
+  int tileStyle;
+  int tileIconShape;
+  bool nestedHeaderBackOutside;
   String appFontFamily;
+  double appFontScale;
   double bottomNavBarMargin;
   bool useLegacyNavbar;
   bool useComputedBlur;
@@ -42,6 +49,7 @@ class UISettings {
   bool usePosterForBlur;
   int detailsBlurStyle;
   int detailsBlurScope;
+  bool detailsOledMode;
 
   UISettings({
     this.glowMultiplier = 1.0,
@@ -69,12 +77,19 @@ class UISettings {
     this.usePosterColor = true,
     this.enablePosterKenBurns = true,
     this.carouselStyle = 0,
+    this.useArtworkFetcher = false,
     this.useLegacyHeader = false,
     this.useGrainTexture = false,
     this.grainIntensity = 0.05,
     this.enableImmersiveMode = false,
     this.navBarStyle = 1,
+    this.navBarCollapseAnimation = true,
+    this.seasonalEffect = 1,
+    this.tileStyle = 1,
+    this.tileIconShape = 23,
+    this.nestedHeaderBackOutside = false,
     this.appFontFamily = '',
+    this.appFontScale = 1.0,
     this.bottomNavBarMargin = 32.0,
     this.useLegacyNavbar = true,
     this.useComputedBlur = true,
@@ -83,6 +98,7 @@ class UISettings {
     this.usePosterForBlur = true,
     this.detailsBlurStyle = 0,
     this.detailsBlurScope = 1,
+    this.detailsOledMode = false,
   })  : homePageCards = homePageCards ??
             {
               "Continue Watching": true,
@@ -111,6 +127,10 @@ class UISettings {
               "Dropped Manga": false,
               "Planning Animes": false,
               "Planning Manga": false,
+              "Trending Animes": true,
+              "Popular Animes": true,
+              "Trending Manga": true,
+              "Popular Manga": true,
             },
         homePageCardsSimkl = homePageCardsSimkl ??
             {
@@ -138,6 +158,10 @@ class UISettings {
     homePageCardsMal = Map<String, bool>.from(homePageCardsMal);
     homePageCardsMal.putIfAbsent('Recommended Animes', () => true);
     homePageCardsMal.putIfAbsent('Recommended Mangas', () => true);
+    homePageCardsMal.putIfAbsent('Trending Animes', () => true);
+    homePageCardsMal.putIfAbsent('Popular Animes', () => true);
+    homePageCardsMal.putIfAbsent('Trending Manga', () => true);
+    homePageCardsMal.putIfAbsent('Popular Manga', () => true);
     if (!homePageCardsMal.values.any((v) => v)) {
       homePageCardsMal['Recommended Animes'] = true;
       homePageCardsMal['Recommended Mangas'] = true;
@@ -208,6 +232,8 @@ class UISettings {
           .get<bool>(uiDefaults.enablePosterKenBurns),
       carouselStyle:
           UISettingsKeys.carouselStyle.get<int>(uiDefaults.carouselStyle),
+      useArtworkFetcher: UISettingsKeys.useArtworkFetcher
+          .get<bool>(uiDefaults.useArtworkFetcher),
       useLegacyHeader:
           UISettingsKeys.useLegacyHeader.get<bool>(uiDefaults.useLegacyHeader),
       useGrainTexture:
@@ -217,8 +243,19 @@ class UISettings {
       enableImmersiveMode: UISettingsKeys.enableImmersiveMode
           .get<bool>(uiDefaults.enableImmersiveMode),
       navBarStyle: UISettingsKeys.navBarStyle.get<int>(uiDefaults.navBarStyle),
+      navBarCollapseAnimation: UISettingsKeys.navBarCollapseAnimation
+          .get<bool>(uiDefaults.navBarCollapseAnimation),
+      seasonalEffect:
+          UISettingsKeys.seasonalEffect.get<int>(uiDefaults.seasonalEffect),
+      tileStyle: UISettingsKeys.tileStyle.get<int>(uiDefaults.tileStyle),
+      tileIconShape:
+          UISettingsKeys.tileIconShape.get<int>(uiDefaults.tileIconShape),
+      nestedHeaderBackOutside: UISettingsKeys.nestedHeaderBackOutside
+          .get<bool>(uiDefaults.nestedHeaderBackOutside),
       appFontFamily:
           UISettingsKeys.appFontFamily.get<String>(uiDefaults.appFontFamily),
+      appFontScale:
+          UISettingsKeys.appFontScale.get<double>(uiDefaults.appFontScale),
       bottomNavBarMargin: UISettingsKeys.bottomNavBarMargin
           .get<double>(uiDefaults.bottomNavBarMargin),
       useLegacyNavbar:
@@ -234,6 +271,8 @@ class UISettings {
           UISettingsKeys.detailsBlurStyle.get<int>(uiDefaults.detailsBlurStyle),
       detailsBlurScope:
           UISettingsKeys.detailsBlurScope.get<int>(uiDefaults.detailsBlurScope),
+      detailsOledMode: UISettingsKeys.detailsOledMode
+          .get<bool>(uiDefaults.detailsOledMode),
     );
   }
 }

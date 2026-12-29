@@ -1,20 +1,33 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/controllers/sync/cloud/cloud_sync_controller.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/novel/reader/utils/novel_block_parser.dart';
+
+import 'package:anymex/screens/downloads/services/novel_downloader.dart';
+import 'package:anymex/services/local_library/local_archive_service.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/services/volume_key_handler.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:get/get.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -24,24 +37,38 @@ class NovelReaderController extends GetxController {
   Chapter initialChapter;
   List<Chapter> chapters;
   Media media;
-  Source source;
+  Source? source;
 
   NovelReaderController({
     required this.initialChapter,
     required this.chapters,
     required this.media,
-    required this.source,
+    this.source,
   });
 
   Rx<Chapter> currentChapter = Chapter().obs;
   RxString novelContent = ''.obs;
+  RxList<NovelBlock> parsedBlocks = <NovelBlock>[].obs;
   Rx<LoadingState> loadingState = LoadingState.loading.obs;
   ScrollController scrollController = ScrollController();
+  PageController pageController = PageController();
+  final Map<String, String> _chapterHtmlCache = {};
+  final Set<String> _prefetchingLinks = {};
+  Timer? _settingsSaveTimer;
+
+  RxBool cleanTextEnabled = false.obs;
+  RxList<Map<String, String>> replacementRules = <Map<String, String>>[].obs;
+  RxList<String> customFontFamilies = <String>[].obs;
+  RxList<Map<String, dynamic>> bookmarks = <Map<String, dynamic>>[].obs;
+  RxList<Map<String, dynamic>> highlights = <Map<String, dynamic>>[].obs;
+  RxInt requestedScrollBlock = (-1).obs;
 
   final offlineStorageController = Get.find<OfflineStorageController>();
 
   RxBool showControls = true.obs;
   RxBool showSettings = false.obs;
+  RxBool showChapters = false.obs;
+  RxBool showComments = false.obs;
 
   RxDouble fontSize = 16.0.obs;
   RxDouble lineHeight = 1.6.obs;
@@ -59,7 +86,7 @@ class NovelReaderController extends GetxController {
   RxBool canGoNext = true.obs;
   RxBool canGoPrevious = true.obs;
 
-  RxBool autoHideEnabled = true.obs;
+  RxBool autoHideEnabled = false.obs;
   Timer? _hideTimer;
 
   RxDouble progress = 0.0.obs;
@@ -71,6 +98,8 @@ class NovelReaderController extends GetxController {
   Timer? _autoScrollTimer;
 
   RxBool volumeButtonScrolling = false.obs;
+  RxBool showCommentsButton = true.obs;
+  final RxDouble bottomControlsHeight = 0.0.obs;
   RxDouble volumeScrollOffset = 0.0.obs;
   static const double volumeScrollAmount = 50.0;
   final VolumeKeyHandler _volumeKeyHandler = VolumeKeyHandler();
@@ -127,6 +156,8 @@ class NovelReaderController extends GetxController {
     currentChapter.value = initialChapter;
     updateNavigationButtons();
     _loadSettings();
+    _loadAnnotations();
+    unawaited(_loadSavedCustomFonts());
     if (keepScreenOn.value) {
       WakelockPlus.enable();
     }
@@ -148,7 +179,10 @@ class NovelReaderController extends GetxController {
 
   @override
   void onClose() {
+    _settingsSaveTimer?.cancel();
+    _flushSettingsToStorage();
     _saveTracking(syncToCloud: false);
+    _pushBoundTrackerProgress();
     unawaited(_syncCloudProgressOnExit());
     scrollController.removeListener(_scrollListener);
     _stopAutoScroll();
@@ -157,6 +191,7 @@ class NovelReaderController extends GetxController {
     flutterTts.stop();
     WakelockPlus.disable();
     _statsTimer?.cancel();
+    pageController.dispose();
     super.onClose();
   }
 
@@ -174,10 +209,12 @@ class NovelReaderController extends GetxController {
     paddingHorizontal.value =
         NovelReaderKeys.paddingHorizontal.get<double>(16.0);
     paddingVertical.value = NovelReaderKeys.paddingVertical.get<double>(8.0);
-    autoScrollEnabled.value = NovelReaderKeys.autoScroll.get<bool>(false);
+    autoScrollEnabled.value = false;
     autoScrollSpeed.value = NovelReaderKeys.autoScrollSpeed.get<double>(3.0);
     volumeButtonScrolling.value =
         NovelReaderKeys.volumeScrolling.get<bool>(false);
+    showCommentsButton.value =
+        NovelReaderKeys.showCommentsButton.get<bool>(true);
     tapToScroll.value = NovelReaderKeys.tapToScroll.get<bool>(false);
     keepScreenOn.value = NovelReaderKeys.keepScreenOn.get<bool>(true);
     verticalSeekbar.value = NovelReaderKeys.verticalSeekbar.get<bool>(true);
@@ -193,6 +230,25 @@ class NovelReaderController extends GetxController {
     ttsEnabled.value = NovelReaderKeys.ttsEnabled.get<bool>(false);
     overscrollToChapter.value =
         NovelReaderKeys.overscrollToChapter.get<bool>(true);
+    autoHideEnabled.value =
+        NovelReaderKeys.autoHideControls.get<bool>(false);
+    cleanTextEnabled.value =
+        NovelReaderKeys.cleanText.get<bool>(false);
+    final rawRules = NovelReaderKeys.replacementRules.get<String>('[]');
+    try {
+      final decoded = jsonDecode(rawRules);
+      if (decoded is List) {
+        replacementRules.assignAll(
+          decoded
+              .whereType<Map>()
+              .map((m) => {
+                    'find': (m['find'] ?? '').toString(),
+                    'replace': (m['replace'] ?? '').toString(),
+                  })
+              .toList(),
+        );
+      }
+    } catch (_) {}
 
     if (keepScreenOn.value) {
       WakelockPlus.enable();
@@ -205,6 +261,13 @@ class NovelReaderController extends GetxController {
   }
 
   void _saveSettings() {
+    _settingsSaveTimer?.cancel();
+    _settingsSaveTimer = Timer(const Duration(milliseconds: 300), () {
+      _flushSettingsToStorage();
+    });
+  }
+
+  void _flushSettingsToStorage() {
     NovelReaderKeys.themeMode.set(themeMode.value);
     NovelReaderKeys.backgroundOpacity.set(backgroundOpacity.value);
     NovelReaderKeys.fontSize.set(fontSize.value);
@@ -216,9 +279,10 @@ class NovelReaderController extends GetxController {
     NovelReaderKeys.textAlign.set(textAlign.value);
     NovelReaderKeys.paddingHorizontal.set(paddingHorizontal.value);
     NovelReaderKeys.paddingVertical.set(paddingVertical.value);
-    NovelReaderKeys.autoScroll.set(autoScrollEnabled.value);
+    NovelReaderKeys.autoScroll.set(false);
     NovelReaderKeys.autoScrollSpeed.set(autoScrollSpeed.value);
     NovelReaderKeys.volumeScrolling.set(volumeButtonScrolling.value);
+    NovelReaderKeys.showCommentsButton.set(showCommentsButton.value);
     NovelReaderKeys.tapToScroll.set(tapToScroll.value);
     NovelReaderKeys.keepScreenOn.set(keepScreenOn.value);
     NovelReaderKeys.verticalSeekbar.set(verticalSeekbar.value);
@@ -226,12 +290,15 @@ class NovelReaderController extends GetxController {
     NovelReaderKeys.pageReader.set(pageReaderMode.value);
     NovelReaderKeys.showReadingProgress.set(showReadingProgress.value);
     NovelReaderKeys.showBatteryTime.set(showBatteryAndTime.value);
+    NovelReaderKeys.autoHideControls.set(autoHideEnabled.value);
     NovelReaderKeys.ttsSpeed.set(ttsSpeed.value);
     NovelReaderKeys.ttsPitch.set(ttsPitch.value);
     NovelReaderKeys.ttsVoice.set(ttsVoice.value);
     NovelReaderKeys.ttsAutoAdvance.set(ttsAutoAdvance.value);
     NovelReaderKeys.ttsEnabled.set(ttsEnabled.value);
     NovelReaderKeys.overscrollToChapter.set(overscrollToChapter.value);
+    NovelReaderKeys.cleanText.set(cleanTextEnabled.value);
+    NovelReaderKeys.replacementRules.set(jsonEncode(replacementRules.toList()));
   }
 
   void _enableVolumeKeys() {
@@ -274,6 +341,10 @@ class NovelReaderController extends GetxController {
 
     progress.value =
         maxScrollExtent > 0 ? (offset / maxScrollExtent).clamp(0.0, 1.0) : 0.0;
+
+    if (progress.value >= 0.7) {
+      unawaited(prefetchNextChapter());
+    }
 
     if (pageReaderMode.value) {
       double pageHeight = Get.height -
@@ -322,16 +393,81 @@ class NovelReaderController extends GetxController {
     }
   }
 
+  Future<void> _parseCurrentHtml() async {
+    if (_rawNovelContent.isEmpty) {
+      parsedBlocks.clear();
+      return;
+    }
+    final blocks = await compute(
+      parseNovelBlocksIsolate,
+      NovelParseRequest(
+        html: _rawNovelContent,
+        cleanText: cleanTextEnabled.value,
+        replacementRules: replacementRules.toList(),
+      ),
+    );
+    parsedBlocks.assignAll(blocks);
+  }
+
+  Future<String?> _loadChapterRawHtml(Chapter ch) async {
+    final link = ch.link ?? '';
+    if (link.isNotEmpty && _chapterHtmlCache.containsKey(link)) {
+      return _chapterHtmlCache[link];
+    }
+    final String? data;
+    if (LocalLibraryPaths.isLocalMediaId(media.id) ||
+        ch.sourceName == 'local') {
+      data = await LocalArchiveService.readLocalNovelChapterContent(ch);
+    } else {
+      final localPath = await NovelDownloader.getLocalChapterPath(
+        extensionName: source?.name ?? ch.sourceName ?? 'Novel',
+        mediaTitle: media.title,
+        chapter: ch,
+      );
+      if (localPath != null) {
+        data = await File(localPath).readAsString();
+      } else {
+        data = await source?.methods.getNovelContent(ch.title ?? '', link);
+      }
+    }
+    if (data != null && data.isNotEmpty && link.isNotEmpty) {
+      if (_chapterHtmlCache.length >= 4) {
+        _chapterHtmlCache.remove(_chapterHtmlCache.keys.first);
+      }
+      _chapterHtmlCache[link] = data;
+    }
+    return data;
+  }
+
+  Future<void> prefetchNextChapter() async {
+    final curIdx = chapters.indexWhere((c) => c.link == currentChapter.value.link);
+    if (curIdx < 0 || curIdx + 1 >= chapters.length) return;
+    final nextCh = chapters[curIdx + 1];
+    final link = nextCh.link ?? '';
+    if (link.isEmpty ||
+        _chapterHtmlCache.containsKey(link) ||
+        _prefetchingLinks.contains(link)) {
+      return;
+    }
+    _prefetchingLinks.add(link);
+    try {
+      await _loadChapterRawHtml(nextCh);
+    } catch (_) {
+    } finally {
+      _prefetchingLinks.remove(link);
+    }
+  }
+
   Future<void> fetchData() async {
     try {
       loadingState.value = LoadingState.loading;
       _saveTracking();
-      final data = await source.methods.getNovelContent(
-          currentChapter.value.title ?? '', currentChapter.value.link ?? '');
+      final data = await _loadChapterRawHtml(currentChapter.value);
       if (data != null && data.isNotEmpty) {
         final processedContent = _buildHtml(data);
         _rawNovelContent = processedContent;
         novelContent.value = processedContent;
+        await _parseCurrentHtml();
         _extractTtsSegments(processedContent);
       }
       loadingState.value = LoadingState.loaded;
@@ -464,61 +600,7 @@ class NovelReaderController extends GetxController {
     }
   }
 
-  void _updateTtsHighlight(int wordStart, int wordEnd) {
-    if (_rawNovelContent.isEmpty || ttsSegments.isEmpty) return;
-    if (ttsCurrentElement.value >= ttsSegments.length) return;
-
-    final currentSegment = ttsSegments[ttsCurrentElement.value];
-    if (wordStart < 0 ||
-        wordEnd <= wordStart ||
-        wordEnd > currentSegment.length) {
-      return;
-    }
-
-    final normalizedSegment =
-        currentSegment.replaceAll(RegExp(r'\s+'), ' ').trim();
-
-    final pTagRegex =
-        RegExp(r'<p(\s[^>]*)?>(.+?)</p>', caseSensitive: false, dotAll: true);
-    String result = _rawNovelContent;
-    bool found = false;
-
-    for (final match in pTagRegex.allMatches(_rawNovelContent)) {
-      final pContent = match.group(2)!;
-      final plainText = pContent
-          .replaceAll(RegExp(r'<[^>]*>'), '')
-          .replaceAll(RegExp(r'&[a-zA-Z]+;'), ' ')
-          .replaceAll(RegExp(r'&#\d+;'), ' ')
-          .replaceAll(RegExp(r'\s+'), ' ')
-          .trim();
-
-      if (plainText == normalizedSegment) {
-        final htmlStart = _mapPlainToHtmlOffset(pContent, wordStart);
-        final htmlEnd = _mapPlainToHtmlOffset(pContent, wordEnd);
-
-        if (htmlStart >= 0 &&
-            htmlEnd > htmlStart &&
-            htmlEnd <= pContent.length) {
-          final before = pContent.substring(0, htmlStart);
-          final word = pContent.substring(htmlStart, htmlEnd);
-          final after = pContent.substring(htmlEnd);
-          final highlighted =
-              '$before<mark style="background-color:rgba(${_getTtsPrimaryRgb()},0.35);border-radius:3px;padding:1px 2px;">$word</mark>$after';
-
-          final pAttrs = match.group(1) ?? '';
-          final newP =
-              '<p$pAttrs style="background-color:rgba(${_getTtsPrimaryRgb()},0.08);border-radius:4px;padding:2px 4px;">$highlighted</p>';
-          result = result.replaceRange(match.start, match.end, newP);
-          found = true;
-        }
-        break;
-      }
-    }
-
-    if (found) {
-      novelContent.value = result;
-    }
-  }
+  void _updateTtsHighlight(int wordStart, int wordEnd) {}
 
   int _mapPlainToHtmlOffset(String html, int plainOffset) {
     int plainCount = 0;
@@ -851,6 +933,22 @@ class NovelReaderController extends GetxController {
     });
   }
 
+  void _pushBoundTrackerProgress() {
+    if (!TrackBindingController.hasBindingForMedia(media)) return;
+    final ch = currentChapter.value;
+    final chNum = ch.number?.toInt();
+    if (chNum == null) return;
+    final totalPgs = ch.totalPages ?? 0;
+    final pageNum = ch.pageNumber ?? 0;
+    final isComplete =
+        totalPgs <= 0 || pageNum >= totalPgs || (pageNum / totalPgs) >= 0.85;
+    final newProgress = isComplete ? chNum : (chNum - 1);
+    if (newProgress <= 0) return;
+    unawaited(Get.find<TrackBindingController>()
+        .pushExtraBindings(media, newProgress, isAnime: false)
+        .catchError((e) => Logger.i('Novel tracking failed: $e')));
+  }
+
   Future<void> _syncCloudProgressOnExit() async {
     final syncCtrl = Get.isRegistered<GistSyncController>()
         ? Get.find<GistSyncController>()
@@ -865,6 +963,15 @@ class NovelReaderController extends GetxController {
       chapter: currentChapter.value,
       isCompleted: shouldRemove,
     );
+
+    final cloudSync = Get.isRegistered<CloudSyncController>()
+        ? Get.find<CloudSyncController>()
+        : null;
+    if (cloudSync != null &&
+        cloudSync.isConnected.value &&
+        cloudSync.autoSyncOnExit.value) {
+      cloudSync.scheduleAutoSync();
+    }
   }
 
   bool _hasFinishedCurrentMedia() {
@@ -1006,9 +1113,38 @@ class NovelReaderController extends GetxController {
     }
   }
 
-  void toggleSettings() => (showSettings.value = !showSettings.value)
-      ? showControls.value = true
-      : null;
+  void toggleSettings() {
+    showSettings.value = !showSettings.value;
+    if (showSettings.value) {
+      showComments.value = false;
+      showControls.value = true;
+    }
+  }
+
+  void toggleComments() {
+    showComments.value = !showComments.value;
+    if (showComments.value) {
+      showSettings.value = false;
+      showControls.value = true;
+    }
+  }
+
+  void toggleChapters() {
+    showChapters.value = !showChapters.value;
+    if (showChapters.value) {
+      showControls.value = true;
+    }
+  }
+
+  void toggleAutoHideControls() {
+    autoHideEnabled.value = !autoHideEnabled.value;
+    if (autoHideEnabled.value) {
+      _resetHideTimer();
+    } else {
+      _hideTimer?.cancel();
+    }
+    _saveSettings();
+  }
 
   int _findChapterIndex(Chapter? chapter) {
     if (chapter == null || chapters.isEmpty) return -1;
@@ -1227,6 +1363,14 @@ class NovelReaderController extends GetxController {
   void toggleVolumeScrolling() {
     volumeButtonScrolling.value = !volumeButtonScrolling.value;
     volumeButtonScrolling.value ? _enableVolumeKeys() : _disableVolumeKeys();
+    _saveSettings();
+  }
+
+  void toggleCommentsButton() {
+    showCommentsButton.value = !showCommentsButton.value;
+    if (!showCommentsButton.value) {
+      showComments.value = false;
+    }
     _saveSettings();
   }
 
@@ -1538,10 +1682,14 @@ class NovelReaderController extends GetxController {
         'Lato',
         'Merriweather',
         'Crimson Text',
-        'Libre Baskerville'
+        'Libre Baskerville',
+        ...customFontFamilies,
       ];
 
   String get fontFamilyName {
+    if (customFontFamilies.contains(fontFamily.value)) {
+      return fontFamily.value;
+    }
     switch (fontFamily.value) {
       case 'Serif':
         return 'serif';
@@ -1560,5 +1708,195 @@ class NovelReaderController extends GetxController {
       default:
         return '';
     }
+  }
+
+  Future<void> _loadSavedCustomFonts() async {
+    try {
+      final dir = await getApplicationSupportDirectory();
+      final fontsDir = Directory(p.join(dir.path, 'novel_fonts'));
+      if (!await fontsDir.exists()) return;
+      final loaded = <String>[];
+      for (final entity in fontsDir.listSync()) {
+        if (entity is File) {
+          final ext = p.extension(entity.path).toLowerCase();
+          if (ext == '.ttf' || ext == '.otf') {
+            final name = p.basenameWithoutExtension(entity.path);
+            final bytes = await entity.readAsBytes();
+            final loader = FontLoader(name);
+            loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+            await loader.load();
+            loaded.add(name);
+          }
+        }
+      }
+      customFontFamilies.assignAll(loaded);
+    } catch (_) {}
+  }
+
+  Future<void> importCustomFont() async {
+    try {
+      final result = await FilePicker.platform.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['ttf', 'otf'],
+      );
+      final path = result?.files.single.path;
+      if (path == null) return;
+      final src = File(path);
+      final dir = await getApplicationSupportDirectory();
+      final fontsDir = Directory(p.join(dir.path, 'novel_fonts'));
+      if (!await fontsDir.exists()) {
+        await fontsDir.create(recursive: true);
+      }
+      final fileName = p.basename(path);
+      final dest = File(p.join(fontsDir.path, fileName));
+      await src.copy(dest.path);
+      final name = p.basenameWithoutExtension(fileName);
+      final bytes = await dest.readAsBytes();
+      final loader = FontLoader(name);
+      loader.addFont(Future.value(ByteData.view(bytes.buffer)));
+      await loader.load();
+      if (!customFontFamilies.contains(name)) {
+        customFontFamilies.add(name);
+      }
+      setFontFamily(name);
+    } catch (_) {}
+  }
+
+  void setCleanText(bool value) {
+    cleanTextEnabled.value = value;
+    _saveSettings();
+    unawaited(_parseCurrentHtml());
+  }
+
+  void addReplacementRule(String find, String replace) {
+    if (find.isEmpty) return;
+    replacementRules.add({'find': find, 'replace': replace});
+    _saveSettings();
+    unawaited(_parseCurrentHtml());
+  }
+
+  void removeReplacementRule(int index) {
+    if (index < 0 || index >= replacementRules.length) return;
+    replacementRules.removeAt(index);
+    _saveSettings();
+    unawaited(_parseCurrentHtml());
+  }
+
+  String get _annotationsKey => 'novel_annotations_${media.id}';
+
+  void _loadAnnotations() {
+    final raw = KvHelper.get<String>(_annotationsKey, defaultVal: '');
+    if (raw.isEmpty) return;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        final bList = decoded['bookmarks'];
+        if (bList is List) {
+          bookmarks.assignAll(
+            bList.whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+          );
+        }
+        final hList = decoded['highlights'];
+        if (hList is List) {
+          highlights.assignAll(
+            hList.whereType<Map>().map((e) => Map<String, dynamic>.from(e)),
+          );
+        }
+      }
+    } catch (_) {}
+  }
+
+  void _saveAnnotations() {
+    KvHelper.set(
+      _annotationsKey,
+      jsonEncode({
+        'bookmarks': bookmarks.toList(),
+        'highlights': highlights.toList(),
+      }),
+    );
+  }
+
+  void addBookmark({int? blockIndex, String? preview}) {
+    final idx = blockIndex ?? _estimateVisibleBlockIndex();
+    final text = preview ??
+        (idx >= 0 &&
+                idx < parsedBlocks.length &&
+                parsedBlocks[idx] is NovelTextBlock
+            ? (parsedBlocks[idx] as NovelTextBlock).plainText
+            : currentChapter.value.title ?? '');
+    bookmarks.insert(0, {
+      'chapterLink': currentChapter.value.link ?? '',
+      'chapterTitle': currentChapter.value.title ?? '',
+      'blockIndex': idx,
+      'preview': text.length > 100 ? '${text.substring(0, 100)}...' : text,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    });
+    _saveAnnotations();
+  }
+
+  void removeBookmark(int index) {
+    if (index < 0 || index >= bookmarks.length) return;
+    bookmarks.removeAt(index);
+    _saveAnnotations();
+  }
+
+  void addHighlight(String selectedText, int colorValue, {String note = ''}) {
+    final trimmed = selectedText.trim();
+    if (trimmed.isEmpty) return;
+    highlights.insert(0, {
+      'chapterLink': currentChapter.value.link ?? '',
+      'chapterTitle': currentChapter.value.title ?? '',
+      'blockIndex': _estimateVisibleBlockIndex(),
+      'text': trimmed,
+      'color': colorValue,
+      'note': note,
+      'createdAt': DateTime.now().millisecondsSinceEpoch,
+    });
+    _saveAnnotations();
+  }
+
+  void removeHighlight(int index) {
+    if (index < 0 || index >= highlights.length) return;
+    highlights.removeAt(index);
+    _saveAnnotations();
+  }
+
+  int _estimateVisibleBlockIndex() {
+    if (parsedBlocks.isEmpty) return 0;
+    return (progress.value * (parsedBlocks.length - 1))
+        .round()
+        .clamp(0, parsedBlocks.length - 1);
+  }
+
+  Future<void> jumpToAnnotation(Map<String, dynamic> item) async {
+    final targetLink = (item['chapterLink'] ?? '').toString();
+    final blockIdx = (item['blockIndex'] as num?)?.toInt() ?? 0;
+    if (targetLink.isNotEmpty && targetLink != currentChapter.value.link) {
+      final chIdx = chapters.indexWhere((c) => c.link == targetLink);
+      if (chIdx >= 0) {
+        currentChapter.value = chapters[chIdx];
+        updateNavigationButtons();
+        await fetchData();
+      }
+    }
+    requestedScrollBlock.value = blockIdx;
+  }
+
+  void onPageChanged(int page, int total) {
+    currentPage.value = page + 1;
+    totalPages.value = total;
+    progress.value = total > 1 ? (page / (total - 1)).clamp(0.0, 1.0) : 1.0;
+    if (progress.value >= 0.7) {
+      unawaited(prefetchNextChapter());
+    }
+  }
+
+  void jumpToPage(int pageIndex) {
+    if (!pageController.hasClients) return;
+    pageController.animateToPage(
+      pageIndex.clamp(0, (totalPages.value - 1).clamp(0, 999999)),
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+    );
   }
 }

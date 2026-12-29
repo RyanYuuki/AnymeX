@@ -1,3 +1,5 @@
+import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
@@ -85,20 +87,20 @@ class NewEpisodeReleaseCard extends StatelessWidget {
     final diffDays = today.difference(aDate).inDays;
 
     if (diffDays <= 0) {
-      return 'Today';
+      return Get.context!.l10n.todayLabel;
     } else if (diffDays == 1) {
-      return 'Yesterday';
+      return Get.context!.l10n.yesterdayLabel;
     } else if (diffDays <= 7) {
-      return '$diffDays days ago';
+      return Get.context!.l10n.daysAgoLong(diffDays);
     } else if (diffDays < 30) {
       final weeks = diffDays ~/ 7;
-      return '$weeks week${weeks == 1 ? '' : 's'} ago';
+      return Get.context!.l10n.weeksAgoLong(weeks);
     } else if (diffDays < 365) {
       final months = diffDays ~/ 30;
-      return '$months month${months == 1 ? '' : 's'} ago';
+      return Get.context!.l10n.monthsAgoLong(months);
     } else {
       final years = diffDays ~/ 365;
-      return '$years year${years == 1 ? '' : 's'} ago';
+      return Get.context!.l10n.yearsAgoLong(years);
     }
   }
 
@@ -210,7 +212,7 @@ class NewEpisodeReleaseCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 2),
                                   AnymeXText(
-                                    'EP $latest',
+                                    context.l10n.epNumber(latest.toString()),
                                     size: 10,
                                     variant: TextVariant.bold,
                                     color: colorScheme.primary,
@@ -235,7 +237,7 @@ class NewEpisodeReleaseCard extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 3),
                                   AnymeXText(
-                                    '$behind behind',
+                                    context.l10n.behind(behind.toString()),
                                     size: 10,
                                     variant: TextVariant.bold,
                                     color: colorScheme.error,
@@ -249,7 +251,7 @@ class NewEpisodeReleaseCard extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             AnymeXText(
-                              'Watched $watched of $latest',
+                              context.l10n.watchedOf(watched, latest),
                               size: 10.5,
                               variant: TextVariant.regular,
                               color: colorScheme.onSurfaceVariant,

@@ -2,10 +2,12 @@ package com.ryan.anymex
 
 import android.app.PictureInPictureParams
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.provider.Settings
 import android.util.Rational
 import android.view.KeyEvent
+import android.view.Surface
 import android.view.KeyEvent.ACTION_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_DOWN
 import android.view.KeyEvent.KEYCODE_VOLUME_UP
@@ -44,6 +46,8 @@ class MainActivity : FlutterFragmentActivity() {
     private val THUMBNAIL_TIMEOUT_MS = 8000L
     private val THUMBNAIL_MAX_AGE_MS = 24 * 60 * 60 * 1000L
 
+    private val logcatExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
+
     private var pipAutoEnterEnabled = false
 
     private val ACTION_PLAY = "com.ryan.anymex.PIP_PLAY"
@@ -80,10 +84,60 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        disableFocusHighlightRecursively(window?.decorView)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL).setMethodCallHandler { call, result ->
             when (call.method) {
                 "getCurrentArchitecture" -> result.success(getCurrentArchitecture())
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.ryan.anymex/crash_detector").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "markBridgeLoadStart" -> {
+                    CrashDetector.markBridgeLoadStart(applicationContext)
+                    result.success(true)
+                }
+                "markBridgeLoadComplete" -> {
+                    CrashDetector.markBridgeLoadComplete(applicationContext)
+                    result.success(true)
+                }
+                "isBridgeBlocked" -> {
+                    result.success(CrashDetector.isBridgeBlocked(applicationContext))
+                }
+                "setBridgeBlocked" -> {
+                    val blocked = call.argument<Boolean>("blocked") ?: false
+                    CrashDetector.setBridgeBlocked(applicationContext, blocked)
+                    result.success(true)
+                }
+                "consumeCrashReport" -> {
+                    result.success(CrashDetector.consumeCrashReport(applicationContext))
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.ryan.anymex/logcat").setMethodCallHandler { call, result ->
+            val args = call.arguments as? Map<String, Any?> ?: emptyMap()
+            when (call.method) {
+                "getStatus" -> result.success(LogcatCollector.getStatus(applicationContext))
+                "readLogcat", "clearLogcat", "getProcessExits" -> logcatExecutor.execute {
+                    val payload: Any = try {
+                        when (call.method) {
+                            "readLogcat" -> LogcatCollector.readLogcat(applicationContext, args)
+                            "clearLogcat" -> LogcatCollector.clearLogcat(applicationContext, args)
+                            else -> LogcatCollector.getProcessExits(applicationContext)
+                        }
+                    } catch (t: Throwable) {
+                        mapOf<String, Any>(
+                            "success" to false,
+                            "error" to (t.message ?: t.javaClass.simpleName)
+                        )
+                    }
+                    runOnUiThread { result.success(payload) }
+                }
+                "openDeveloperOptions" -> result.success(LogcatCollector.openDeveloperOptions(applicationContext))
                 else -> result.notImplemented()
             }
         }
@@ -146,6 +200,34 @@ class MainActivity : FlutterFragmentActivity() {
                     } catch (e: Exception) {
                         result.error("OPEN_DEFAULT_SETTINGS_FAILED", e.message, null)
                     }
+                }
+                "setOrientationMode" -> {
+                    val mode = call.argument<String>("mode") ?: "unspecified"
+                    requestedOrientation = when (mode) {
+                        "sensor_landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "full_sensor" -> ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR
+                        "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "landscape_left" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        "landscape_right" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        "reverse_portrait" -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+                        else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    }
+                    result.success(true)
+                }
+                "getDisplayOrientation" -> {
+                    val rotation = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        display?.rotation ?: Surface.ROTATION_0
+                    } else {
+                        @Suppress("DEPRECATION")
+                        windowManager.defaultDisplay.rotation
+                    }
+                    val orientation = when (rotation) {
+                        Surface.ROTATION_90 -> "landscape_left"
+                        Surface.ROTATION_270 -> "landscape_right"
+                        Surface.ROTATION_180 -> "reverse_portrait"
+                        else -> "portrait"
+                    }
+                    result.success(orientation)
                 }
                 "openWithMime" -> {
                     val url = call.argument<String>("url")
@@ -245,6 +327,10 @@ class MainActivity : FlutterFragmentActivity() {
     override fun onCreate(savedInstanceState: android.os.Bundle?) {
         androidx.appcompat.app.AppCompatDelegate.setCompatVectorFromResourcesEnabled(true)
         super.onCreate(savedInstanceState)
+        CrashDetector.installUncaughtExceptionHandler(applicationContext)
+        window?.decorView?.post {
+            disableFocusHighlightRecursively(window?.decorView)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(pipReceiver, IntentFilter().apply {
                 addAction(ACTION_PLAY)
@@ -262,7 +348,25 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            disableFocusHighlightRecursively(window?.decorView)
+        }
+    }
+
+    private fun disableFocusHighlightRecursively(view: android.view.View?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || view == null) return
+        view.defaultFocusHighlightEnabled = false
+        if (view is android.view.ViewGroup) {
+            for (i in 0 until view.childCount) {
+                disableFocusHighlightRecursively(view.getChildAt(i))
+            }
+        }
+    }
+
     override fun onDestroy() {
+        logcatExecutor.shutdownNow()
         super.onDestroy()
         try {
             unregisterReceiver(pipReceiver)

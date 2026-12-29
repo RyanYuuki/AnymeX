@@ -1,164 +1,190 @@
-import 'package:anymex/models/animethemes/anime_theme.dart';
-import 'package:http/http.dart' as http;
 import 'dart:convert';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/models/animethemes/anime_theme.dart';
+import 'package:anymex/utils/logger.dart';
+import 'package:http/http.dart' as http;
 
 class AnimeThemesAPI {
-  static const String baseUrl = 'https://api.animethemes.moe';
+  static const String graphqlUrl = 'https://graphql.animethemes.moe';
+  static final Map<String, List<AnimeTheme>> _themesCache = {};
 
-  // Searches for anime themes by AniList ID
-  // Returns a list of AnimeTheme objects
-  // Throws an Exception if the request fails or ID is invalid
-  static Future<List<AnimeTheme>> searchAnimeThemes(String aniListId) async {
-    try {
-      // Parse AniList ID
-      final int? aniId = int.tryParse(aniListId.trim());
-      if (aniId == null) {
-        throw Exception('Please enter a valid AniList ID (numbers only)');
+  static const String _themeFieldsFragment = '''
+    animethemes {
+      id
+      type
+      sequence
+      slug
+      group {
+        name
+        slug
       }
-
-      // Build the API URL with parameters matching the JS implementation
-      final uri = Uri.parse('$baseUrl/anime').replace(queryParameters: {
-        'filter[has]': 'resources',
-        'filter[site]': 'AniList',
-        'filter[external_id]': aniId.toString(),
-        'fields[video]': 'id,basename,link,tags',
-        'fields[audio]': 'id,basename,link,size',
-        'include':
-            'animethemes.animethemeentries.videos,animethemes.animethemeentries.videos.audio,animethemes.song,animethemes.song.artists',
-      });
-
-      //print('API Request URL: $uri');
-
-      final response = await http.get(uri);
-
-      //print('API Response Status: ${response.statusCode}');
-      //print('API Response Body: ${response.body}');
-
-      if (response.statusCode != 200) {
-        throw Exception(
-            'API returned status code: ${response.statusCode}. Response: ${response.body}');
+      song {
+        title {
+          romaji
+          native
+        }
+        performances {
+          artist {
+            name {
+              main
+              native
+            }
+            slug
+          }
+          as
+        }
       }
-
-      final data = json.decode(response.body);
-
-      // Handle the anime endpoint response
-      if (data['anime'] != null && data['anime'] is List) {
-        final animeList = data['anime'] as List;
-        if (animeList.isNotEmpty && animeList[0] is Map) {
-          final anime = animeList[0] as Map<String, dynamic>;
-          final themesData = anime['animethemes'];
-
-          if (themesData != null && themesData is List) {
-            final themes = themesData;
-            return themes
-                .whereType<Map>()
-                .map((theme) =>
-                    AnimeTheme.fromJson(theme as Map<String, dynamic>))
-                .toList();
+      animethemeentries {
+        version
+        episodes
+        notes
+        nsfw
+        spoiler
+        videos {
+          nodes {
+            id
+            basename
+            link
+            tags
+            resolution
+            nc
+            subbed
+            uncen
+            audio {
+              id
+              basename
+              link
+              size
+            }
           }
         }
       }
+    }
+  ''';
 
+  static Future<List<AnimeTheme>> searchAnimeThemes(
+    String id, {
+    ServicesType? serviceType,
+    String? idMal,
+    String? fallbackTitle,
+  }) async {
+    final key = '${serviceType?.name ?? 'anilist'}:${id.trim()}';
+    if (_themesCache.containsKey(key)) {
+      return _themesCache[key]!;
+    }
+
+    try {
+      final int? primaryId = int.tryParse(id.trim());
+      List<AnimeTheme> result = [];
+
+      if (primaryId != null) {
+        final primarySite =
+            serviceType == ServicesType.mal ? 'MAL' : 'ANILIST';
+        result = await _fetchByExternalSite(primarySite, primaryId);
+      }
+
+      if (result.isEmpty && idMal != null && idMal.trim().isNotEmpty) {
+        final malInt = int.tryParse(idMal.trim());
+        if (malInt != null &&
+            !(serviceType == ServicesType.mal && malInt == primaryId)) {
+          result = await _fetchByExternalSite('MAL', malInt);
+        }
+      }
+
+      if (result.isEmpty &&
+          fallbackTitle != null &&
+          fallbackTitle.trim().isNotEmpty &&
+          fallbackTitle.trim() != '?' &&
+          fallbackTitle.trim() != '??') {
+        result = await _searchByTitle(fallbackTitle.trim());
+      }
+
+      _themesCache[key] = result;
+      return result;
+    } catch (e) {
+      Logger.e('[AnimeThemesAPI] Error searching anime themes: $e');
       return [];
-    } catch (e) {
-      //print('Detailed error: $e');
-      throw Exception('Error searching anime themes: $e');
     }
   }
 
-  // Gets the anime title by AniList ID
-  // Returns the anime title or a fallback string if not found
-  static Future<String> getAnimeTitle(String aniListId) async {
-    try {
-      final int? aniId = int.tryParse(aniListId.trim());
-      if (aniId == null) return 'Unknown Anime';
-
-      final uri = Uri.parse('$baseUrl/anime').replace(queryParameters: {
-        'filter[site]': 'AniList',
-        'filter[external_id]': aniId.toString(),
-        'fields[anime]': 'name',
-      });
-
-      final response = await http.get(uri);
-
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        if (data['anime'] != null && data['anime'] is List) {
-          final animeList = data['anime'] as List;
-          if (animeList.isNotEmpty && animeList[0] is Map) {
-            final anime = animeList[0] as Map<String, dynamic>;
-            return anime['name']?.toString() ?? 'Unknown Anime';
-          }
+  static Future<List<AnimeTheme>> _fetchByExternalSite(
+    String site,
+    int externalId,
+  ) async {
+    const query = '''
+      query (\$site: ResourceSite!, \$ids: [Int!]) {
+        findAnimeByExternalSite(site: \$site, id: \$ids) {
+          id
+          $_themeFieldsFragment
         }
       }
+    ''';
 
-      return 'AniList ID: $aniListId';
-    } catch (e) {
-      //print('Error getting anime title: $e');
-      return 'AniList ID: $aniListId';
-    }
+    final data = await _postGraphQl(query, {
+      'site': site,
+      'ids': [externalId],
+    });
+    final list = data?['findAnimeByExternalSite'] as List?;
+    if (list == null || list.isEmpty) return [];
+    return _parseThemesFromAnimeNode(list.first);
   }
 
-  // Gets both anime title and themes in a single call for efficiency
-  // Returns a map containing 'title' and 'themes' keys
-  static Future<Map<String, dynamic>> getAnimeData(String aniListId) async {
-    try {
-      final int? aniId = int.tryParse(aniListId.trim());
-      if (aniId == null) {
-        throw Exception('Please enter a valid AniList ID (numbers only)');
-      }
-
-      final uri = Uri.parse('$baseUrl/anime').replace(queryParameters: {
-        'filter[has]': 'resources',
-        'filter[site]': 'AniList',
-        'filter[external_id]': aniId.toString(),
-        'fields[video]': 'id,basename,link,tags',
-        'fields[audio]': 'id,basename,link,size',
-        'fields[anime]': 'name',
-        'include':
-            'animethemes.animethemeentries.videos,animethemes.animethemeentries.videos.audio,animethemes.song,animethemes.song.artists',
-      });
-
-      final response = await http.get(uri);
-
-      if (response.statusCode != 200) {
-        throw Exception(
-            'API returned status code: ${response.statusCode}. Response: ${response.body}');
-      }
-
-      final data = json.decode(response.body);
-
-      String title = 'AniList ID: $aniListId';
-      List<AnimeTheme> themes = [];
-
-      if (data['anime'] != null && data['anime'] is List) {
-        final animeList = data['anime'] as List;
-        if (animeList.isNotEmpty && animeList[0] is Map) {
-          final anime = animeList[0] as Map<String, dynamic>;
-
-          // Get title
-          title = anime['name']?.toString() ?? title;
-
-          // Get themes
-          final themesData = anime['animethemes'];
-          if (themesData != null && themesData is List) {
-            final themesJsonList = themesData;
-            themes = themesJsonList
-                .whereType<Map>()
-                .map((theme) =>
-                    AnimeTheme.fromJson(theme as Map<String, dynamic>))
-                .toList();
+  static Future<List<AnimeTheme>> _searchByTitle(String title) async {
+    const query = '''
+      query (\$search: String!) {
+        search(search: \$search, first: 1) {
+          anime {
+            id
+            $_themeFieldsFragment
           }
         }
       }
+    ''';
 
-      return {
-        'title': title,
-        'themes': themes,
-      };
-    } catch (e) {
-      //print('Error getting anime data: $e');
-      rethrow;
+    final data = await _postGraphQl(query, {'search': title});
+    final search = data?['search'] as Map<String, dynamic>?;
+    final animeList = search?['anime'] as List?;
+    if (animeList == null || animeList.isEmpty) return [];
+    return _parseThemesFromAnimeNode(animeList.first);
+  }
+
+  static Future<Map<String, dynamic>?> _postGraphQl(
+    String query,
+    Map<String, dynamic> variables,
+  ) async {
+    final response = await http
+        .post(
+          Uri.parse(graphqlUrl),
+          headers: const {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+          },
+          body: json.encode({
+            'query': query,
+            'variables': variables,
+          }),
+        )
+        .timeout(const Duration(seconds: 12));
+
+    if (response.statusCode != 200) {
+      Logger.e('[AnimeThemesAPI] HTTP ${response.statusCode}: ${response.body}');
+      return null;
     }
+
+    final decoded = json.decode(response.body);
+    if (decoded is Map<String, dynamic>) {
+      return decoded['data'] as Map<String, dynamic>?;
+    }
+    return null;
+  }
+
+  static List<AnimeTheme> _parseThemesFromAnimeNode(dynamic animeNode) {
+    if (animeNode is! Map<String, dynamic>) return [];
+    final themesData = animeNode['animethemes'];
+    if (themesData is! List) return [];
+    return themesData
+        .whereType<Map<String, dynamic>>()
+        .map(AnimeTheme.fromGraphQl)
+        .toList();
   }
 }

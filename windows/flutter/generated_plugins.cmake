@@ -3,29 +3,33 @@
 #
 
 list(APPEND FLUTTER_PLUGIN_LIST
-  anymex_extension_runtime_bridge
   app_links
+  connectivity_plus
   desktop_webview_window
   dynamic_color
+  file_selector_windows
   firebase_core
   flutter_media_session
   flutter_qjs
   flutter_tts
   isar_community_flutter_libs
+  anymex_extension_runtime_bridge
   media_kit_libs_windows_video
-  media_kit_video
   permission_handler_windows
   screen_brightness_windows
   screen_retriever_windows
-  share_plus
   url_launcher_windows
+  share_plus
   volume_controller
+  media_kit_video
   webview_all_windows
   window_manager
   window_to_front
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
+  anymex_unrar
+  jni
   rhttp
 )
 

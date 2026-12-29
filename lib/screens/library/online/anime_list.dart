@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math';
 import 'dart:ui';
 
@@ -17,7 +18,9 @@ import 'package:iconsax/iconsax.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/services.dart';
 
 enum _SortMode { lastUpdated, score, title, releaseDate }
@@ -354,7 +357,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                   children: [
                     Icon(Icons.sort_rounded, color: colors.primary, size: 20),
                     const SizedBox(width: 10),
-                    AnymeXText('Sort By',
+                    AnymeXText(context.l10n.sortBy2,
                         style: TextStyle(
                           fontSize: 16,
                           fontFamily: 'Linotte',
@@ -377,7 +380,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                             : Icons.arrow_downward_rounded,
                         size: 16,
                       ),
-                      label: AnymeXText(_sortAscending ? 'Ascending' : 'Descending',
+                      label: AnymeXText(_sortAscending ? context.l10n.ascending : context.l10n.descending,
                           style: const TextStyle(fontSize: 12)),
                     ),
                   ],
@@ -387,9 +390,9 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
               ..._SortMode.values.map((mode) {
                 final selected = _sortMode == mode;
                 final label = {
-                  _SortMode.lastUpdated: 'Last Updated',
+                  _SortMode.lastUpdated: Get.context!.l10n.lastUpdated,
                   _SortMode.score: 'Score',
-                  _SortMode.title: 'Title',
+                  _SortMode.title: context.l10n.title,
                   _SortMode.releaseDate: 'Release Date',
                 }[mode]!;
                 final icon = {
@@ -446,7 +449,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                 children: [
                   Icon(Iconsax.filter, color: colors.primary, size: 20),
                   const SizedBox(width: 10),
-                  AnymeXText('Filter by Genre',
+                  AnymeXText(context.l10n.filterByGenre,
                       style: TextStyle(
                         fontSize: 16,
                         fontFamily: 'Linotte',
@@ -459,7 +462,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                       onPressed: () =>
                           setSheetState(() => tempSelected.clear()),
                       child:
-                          const AnymeXText('Clear', style: TextStyle(fontSize: 12)),
+                          AnymeXText(context.l10n.clear, style: const TextStyle(fontSize: 12)),
                     ),
                 ],
               ),
@@ -524,8 +527,8 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                           borderRadius: BorderRadius.circular(14))),
                   child: AnymeXText(
                     tempSelected.isEmpty
-                        ? 'Show All'
-                        : 'Apply (${tempSelected.length})',
+                        ? context.l10n.showAll
+                        : context.l10n.applyCount(tempSelected.length),
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -692,13 +695,8 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   }
 
   Widget _buildHeaderActions(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return PopupMenuButton<String>(
-      icon: const Icon(Icons.more_vert_rounded, size: 22),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-      ),
+    return AnymeXPopupMenuButton<String>(
+      icon: Icons.more_vert_rounded,
       onSelected: (val) {
         switch (val) {
           case 'shuffle':
@@ -718,52 +716,30 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
             break;
         }
       },
-      itemBuilder: (ctx) => [
-        PopupMenuItem(
+      items: [
+        AnymeXMenuItem(
           value: 'shuffle',
-          child: Row(
-            children: [
-              Icon(Iconsax.shuffle,
-                  size: 20, color: colors.onSurfaceVariant),
-              const SizedBox(width: 12),
-              const AnymeXText('Random'),
-            ],
-          ),
+          leadingIcon: Iconsax.shuffle,
+          title: context.l10n.random,
         ),
-        PopupMenuItem(
+        AnymeXMenuItem(
           value: 'filter',
-          child: Row(
-            children: [
-              Icon(Iconsax.filter,
-                  size: 20, color: colors.onSurfaceVariant),
-              const SizedBox(width: 12),
-              AnymeXText(_selectedGenres.isNotEmpty
-                  ? 'Filter genres (${_selectedGenres.length})'
-                  : 'Filter genres'),
-            ],
-          ),
+          leadingIcon: Iconsax.filter,
+          title: _selectedGenres.isNotEmpty
+              ? context.l10n.filterGenresCount(_selectedGenres.length)
+              : context.l10n.filterGenres,
         ),
-        PopupMenuItem(
+        AnymeXMenuItem(
           value: 'sort',
-          child: Row(
-            children: [
-              Icon(Icons.sort_rounded,
-                  size: 20, color: colors.onSurfaceVariant),
-              const SizedBox(width: 12),
-              const AnymeXText('Sort'),
-            ],
-          ),
+          leadingIcon: Icons.sort_rounded,
+          title: context.l10n.sort2,
         ),
-        PopupMenuItem(
+        AnymeXMenuItem(
           value: 'reverse_tabs',
-          child: Row(
-            children: [
-              Icon(Iconsax.arrow_swap_horizontal,
-                  size: 20, color: colors.onSurfaceVariant),
-              const SizedBox(width: 12),
-              AnymeXText(_isReversed ? 'Default tab order' : 'Reverse tabs'),
-            ],
-          ),
+          leadingIcon: Iconsax.arrow_swap_horizontal,
+          title: _isReversed
+              ? context.l10n.defaultTabOrder
+              : context.l10n.reverseTabs,
         ),
       ],
     );
@@ -789,11 +765,11 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
       showHeader: true,
       headerTitle: widget.title ?? 'Anime List',
       headerSubtitle: _selectedGenres.isNotEmpty
-          ? '${_selectedGenres.length} genre(s) filtered'
+          ? context.l10n.genresFilteredCount(_selectedGenres.length)
           : '${activeMediaList.length} Anime',
       headerEnableSearch: true,
       headerSearchController: _searchController,
-      headerSearchHint: 'Search anime...',
+      headerSearchHint: context.l10n.searchAnime,
       onHeaderSearchChanged: (val) {
         setState(() => _searchQuery = val.trim().toLowerCase());
       },
@@ -826,8 +802,8 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                         const SizedBox(height: 12),
                         AnymeXText(
                           _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
-                              ? 'No matches found'
-                              : 'No entries in $tab',
+                              ? context.l10n.noMatchesFound
+                              : context.l10n.noEntriesInTab(tab),
                           style: TextStyle(
                               color: colors.onSurfaceVariant.withOpacity(0.6)),
                         ),
@@ -837,24 +813,27 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
                 );
               }
 
-              final crossAxisCount = getResponsiveCrossAxisVal(
-                  MediaQuery.sizeOf(context).width,
-                  itemWidth: 115);
+              final crossAxisCount = getResponsiveValue(context,
+                  mobileValue: 3,
+                  desktopValue: getResponsiveCrossAxisVal(
+                      MediaQuery.sizeOf(context).width,
+                      itemWidth: 160));
 
               return GridView.builder(
                 key: PageStorageKey<String>('grid-$tab'),
-                padding: EdgeInsets.fromLTRB(10, headerHeight + 10, 10, 10),
+                padding: EdgeInsets.fromLTRB(16, headerHeight + 10, 16, 16),
                 physics: const BouncingScrollPhysics(),
                 gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  crossAxisSpacing: 10.0,
+                  mainAxisSpacing: 12.0,
+                  childAspectRatio: getGridCardAspectRatio(
+                    context: context,
                     crossAxisCount: crossAxisCount,
-                    mainAxisSpacing: 10,
-                    crossAxisSpacing: 5,
-                    childAspectRatio: getGridCardAspectRatio(
-                      context: context,
-                      crossAxisCount: crossAxisCount,
-                      spacing: 10,
-                      padding: 20,
-                    )),
+                    spacing: 10.0,
+                    padding: 32.0,
+                  ),
+                ),
                 itemCount: items.length,
                 itemBuilder: (context, index) {
                   final item = items[index];

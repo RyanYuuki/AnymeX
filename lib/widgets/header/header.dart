@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -9,6 +10,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
+import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/library/controller/library_controller.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -249,7 +251,7 @@ class Header extends StatelessWidget {
             Icon(Iconsax.eye_slash, size: 12, color: theme.error),
             const SizedBox(width: 4),
             AnymeXText(
-              'Incognito',
+              context.l10n.incognito,
               size: 11,
               variant: TextVariant.bold,
               color: theme.error,
@@ -269,17 +271,44 @@ Header _buildHeaderFromType({
   VoidCallback? onSortPressed,
 }) {
   final profileData = Get.find<ServiceHandler>();
-  final isSimkl = profileData.serviceType.value == ServicesType.simkl;
+  final isSimkl = profileData.serviceType.value == ServicesType.simkl ||
+      profileData.serviceType.value == ServicesType.trakt;
 
   switch (type) {
     case PageType.home:
       return Header(
         key: key,
         leading: const HeaderLogoButton(),
-        title: 'AnymeX',
-        titleColor: Get.theme.colorScheme.primary,
-        subtitleWidget: const HeaderGreetingSubtitle(),
-        actions: const [HeaderProfileAvatar()],
+        titleWidget: const HeaderHomeTitle(),
+        subtitleWidget: const HeaderHomeSubtitle(),
+        actions: [
+          Builder(
+            builder: (ctx) {
+              final isDesktop = MediaQuery.sizeOf(ctx).width > 600;
+              final isOffline =
+                  Get.find<ServiceHandler>().serviceType.value ==
+                      ServicesType.offline;
+              if (isDesktop) {
+                if (isOffline) return const SizedBox.shrink();
+                final currentService =
+                    Get.find<ServiceHandler>().serviceType.value;
+                return HeaderActionButton(
+                  icon: IconlyLight.search,
+                  onTap: () => navigate(
+                    () => SearchPage(
+                      searchTerm: '',
+                      isManga: !currentService.supportsAnime,
+                      type: currentService.supportsAnime
+                          ? ItemType.anime
+                          : ItemType.manga,
+                    ),
+                  ),
+                );
+              }
+              return const HeaderProfileAvatar();
+            },
+          ),
+        ],
         bottom: bottom,
       );
     case PageType.anime:
@@ -316,7 +345,7 @@ Header _buildHeaderFromType({
       return Header(
         key: key,
         leading: const HeaderProfileAvatar(),
-        title: 'Novels',
+        title: Get.context!.l10n.novels,
         subtitleWidget: const HeaderGreetingSubtitle(),
         actions: [
           if (onSearchPressed != null)
@@ -331,8 +360,8 @@ Header _buildHeaderFromType({
       return Header(
         key: key,
         leading: const HeaderProfileAvatar(),
-        title: 'Library',
-        subtitle: 'All your local shi',
+        title: Get.context!.l10n.libraryLabel,
+        subtitle: Get.context!.l10n.allYourLocalShi,
         actions: [
           if (onSearchPressed != null)
             HeaderActionButton(
@@ -351,8 +380,8 @@ Header _buildHeaderFromType({
       return Header(
         key: key,
         leading: const HeaderProfileAvatar(),
-        title: 'History',
-        subtitle: 'Your watch & read history',
+        title: Get.context!.l10n.history,
+        subtitle: Get.context!.l10n.yourWatchReadHistory,
         actions: [
           if (onSearchPressed != null)
             HeaderActionButton(
@@ -366,16 +395,16 @@ Header _buildHeaderFromType({
       return Header(
         key: key,
         leading: const HeaderProfileAvatar(),
-        title: 'Stats',
-        subtitle: 'Your watch & read statistics',
+        title: Get.context!.l10n.stats,
+        subtitle: Get.context!.l10n.yourWatchReadStatistics,
         bottom: bottom,
       );
     case PageType.extensions:
       return Header(
         key: key,
         leading: const HeaderProfileAvatar(),
-        title: 'Extensions',
-        subtitle: 'Manage plugins & sources',
+        title: Get.context!.l10n.extensions,
+        subtitle: Get.context!.l10n.managePluginsSources,
         bottom: bottom,
       );
   }
@@ -437,7 +466,6 @@ class HeaderProfileAvatar extends StatelessWidget {
             return AnymeXBadge(
               label: unread > 99 ? '99+' : '$unread',
               backgroundColor: Theme.of(context).colorScheme.error,
-              textColor: Colors.white,
               child: avatar,
             );
           }
@@ -535,14 +563,14 @@ class HeaderSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final ValueChanged<String> onChanged;
   final VoidCallback onClose;
-  final String hintText;
+  final String? hintText;
 
   const HeaderSearchBar({
     super.key,
     required this.controller,
     required this.onChanged,
     required this.onClose,
-    this.hintText = 'Search...',
+    this.hintText,
   });
 
   @override
@@ -573,7 +601,7 @@ class HeaderSearchBar extends StatelessWidget {
             autofocus: true,
             style: const TextStyle(fontSize: 14, fontFamily: 'Linotte'),
             decoration: InputDecoration(
-              hintText: hintText,
+              hintText: hintText ?? context.l10n.searchEllipsis,
               hintStyle: TextStyle(
                 color: context.colors.onSurface.withOpacity(0.4),
                 fontSize: 14,
@@ -651,13 +679,87 @@ class HeaderGreetingSubtitle extends StatelessWidget {
     final greetingController = Get.find<GreetingController>();
     return Obx(
       () => AnymeXText(
-        greetingController.currentGreeting.value,
+        greetingController.currentGreeting.value(context.l10n),
         autoResize: true,
         maxLines: 1,
         size: 11,
         color: context.colors.onSurface.withOpacity(0.55),
       ),
     );
+  }
+}
+
+class HeaderHomeTitle extends StatelessWidget {
+  final Color? color;
+
+  const HeaderHomeTitle({super.key, this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    final serviceHandler = Get.find<ServiceHandler>();
+    return Obx(() {
+      final isAnilistLoggedIn =
+          serviceHandler.serviceType.value == ServicesType.anilist &&
+              serviceHandler.isLoggedIn.value;
+      if (!isAnilistLoggedIn) {
+        return HeaderTitle(
+          title: context.l10n.anymex,
+          color: color ?? Theme.of(context).colorScheme.primary,
+        );
+      }
+      final name = (serviceHandler.profileData.value.name?.isNotEmpty ?? false)
+          ? serviceHandler.profileData.value.name!
+          : context.l10n.guest;
+      final greeting = context.l10n.hey.trim();
+      final titleText = context.l10n.hey.endsWith(' ') ||
+              context.l10n.hey.endsWith('，') ||
+              context.l10n.hey.endsWith(',')
+          ? '${context.l10n.hey}$name'
+          : '$greeting $name';
+      return HeaderTitle(
+        title: titleText,
+        color: color ?? Theme.of(context).colorScheme.primary,
+      );
+    });
+  }
+}
+
+class HeaderHomeSubtitle extends StatelessWidget {
+  final Color? color;
+
+  const HeaderHomeSubtitle({super.key, this.color});
+
+  String _formatSubtitle(String raw) {
+    var text = raw.trim();
+    while (text.isNotEmpty &&
+        (text.startsWith(',') ||
+            text.startsWith('，') ||
+            text.startsWith(' '))) {
+      text = text.substring(1).trim();
+    }
+    if (text.isEmpty) return text;
+    if (text.startsWith('¿') && text.length > 1) {
+      return '¿${text[1].toUpperCase()}${text.substring(2)}';
+    }
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final serviceHandler = Get.find<ServiceHandler>();
+    return Obx(() {
+      final isAnilistLoggedIn =
+          serviceHandler.serviceType.value == ServicesType.anilist &&
+              serviceHandler.isLoggedIn.value;
+      if (!isAnilistLoggedIn) {
+        return const HeaderGreetingSubtitle();
+      }
+      final formatted = _formatSubtitle(context.l10n.whatAreWeDoingToday);
+      return HeaderSubtitle(
+        subtitle: formatted,
+        color: color,
+      );
+    });
   }
 }
 
@@ -681,7 +783,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
   late final TabController _tabController;
   int _selectedIndex = 0;
 
-  static const _tabs = ['Sort Options', 'Layout Settings'];
+  List<String> get _tabs => [Get.context!.l10n.sortOptions, Get.context!.l10n.layoutSettings];
 
   void _onTabChanged() {
     if (!mounted) return;
@@ -725,9 +827,9 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const AnymeXText(
-            'Library Settings',
-            style: TextStyle(
+          AnymeXText(
+            context.l10n.librarySettings,
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
               fontFamily: 'Linotte',
@@ -785,7 +887,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.lastRead),
               ),
               SortTile(
-                title: 'Title',
+                title: context.l10n.title,
                 sortType: SortType.title,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -802,7 +904,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.progress),
               ),
               SortTile(
-                title: 'Rating',
+                title: context.l10n.rating,
                 sortType: SortType.rating,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -813,7 +915,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
             ]
           : [
               SortTile(
-                title: 'Last Added',
+                title: context.l10n.lastAdded,
                 sortType: SortType.lastAdded,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -822,7 +924,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.lastAdded),
               ),
               SortTile(
-                title: 'Title',
+                title: context.l10n.title,
                 sortType: SortType.title,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -839,7 +941,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.lastRead),
               ),
               SortTile(
-                title: 'Rating',
+                title: context.l10n.rating,
                 sortType: SortType.rating,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -857,7 +959,7 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
                     widget.controller.handleSortChange(SortType.progress),
               ),
               SortTile(
-                title: 'Release Date',
+                title: context.l10n.releaseDate,
                 sortType: SortType.aired,
                 currentSort: widget.controller.currentSort.value,
                 isAscending: widget.controller.isAscending.value,
@@ -881,8 +983,8 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
         Obx(() {
           return AnymeXTile.slider(
             icon: Icons.grid_view_rounded,
-            title: 'Grid Size',
-            subtitle: 'Adjust Items per row',
+            title: context.l10n.gridSize,
+            subtitle: context.l10n.adjustItemsPerRow,
             value: widget.controller.gridCount.value.toDouble(),
             min: 0.0,
             max: 10.0,
@@ -896,9 +998,8 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
         Obx(() {
           return AnymeXTile.toggle(
             icon: Icons.translate_rounded,
-            title: 'Use Alternate Title',
-            subtitle:
-                'Switch between default title and romaji/alternate title across library & cards',
+            title: context.l10n.useAlternateTitle,
+            subtitle: context.l10n.switchBetweenDefaultTitleAndRomaji,
             value: settings.useAlternateTitle.value,
             onChanged: (e) {
               settings.useAlternateTitle.value = e;
@@ -913,11 +1014,11 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
   String _getLastReadTitle(LibraryController controller) {
     switch (controller.type.value) {
       case ItemType.anime:
-        return 'Last Watched';
+        return context.l10n.lastWatched;
       case ItemType.manga:
-        return 'Last Read';
+        return context.l10n.lastRead;
       case ItemType.novel:
-        return 'Last Read';
+        return context.l10n.lastRead;
     }
   }
 
@@ -934,8 +1035,8 @@ class _LibrarySettingsSheetState extends State<LibrarySettingsSheet>
 
   String _getProgressTitle(LibraryController controller) {
     return controller.type.value == ItemType.anime
-        ? 'Watch Progress'
-        : 'Read Progress';
+        ? context.l10n.watchProgress
+        : context.l10n.readProgress;
   }
 }
 
@@ -976,7 +1077,11 @@ class SortTile extends StatelessWidget {
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
-      child: ListTile(
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         onTap: onTap,
         leading: Icon(
           icon,
@@ -1009,6 +1114,7 @@ class SortTile extends StatelessWidget {
                 ),
               )
             : null,
+      ),
       ),
     );
   }
@@ -1069,7 +1175,7 @@ class _FloatingHeaderWrapper extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 color: isTranslucent
-                    ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.45)
+                    ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.20)
                     : theme.colorScheme.surfaceContainer
                         .withValues(alpha: 0.92),
                 borderRadius: borderRadius,

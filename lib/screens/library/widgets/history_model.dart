@@ -1,12 +1,16 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
-import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
-import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/screens/anime/widgets/track_dialog.dart' as anime_track;
 import 'package:anymex/screens/manga/widgets/track_dialog.dart' as manga_track;
 import 'package:anymex/database/isar_models/video.dart' as local_video;
@@ -17,6 +21,7 @@ import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/m3u8_parser.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -128,9 +133,11 @@ VoidCallback _buildHistoryCoverTapHandler(OfflineMedia media, ItemType type) {
     final tag = '${media.id}_history_${DateTime.now().millisecondsSinceEpoch}';
     final mediaModel = Media.fromOfflineMedia(media, type);
     if (type.isAnime) {
-      navigateWithAnimation(() => AnimeDetailsPage(media: mediaModel, tag: tag));
+      navigateWithAnimation(() =>
+          AnimeDetailsPage(media: mediaModel, tag: tag, isLibraryEntry: true));
     } else if (type.isManga) {
-      navigateWithAnimation(() => MangaDetailsPage(media: mediaModel, tag: tag));
+      navigateWithAnimation(() =>
+          MangaDetailsPage(media: mediaModel, tag: tag, isLibraryEntry: true));
     } else {
       final sourceName = media.season ?? '';
       final source = sourceName.isNotEmpty
@@ -140,6 +147,7 @@ VoidCallback _buildHistoryCoverTapHandler(OfflineMedia media, ItemType type) {
             source: source,
             media: mediaModel,
             tag: tag,
+            isLibraryEntry: true,
           ));
     }
   };
@@ -169,27 +177,30 @@ Future<void> _handleMangaTap(OfflineMedia media) async {
   final chapter = media.currentChapter;
   if (chapter == null) {
     snackBar(
-      "Error: Missing required media. It seems you closed the app directly after reading the chapter!",
+      Get.context!.l10n.errorMissingRequiredMediaItSeems,
       maxLines: 3,
     );
     return;
   }
 
   final sourceName = chapter.sourceName;
-  if (sourceName == null || sourceName.isEmpty) {
-    snackBar("Cant Play since user closed the app abruptly");
+  final isLocal =
+      LocalLibraryPaths.isLocalMediaId(media.mediaId) || sourceName == 'local';
+  if (!isLocal && (sourceName == null || sourceName.isEmpty)) {
+    snackBar(Get.context!.l10n.cantPlaySinceUserClosedThe);
     return;
   }
 
-  final source =
-      Get.find<SourceController>().getMangaExtensionByName(sourceName);
-  if (source == null) {
-    snackBar("Install $sourceName First, Then Click");
+  final source = isLocal
+      ? null
+      : Get.find<SourceController>().getMangaExtensionByName(sourceName!);
+  if (!isLocal && source == null) {
+    snackBar(Get.context!.l10n.installFirstThenClick(sourceName.toString()));
     return;
   }
 
   var chapters = media.chapters ?? [];
-  if (chapters.length <= 1) {
+  if (!isLocal && chapters.length <= 1 && source != null) {
     Get.dialog(
       const Center(child: AnymeXProgressIndicator()),
       barrierDismissible: false,
@@ -197,9 +208,9 @@ Future<void> _handleMangaTap(OfflineMedia media) async {
     try {
       final mediaModel = convertOfflineToMedia(media);
       final details = await source.methods
-          .getDetail(DMedia.withUrl(mediaModel.id.toString()));
+          .getDetail(XMedia.withUrl(mediaModel.id.toString()));
       if (details.episodes != null && details.episodes!.isNotEmpty) {
-        chapters = DEpisodeToChapter(
+        chapters = XEpisodeToChapter(
           details.episodes!.reversed.toList(),
           details.title ?? media.name ?? '',
         );
@@ -214,26 +225,12 @@ Future<void> _handleMangaTap(OfflineMedia media) async {
   }
 
   final mediaModel = convertOfflineToMedia(media);
-  final dbId = '${mediaModel.id}_${mediaModel.serviceType.name}_${mediaModel.type}';
-  final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
-
-  bool? shouldTrack;
-  final isExtension = mediaModel.serviceType == ServicesType.extensions;
-  final hasTrackBinding = Get.isRegistered<TrackBindingController>() &&
-      Get.find<TrackBindingController>().hasAnyBinding(mediaModel.id);
-
-  if (savedTracking != null) {
-    shouldTrack = savedTracking;
-  } else if (isExtension) {
-    shouldTrack = hasTrackBinding;
-  } else if (General.shouldAskForTrack.get(true) == false) {
-    shouldTrack = true;
-  } else if (Get.context != null) {
-    shouldTrack =
-        await manga_track.showTrackingDialog(Get.context!, dbId: dbId);
-  } else {
-    shouldTrack = !isExtension;
-  }
+  final shouldTrack = await TrackBindingController.resolveShouldTrack(
+    media: mediaModel,
+    context: Get.context,
+    requireOnlineAuth: false,
+    askDialog: (ctx, id) => manga_track.showTrackingDialog(ctx, dbId: id),
+  );
 
   if (shouldTrack == null) return;
 
@@ -241,7 +238,7 @@ Future<void> _handleMangaTap(OfflineMedia media) async {
         anilistData: mediaModel,
         chapterList: chapters,
         currentChapter: chapter,
-        shouldTrack: shouldTrack!,
+        shouldTrack: shouldTrack,
       ));
 }
 
@@ -249,22 +246,25 @@ Future<void> _handleNovelTap(OfflineMedia media) async {
   final chapter = media.currentChapter;
   if (chapter == null || media.chapters == null) {
     snackBar(
-      "Error: Missing required media. It seems you closed the app directly after reading the chapter!",
+      Get.context!.l10n.errorMissingRequiredMediaItSeems,
       maxLines: 3,
     );
     return;
   }
 
   final sourceName = chapter.sourceName;
-  if (sourceName == null || sourceName.isEmpty) {
-    snackBar("Cant Read since user closed the app abruptly");
+  final isLocal =
+      LocalLibraryPaths.isLocalMediaId(media.mediaId) || sourceName == 'local';
+  if (!isLocal && (sourceName == null || sourceName.isEmpty)) {
+    snackBar(Get.context!.l10n.cantReadSinceUserClosedThe);
     return;
   }
 
-  final source =
-      Get.find<SourceController>().getNovelExtensionByName(sourceName);
-  if (source == null) {
-    snackBar("Install $sourceName First, Then Click");
+  final source = isLocal
+      ? null
+      : Get.find<SourceController>().getNovelExtensionByName(sourceName!);
+  if (!isLocal && source == null) {
+    snackBar(Get.context!.l10n.installFirstThenClick(sourceName.toString()));
     return;
   }
 
@@ -283,7 +283,7 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
       currentEpisode.currentTrack == null ||
       episodeList == null) {
     snackBar(
-      "Error: Missing required media. It seems you closed the app directly after watching the episode!",
+      Get.context!.l10n.errorMissingRequiredMediaItSeemsYou,
       duration: 2000,
       maxLines: 3,
     );
@@ -291,14 +291,36 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
   }
 
   final sourceName = currentEpisode.source;
-  if (sourceName == null || sourceName.isEmpty) {
-    snackBar("Cant Play since user closed the app abruptly");
+  final isLocal =
+      LocalLibraryPaths.isLocalMediaId(media.mediaId) || sourceName == 'local';
+  if (!isLocal && (sourceName == null || sourceName.isEmpty)) {
+    snackBar(Get.context!.l10n.cantPlaySinceUserClosedThe);
     return;
   }
 
-  final source = Get.find<SourceController>().getExtensionByValue(sourceName);
+  if (isLocal) {
+    final mediaModel = convertOfflineToMedia(media);
+    final shouldTrack = await TrackBindingController.resolveShouldTrack(
+      media: mediaModel,
+      requireOnlineAuth: false,
+    );
+    final tracks = currentEpisode.videoTracks?.isNotEmpty == true
+        ? currentEpisode.videoTracks!
+        : [currentEpisode.currentTrack!];
+    navigate(() => WatchScreen(
+          episodeSrc: currentEpisode.currentTrack!,
+          episodeList: episodeList,
+          anilistData: mediaModel,
+          currentEpisode: currentEpisode,
+          episodeTracks: tracks,
+          shouldTrack: shouldTrack ?? false,
+        ));
+    return;
+  }
+
+  final source = Get.find<SourceController>().getExtensionByValue(sourceName!);
   if (source == null) {
-    snackBar("Install $sourceName First, Then Click");
+    snackBar(Get.context!.l10n.installFirstThenClick(sourceName.toString()));
     return;
   }
 
@@ -320,23 +342,17 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
     logSession.close();
 
     final mediaModel = convertOfflineToMedia(media);
-    final dbId = '${mediaModel.id}_${mediaModel.serviceType.name}_${mediaModel.type}';
-    final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
+    final shouldTrack = await TrackBindingController.resolveShouldTrack(
+      media: mediaModel,
+      context: Get.context,
+      requireOnlineAuth: false,
+      askDialog: (ctx, id) => anime_track.showTrackingDialog(ctx, dbId: id),
+    );
 
-    bool? shouldTrack;
-    if (savedTracking != null) {
-      shouldTrack = savedTracking;
-    } else if (General.shouldAskForTrack.get(true) == false) {
-      shouldTrack = true;
-    } else if (Get.context != null) {
-      shouldTrack = mediaModel.serviceType == ServicesType.extensions
-          ? false
-          : await anime_track.showTrackingDialog(Get.context!, dbId: dbId);
-    } else {
-      shouldTrack = mediaModel.serviceType != ServicesType.extensions;
+    if (shouldTrack == null) {
+      playbackData.activeServerStream?.cancel();
+      return;
     }
-
-    if (shouldTrack == null) return;
 
     navigate(() => WatchScreen(
           episodeSrc: playbackData.currentTrack,
@@ -344,13 +360,14 @@ Future<void> _handleAnimeTap(OfflineMedia media) async {
           anilistData: mediaModel,
           currentEpisode: currentEpisode,
           episodeTracks: playbackData.tracks,
-          shouldTrack: shouldTrack!,
+          shouldTrack: shouldTrack,
+          activeServerStream: playbackData.activeServerStream,
         ));
   } catch (e) {
     if (logSession.isCancelled) return;
     Logger.i("Error preparing anime playback: $e");
     logSession.log("Failed to prepare playback.");
-    snackBar("Unable to prepare playback right now. Please try again.");
+    snackBar(Get.context!.l10n.unableToPreparePlaybackRightNow);
   } finally {
     logSession.close();
   }
@@ -368,62 +385,161 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
 
   if (session.isCancelled) return null;
 
-  final firstStoredTrack = tracks.isNotEmpty ? tracks.first : null;
-  final isStoredLinkValid = await _pingVideoUrl(firstStoredTrack, log: log, session: session);
+  final previousTrack = currentEpisode.currentTrack;
+  final preferredStoredTrack = _selectTrack(
+    tracks: tracks,
+    previousTrack: previousTrack,
+  );
+  final isStoredLinkValid =
+      await _pingVideoUrl(preferredStoredTrack, log: log, session: session);
 
   if (session.isCancelled) return null;
 
+  ActiveServerStream? activeServerStream;
+
   if (!isStoredLinkValid) {
     log("Saved link is expired.");
-    snackBar("Saved stream link has expired. Fetching a new link...");
+    snackBar(Get.context!.l10n.savedStreamLinkHasExpiredFetching);
     log("Fetching fresh stream URLs from source...");
 
     final episodeUrl = currentEpisode.link ?? "";
     if (episodeUrl.isEmpty || session.isCancelled) {
       log("Episode URL is missing.");
-      snackBar("Link has expired and episode URL is unavailable.");
+      snackBar(Get.context!.l10n.linkHasExpiredAndEpisodeUrl);
       return null;
     }
 
-    final refreshedVideos = await source.methods.getVideoList(
-      DEpisode(
-        url: episodeUrl,
-        episodeNumber: currentEpisode.number,
-      ),
+    final scrapeToken =
+        'continue_${DateTime.now().millisecondsSinceEpoch}_${currentEpisode.number}_${Random().nextInt(10000)}';
+    final sourceEpisode = XEpisode(
+      url: episodeUrl,
+      episodeNumber: currentEpisode.number,
     );
 
-    if (session.isCancelled) return null;
+    final videoStream = source.methods.getVideoListStream(
+      sourceEpisode,
+      parameters: SourceParams(cancelToken: scrapeToken),
+    );
 
-    if (refreshedVideos.isEmpty) {
-      log("Source returned no stream URLs.");
-      snackBar("Link has expired and no alternative stream was found.");
-      return null;
-    }
+    if (videoStream != null) {
+      final liveTracks = <local_video.Video>[].obs;
+      final isLoading = true.obs;
+      final firstMatchCompleter = Completer<local_video.Video?>();
+      final streamDoneCompleter = Completer<void>();
 
-    log("Received ${refreshedVideos.length} stream option(s).");
-    tracks = refreshedVideos
-        .map(local_video.Video.fromVideo)
-        .where((video) => (video.url ?? '').isNotEmpty)
-        .toList();
-    if (tracks.isEmpty || session.isCancelled) {
-      log("No playable URL in returned streams.");
-      snackBar("No playable stream was returned by this source.");
-      return null;
+      final sub = videoStream.listen(
+        (rawVideo) {
+          if (session.isCancelled) return;
+          final nextVideo = local_video.Video.fromVideo(rawVideo);
+          if ((nextVideo.url ?? '').isEmpty) return;
+          final exists = liveTracks.any(
+            (v) =>
+                v.quality == nextVideo.quality &&
+                v.originalUrl == nextVideo.originalUrl,
+          );
+          if (exists) return;
+          liveTracks.add(nextVideo);
+          if (liveTracks.length == 1) {
+            log("Received first stream option: ${nextVideo.quality ?? 'Auto'}");
+          }
+          if (!firstMatchCompleter.isCompleted &&
+              _matchesPreviousTrack(nextVideo, previousTrack)) {
+            firstMatchCompleter.complete(nextVideo);
+          }
+        },
+        onError: (Object err) {
+          isLoading.value = false;
+          if (!firstMatchCompleter.isCompleted) {
+            firstMatchCompleter.complete(null);
+          }
+          if (!streamDoneCompleter.isCompleted) {
+            streamDoneCompleter.complete();
+          }
+        },
+        onDone: () {
+          isLoading.value = false;
+          if (!firstMatchCompleter.isCompleted) {
+            firstMatchCompleter.complete(null);
+          }
+          if (!streamDoneCompleter.isCompleted) {
+            streamDoneCompleter.complete();
+          }
+        },
+      );
+
+      activeServerStream = ActiveServerStream(
+        tracks: liveTracks,
+        isLoading: isLoading,
+        subscription: sub,
+        source: source,
+        cancelToken: scrapeToken,
+      );
+
+      final matched = await firstMatchCompleter.future;
+      if (session.isCancelled) {
+        activeServerStream.cancel();
+        return null;
+      }
+
+      if (matched == null) {
+        await streamDoneCompleter.future;
+      }
+
+      if (liveTracks.isEmpty || session.isCancelled) {
+        activeServerStream.cancel();
+        log("Source returned no stream URLs.");
+        snackBar(Get.context!.l10n.linkHasExpiredAndNoAlternative);
+        return null;
+      }
+
+      tracks = liveTracks.toList();
+      if (!isLoading.value) {
+        activeServerStream = null;
+      }
+      log("Received ${tracks.length} stream option(s).");
+    } else {
+      final refreshedVideos = await source.methods.getVideoList(
+        sourceEpisode,
+        parameters: SourceParams(cancelToken: scrapeToken),
+      );
+
+      if (session.isCancelled) return null;
+
+      if (refreshedVideos.isEmpty) {
+        log("Source returned no stream URLs.");
+        snackBar(Get.context!.l10n.linkHasExpiredAndNoAlternative);
+        return null;
+      }
+
+      log("Received ${refreshedVideos.length} stream option(s).");
+      tracks = refreshedVideos
+          .map(local_video.Video.fromVideo)
+          .where((video) => (video.url ?? '').isNotEmpty)
+          .toList();
+      if (tracks.isEmpty || session.isCancelled) {
+        log("No playable URL in returned streams.");
+        snackBar(Get.context!.l10n.noPlayableStreamWasReturnedBy);
+        return null;
+      }
     }
   } else {
     log("Saved stream URL is valid.");
   }
 
-  if (session.isCancelled) return null;
+  if (session.isCancelled) {
+    activeServerStream?.cancel();
+    return null;
+  }
 
   log("Choosing best quality/track...");
   final selectedTrack = _selectTrack(
     tracks: tracks,
-    previousTrack: currentEpisode.currentTrack,
+    previousTrack: previousTrack,
   );
   if (selectedTrack == null || session.isCancelled) {
+    activeServerStream?.cancel();
     log("No playable track selected.");
-    snackBar("No playable stream available for this episode.");
+    snackBar(Get.context!.l10n.noPlayableStreamAvailableForThis);
     return null;
   }
 
@@ -431,7 +547,30 @@ Future<_AnimePlaybackData?> _resolveAnimePlaybackData({
   currentEpisode.currentTrack = selectedTrack;
   log("Selected stream: ${selectedTrack.quality ?? 'Auto'}");
 
-  return _AnimePlaybackData(currentTrack: selectedTrack, tracks: tracks);
+  return _AnimePlaybackData(
+    currentTrack: selectedTrack,
+    tracks: tracks,
+    activeServerStream: activeServerStream,
+  );
+}
+
+bool _matchesPreviousTrack(
+  local_video.Video candidate,
+  local_video.Video? previousTrack,
+) {
+  if (previousTrack == null) return true;
+  if ((candidate.originalUrl ?? '').isNotEmpty &&
+      candidate.originalUrl == previousTrack.originalUrl) {
+    return true;
+  }
+  if ((candidate.url ?? '').isNotEmpty && candidate.url == previousTrack.url) {
+    return true;
+  }
+  if ((candidate.quality ?? '').isNotEmpty &&
+      candidate.quality == previousTrack.quality) {
+    return true;
+  }
+  return false;
 }
 
 local_video.Video? _selectTrack({
@@ -643,10 +782,12 @@ Future<bool> _pingUri(
 class _AnimePlaybackData {
   final local_video.Video currentTrack;
   final List<local_video.Video> tracks;
+  final ActiveServerStream? activeServerStream;
 
   const _AnimePlaybackData({
     required this.currentTrack,
     required this.tracks,
+    this.activeServerStream,
   });
 }
 
@@ -656,73 +797,97 @@ class _LoaderLogSession {
   var isCancelled = false;
 
   void show() {
+    final ctx = Get.context;
+    if (ctx == null) return;
     Get.dialog(
-      WillPopScope(
-        onWillPop: () async {
-          cancel();
-          return true;
+      PopScope(
+        canPop: true,
+        onPopInvokedWithResult: (didPop, _) {
+          if (didPop && !_isClosed) {
+            isCancelled = true;
+            _isClosed = true;
+          }
         },
-        child: Dialog(
-          insetPadding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: Container(
-            constraints: const BoxConstraints(maxHeight: 360),
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const AnymeXProgressIndicator(),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: AnymeXText(
-                        'Preparing stream',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w700,
+        child: AnymeXDialog(
+          title: ctx.l10n.preparingStream,
+          showCancelButton: false,
+          confirmText: ctx.l10n.cancel,
+          autoDismiss: false,
+          onConfirm: cancel,
+          contentWidget: Builder(
+            builder: (dialogCtx) {
+              final colors = Theme.of(dialogCtx).colorScheme;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 14),
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: AnymeXProgressIndicator(),
+                    ),
+                  ),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 240),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colors.surfaceContainer.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: colors.outlineVariant.withValues(alpha: 0.18),
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Obx(
+                        () => ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: _logs.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 8),
+                          itemBuilder: (_, index) {
+                            final isLatest = index == _logs.length - 1;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Icon(
+                                    isLatest
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.check_circle_rounded,
+                                    size: 14,
+                                    color: isLatest
+                                        ? colors.primary
+                                        : colors.primary
+                                            .withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: AnymeXText(
+                                    _logs[index],
+                                    size: 13,
+                                    variant: isLatest
+                                        ? TextVariant.semiBold
+                                        : TextVariant.regular,
+                                    color: isLatest
+                                        ? colors.onSurface
+                                        : colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded),
-                      onPressed: () {
-                        cancel();
-                      },
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  child: Obx(
-                    () => ListView.builder(
-                      itemCount: _logs.length,
-                      itemBuilder: (_, index) {
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6),
-                          child: AnymeXText(
-                            _logs[index],
-                            style: const TextStyle(fontSize: 13),
-                          ),
-                        );
-                      },
-                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        cancel();
-                      },
-                      child: const AnymeXText('Cancel'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -769,7 +934,9 @@ String formattedDate(int milliseconds) {
 
 String formatProgressText(OfflineMedia data, bool isManga) {
   if (isManga) {
-    return 'PAGE ${data.currentChapter?.pageNumber ?? '0'} / ${data.currentChapter?.totalPages ?? '??'}';
+    return Get.context!.l10n.pageCurrentOfTotalUpper(
+        (data.currentChapter?.pageNumber ?? '0').toString(),
+        (data.currentChapter?.totalPages ?? '??').toString());
   } else {
     if (data.currentEpisode?.durationInMilliseconds == null ||
         data.currentEpisode?.timeStampInMilliseconds == null) {
@@ -786,8 +953,10 @@ String formatProgressText(OfflineMedia data, bool isManga) {
     final seconds = twoDigits(timeLeft.inSeconds.remainder(60));
     final hours = (timeLeft.inHours);
 
-    if (hours > 0) return '${twoDigits(hours)}:$minutes:$seconds left';
-
-    return '$minutes:$seconds left';
+    if (hours > 0) {
+      return Get.context!.l10n
+          .hmsLeft(twoDigits(hours), minutes, seconds);
+    }
+    return Get.context!.l10n.msLeft(minutes, seconds);
   }
 }

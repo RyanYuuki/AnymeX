@@ -15,7 +15,6 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:anymex/screens/search/search_view.dart';
 import 'package:anymex/screens/search/source_search_page.dart';
-import 'package:anymex/screens/manga/widgets/search_selector.dart';
 import 'package:anymex/utils/function.dart';
 
 class MangaHomePage extends StatefulWidget {
@@ -92,9 +91,10 @@ class _MangaHomePageState extends State<MangaHomePage> {
                   : 'Manga',
               subtitleWidget: const HeaderGreetingSubtitle(),
               actions: [
-                HeaderActionButton(
-                  icon: IconlyLight.search,
-                  onTap: () {
+                if (serviceHandler.serviceType.value != ServicesType.offline)
+                  HeaderActionButton(
+                    icon: IconlyLight.search,
+                    onTap: () {
                     if (serviceHandler.serviceType.value ==
                         ServicesType.extensions) {
                       navigateWithAnimation(() => const SourceSearchPage(
@@ -109,15 +109,8 @@ class _MangaHomePageState extends State<MangaHomePage> {
                             type: ItemType.anime,
                           ));
                     } else {
-                      final hasNovelExts = Get.find<SourceController>()
-                          .installedNovelExtensions
-                          .isNotEmpty;
-                      if (hasNovelExts) {
-                        searchTypeSheet(context);
-                      } else {
-                        navigate(() =>
-                            const SearchPage(searchTerm: '', isManga: true));
-                      }
+                      navigate(() =>
+                          const SearchPage(searchTerm: '', isManga: true));
                     }
                   },
                 ),

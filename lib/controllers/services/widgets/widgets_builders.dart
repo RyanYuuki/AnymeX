@@ -1,6 +1,8 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/community/user_recommendations_page.dart';
@@ -20,6 +22,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/l10n/ui_labels.dart';
 
 Widget buildSection(String title, dynamic data,
     {DataVariant variant = DataVariant.regular,
@@ -170,7 +173,7 @@ class _UnderratedCarousel extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 AnymeXText(
-                  title,
+                  uiLabel(context.l10n, title),
                   style: TextStyle(
                     fontFamily: 'Linotte',
                     fontSize: 17,
@@ -184,7 +187,7 @@ class _UnderratedCarousel extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         AnymeXText(
-                          'See All',
+                          Get.context!.l10n.homeSeeAll,
                           style: TextStyle(
                             fontFamily: 'Linotte',
                             fontSize: 13,
@@ -451,4 +454,58 @@ class _AuthorAvatar extends StatelessWidget {
             ),
     );
   }
+}
+
+/// Builds a vertical stack of [ReusableCarousel] widgets for enabled
+/// anime/manga scoped Home custom or tag lists.
+Widget buildScopedHomeListCarousels(
+  BuildContext context, {
+  required Map<String, bool> resolvedMap,
+  required Map<String, List<TrackedMedia>> animeLists,
+  required Map<String, List<TrackedMedia>> mangaLists,
+  DataVariant variant = DataVariant.anilist,
+}) {
+  final enabledKeys = resolvedMap.entries
+      .where((e) => e.value)
+      .map((e) => e.key)
+      .toList();
+  if (enabledKeys.isEmpty) return const SizedBox.shrink();
+
+  final active = <({
+    bool isManga,
+    String name,
+    List<TrackedMedia> entries,
+  })>[];
+  final nameCounts = <String, int>{};
+
+  for (final key in enabledKeys) {
+    final parsed = Settings.parseAnilistCustomListKey(key);
+    if (parsed == null) continue;
+    final listMap = parsed.isManga ? mangaLists : animeLists;
+    final entries = listMap[parsed.listName];
+    if (entries == null || entries.isEmpty) continue;
+    final lower = parsed.listName.trim().toLowerCase();
+    nameCounts[lower] = (nameCounts[lower] ?? 0) + 1;
+    active.add((
+      isManga: parsed.isManga,
+      name: parsed.listName,
+      entries: entries,
+    ));
+  }
+
+  if (active.isEmpty) return const SizedBox.shrink();
+
+  return Column(
+    children: active.map((entry) {
+      final duplicate = (nameCounts[entry.name.trim().toLowerCase()] ?? 0) > 1;
+      final typeLabel = entry.isManga ? context.l10n.manga : context.l10n.anime;
+      final title = duplicate ? '${entry.name} ($typeLabel)' : entry.name;
+      return ReusableCarousel(
+        data: entry.entries,
+        title: title,
+        variant: variant,
+        type: entry.isManga ? ItemType.manga : ItemType.anime,
+      );
+    }).toList(),
+  );
 }

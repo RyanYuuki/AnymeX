@@ -20,6 +20,9 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CommentsRepliesSheet extends StatefulWidget {
   final Comment rootComment;
@@ -75,7 +78,10 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
   void dispose() {
     _scrollController.dispose();
     _sheetFocusNode.dispose();
-    widget.controller.clearReplyTarget();
+    final controller = widget.controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      controller.clearReplyTarget();
+    });
     super.dispose();
   }
 
@@ -175,9 +181,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
     final isDownvoted = comment.userVote == -1;
     final isSpoiler = comment.tag.toLowerCase().contains('spoiler');
 
-    final hasRole = comment.userRole != null &&
-        comment.userRole != 'user' &&
-        comment.userRole!.isNotEmpty;
+    final hasRole = comment.userRole.hasModRole;
 
     final showParentBreadcrumb = isNestedSubReply &&
         parentComment != null &&
@@ -197,7 +201,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
             ),
             const SizedBox(width: 6),
             AnymeXText(
-              'This comment was deleted',
+              context.l10n.thisCommentWasDeleted2,
               size: 12,
               fontStyle: FontStyle.italic,
               color: colorScheme.onSurfaceVariant.opaque(0.6),
@@ -289,9 +293,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                                     : FontStyle.normal,
                                 color: parentComment.deleted
                                     ? colorScheme.onSurfaceVariant.opaque(0.6)
-                                    : (parentComment.userRole != null &&
-                                            parentComment.userRole != 'user' &&
-                                            parentComment.userRole!.isNotEmpty
+                                    : (parentComment.userRole.hasModRole
                                         ? _getRoleColor(parentComment.userRole!)
                                         : colorScheme.primary),
                                 maxLines: 1,
@@ -362,7 +364,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                           onReplyTap();
                         },
                         child: AnymeXText(
-                          'Reply',
+                          context.l10n.reply,
                           size: 12,
                           variant: TextVariant.semiBold,
                           color: colorScheme.onSurfaceVariant,
@@ -530,37 +532,77 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
         children: [
                 // Top Drag Handle & Title Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
                   child: Column(
                     children: [
                       Center(
                         child: AnymeXContainer(
-                          width: 36,
+                          width: 40,
                           height: 4,
-                          color: colorScheme.outlineVariant.opaque(0.4),
+                          color: colorScheme.outlineVariant.opaque(0.45),
                           borderRadius: BorderRadius.circular(2),
                         ),
                       ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 16),
                       Row(
                         children: [
-                          Obx(() {
-                            final currentParent = controller
-                                    .findCommentById(widget.rootComment.id) ??
-                                widget.rootComment;
-                            final count = _countReplies(currentParent);
-                            return AnymeXText(
-                              'Replies ($count)',
-                              size: 16,
-                              variant: TextVariant.bold,
-                              color: colorScheme.onSurface,
-                              maxLines: null,
-                            );
-                          }),
-                          const Spacer(),
-                          IconButton(
-                            icon: const Icon(Icons.close_rounded, size: 20),
-                            onPressed: () => Navigator.pop(context),
+                          M3EShapeContainer(
+                            kind: getAppAccentShapeKind(),
+                            width: 44,
+                            height: 44,
+                            color: colorScheme.primaryContainer,
+                            child: Center(
+                              child: Icon(
+                                Icons.forum_rounded,
+                                size: 21,
+                                color: colorScheme.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Obx(() {
+                              final currentParent = controller
+                                      .findCommentById(widget.rootComment.id) ??
+                                  widget.rootComment;
+                              final count = _countReplies(currentParent);
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AnymeXText(
+                                    context.l10n.replies(count),
+                                    size: 19,
+                                    variant: TextVariant.bold,
+                                    color: colorScheme.onSurface,
+                                  ),
+                                  const SizedBox(height: 1),
+                                  AnymeXText(
+                                    currentParent.username,
+                                    size: 12,
+                                    color: colorScheme.onSurfaceVariant,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              );
+                            }),
+                          ),
+                          Material(
+                            color: colorScheme.surfaceContainerHighest,
+                            shape: const CircleBorder(),
+                            clipBehavior: Clip.antiAlias,
+                            child: InkWell(
+                              onTap: () => Navigator.pop(context),
+                              child: SizedBox(
+                                width: 38,
+                                height: 38,
+                                child: Icon(
+                                  Icons.close_rounded,
+                                  size: 19,
+                                  color: colorScheme.onSurface,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
@@ -585,13 +627,12 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                       children: [
                         // Pinned Original Comment Header Card
                         AnymeXContainer(
-                          padding: const EdgeInsets.all(12),
-                          color: colorScheme.surfaceContainerHighest
-                              .withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(16),
+                          padding: const EdgeInsets.all(14),
+                          color: colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.15),
+                                .withValues(alpha: 0.25),
                             width: 1,
                           ),
                           child: Column(
@@ -606,13 +647,10 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                                   ),
                                   const SizedBox(width: 5),
                                   AnymeXText(
-                                    'ORIGINAL COMMENT',
-                                    size: 10,
+                                    context.l10n.originalComment,
+                                    size: 10.5,
+                                    variant: TextVariant.bold,
                                     color: colorScheme.primary,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.5,
-                                    ),
                                     maxLines: null,
                                   ),
                                 ],
@@ -626,7 +664,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                                 rootComment: latestParent,
                                 onReplyTap: () {
                                   if (!controller.isLoggedIn) {
-                                    snackBar('You need to be logged in to reply');
+                                    snackBar(context.l10n.youNeedToBeLoggedIn2);
                                     return;
                                   }
                                   controller.setReplyTarget(latestParent);
@@ -644,7 +682,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                             padding: const EdgeInsets.symmetric(vertical: 40),
                             child: Center(
                               child: AnymeXText(
-                                'No replies yet. Be the first to reply!',
+                                context.l10n.noRepliesYetBeThe,
                                 size: 13,
                                 color: colorScheme.onSurfaceVariant.opaque(0.6),
                                 maxLines: null,
@@ -667,7 +705,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                               rootComment: latestParent,
                               onReplyTap: () {
                                 if (!controller.isLoggedIn) {
-                                  snackBar('You need to be logged in to reply');
+                                  snackBar(context.l10n.youNeedToBeLoggedIn2);
                                   return;
                                 }
                                 controller.setReplyTarget(reply);
@@ -691,21 +729,19 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
                         decoration: BoxDecoration(
-                          color: colorScheme.surfaceContainerHighest
-                              .opaque(0.2, iReallyMeanIt: true),
-                          borderRadius: BorderRadius.circular(12),
+                          color: colorScheme.surfaceContainerHigh,
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(
-                            color: colorScheme.onSurface
-                                .opaque(0.08, iReallyMeanIt: true),
+                            color: colorScheme.outlineVariant
+                                .opaque(0.25, iReallyMeanIt: true),
                             width: 1,
                           ),
                         ),
                         child: AnymeXText(
-                          'You need to be logged in to reply.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w500,
-                          ),
+                          context.l10n.youNeedToBeLoggedIn2,
+                          size: 13,
+                          variant: TextVariant.semiBold,
+                          color: colorScheme.onSurfaceVariant,
                           maxLines: null,
                         ),
                       );
@@ -765,7 +801,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
     final parentUsername =
         parentComment.deleted ? 'deleted' : parentComment.username;
     final parentSnippet = parentComment.deleted
-        ? '[deleted comment]'
+        ? context.l10n.deletedCommentBracket
         : parentComment.commentText.replaceAll('\n', ' ').trim();
     final avatarCenter = avatarSize / 2;
 

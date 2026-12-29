@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme_registry.dart';
@@ -65,7 +66,7 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
       try {
         raw = utf8.decode(bytes);
       } catch (_) {
-        allErrors.add('${file.name}: not valid UTF-8.');
+        allErrors.add(context.l10n.fileNotValidUtf8(file.name));
         continue;
       }
 
@@ -82,12 +83,12 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
       if (allErrors.isNotEmpty && totalAdded == 0 && totalUpdated == 0) {
         _importSuccess = false;
         _importStatus =
-            '✗  ${allErrors.first}${allErrors.length > 1 ? ' (+${allErrors.length - 1} more)' : ''}';
+            '✗  ${allErrors.first}${allErrors.length > 1 ? ' ${context.l10n.plusMoreCount(allErrors.length - 1)}' : ''}';
       } else {
         _importSuccess = true;
         _importStatus = totalAdded + totalUpdated == 0
-            ? 'No new themes found.'
-            : '✓  Added $totalAdded, updated $totalUpdated theme(s)';
+            ? context.l10n.noNewThemesFound
+            : context.l10n.themesAddedUpdated(totalAdded, totalUpdated);
       }
     });
 
@@ -111,14 +112,15 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
       if (importResult.hasErrors) {
         _importSuccess = false;
         _importStatus =
-            '✗  ${importResult.errors.first}${importResult.errors.length > 1 ? ' (+${importResult.errors.length - 1} more)' : ''}';
+            '✗  ${importResult.errors.first}${importResult.errors.length > 1 ? ' ${context.l10n.plusMoreCount(importResult.errors.length - 1)}' : ''}';
       } else if (!importResult.isSuccess) {
         _importSuccess = false;
-        _importStatus = '✗  No themes were imported.';
+        _importStatus = context.l10n.noThemesWereImported;
       } else {
         _importSuccess = true;
-        _importStatus =
-            '✓  Added ${importResult.addedThemeIds.length}, updated ${importResult.updatedThemeIds.length} theme(s)';
+        _importStatus = context.l10n.themesAddedUpdated(
+            importResult.addedThemeIds.length,
+            importResult.updatedThemeIds.length);
       }
     });
 
@@ -129,18 +131,18 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
     final confirmed = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const AnymeXText('Remove Theme'),
+            title: AnymeXText(context.l10n.removeTheme),
             icon: const Icon(Icons.delete_forever_rounded),
-            content: AnymeXText('Remove "$id"? This cannot be undone.'),
+            content: AnymeXText(context.l10n.removeThisCannotBeUndone(id.toString())),
             actions: [
               TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const AnymeXText('Cancel')),
+                  child: AnymeXText(context.l10n.cancel)),
               FilledButton.tonal(
                 style: FilledButton.styleFrom(
                     backgroundColor: Theme.of(ctx).colorScheme.errorContainer),
                 onPressed: () => Navigator.pop(ctx, true),
-                child: AnymeXText('Remove',
+                child: AnymeXText(context.l10n.remove,
                     style: TextStyle(
                         color: Theme.of(ctx).colorScheme.onErrorContainer)),
               ),
@@ -191,10 +193,10 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnymeXText('Player Themes',
+                  AnymeXText(context.l10n.playerThemes,
                       style: tt.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w700)),
-                  AnymeXText('Import & manage custom JSON themes',
+                  AnymeXText(context.l10n.importManageCustomJsonThemes,
                       style: tt.bodySmall?.copyWith(
                           color: context.colors.onSurfaceVariant)),
                 ],
@@ -232,7 +234,7 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
         Row(
           children: [
             AnymeXText(
-              'Installed Themes',
+              context.l10n.installedThemes,
               style: tt.labelMedium
                   ?.copyWith(color: context.colors.onSurfaceVariant),
             ),
@@ -318,7 +320,7 @@ class _ImportActionsRow extends StatelessWidget {
                         strokeWidth: 2.5, color: context.colors.onPrimary),
                   )
                 : const Icon(Icons.file_open_rounded),
-            label: AnymeXText(isImporting ? 'Importing…' : 'Add JSON Files'),
+            label: AnymeXText(isImporting ? context.l10n.importing : context.l10n.addJsonFiles),
           ),
         ),
         const SizedBox(width: 10),
@@ -332,7 +334,7 @@ class _ImportActionsRow extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16)),
             ),
             icon: const Icon(Icons.link_rounded, size: 18),
-            label: const AnymeXText('From URL'),
+            label: AnymeXText(context.l10n.fromUrl),
           ),
         ),
       ],
@@ -461,7 +463,7 @@ class _ThemeCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onDelete,
-                tooltip: 'Remove',
+                tooltip: context.l10n.remove,
                 icon: Icon(Icons.delete_outline_rounded,
                     size: 20,
                     color: context.colors.error.withValues(alpha: 0.8)),
@@ -500,11 +502,11 @@ class _EmptyState extends StatelessWidget {
                 size: 32, color: context.colors.onSurfaceVariant),
           ),
           const SizedBox(height: 16),
-          AnymeXText('No themes yet',
+          AnymeXText(context.l10n.noThemesYet,
               style: tt.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
           const SizedBox(height: 6),
           AnymeXText(
-            'Add JSON files or paste a URL\nto install custom themes.',
+            context.l10n.addJsonFilesOrPaste,
             textAlign: TextAlign.center,
             style:
                 tt.bodySmall?.copyWith(color: context.colors.onSurfaceVariant),
@@ -523,7 +525,7 @@ Future<String?> _showUrlDialog(BuildContext context) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setState) => AlertDialog(
-        title: const AnymeXText('Import from URL'),
+        title: AnymeXText(context.l10n.importFromUrl),
         icon: const Icon(Icons.link_rounded),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -543,7 +545,7 @@ Future<String?> _showUrlDialog(BuildContext context) async {
               },
               onSubmitted: (v) {
                 if (v.trim().isEmpty) {
-                  setState(() => error = 'URL is empty gang.');
+                  setState(() => error = context.l10n.urlIsEmptyGang);
                   return;
                 }
                 Navigator.pop(ctx, v.trim());
@@ -553,17 +555,17 @@ Future<String?> _showUrlDialog(BuildContext context) async {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const AnymeXText('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: AnymeXText(context.l10n.cancel)),
           FilledButton(
             onPressed: () {
               final v = controller.text.trim();
               if (v.isEmpty) {
-                setState(() => error = 'URL is empty gang.');
+                setState(() => error = context.l10n.urlIsEmptyGang);
                 return;
               }
               Navigator.pop(ctx, v);
             },
-            child: const AnymeXText('Import'),
+            child: AnymeXText(context.l10n.importLabel2),
           ),
         ],
       ),

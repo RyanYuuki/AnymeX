@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui';
 
@@ -27,9 +28,11 @@ class VisualsPopup extends StatefulWidget {
     required this.malId,
     required this.originalCover,
     this.isAnime = true,
+    this.isOffline = false,
   });
 
   final bool isAnime;
+  final bool isOffline;
 
   @override
   State<VisualsPopup> createState() => _VisualsPopupState();
@@ -51,7 +54,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
     super.initState();
     _pageController = PageController();
     images[VisualSource.anilist] = [widget.originalCover];
-    if (widget.isAnime) {
+    if (widget.isAnime && !widget.isOffline) {
       _fetchLiveChartVisuals();
       _fetchMalVisuals();
     }
@@ -161,13 +164,13 @@ class _VisualsPopupState extends State<VisualsPopup> {
 
   Future<void> _saveImage(String url) async {
     try {
-      snackBar("Downloading image...");
+      snackBar(context.l10n.downloadingImage);
       final response = await http.get(Uri.parse(url));
 
       if (!mounted) return;
 
       if (response.statusCode != 200) {
-        snackBar("Failed to download image");
+        snackBar(context.l10n.failedToDownloadImage);
         return;
       }
 
@@ -196,7 +199,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
             'name': fileName,
           });
           if (!mounted) return;
-          snackBar("Saved to Pictures/AnymeX/$fileName");
+          snackBar(context.l10n.savedToPicturesAnymex(fileName.toString()));
         } catch (_) {
           Future<bool> check(Permission p) async {
             var status = await p.status;
@@ -225,20 +228,20 @@ class _VisualsPopupState extends State<VisualsPopup> {
             } catch (_) {}
 
             if (!mounted) return;
-            snackBar("Saved to Downloads/AnymeX/$fileName");
+            snackBar(context.l10n.savedToDownloadsAnymex(fileName.toString()));
           } catch (e) {
             final tempDir = await getTemporaryDirectory();
             final file = File('${tempDir.path}/$fileName');
             await file.writeAsBytes(bytes);
             await Share.shareXFiles([XFile(file.path)],
-                text: "Visual from AnymeX");
+                text: Get.context!.l10n.visualFromAnymex);
           }
         }
       } else if (Platform.isIOS) {
         final tempDir = await getTemporaryDirectory();
         final file = File('${tempDir.path}/$fileName');
         await file.writeAsBytes(bytes);
-        await Share.shareXFiles([XFile(file.path)], text: "Visual from AnymeX");
+        await Share.shareXFiles([XFile(file.path)], text: Get.context!.l10n.visualFromAnymex);
       } else {
         // pc
         String? downloadPath = (await getDownloadsDirectory())?.path;
@@ -270,11 +273,11 @@ class _VisualsPopupState extends State<VisualsPopup> {
         final file = File('${saveDir.path}/$fileName');
         await file.writeAsBytes(bytes);
         if (!mounted) return;
-        snackBar("Saved to $path/AnymeX");
+        snackBar(context.l10n.savedToAnymex(path.toString()));
       }
     } catch (e) {
       if (mounted) {
-        snackBar("Error saving image");
+        snackBar(context.l10n.errorSavingImage);
       }
     }
   }
@@ -373,8 +376,8 @@ class _VisualsPopupState extends State<VisualsPopup> {
                       },
                     ),
                   )
-                : const Center(
-                    child: AnymeXText("No Visuals found for this Anime (╥﹏╥)",
+                : Center(
+                    child: AnymeXText(context.l10n.noVisualsFoundForThisAnime,
                       color: Colors.white,
                     ),
                   ),
@@ -432,61 +435,64 @@ class _VisualsPopupState extends State<VisualsPopup> {
             ),
           ),
 
-          // Bottom 3
-          Positioned(
-            bottom: 40,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(100),
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                        color: Colors.black.withOpacity(0.5),
-                        borderRadius: BorderRadius.circular(100),
-                        border:
-                            Border.all(color: Colors.white.withOpacity(0.15)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withOpacity(0.3),
-                            blurRadius: 20,
-                            spreadRadius: 2,
-                          )
-                        ]),
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildSourceButton(
-                              "Anilist",
-                              VisualSource.anilist,
-                              "https://anilist.co/img/icons/android-chrome-192x192.png",
-                              const Color(0xFF02A9FF)),
-                          if (widget.isAnime) ...[
+          if (!widget.isOffline &&
+              widget.isAnime &&
+              ((images[VisualSource.livechart]?.isNotEmpty ?? false) ||
+                  (images[VisualSource.mal]?.isNotEmpty ?? false)))
+            Positioned(
+              bottom: 40,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(100),
+                  child: BackdropFilter(
+                    filter: ImageFilter.blur(sigmaX: 15, sigmaY: 15),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(100),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.15)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 20,
+                              spreadRadius: 2,
+                            )
+                          ]),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             _buildSourceButton(
-                                "LiveChart",
-                                VisualSource.livechart,
-                                "https://www.livechart.me/favicon_32x32.png",
-                                const Color(0xFF5ABF16)),
-                            _buildSourceButton(
-                                "MAL",
-                                VisualSource.mal,
-                                "https://cdn.myanimelist.net/img/sp/icon/apple-touch-icon-256.png",
-                                const Color(0xFF2E51A2)),
+                                "Anilist",
+                                VisualSource.anilist,
+                                "https://anilist.co/img/icons/android-chrome-192x192.png",
+                                const Color(0xFF02A9FF)),
+                            if (widget.isAnime) ...[
+                              _buildSourceButton(
+                                  "LiveChart",
+                                  VisualSource.livechart,
+                                  "https://www.livechart.me/favicon_32x32.png",
+                                  const Color(0xFF5ABF16)),
+                              _buildSourceButton(
+                                  "MAL",
+                                  VisualSource.mal,
+                                  "https://cdn.myanimelist.net/img/sp/icon/apple-touch-icon-256.png",
+                                  const Color(0xFF2E51A2)),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

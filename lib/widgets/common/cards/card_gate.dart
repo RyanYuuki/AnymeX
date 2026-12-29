@@ -8,6 +8,7 @@ import 'package:anymex/widgets/common/cards/media_card_registry.dart';
 import 'package:anymex/widgets/common/cards/media_cards.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 double getCardHeight(int styleIndex, bool isDesktop) {
   registerBuiltInMediaCardStyles();
@@ -33,7 +34,9 @@ double getGridCardAspectRatio({
   final styleIdx = settingsController.cardStyle;
   final config = settingsController.customCardStyle;
   final extraHeight = MediaCardRegistry.getExtraHeightByIndex(styleIdx, desktop);
-  final posterHeight = (styleIdx == 0 && config.aspectRatio == '2:3' && !config.isLandscape)
+  final posterHeight = (styleIdx == 6 &&
+          config.aspectRatio == '2:3' &&
+          !config.isLandscape)
       ? columnWidth * (desktop ? (215.0 / 175.0) : (162.0 / 140.0))
       : columnWidth / config.ratioValue;
   final cellHeight = posterHeight + extraHeight;
@@ -64,22 +67,25 @@ class MediaCardGate extends StatelessWidget {
   Widget getCard(BuildContext context) {
     registerBuiltInMediaCardStyles();
 
-    final data = itemData is CarouselData
-        ? itemData
-        : convertData(itemData, isManga: !type.isAnime);
+    return Obx(() {
+      final rawData = itemData is CarouselData
+          ? itemData as CarouselData
+          : convertData(itemData, isManga: !type.isAnime);
+      final data = rawData.withDisplayTitle();
 
-    final props = MediaCardProps(
-      itemData: data,
-      tag: tag,
-      variant: variant,
-      type: type,
-    );
+      final props = MediaCardProps(
+        itemData: data,
+        tag: tag,
+        variant: variant,
+        type: type,
+      );
 
-    return MediaCardRegistry.buildByIndex(
-      context: context,
-      index: cardStyleIndex ?? settingsController.cardStyle,
-      props: props,
-    );
+      return MediaCardRegistry.buildByIndex(
+        context: context,
+        index: cardStyleIndex ?? settingsController.cardStyle,
+        props: props,
+      );
+    });
   }
 
   CarouselData convertData(OfflineMedia data, {bool isManga = false}) {
@@ -87,8 +93,10 @@ class MediaCardGate extends StatelessWidget {
       title: data.displayTitle,
       romajiTitle: data.jname ?? data.japanese,
       englishTitle: data.english ?? data.name,
+      nativeTitle: data.japanese,
       id: data.id.toString(),
       poster: data.poster,
+      cover: data.cover,
       extraData: data.rating,
       source: (isManga
               ? data.currentChapter?.number?.toString()

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -21,7 +22,7 @@ class MangaHistoryCard extends StatelessWidget {
 
   String _formatEpisodeNumber() {
     final episode = data.currentChapter;
-    if (episode == null) return 'Chapter ??';
+    if (episode == null) return Get.context!.l10n.chapterUnknown;
     return 'Chapter ${episode.number}';
   }
 
@@ -51,17 +52,18 @@ class MangaHistoryCard extends StatelessWidget {
         onTap: () {
           if (data.currentChapter == null) {
             snackBar(
-                "Error: Missing required data. It seems you closed the app directly after reading the chapter!",
+                context.l10n.errorMissingRequiredDataItSeems,
                 maxLines: 3);
           } else {
             if (data.currentChapter?.sourceName == null) {
-              snackBar("Cant Play since user closed the app abruptly");
+              snackBar(context.l10n.cantPlaySinceUserClosedThe);
             }
             final source = Get.find<SourceController>()
                 .getMangaExtensionByName(data.currentChapter!.sourceName!);
             if (source == null) {
               snackBar(
-                  "Install ${data.currentChapter?.sourceName} First, Then Click");
+                  Get.context!.l10n.installSourceFirstThenClick(
+            data.currentChapter?.sourceName ?? ''));
             } else {
               navigate(() => ReadingPage(
                     anilistData: convertOfflineToMedia(data),
@@ -168,7 +170,7 @@ class MangaHistoryCard extends StatelessWidget {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              AnymeXText('PAGE ${data.currentChapter?.pageNumber} / ${data.currentChapter?.totalPages}',
+                              AnymeXText(context.l10n.page((data.currentChapter?.pageNumber).toString(), (data.currentChapter?.totalPages).toString()),
                                 size: 12,
                                 color: colorScheme.primary,
                                 variant: TextVariant.bold,
@@ -207,7 +209,7 @@ class MangaHistoryCard extends StatelessWidget {
 
 //   String _formatEpisodeNumber() {
 //     final episode = data.currentChapter;
-//     if (episode == null) return 'Chapter ??';
+//     if (episode == null) return Get.context!.l10n.chapterUnknown;
 //     return 'Chapter ${episode.number}';
 //   }
 
@@ -237,13 +239,14 @@ class MangaHistoryCard extends StatelessWidget {
 //                 maxLines: 3);
 //           } else {
 //             if (data.currentChapter?.sourceName == null) {
-//               snackBar("Cant Play since user closed the app abruptly");
+//               snackBar(context.l10n.cantPlaySinceUserClosedThe);
 //             }
 //             final source = Get.find<SourceController>()
 //                 .getMangaExtensionByName(data.currentChapter!.sourceName!);
 //             if (source == null) {
 //               snackBar(
-//                   "Install ${data.currentChapter?.sourceName} First, Then Click");
+//                   Get.context!.l10n.installSourceFirstThenClick(
+//                       data.currentChapter?.sourceName ?? ''));
 //             } else {
 //               navigate(() => ReadingPage(
 //                     anilistData: convertOfflineToMedia(data),

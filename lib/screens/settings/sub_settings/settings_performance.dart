@@ -1,17 +1,22 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/fps_meter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_displaymode/flutter_displaymode.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 
 class SettingsPerformance extends StatefulWidget {
-  const SettingsPerformance({super.key});
+  final bool embedded;
+
+  const SettingsPerformance({super.key, this.embedded = false});
 
   @override
   State<SettingsPerformance> createState() => _SettingsPerformanceState();
@@ -98,22 +103,48 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
   @override
   Widget build(BuildContext context) {
     if (Platform.isLinux || Platform.isMacOS || Platform.isWindows) {
-      return const AnymeXScaffold(
+      final desktopContent = Column(
+        children: [
+          AnymeXSectionBuilder(
+            title: context.l10n.monitoring,
+            children: [
+              AnymeXTile.toggle(
+                icon: HugeIcons.strokeRoundedDashboardSpeed01,
+                title: context.l10n.fpsMeter,
+                subtitle: context.l10n.showDraggableRealTimeFpsOverlay,
+                value: KvHelper.get<bool>('show_fps_meter', defaultVal: false),
+                onChanged: (val) {
+                  KvHelper.set('show_fps_meter', val);
+                  FpsMeter.isVisible.value = val;
+                  setState(() {});
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          Center(
+            child: AnymeXText(context.l10n.displayModeTuningIsNotApplicable),
+          ),
+        ],
+      );
+      if (widget.embedded) return desktopContent;
+
+      return AnymeXScaffold(
         showHeader: true,
-        headerTitle: 'Performance',
-        body: Center(
-          child: AnymeXText(
-              'Display mode tuning is not applicable on desktop platforms.'),
+        headerTitle: context.l10n.performance,
+        body: Builder(
+          builder: (ctx) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+                16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
+            child: desktopContent,
+          ),
         ),
       );
     }
 
     final validModes = _supportedModes
         .where((m) =>
-            m != DisplayMode.auto &&
-            m.id != 0 &&
-            m.width != 0 &&
-            m.height != 0)
+            m != DisplayMode.auto && m.id != 0 && m.width != 0 && m.height != 0)
         .toList();
 
     final resolutions =
@@ -126,14 +157,7 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
       return aPixels.compareTo(bPixels);
     });
 
-    return AnymeXScaffold(
-      showHeader: true,
-      headerTitle: 'Performance',
-      body: Builder(
-        builder: (ctx) => SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-              16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
-          child: Obx(() {
+    final mobileContent = Obx(() {
             final preferred = settings.preferredDisplayMode.value;
             final active = settings.activeDisplayMode.value;
 
@@ -154,12 +178,13 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
                 .where((m) => '${m.width}x${m.height}' == currentRes)
                 .toList();
 
-            final distinctHz =
-                (modesForRes.isNotEmpty ? modesForRes : validModes)
-                    .map((m) => m.refreshRate.round())
-                    .toSet()
-                    .toList()
-                  ..sort();
+            final distinctHz = (modesForRes.isNotEmpty
+                    ? modesForRes
+                    : validModes)
+                .map((m) => m.refreshRate.round())
+                .toSet()
+                .toList()
+              ..sort();
 
             final hzOptions = [0, ...distinctHz];
 
@@ -174,6 +199,23 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                AnymeXSectionBuilder(
+                  title: context.l10n.monitoring,
+                  children: [
+                    AnymeXTile.toggle(
+                      icon: HugeIcons.strokeRoundedDashboardSpeed01,
+                      title: context.l10n.fpsMeter,
+                      subtitle: context.l10n.showDraggableRealTimeFpsOverlay,
+                      value: KvHelper.get<bool>('show_fps_meter', defaultVal: false),
+                      onChanged: (val) {
+                        KvHelper.set('show_fps_meter', val);
+                        FpsMeter.isVisible.value = val;
+                        setState(() {});
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
                 if (_isLoading) ...[
                   const Center(
                     child: Padding(
@@ -182,20 +224,20 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
                     ),
                   ),
                 ] else if (validModes.isEmpty) ...[
-                  const AnymeXTile(
+                  AnymeXTile(
                     icon: Icons.info_outline_rounded,
-                    title: 'Display Mode',
+                    title: context.l10n.displayMode,
                     subtitle:
-                        'Hardware display mode switching is not supported by your device.',
+                        context.l10n.hardwareDisplayModeSwitchingIsNot,
                   ),
                 ] else ...[
                   AnymeXSectionBuilder(
-                    title: 'Display',
+                    title: context.l10n.display,
                     children: [
                       if (resolutions.length > 1)
                         AnymeXTile.pills<String>(
                           icon: Icons.aspect_ratio_rounded,
-                          title: 'Resolution',
+                          title: context.l10n.resolution,
                           value: currentRes,
                           options: resolutions,
                           optionLabelTransformer: (res) => res,
@@ -205,12 +247,12 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
                       else if (resolutions.isNotEmpty)
                         AnymeXTile(
                           icon: Icons.aspect_ratio_rounded,
-                          title: 'Resolution',
+                          title: context.l10n.resolution,
                           subtitle: resolutions.first,
                         ),
                       AnymeXTile.pills<int>(
                         icon: HugeIcons.strokeRoundedDashboardSpeed01,
-                        title: 'Refresh Rate',
+                        title: context.l10n.refreshRate,
                         value: currentHz,
                         options: hzOptions,
                         optionLabelTransformer: (hz) =>
@@ -222,26 +264,37 @@ class _SettingsPerformanceState extends State<SettingsPerformance> {
                   ),
                   const SizedBox(height: 20),
                   AnymeXSectionBuilder(
-                    title: 'Info',
+                    title: context.l10n.detectedModesDisplay,
                     children: [
                       AnymeXTile(
                         icon: Icons.monitor_rounded,
-                        title: 'Display Mode',
+                        title: context.l10n.currentDisplayMode,
                         subtitle: active != null
                             ? '${active.width}x${active.height} @ ${active.refreshRate.round()}Hz'
                             : 'Unknown',
                       ),
                       AnymeXTile(
                         icon: Icons.layers_outlined,
-                        title: 'Supported Modes',
-                        subtitle: '${validModes.length} modes',
+                        title: context.l10n.supportedModes,
+                        subtitle: context.l10n.modes(validModes.length.toString()),
                       ),
                     ],
                   ),
                 ],
               ],
             );
-          }),
+          });
+
+    if (widget.embedded) return mobileContent;
+
+    return AnymeXScaffold(
+      showHeader: true,
+      headerTitle: context.l10n.performance,
+      body: Builder(
+        builder: (ctx) => SingleChildScrollView(
+          padding:
+              EdgeInsets.fromLTRB(16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
+          child: mobileContent,
         ),
       ),
     );

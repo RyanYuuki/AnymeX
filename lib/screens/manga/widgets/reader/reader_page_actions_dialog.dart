@@ -1,3 +1,5 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:get/get.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -62,7 +64,7 @@ class _ReaderPageActionsSheet extends StatelessWidget {
             ),
           ),
           AnymeXText(
-            'Page Actions',
+            context.l10n.pageActions,
             style: Theme.of(context).textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                 ),
@@ -73,17 +75,17 @@ class _ReaderPageActionsSheet extends StatelessWidget {
             children: [
               _ActionButton(
                 icon: Icons.save_alt_rounded,
-                label: 'Save',
+                label: context.l10n.save,
                 onTap: () => _savePage(context),
               ),
               _ActionButton(
                 icon: Icons.share_rounded,
-                label: 'Share',
+                label: context.l10n.share,
                 onTap: () => _sharePage(context),
               ),
               _ActionButton(
                 icon: Icons.content_copy_rounded,
-                label: 'Copy URL',
+                label: context.l10n.copyUrl,
                 onTap: () => _copyPage(context),
               ),
             ],
@@ -122,7 +124,7 @@ class _ReaderPageActionsSheet extends StatelessWidget {
             'bytes': bytes,
             'name': fileName,
           });
-          snackBar('Page saved to Pictures/AnymeX', duration: 2500);
+          snackBar(Get.context!.l10n.pageSavedToPicturesAnymex, duration: 2500);
         } catch (_) {
           Future<bool> check(Permission p) async {
             var status = await p.status;
@@ -146,13 +148,13 @@ class _ReaderPageActionsSheet extends StatelessWidget {
             await platform.invokeMethod('scanFile', {'path': file.path});
           } catch (_) {}
 
-          snackBar('Page saved to Pictures/AnymeX', duration: 2500);
+          snackBar(Get.context!.l10n.pageSavedToPicturesAnymex, duration: 2500);
         }
       } else if (Platform.isIOS) {
         final dir = await getTemporaryDirectory();
         final file = File('${dir.path}/$fileName');
         await file.writeAsBytes(bytes);
-        await Share.shareXFiles([XFile(file.path)], text: 'Manga page');
+        await Share.shareXFiles([XFile(file.path)], text: Get.context!.l10n.mangaPage);
       } else {
         String? downloadPath = (await getDownloadsDirectory())?.path;
 
@@ -180,10 +182,10 @@ class _ReaderPageActionsSheet extends StatelessWidget {
         }
         final file = File('${saveDir.path}/$fileName');
         await file.writeAsBytes(bytes);
-        snackBar('Page saved to $path/AnymeX', duration: 2500);
+        snackBar(Get.context!.l10n.pageSavedToAnymex(path.toString()), duration: 2500);
       }
     } catch (e) {
-      snackBar('Failed to save page: $e', duration: 2500);
+      snackBar(Get.context!.l10n.failedToSavePage(e.toString()), duration: 2500);
     }
   }
 
@@ -196,9 +198,9 @@ class _ReaderPageActionsSheet extends StatelessWidget {
       final file = File(
           '${dir.path}/share_page_${DateTime.now().millisecondsSinceEpoch}.jpg');
       await file.writeAsBytes(bytes);
-      await Share.shareXFiles([XFile(file.path)], text: 'Manga page');
+      await Share.shareXFiles([XFile(file.path)], text: Get.context!.l10n.mangaPage);
     } catch (e) {
-      snackBar('Failed to share page: $e', duration: 2500);
+      snackBar(Get.context!.l10n.failedToSharePage(e.toString()), duration: 2500);
     }
   }
 
@@ -206,9 +208,9 @@ class _ReaderPageActionsSheet extends StatelessWidget {
     Navigator.pop(context);
     try {
       await Clipboard.setData(ClipboardData(text: pageUrl));
-      snackBar('Page URL copied to clipboard', duration: 1500);
+      snackBar(Get.context!.l10n.pageUrlCopiedToClipboard, duration: 1500);
     } catch (e) {
-      snackBar('Failed to copy: $e', duration: 2500);
+      snackBar(Get.context!.l10n.failedToCopy(e.toString()), duration: 2500);
     }
   }
 }

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/reader/tap_zones.dart';
 import 'package:anymex/repositories/tap_zone_repository.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
@@ -21,10 +22,12 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
   late TapZoneLayout _pagedVerticalLayout;
   late TapZoneLayout _webtoonLayout;
   late TapZoneLayout _webtoonHorizontalLayout;
-  final ReaderController _readerController = Get.find<ReaderController>();
+  final ReaderController? _readerController =
+      Get.isRegistered<ReaderController>() ? Get.find<ReaderController>() : null;
 
   bool _isWebtoon = false;
   bool _isVertical = false;
+  bool _tapZonesEnabled = true;
   
   @override
   void initState() {
@@ -36,30 +39,32 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
     
     _isWebtoon = _repo.getActiveIsWebtoon();
     _isVertical = _repo.getActiveIsVertical();
+    _tapZonesEnabled =
+        _readerController?.tapZonesEnabled.value ?? _repo.getTapZonesEnabled();
   }
 
   void _savePaged(TapZoneLayout layout) {
     setState(() => _pagedLayout = layout);
     _repo.savePagedLayout(layout);
-    _readerController.pagedProfile.value = layout;
+    _readerController?.pagedProfile.value = layout;
   }
 
   void _savePagedVertical(TapZoneLayout layout) {
     setState(() => _pagedVerticalLayout = layout);
     _repo.savePagedVerticalLayout(layout);
-    _readerController.pagedVerticalProfile.value = layout;
+    _readerController?.pagedVerticalProfile.value = layout;
   }
 
   void _saveWebtoon(TapZoneLayout layout) {
     setState(() => _webtoonLayout = layout);
     _repo.saveWebtoonLayout(layout);
-    _readerController.webtoonProfile.value = layout;
+    _readerController?.webtoonProfile.value = layout;
   }
 
   void _saveWebtoonHorizontal(TapZoneLayout layout) {
     setState(() => _webtoonHorizontalLayout = layout);
     _repo.saveWebtoonHorizontalLayout(layout);
-    _readerController.webtoonHorizontalProfile.value = layout;
+    _readerController?.webtoonHorizontalProfile.value = layout;
   }
 
   void _resetDefaults() {
@@ -99,7 +104,12 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
 
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Tap Zones',
+      headerTitle: context.l10n.tapZones,
+      headerAction: IconButton(
+        icon: const Icon(Icons.refresh_rounded),
+        tooltip: context.l10n.resetToDefault,
+        onPressed: _resetDefaults,
+      ),
       body: Builder(
         builder: (ctx) => Column(
                   children: [
@@ -108,54 +118,61 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                       child: _ElegantSegmentedControl(
                         options: [
-                          (title: "Paged", icon: Transform.rotate(angle: 1.5708, child: const Icon(Icons.view_day_rounded, size: 18))),
-                          (title: "Webtoon", icon: const Icon(Icons.view_day_rounded, size: 18)),
+                          (title: context.l10n.paged, icon: Transform.rotate(angle: 1.5708, child: const Icon(Icons.view_day_rounded, size: 18))),
+                          (title: context.l10n.webtoon, icon: const Icon(Icons.view_day_rounded, size: 18)),
                         ],
                         selectedIndex: _isWebtoon ? 1 : 0,
                         onChanged: (index) {
                           final val = index == 1;
                           setState(() => _isWebtoon = val);
                           _repo.saveActiveIsWebtoon(val);
-                          _readerController.activeTapIsWebtoon.value = val;
+                          _readerController?.activeTapIsWebtoon.value = val;
                         },
                       ),
                     ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
                       child: _ElegantSegmentedControl(
-                        options: const [
-                          (title: "Horizontal", icon: Icon(Icons.swap_horiz_rounded, size: 18)),
-                          (title: "Vertical", icon: Icon(Icons.swap_vert_rounded, size: 18)),
+                        options: [
+                          (title: context.l10n.horizontal, icon: const Icon(Icons.swap_horiz_rounded, size: 18)),
+                          (title: context.l10n.vertical, icon: const Icon(Icons.swap_vert_rounded, size: 18)),
                         ],
                         selectedIndex: _isVertical ? 1 : 0,
                         onChanged: (index) {
                           final val = index == 1;
                           setState(() => _isVertical = val);
                           _repo.saveActiveIsVertical(val);
-                          _readerController.activeTapIsVertical.value = val;
+                          _readerController?.activeTapIsVertical.value = val;
                         },
                       ),
                     ),
                     const SizedBox(height: 8),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Obx(() => AnymeXTile.toggle(
+                      child: AnymeXTile.toggle(
                         icon: Icons.touch_app_rounded,
-                        title: "Enable Tap Zones",
-                        subtitle: "Use custom gestures for reader navigation",
-                        value: _readerController.tapZonesEnabled.value,
-                        onChanged: (val) => _readerController.toggleTapZones(val),
-                      )),
+                        title: context.l10n.enableTapZones,
+                        subtitle: context.l10n.useCustomGesturesForReaderNavigation,
+                        value: _tapZonesEnabled,
+                        onChanged: (val) {
+                          setState(() => _tapZonesEnabled = val);
+                          if (_readerController != null) {
+                            _readerController.toggleTapZones(val);
+                          } else {
+                            _repo.saveTapZonesEnabled(val);
+                          }
+                        },
+                      ),
                     ),
                     Expanded(
-                      child: Obx(() => IgnorePointer(
-                        ignoring: !_readerController.tapZonesEnabled.value,
+                      child: IgnorePointer(
+                        ignoring: !_tapZonesEnabled,
                         child: AnimatedOpacity(
-                          opacity: _readerController.tapZonesEnabled.value ? 1.0 : 0.4,
+                          opacity: _tapZonesEnabled ? 1.0 : 0.4,
                           duration: const Duration(milliseconds: 200),
                           child: _buildEditor(currentLayout, onSave),
                         ),
-                      )),
+                      ),
                     ),
                   ],
                 )
@@ -170,7 +187,7 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
         Padding(
           padding: const EdgeInsets.all(16.0),
           child: AnymeXText(
-            "Tap a zone to change its action",
+            context.l10n.tapAZoneToChangeIts,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: Colors.grey,
                 ),
@@ -253,7 +270,7 @@ class VisualZoneEditor extends StatelessWidget {
                     Icon(Icons.touch_app_rounded, color: theme.colorScheme.primary, size: 22),
                     const SizedBox(width: 12),
                     AnymeXText(
-                      "Tap Action",
+                      context.l10n.tapAction,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurface,

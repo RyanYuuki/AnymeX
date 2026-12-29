@@ -1,6 +1,9 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math' as math;
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -44,7 +47,6 @@ class _HomePageState extends State<HomePage> {
 
       if (serviceHandler.isLoggedIn.value ||
           serviceHandler.animeList.isNotEmpty) {
-        final now = DateTime.now();
         for (final item in serviceHandler.animeList) {
           if (item.type?.toUpperCase() == 'MANGA' || item.id == null) continue;
           final watched = item.effectiveProgress;
@@ -63,7 +65,7 @@ class _HomePageState extends State<HomePage> {
               status == 'REPEATING' ||
               status == 'REWATCHING';
 
-          if (!isWatching || latestReleased <= watched) {
+          if (!isWatching || latestReleased <= 0 || latestReleased <= watched) {
             continue;
           }
 
@@ -74,18 +76,6 @@ class _HomePageState extends State<HomePage> {
             itemEndDate: item.endDate,
             mediaStatus: item.mediaStatus,
           );
-
-          final mediaStatus = item.mediaStatus?.toUpperCase();
-          final isStillAiring = mediaStatus == 'RELEASING' ||
-              mediaStatus == 'AIRING' ||
-              item.nextAiringEpisode != null;
-
-          if (!isStillAiring) {
-            if (releaseDate == null ||
-                now.isAfter(releaseDate.add(const Duration(days: 7)))) {
-              continue;
-            }
-          }
 
           entries.add((media, watched, latestReleased, releaseDate));
         }
@@ -104,23 +94,107 @@ class _HomePageState extends State<HomePage> {
         return const SizedBox.shrink();
       }
 
+      final isDesktop = MediaQuery.sizeOf(context).width > 600;
+      final horizontalPadding = isDesktop ? 24.0 : 20.0;
+
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 5.0),
-        child: SizedBox(
-          height: 110,
-          child: RepaintBoundary(
-            child: ListView.builder(
-              scrollDirection: Axis.horizontal,
-              itemCount: entries.length,
-              itemBuilder: (context, i) => NewEpisodeReleaseCard(
-                media: entries[i].$1,
-                watchedEpisode: entries[i].$2,
-                latestReleasedEpisode: entries[i].$3,
-                releaseDate: entries[i].$4,
+        padding: const EdgeInsets.symmetric(vertical: 10.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 110,
+              child: RepaintBoundary(
+                child: ListView.builder(
+                  scrollDirection: Axis.horizontal,
+                  padding: EdgeInsets.only(
+                    left: horizontalPadding - 15,
+                    right: 15,
+                  ),
+                  itemCount: entries.length,
+                  itemBuilder: (context, i) => NewEpisodeReleaseCard(
+                    media: entries[i].$1,
+                    watchedEpisode: entries[i].$2,
+                    latestReleasedEpisode: entries[i].$3,
+                    releaseDate: entries[i].$4,
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         ),
+      );
+    });
+  }
+
+  Widget _buildCustomListsSection(
+    BuildContext context,
+    Settings settings,
+    OfflineStorageController offlineStorageController,
+  ) {
+    return Obx(() {
+      offlineStorageController.customListsRevision.value;
+      offlineStorageController.hiddenCustomListKeys.length;
+      final resolvedMap = settings
+          .resolveHomeCustomListsMap(offlineStorageController.allCustomLists);
+      final enabledKeys = resolvedMap.entries
+          .where((e) => e.value)
+          .map((e) => e.key)
+          .toList();
+      if (enabledKeys.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      final byKey = <String, CustomList>{};
+      for (final list in offlineStorageController.allCustomLists) {
+        final name = list.listName?.trim() ?? '';
+        if (name.isEmpty) continue;
+        if (offlineStorageController.isCustomListHidden(
+            list.listName, list.mediaTypeIndex)) {
+          continue;
+        }
+        byKey[Settings.homeCustomListKey(list.mediaTypeIndex, name)] = list;
+      }
+
+      final activeEntries = <({CustomList list, List<dynamic> items})>[];
+      final nameCounts = <String, int>{};
+      for (final key in enabledKeys) {
+        final list = byKey[key];
+        if (list == null) continue;
+        final items = offlineStorageController.getCachedCustomListMedia(list);
+        if (items.isEmpty) continue;
+        final lowerName = (list.listName ?? '').trim().toLowerCase();
+        nameCounts[lowerName] = (nameCounts[lowerName] ?? 0) + 1;
+        activeEntries.add((list: list, items: items));
+      }
+
+      if (activeEntries.isEmpty) {
+        return const SizedBox.shrink();
+      }
+
+      return Column(
+        children: activeEntries.map((entry) {
+          final list = entry.list;
+          final rawName = (list.listName ?? '').trim();
+          final type = ItemType.values[
+              list.mediaTypeIndex.clamp(0, ItemType.values.length - 1)];
+          final duplicateName =
+              (nameCounts[rawName.toLowerCase()] ?? 0) > 1;
+          final typeLabel = switch (type) {
+            ItemType.anime => context.l10n.anime,
+            ItemType.novel => context.l10n.novel,
+            ItemType.manga => context.l10n.manga,
+          };
+          final title =
+              duplicateName ? '$rawName ($typeLabel)' : rawName;
+
+          return ReusableCarousel(
+            data: entry.items,
+            title: title,
+            type: type,
+            variant: DataVariant.offline,
+          );
+        }).toList(),
       );
     });
   }
@@ -132,15 +206,23 @@ class _HomePageState extends State<HomePage> {
     required Settings settings,
   }) {
     final baseWidgets = serviceHandler.homeWidgets(context);
+    final serviceType = serviceHandler.serviceType.value;
+    final isOffline = serviceType == ServicesType.offline;
     final localSections = <Widget>[
-      _buildNewEpisodesSection(),
+      if (serviceType.supportsAnime && !isOffline) _buildNewEpisodesSection(),
+      _buildCustomListsSection(context, settings, offlineStorageController),
     ];
 
     int insertionIndex;
-    if (serviceHandler.serviceType.value == ServicesType.simkl) {
+    if (isOffline) {
+      insertionIndex = baseWidgets.length;
+    } else if (serviceType == ServicesType.simkl) {
       insertionIndex = serviceHandler.isLoggedIn.value ? 3 : 2;
+    } else if (serviceType == ServicesType.mangabaka ||
+        serviceType == ServicesType.mangaupdates) {
+      insertionIndex = baseWidgets.length;
     } else if (!serviceHandler.isLoggedIn.value ||
-        serviceHandler.serviceType.value == ServicesType.extensions) {
+        serviceType == ServicesType.extensions) {
       insertionIndex = 0;
     } else {
       insertionIndex = 2;
@@ -214,21 +296,24 @@ class _HomePageState extends State<HomePage> {
     const appBarHeight = kToolbarHeight + 20;
     final double bottomNavBarHeight =
         isDesktop ? 20.0 : (MediaQuery.paddingOf(context).bottom + 65.0);
-
-    bool isMobile =
+    final bool isMobile =
         getResponsiveValue(context, desktopValue: false, mobileValue: true);
-
     final TextAlign textAlignment =
         isMobile ? TextAlign.center : TextAlign.left;
+    final bool showLegacyHero =
+        serviceHandler.serviceType.value != ServicesType.offline &&
+            (serviceHandler.serviceType.value != ServicesType.anilist ||
+                !serviceHandler.isLoggedIn.value);
 
     final List<dynamic> novelData = [];
 
     return RefreshIndicator(
       onRefresh: () {
-        if (!serviceHandler.isLoggedIn.value) {
-          snackBar(
-              "W-what are you doing step-bro, login before you do that (●´⌓`●)",
-              duration: 1200);
+        final currentService = serviceHandler.serviceType.value;
+        if (currentService != ServicesType.offline &&
+            currentService != ServicesType.extensions &&
+            !serviceHandler.isLoggedIn.value) {
+          snackBar(context.l10n.wWhatAreYouDoingStep, duration: 1200);
         }
         return serviceHandler.refresh();
       },
@@ -236,129 +321,131 @@ class _HomePageState extends State<HomePage> {
         extendBodyBehindAppBar: true,
         body: Stack(
           children: [
-            CustomScrollView(
+            PrimaryScrollController(
               controller: _scrollController,
-              cacheExtent: 200.0,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: SizedBox(
-                    height: isDesktop ? 24.0 : statusBarHeight + appBarHeight + 10,
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Obx(
-                    () => Padding(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: isDesktop ? 24.0 : 20.0,
-                      ),
-                      child: AnymeXTextSpans(
-                        fontSize: 27,
-                        spans: [
-                          const AnymeXTextSpan(
-                              text: 'Hey ',
-                              size: 30,
-                              variant: TextVariant.bold),
-                          AnymeXTextSpan(
-                              text:
-                                  '${serviceHandler.isLoggedIn.value ? serviceHandler.profileData.value.name : 'Guest'}',
-                              size: 30,
-                              color: context.colors.primary,
-                              variant: TextVariant.bold),
-                          const AnymeXTextSpan(
-                              text: ', what are we doing today?',
-                              size: 30,
-                              variant: TextVariant.bold),
-                        ],
-                        textAlign: textAlignment,
-                      ),
-                    ),
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: isMobile
-                        ? CrossAxisAlignment.center
-                        : CrossAxisAlignment.start,
-                    children: [
-                      const SizedBox(height: 10),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isDesktop ? 24.0 : 20.0,
-                        ),
-                        child: AnymeXText(
-                          'Find your favourite anime or manga, manhwa or whatever you like!',
-                          style: TextStyle(
-                            color: Theme.of(context)
-                                .colorScheme
-                                .inverseSurface
-                                .withOpacity(0.8),
-                          ),
-                          textAlign: textAlignment,
-                        ),
-                      ),
-                      const SizedBox(height: 30),
-                    ],
-                  ),
-                ),
-                () {
-                  final homeWidgets = _buildHomeWidgets(
-                    context: context,
-                    serviceHandler: serviceHandler,
-                    offlineStorageController: offlineStorageController,
-                    settings: settings,
-                  );
-                  return SliverList.builder(
-                    itemCount: homeWidgets.length,
-                    itemBuilder: (context, index) => RepaintBoundary(
-                      child: homeWidgets[index],
-                    ),
-                  );
-                }(),
-                if (novelData.isNotEmpty)
+              child: CustomScrollView(
+                controller: _scrollController,
+                cacheExtent: 200.0,
+                slivers: [
                   SliverToBoxAdapter(
-                    child: ReusableCarousel(
-                      title: "Recommended Novels",
-                      data: novelData,
-                      type: ItemType.novel,
-                      source: sourceController.activeNovelSource.value,
+                    child: SizedBox(
+                      height: statusBarHeight + appBarHeight + 10,
                     ),
                   ),
-                SliverToBoxAdapter(
-                  child: SizedBox(height: bottomNavBarHeight + 150),
-                ),
-              ],
-            ),
-            if (!isDesktop)
-              CustomAnimatedAppBar(
-                isVisible: _isAppBarVisibleExternally,
-                scrollController: _scrollController,
-                headerContent: Header(
-                  leading: const HeaderLogoButton(),
-                  title: 'AnymeX',
-                  titleColor: Theme.of(context).colorScheme.primary,
-                  subtitleWidget: const HeaderGreetingSubtitle(),
-                  actions: const [HeaderProfileAvatar()],
-                ),
-                visibleStatusBarStyle: SystemUiOverlayStyle(
-                  statusBarIconBrightness:
-                      Theme.of(context).brightness == Brightness.light
-                          ? Brightness.dark
-                          : Brightness.light,
-                  statusBarBrightness: Theme.of(context).brightness,
-                  statusBarColor: Colors.transparent,
-                ),
-                hiddenStatusBarStyle: SystemUiOverlayStyle(
-                  statusBarIconBrightness:
-                      Theme.of(context).brightness == Brightness.light
-                          ? Brightness.light
-                          : Brightness.dark,
-                  statusBarBrightness:
-                      Theme.of(context).brightness == Brightness.light
-                          ? Brightness.dark
-                          : Brightness.light,
-                  statusBarColor: Colors.transparent,
-                ),
+                  if (showLegacyHero) ...[
+                    SliverToBoxAdapter(
+                      child: Obx(
+                        () => Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: isDesktop ? 24.0 : 20.0,
+                          ),
+                          child: AnymeXTextSpans(
+                            fontSize: 27,
+                            spans: [
+                              AnymeXTextSpan(
+                                  text: context.l10n.hey,
+                                  size: 30,
+                                  variant: TextVariant.bold),
+                              AnymeXTextSpan(
+                                  text: (serviceHandler.isLoggedIn.value &&
+                                          (serviceHandler
+                                                  .profileData.value.name?.isNotEmpty ??
+                                              false))
+                                      ? serviceHandler.profileData.value.name!
+                                      : context.l10n.guest,
+                                  size: 30,
+                                  color: context.colors.primary,
+                                  variant: TextVariant.bold),
+                              AnymeXTextSpan(
+                                  text: context.l10n.whatAreWeDoingToday,
+                                  size: 30,
+                                  variant: TextVariant.bold),
+                            ],
+                            textAlign: textAlignment,
+                          ),
+                        ),
+                      ),
+                    ),
+                    SliverToBoxAdapter(
+                      child: Column(
+                        crossAxisAlignment: isMobile
+                            ? CrossAxisAlignment.center
+                            : CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 10),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isDesktop ? 24.0 : 20.0,
+                            ),
+                            child: AnymeXText(
+                              context.l10n.findYourFavouriteAnimeOrManga,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .inverseSurface
+                                    .withOpacity(0.8),
+                              ),
+                              textAlign: textAlignment,
+                            ),
+                          ),
+                          const SizedBox(height: 30),
+                        ],
+                      ),
+                    ),
+                  ],
+                  () {
+                    final homeWidgets = _buildHomeWidgets(
+                      context: context,
+                      serviceHandler: serviceHandler,
+                      offlineStorageController: offlineStorageController,
+                      settings: settings,
+                    );
+                    return SliverList.builder(
+                      itemCount: homeWidgets.length,
+                      itemBuilder: (context, index) => RepaintBoundary(
+                        child: homeWidgets[index],
+                      ),
+                    );
+                  }(),
+                  if (novelData.isNotEmpty)
+                    SliverToBoxAdapter(
+                      child: ReusableCarousel(
+                        title: context.l10n.recommendedNovels,
+                        data: novelData,
+                        type: ItemType.novel,
+                        source: sourceController.activeNovelSource.value,
+                      ),
+                    ),
+                  SliverToBoxAdapter(
+                    child: SizedBox(height: bottomNavBarHeight + 150),
+                  ),
+                ],
               ),
+            ),
+            CustomAnimatedAppBar(
+              isVisible: _isAppBarVisibleExternally,
+              scrollController: _scrollController,
+              headerContent: Header.fromType(type: PageType.home),
+              visibleStatusBarStyle: SystemUiOverlayStyle(
+                statusBarIconBrightness:
+                    Theme.of(context).brightness == Brightness.light
+                        ? Brightness.dark
+                        : Brightness.light,
+                statusBarBrightness: Theme.of(context).brightness,
+                statusBarColor: Colors.transparent,
+              ),
+              hiddenStatusBarStyle: SystemUiOverlayStyle(
+                statusBarIconBrightness:
+                    Theme.of(context).brightness == Brightness.light
+                        ? Brightness.light
+                        : Brightness.dark,
+                statusBarBrightness:
+                    Theme.of(context).brightness == Brightness.light
+                        ? Brightness.dark
+                        : Brightness.light,
+                statusBarColor: Colors.transparent,
+              ),
+            ),
           ],
         ),
       ),

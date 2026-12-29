@@ -1,10 +1,14 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/constants/contants.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/logo_animation_type.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_fonts.dart';
 import 'package:anymex/utils/liquid.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/common/seasonal_effects_overlay.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
@@ -17,8 +21,6 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
-
-import 'package:provider/provider.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class SettingsTheme extends StatefulWidget {
@@ -45,6 +47,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
   ];
   String themeMode = "Light";
   late List<Map<String, dynamic>> customColorMap;
+  int _selectedTab = 0;
 
   @override
   void initState() {
@@ -54,7 +57,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
   }
 
   void handleThemeMode(String theme) {
-    final provider = Provider.of<ThemeProvider>(context, listen: false);
+    final provider = Get.find<ThemeController>();
 
     switch (theme) {
       case "Light":
@@ -84,11 +87,12 @@ class _SettingsThemeState extends State<SettingsTheme> {
   }
 
   void _initializeDbVars() {
-    final provider = Provider.of<ThemeProvider>(context, listen: false);
+    final provider = Get.find<ThemeController>();
     defaultTheme = provider.currentThemeMode == "default";
     materialTheme = provider.currentThemeMode == "material";
     customTheme = provider.currentThemeMode == "custom";
-    selectedColorIndex = ThemeKeys.customColorIndex.get<int>(0);
+    selectedColorIndex =
+        ThemeKeys.customColorIndex.get<int>(colorKeys.indexOf("DeepPurple"));
     isOled = provider.isOled;
     themeMode = provider.isSystemMode
         ? "System"
@@ -105,9 +109,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   void _showLogoAnimationDialog() {
     AnymeXDialog(
-      title: 'Logo Animation',
+      title: context.l10n.logoAnimation,
       showCancelButton: false,
-      confirmText: 'Close',
+      confirmText: context.l10n.close,
       onConfirm: () {},
       contentWidget: LogoAnimationPreviewDialog(
         initialAnimation: selectedLogoAnimation,
@@ -115,7 +119,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
           setState(() {
             selectedLogoAnimation = animationType;
           });
-          ThemeKeys.logoAnimationType.set(animationType.index);
+          ThemeKeys.logoAnimationType.setAsync(animationType.index);
         },
       ),
     ).show(context);
@@ -128,7 +132,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
         materialTheme = false;
         customTheme = false;
       });
-      Provider.of<ThemeProvider>(context, listen: false).setDefaultTheme();
+      Get.find<ThemeController>().setDefaultTheme();
     }
   }
 
@@ -139,7 +143,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
         defaultTheme = false;
         customTheme = false;
       });
-      Provider.of<ThemeProvider>(context, listen: false).loadDynamicTheme();
+      Get.find<ThemeController>().loadDynamicTheme();
     }
   }
 
@@ -150,7 +154,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
         defaultTheme = false;
         materialTheme = false;
       });
-      Provider.of<ThemeProvider>(context, listen: false)
+      Get.find<ThemeController>()
           .setCustomSeedColor(selectedColorIndex);
     }
   }
@@ -159,7 +163,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
     setState(() {
       selectedVariantIndex = index;
     });
-    Provider.of<ThemeProvider>(context, listen: false)
+    Get.find<ThemeController>()
         .updateSchemeVariant(selectedVariantIndex);
   }
 
@@ -167,35 +171,57 @@ class _SettingsThemeState extends State<SettingsTheme> {
     setState(() {
       isOled = value;
     });
-    Provider.of<ThemeProvider>(context, listen: false).toggleOled(value);
+    Get.find<ThemeController>().toggleOled(value);
   }
 
   void handleColorSelection(int index) {
     setState(() {
       selectedColorIndex = index;
     });
-    Provider.of<ThemeProvider>(context, listen: false)
+    Get.find<ThemeController>()
         .setCustomSeedColor(selectedColorIndex);
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnymeXScaffold(
-      showHeader: true,
-      headerTitle: 'Theme',
-      body: Builder(
-        builder: (ctx) => SingleChildScrollView(
-          padding:
-              EdgeInsets.fromLTRB(16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildThemeTab(),
-              const SizedBox(height: 20),
-              _buildWallpaperTab(),
-              const SizedBox(height: 20),
-              _buildExtrasTab(),
-            ],
+    return GetBuilder<ThemeController>(
+      builder: (_) => AnymeXScaffold(
+        showHeader: true,
+        headerTitle: context.l10n.theme,
+        body: Builder(
+          builder: (ctx) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+                16.0, AnymeXHeaderScope.of(ctx), 16.0, 30.0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 16),
+                  child: AnymeXTabBar(
+                    selectTabs: [
+                      context.l10n.theme,
+                      context.l10n.fontsTypography,
+                    ],
+                    icons: const [
+                      Icons.palette_rounded,
+                      Icons.font_download_rounded,
+                    ],
+                    selectedIndex: _selectedTab,
+                    theme: AnymeXTabBarTheme.expandingCapsule,
+                    size: AnymeXTabBarSize.s,
+                    onTabSelected: (idx) => setState(() => _selectedTab = idx),
+                  ),
+                ),
+                if (_selectedTab == 0) ...[
+                  _buildThemeTab(),
+                  const SizedBox(height: 20),
+                  _buildWallpaperTab(),
+                  const SizedBox(height: 20),
+                  _buildExtrasTab(),
+                ] else
+                  const SettingsFonts(embedded: true),
+              ],
+            ),
           ),
         ),
       ),
@@ -209,26 +235,26 @@ class _SettingsThemeState extends State<SettingsTheme> {
         _buildModeTemplates(),
         const SizedBox(height: 20),
         AnymeXSectionBuilder(
-          title: 'Themes',
+          title: context.l10n.themes,
           children: [
             AnymeXTile.toggle(
               icon: HugeIcons.strokeRoundedPaintBrush01,
-              title: "Default Theme",
-              subtitle: "Play around with App theme",
+              title: context.l10n.defaultTheme,
+              subtitle: context.l10n.playAroundWithAppTheme,
               value: defaultTheme,
               onChanged: handleDefaultSwitch,
             ),
             AnymeXTile.toggle(
               icon: HugeIcons.strokeRoundedImage01,
-              title: "Material You",
-              subtitle: "Take color from your wallpaper (A12+)",
+              title: context.l10n.materialYou,
+              subtitle: context.l10n.takeColorFromYourWallpaperA12,
               value: materialTheme,
               onChanged: handleMaterialSwitch,
             ),
             AnymeXTile.expandableToggle(
               icon: HugeIcons.strokeRoundedColors,
-              title: "Custom Theme",
-              subtitle: "Choose your favourite color!",
+              title: context.l10n.customTheme,
+              subtitle: context.l10n.chooseYourFavouriteColor,
               value: customTheme,
               onChanged: handleCustomThemeSwitch,
               child: _buildColorTemplates(),
@@ -237,22 +263,22 @@ class _SettingsThemeState extends State<SettingsTheme> {
         ),
         const SizedBox(height: 20),
         AnymeXSectionBuilder(
-          title: 'Appearance',
+          title: context.l10n.appearance,
           children: [
             Obx(() {
               return AnymeXTile.toggle(
                 enabled: !settings.liquidMode,
                 icon: HugeIcons.strokeRoundedFlower,
-                title: "Bloom",
-                subtitle: "Enables a soft, glowing gradient effect.",
+                title: context.l10n.bloom,
+                subtitle: context.l10n.enablesASoftGlowingGradientEffect,
                 value: !settings.disableGradient,
                 onChanged: (val) => settings.disableGradient = !val,
               );
             }),
             AnymeXTile(
               icon: HugeIcons.strokeRoundedPaintBoard,
-              title: "Palette",
-              subtitle: "Choose your favourite palette!",
+              title: context.l10n.palette,
+              subtitle: context.l10n.chooseYourFavouritePalette,
               onTap: () {
                 showPaletteSelectionDialog(context);
               },
@@ -260,9 +286,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
             Obx(() {
               return AnymeXTile.toggle(
                 icon: Icons.texture_rounded,
-                title: "Grain Texture Overlay",
+                title: context.l10n.grainTextureOverlay,
                 subtitle:
-                    "Apply a subtle film grain texture over the interface",
+                    context.l10n.applyASubtleFilmGrainTexture,
                 value: settings.useGrainTexture,
                 onChanged: (val) => settings.useGrainTexture = val,
               );
@@ -271,7 +297,11 @@ class _SettingsThemeState extends State<SettingsTheme> {
               if (!settings.useGrainTexture) return const SizedBox.shrink();
               final val = settings.grainIntensity;
               final intensities = [0.03, 0.07, 0.15];
-              final labels = ['Low', 'Medium', 'High'];
+              final labels = [
+                context.l10n.intensityLow,
+                context.l10n.intensityMedium,
+                context.l10n.intensityHigh,
+              ];
               final current = val <= 0.04
                   ? 0.03
                   : val <= 0.10
@@ -279,8 +309,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
                       : 0.15;
               return AnymeXTile.segmented<double>(
                 icon: Icons.grain_rounded,
-                title: 'Grain Intensity',
-                subtitle: 'Amount of film grain applied',
+                title: context.l10n.grainIntensity,
+                subtitle: context.l10n.amountOfFilmGrainApplied,
                 value: current,
                 options: intensities,
                 optionLabelTransformer: (v) => labels[intensities.indexOf(v)],
@@ -289,8 +319,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
             }),
             AnymeXTile.toggle(
               icon: HugeIcons.strokeRoundedMoon,
-              title: "Oled Mode",
-              subtitle: "Go Super Dark Mode!",
+              title: context.l10n.oledMode,
+              subtitle: context.l10n.goSuperDarkMode,
               value: isOled,
               onChanged: handleOledSwitch,
             ),
@@ -302,13 +332,32 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   Widget _buildWallpaperTab() {
     return Obx(() {
-      return AnymeXSectionBuilder(
-        title: 'Wallpaper',
+      return Column(
+        children: [
+          AnymeXSectionBuilder(
+            title: 'Seasonal Effects',
+            children: [
+              AnymeXTile.pills<SeasonalEffectMode>(
+                icon: Icons.ac_unit_rounded,
+                title: 'Seasonal Effect',
+                subtitle: 'Ambient particle overlay across the app',
+                value: SeasonalEffectMode.fromIndex(settings.seasonalEffect),
+                options: SeasonalEffectMode.values,
+                optionLabelTransformer: (m) => m.label,
+                wrap: true,
+                expand: false,
+                onChanged: (m) => settings.seasonalEffect = m.index,
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          AnymeXSectionBuilder(
+            title: context.l10n.wallpaper,
         children: [
           AnymeXTile.toggle(
             icon: HugeIcons.strokeRoundedBlur,
-            title: "Liquid Mode",
-            subtitle: "Make everything glassy & liquidy...",
+            title: context.l10n.liquidMode,
+            subtitle: context.l10n.makeEverythingGlassyLiquidy,
             value: settings.liquidMode,
             onChanged: (e) {
               settings.disableGradient = false;
@@ -318,8 +367,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
           if (settings.liquidMode) ...[
             AnymeXTile(
               icon: HugeIcons.strokeRoundedImageAdd01,
-              title: "Liquid Background",
-              subtitle: "Choose a custom background for liquid mode.",
+              title: context.l10n.liquidBackground,
+              subtitle: context.l10n.chooseACustomBackgroundForLiquid,
               onTap: () async {
                 await Liquid.pickLiquidBackground(context);
               },
@@ -327,26 +376,21 @@ class _SettingsThemeState extends State<SettingsTheme> {
             AnymeXTile.toggle(
               value: settings.retainOriginalColor,
               icon: HugeIcons.strokeRoundedImageComposition,
-              title: "Retain Original Color",
+              title: context.l10n.retainOriginalColor,
               subtitle:
-                  "Enable this if you want to retain the original color of your wallpaper",
+                  context.l10n.enableThisIfYouWantTo,
               onChanged: (e) => settings.retainOriginalColor = e,
-            ),
-            AnymeXTile.toggle(
-              value: settings.usePosterColor,
-              icon: HugeIcons.strokeRoundedImageDownload,
-              title: "Use Poster Color",
-              subtitle: "Applies anime/manga poster color on details page",
-              onChanged: (e) => settings.usePosterColor = e,
             ),
             AnymeXTile(
               icon: HugeIcons.strokeRoundedRefresh,
-              title: "Reset to Default Picture",
+              title: context.l10n.resetToDefaultPicture,
               showChevron: false,
-              subtitle: "Reset to default wallpaper!",
-              onTap: () => settings.liquidBackgroundPath = "",
+              subtitle: context.l10n.resetToDefaultWallpaper,
+              onTap: () => Liquid.clearLiquidBackground(),
             ),
           ],
+        ],
+          ),
         ],
       );
     });
@@ -354,30 +398,84 @@ class _SettingsThemeState extends State<SettingsTheme> {
 
   Widget _buildExtrasTab() {
     return AnymeXSectionBuilder(
-      title: 'Miscellaneous',
+      title: context.l10n.miscellaneous,
       children: [
         AnymeXTile(
           icon: HugeIcons.strokeRoundedPlayCircle,
-          title: "Logo Animation",
-          subtitle: "Customize your logo animation style",
+          title: context.l10n.logoAnimation,
+          subtitle: context.l10n.customizeYourLogoAnimationStyle,
           onTap: _showLogoAnimationDialog,
         ),
       ],
     );
   }
 
+  Widget _buildPalettePreview(ColorScheme cs, bool isModern) {
+    final radius = isModern ? 999.0 : 10.0;
+    return Container(
+      width: isModern ? 40 : 36,
+      height: isModern ? 40 : 36,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: cs.onSurface.withValues(alpha: 0.12),
+          width: 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(radius - 1),
+        child: Column(
+          children: [
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: Container(color: cs.primary)),
+                  Expanded(child: Container(color: cs.secondary)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                children: [
+                  Expanded(child: Container(color: cs.tertiary)),
+                  Expanded(child: Container(color: cs.primaryContainer)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void showPaletteSelectionDialog(BuildContext context) {
+    final themeController = Get.find<ThemeController>();
+    final isModern = settings.tileStyle == 1;
+
     AnymeXDialog(
-      title: 'Palettes',
+      title: context.l10n.palettes,
       showCancelButton: false,
-      confirmText: 'Close',
+      confirmText: context.l10n.close,
       onConfirm: () {},
       contentWidget: StatefulBuilder(
         builder: (context, setDialogState) {
+          final seedColor = themeController.seedColor;
+          final brightness = Theme.of(context).brightness;
+
           return AnymeXTileBuilder<String>(
             items: dynamicSchemeVariantKeys,
             selectedItem: dynamicSchemeVariantKeys[selectedVariantIndex],
             getTitle: (label) => label,
+            getLeading: (label) {
+              final variant = dynamicSchemeVariantMap[label] ??
+                  DynamicSchemeVariant.tonalSpot;
+              final scheme = ColorScheme.fromSeed(
+                seedColor: seedColor,
+                brightness: brightness,
+                dynamicSchemeVariant: variant,
+              );
+              return _buildPalettePreview(scheme, isModern);
+            },
             onItemPressed: (label) {
               final index = dynamicSchemeVariantKeys.indexOf(label);
               setState(() {
@@ -392,20 +490,34 @@ class _SettingsThemeState extends State<SettingsTheme> {
     ).show(context);
   }
 
+  static final Map<String, ColorScheme> _seedSchemeCache = {};
+
+  static ColorScheme _getSeedScheme(Color color, Brightness brightness) {
+    final key = '${color.toARGB32()}_${brightness.name}';
+    return _seedSchemeCache.putIfAbsent(
+      key,
+      () => ColorScheme.fromSeed(seedColor: color, brightness: brightness),
+    );
+  }
+
   Widget _buildModeTemplates() {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(
         children: themeModes.map<Widget>((theme) {
-          final ColorScheme colorScheme = ColorScheme.fromSeed(
-              seedColor: context.colors.primary,
-              brightness: theme['label'] == "Dark"
-                  ? Brightness.dark
-                  : Brightness.light);
-          final ColorScheme lightScheme = ColorScheme.fromSeed(
-              seedColor: context.colors.primary, brightness: Brightness.light);
-          final ColorScheme darkScheme = ColorScheme.fromSeed(
-              seedColor: context.colors.primary, brightness: Brightness.dark);
+          final isDark = theme['label'] == "Dark";
+          final ColorScheme colorScheme = _getSeedScheme(
+            context.colors.primary,
+            isDark ? Brightness.dark : Brightness.light,
+          );
+          final ColorScheme lightScheme = _getSeedScheme(
+            context.colors.primary,
+            Brightness.light,
+          );
+          final ColorScheme darkScheme = _getSeedScheme(
+            context.colors.primary,
+            Brightness.dark,
+          );
           bool isSelected = themeMode == theme['label'];
           bool isSystem = theme['label'] == "System";
           return AnymexOnTap(
@@ -639,7 +751,12 @@ class _SettingsThemeState extends State<SettingsTheme> {
                 ),
                 const SizedBox(height: 10),
                 AnymeXText(
-                  theme['label'],
+                  switch (theme['label']) {
+                    'Light' => context.l10n.themeLight,
+                    'Dark' => context.l10n.dark,
+                    'System' => context.l10n.themeSystem,
+                    _ => theme['label'] as String,
+                  },
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
               ],
@@ -654,7 +771,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
     setState(() {
       selectedColorIndex = -1;
     });
-    Provider.of<ThemeProvider>(context, listen: false)
+    Get.find<ThemeController>()
         .setCustomSeedColor(-1, customColor: color);
   }
 
@@ -702,8 +819,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
             }
 
             return AnymeXDialog(
-              title: 'Custom Color Picker',
-              confirmText: 'Confirm',
+              title: context.l10n.customColorPicker,
+              confirmText: context.l10n.confirm,
               onConfirm: () {
                 if (isValid) {
                   handleCustomColorSelection(previewColor);
@@ -736,9 +853,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  const AnymeXText(
-                    'Hue',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  AnymeXText(
+                    context.l10n.hue,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -778,9 +895,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const AnymeXText(
-                    'Saturation',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  AnymeXText(
+                    context.l10n.saturation,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -815,9 +932,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
                     ),
                   ),
                   const SizedBox(height: 14),
-                  const AnymeXText(
-                    'Lightness',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
+                  AnymeXText(
+                    context.l10n.lightness,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                   ),
                   const SizedBox(height: 6),
                   Container(
@@ -856,9 +973,9 @@ class _SettingsThemeState extends State<SettingsTheme> {
                   TextField(
                     controller: controller,
                     decoration: InputDecoration(
-                      labelText: 'Hex Color Code',
-                      hintText: '#3F51B5 or 3F51B5',
-                      errorText: isValid ? null : 'Invalid Hex color code',
+                      labelText: context.l10n.hexColorCode,
+                      hintText: context.l10n.n3f51b5Or3f51b5,
+                      errorText: isValid ? null : context.l10n.invalidHexColorCode,
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(12),
                       ),
@@ -894,22 +1011,23 @@ class _SettingsThemeState extends State<SettingsTheme> {
             seedColor = Color(int.parse(hexStr.replaceFirst('#', '0xff')));
             label = "Custom";
             isSelected = selectedColorIndex == -1;
-            colorScheme = ColorScheme.fromSeed(
-              seedColor: seedColor,
-              brightness: Theme.of(context).brightness,
+            colorScheme = _getSeedScheme(
+              seedColor,
+              Theme.of(context).brightness,
             );
           } else {
             final entry = colorMap.entries.toList()[index - 1];
             seedColor = entry.value;
             label = entry.key;
             isSelected = selectedColorIndex == index - 1;
-            colorScheme = ColorScheme.fromSeed(
-              seedColor: seedColor,
-              brightness: Theme.of(context).brightness,
+            colorScheme = _getSeedScheme(
+              seedColor,
+              Theme.of(context).brightness,
             );
           }
 
           return GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () {
               if (index == 0) {
                 if (!isSelected) handleColorSelection(-1);

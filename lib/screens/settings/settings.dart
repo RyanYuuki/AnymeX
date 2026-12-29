@@ -1,18 +1,19 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/screens/settings/registry/settings_labels.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/settings/registry/settings_model.dart';
 import 'package:anymex/screens/settings/registry/settings_registry.dart';
 import 'package:anymex/screens/settings/registry/settings_search_controller.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/widgets/dialogs/donation_dialog.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:hugeicons/hugeicons.dart';
 import 'package:super_sliver_list/super_sliver_list.dart';
 
 class SettingsPage extends StatefulWidget {
@@ -65,10 +66,10 @@ class _SettingsPageState extends State<SettingsPage> {
     return AnymeXScaffold(
       resizeToAvoidBottomInset: false,
       showHeader: true,
-      headerTitle: 'Settings',
+      headerTitle: context.l10n.labelSettings,
       headerEnableSearch: true,
       headerSearchController: _search.textController,
-      headerSearchHint: 'Search settings...',
+      headerSearchHint: context.l10n.settingsSearchHint,
       onHeaderSearchChanged: (value) => setState(() {}),
       onHeaderSearchClear: () => setState(() {}),
       body: Builder(
@@ -113,13 +114,13 @@ class _SettingsPageState extends State<SettingsPage> {
             ),
             const SizedBox(height: 16),
             AnymeXText(
-              'No search results',
+              context.l10n.noSearchResults,
               size: 16,
               color: context.colors.onSurface.opaque(0.4, iReallyMeanIt: true),
             ),
             const SizedBox(height: 6),
             AnymeXText(
-              'Try a different keyword',
+              context.l10n.tryADifferentKeyword,
               size: 13,
               color: context.colors.onSurface.opaque(0.3, iReallyMeanIt: true),
             ),
@@ -140,12 +141,15 @@ class _SettingsPageState extends State<SettingsPage> {
         final items = _searchResults[category]!;
 
         return AnymeXSectionBuilder(
-          title: category,
+          title: settingsLabel(context.l10n, category),
           children: items
               .map((item) => AnymeXTile(
                     leading: _buildSearchLeading(context, item),
-                    title: item.title,
-                    subtitle: item.section ?? category,
+                    title: settingsLabel(context.l10n, item.title),
+                    badge: item.title == 'App Language'
+                        ? AnymeXBadge.newBadge(context)
+                        : null,
+                    subtitle: settingsLabel(context.l10n, item.section ?? category),
                     onTap: () async {
                       final builder = SettingsRegistry.categoryRoutes[category];
                       if (builder != null) {
@@ -172,21 +176,15 @@ class _SettingsPageState extends State<SettingsPage> {
         SizedBox(height: headerHeight),
         for (final entry in groups.entries)
           AnymeXSectionBuilder(
-            title: entry.key,
+            title: settingsLabel(context.l10n, entry.key),
             children: [
               for (final cat in entry.value)
                 _buildTile(
                   icon: cat.icon,
-                  title: cat.title,
-                  description: cat.description,
+                  title: settingsLabel(context.l10n, cat.title),
+                  description: settingsLabel(context.l10n, cat.description),
                   destination: cat.destination,
-                ),
-              if (entry.key == 'About' && kDebugMode)
-                _buildTile(
-                  icon: HugeIcons.strokeRoundedBug01,
-                  title: 'Test',
-                  description: 'Debug stuffs',
-                  customTap: () async {},
+                  badge: cat.id == 'common' ? AnymeXBadge.newBadge(context) : null,
                 ),
             ],
           ),
@@ -201,6 +199,7 @@ class _SettingsPageState extends State<SettingsPage> {
     required String description,
     Widget Function()? destination,
     VoidCallback? customTap,
+    Widget? badge,
   }) {
     final colors = Theme.of(context).colorScheme;
     return AnymeXTile(
@@ -209,6 +208,7 @@ class _SettingsPageState extends State<SettingsPage> {
       iconBackgroundColor: colors.primary.opaque(0.12, iReallyMeanIt: true),
       title: title,
       subtitle: description,
+      badge: badge,
       onTap: customTap ?? () => navigate(destination),
     );
   }

@@ -1,10 +1,10 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Service/online_service.dart';
-import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
-import 'package:anymex/screens/profile/widgets/decoration_closet_sheet.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -26,9 +26,17 @@ class SettingsAccounts extends StatefulWidget {
 }
 
 class _SettingsAccountsState extends State<SettingsAccounts> {
+  late bool shouldAskForPermission;
+  late bool autoSwitchToComplete;
+  late bool promptToRateOnCompletion;
+
   @override
   void initState() {
     super.initState();
+    shouldAskForPermission = General.shouldAskForTrack.get<bool>(true);
+    autoSwitchToComplete = General.autoSwitchToComplete.get<bool>(true);
+    promptToRateOnCompletion =
+        General.promptToRateOnCompletion.get<bool>(true);
     _autoSyncLinkedAccounts();
   }
 
@@ -72,6 +80,27 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
         );
       } catch (_) {}
     }
+
+    final handler = Get.find<ServiceHandler>();
+    final extraAccounts = <String, String?>{
+      'trakt': handler.traktService.auth.accessToken,
+      'mangabaka': handler.mangabakaService.auth.accessToken,
+      'mangaupdates': handler.mangaupdatesService.auth.sessionToken,
+      'kitsu': handler.kitsuService.auth.accessToken,
+      'discord': DiscordKeys.token.get(''),
+    };
+    for (final entry in extraAccounts.entries) {
+      final token = entry.value;
+      if (primary == entry.key || token == null || token.isEmpty) {
+        continue;
+      }
+      try {
+        await commentum.linkAccount(
+          targetClientType: entry.key,
+          targetAccessToken: token,
+        );
+      } catch (_) {}
+    }
   }
 
   void _showLogoutDialog(
@@ -80,10 +109,10 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
     String title,
   ) {
     AnymeXDialog(
-      title: 'Log Out',
-      message: 'Are you sure you want to log out from $title?',
-      confirmText: 'Log Out',
-      cancelText: 'Cancel',
+      title: context.l10n.logOut,
+      message: context.l10n.areYouSureYouWantTo4(title.toString()),
+      confirmText: context.l10n.logOut,
+      cancelText: context.l10n.cancel,
       onConfirm: () => service.logout(),
     ).show(context);
   }
@@ -152,7 +181,7 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
       return AnymeXTile(
         leading: _buildServiceIcon(context, avatar, isLogged, serviceIcon),
         title: title,
-        subtitle: isLogged ? 'Connected as $username' : 'Not connected',
+        subtitle: isLogged ? context.l10n.connectedAs(username) : context.l10n.notConnected,
         subtitleStyle: isLogged
             ? TextStyle(
                 color: colors.primary,
@@ -161,9 +190,15 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
             : null,
         showChevron: !isLogged,
         onTap: isLogged
-            ? (title.toLowerCase() == 'anilist'
-                ? () => navigate(() => const SettingsAnilistApi())
-                : null)
+            ? () {
+                final tab = switch (title.toLowerCase()) {
+                  'anilist' => 1,
+                  'myanimelist' => 2,
+                  'simkl' => 3,
+                  _ => 0,
+                };
+                navigate(() => SettingsServices(initialTab: tab));
+              }
             : () async {
                 await service.login(context);
                 _autoSyncLinkedAccounts();
@@ -172,17 +207,23 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
             ? Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (title.toLowerCase() == 'anilist')
-                    IconButton(
-                      icon: const Icon(Icons.settings_outlined, size: 20),
-                      tooltip: 'Anilist Settings',
-                      onPressed: () =>
-                          navigate(() => const SettingsAnilistApi()),
-                    ),
+                  IconButton(
+                    icon: const Icon(Icons.settings_outlined, size: 20),
+                    tooltip: 'Service Settings',
+                    onPressed: () {
+                      final tab = switch (title.toLowerCase()) {
+                        'anilist' => 1,
+                        'myanimelist' => 2,
+                        'simkl' => 3,
+                        _ => 0,
+                      };
+                      navigate(() => SettingsServices(initialTab: tab));
+                    },
+                  ),
                   IconButton(
                     icon: Icon(Icons.logout_rounded,
                         size: 20, color: colors.error),
-                    tooltip: 'Log Out',
+                    tooltip: context.l10n.logOut,
                     onPressed: () => _showLogoutDialog(context, service, title),
                   ),
                 ],
@@ -195,7 +236,7 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: AnymeXText(
-                  'Connect',
+                  context.l10n.connect,
                   variant: TextVariant.bold,
                   size: 12,
                   color: colors.primary,
@@ -233,7 +274,7 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
 
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Accounts',
+      headerTitle: context.l10n.trackingAccounts,
       body: Builder(
         builder: (ctx) => ScrollWrapper(
           comfortPadding: false,
@@ -241,26 +282,7 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
           children: [
             SizedBox(height: AnymeXHeaderScope.of(ctx)),
             AnymeXSectionBuilder(
-              title: 'Closet & Community',
-              children: [
-                AnymeXTile(
-                  icon: Icons.checkroom_rounded,
-                  title: 'Open Closet',
-                  subtitle:
-                      'Avatar decorations, nameplates, banners & profile effects',
-                  onTap: () => DecorationClosetSheet.show(context),
-                ),
-                AnymeXTile(
-                  icon: Icons.emoji_events_rounded,
-                  title: 'Leaderboard',
-                  subtitle: 'View user rankings, top contributors & reputation',
-                  onTap: () => LeaderboardSheet.show(context),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            AnymeXSectionBuilder(
-              title: 'Tracking Services',
+              title: context.l10n.trackingServices,
               children: services
                   .map((s) => _buildTrackingServiceTile(
                         context,
@@ -269,6 +291,50 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
                         title: s['title'] as String,
                       ))
                   .toList(),
+            ),
+            const SizedBox(height: 16),
+            AnymeXSectionBuilder(
+              title: context.l10n.trackingBehavior,
+              children: [
+                AnymeXTile.toggle(
+                  icon: Icons.touch_app_rounded,
+                  title: context.l10n.askForTrackingPermission,
+                  subtitle:
+                      context.l10n.ifEnabledAnymexWillAsk,
+                  value: shouldAskForPermission,
+                  onChanged: (e) {
+                    setState(() {
+                      shouldAskForPermission = e;
+                      General.shouldAskForTrack.set(e);
+                    });
+                  },
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: context.l10n.autoSwitchToComplete,
+                  subtitle:
+                      context.l10n.automaticallyMarkCompletedWhenFinished,
+                  value: autoSwitchToComplete,
+                  onChanged: (e) {
+                    setState(() {
+                      autoSwitchToComplete = e;
+                      General.autoSwitchToComplete.set(e);
+                    });
+                  },
+                ),
+                AnymeXTile.toggle(
+                  icon: Icons.star_rate_rounded,
+                  title: context.l10n.rateAndCompletePopup,
+                  subtitle: context.l10n.promptToRateAfterFinalEpisode,
+                  value: promptToRateOnCompletion,
+                  onChanged: (e) {
+                    setState(() {
+                      promptToRateOnCompletion = e;
+                      General.promptToRateOnCompletion.set(e);
+                    });
+                  },
+                ),
+              ],
             ),
           ],
         ),

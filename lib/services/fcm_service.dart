@@ -7,6 +7,7 @@ import 'package:anymex/widgets/non_widgets/in_app_notification_banner.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -73,7 +74,7 @@ class FcmService {
 
     final title = message.data['title']?.toString() ??
         message.notification?.title ??
-        'Notification';
+        Get.context!.l10n.notificationLabel;
 
     final description = message.data['body']?.toString() ??
         message.data['description']?.toString() ??
@@ -120,7 +121,7 @@ class FcmService {
     if (rawUrl != null && rawUrl.trim().isNotEmpty) {
       return rawUrl.trim();
     }
-    final clickAction = data['click_action']?.toString()?.trim();
+    final clickAction = data['click_action']?.toString().trim();
     if (clickAction != null &&
         clickAction.isNotEmpty &&
         clickAction != 'FLUTTER_NOTIFICATION_CLICK') {
@@ -144,9 +145,9 @@ class FcmService {
     final context = Get.key.currentContext ?? Get.context;
     if (context == null) return;
     AnymeXDialog(
-      title: data['title']?.toString() ?? 'Notification',
+      title: data['title']?.toString() ?? Get.context!.l10n.notificationLabel,
       message: data['body']?.toString() ?? '',
-      confirmText: 'Okay',
+      confirmText: Get.context!.l10n.okay,
       showCancelButton: false,
       onConfirm: () {},
     ).show(context);

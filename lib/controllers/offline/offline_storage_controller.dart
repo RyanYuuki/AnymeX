@@ -1,14 +1,17 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/sync/gist_sync_controller.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/main.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex/controllers/stats/stats_tracker.dart';
@@ -30,12 +33,145 @@ class OfflineStorageController extends GetxController {
       : null;
 
   final Map<String, Future<void>> _activeWrites = {};
+  final RxList<String> hiddenCustomListKeys = <String>[].obs;
+  final RxList<CustomList> allCustomLists = <CustomList>[].obs;
+  final Rx<Map<String, List<OfflineMedia>>> resolvedCustomListMedia =
+      Rx<Map<String, List<OfflineMedia>>>({});
+  final RxInt customListsRevision = 0.obs;
+  StreamSubscription? _allCustomListsSub;
+  StreamSubscription? _offlineMediasChangeSub;
+  Timer? _offlineMediaDebounce;
+  int _customListCacheGeneration = 0;
+
+  void _loadHiddenCustomLists() {
+    final saved = General.hiddenCustomLists.get<List<dynamic>>([]);
+    hiddenCustomListKeys.value = saved.map((e) => e.toString()).toList();
+  }
+
+  bool isCustomListHidden(String? listName, int mediaTypeIndex) {
+    if (listName == null || listName.isEmpty) return false;
+    return hiddenCustomListKeys.contains('${mediaTypeIndex}_$listName');
+  }
+
+  Future<void> toggleCustomListHidden(
+      String? listName, int mediaTypeIndex) async {
+    if (listName == null || listName.isEmpty) return;
+    final key = '${mediaTypeIndex}_$listName';
+    if (hiddenCustomListKeys.contains(key)) {
+      hiddenCustomListKeys.remove(key);
+    } else {
+      hiddenCustomListKeys.add(key);
+    }
+    General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+    customListsRevision.value++;
+    update();
+  }
 
   @override
   void onInit() {
     super.onInit();
+    _loadHiddenCustomLists();
     _cleanupDuplicateOfflineMedias();
     _ensureDefaultListsExist();
+    _watchCustomListsReactive();
+  }
+
+  void _watchCustomListsReactive() {
+    try {
+      isar.customLists.where().findAll().then((lists) {
+        allCustomLists.assignAll(lists);
+        _rebuildCustomListMediaCache(lists);
+      }).catchError((e) {
+        Logger.e('Error loading initial custom lists: $e');
+      });
+
+      _allCustomListsSub =
+          isar.customLists.where().watch(fireImmediately: false).listen((lists) {
+        allCustomLists.assignAll(lists);
+        _rebuildCustomListMediaCache(lists);
+      });
+      _offlineMediasChangeSub =
+          isar.offlineMedias.where().watchLazy().listen((_) {
+        _offlineMediaDebounce?.cancel();
+        _offlineMediaDebounce = Timer(const Duration(milliseconds: 250), () {
+          _rebuildCustomListMediaCache(allCustomLists.toList(growable: false));
+        });
+      });
+    } catch (e) {
+      Logger.e('Error watching custom lists: $e');
+    }
+  }
+
+  Future<void> _rebuildCustomListMediaCache(List<CustomList> lists) async {
+    final generation = ++_customListCacheGeneration;
+    try {
+      final idsByType = <int, Set<String>>{};
+      for (final list in lists) {
+        final name = list.listName?.trim() ?? '';
+        final ids = list.mediaIds ?? const <String>[];
+        if (name.isEmpty || ids.isEmpty) continue;
+        idsByType.putIfAbsent(list.mediaTypeIndex, () => <String>{}).addAll(ids);
+      }
+
+      final byTypeAndId = <int, Map<String, OfflineMedia>>{};
+      for (final entry in idsByType.entries) {
+        final typeIdx = entry.key;
+        final idList = entry.value.toList(growable: false);
+        if (idList.isEmpty) continue;
+        final items = await isar.offlineMedias
+            .filter()
+            .anyOf(
+              idList,
+              (q, String id) =>
+                  q.mediaIdEqualTo(id).and().mediaTypeIndexEqualTo(typeIdx),
+            )
+            .findAll();
+        if (generation != _customListCacheGeneration) return;
+        final map = <String, OfflineMedia>{};
+        for (final item in items) {
+          final mId = item.mediaId;
+          if (mId != null && mId.isNotEmpty) {
+            map.putIfAbsent(mId, () => item);
+          }
+        }
+        byTypeAndId[typeIdx] = map;
+      }
+
+      if (generation != _customListCacheGeneration) return;
+      final nextCache = <String, List<OfflineMedia>>{};
+      for (final list in lists) {
+        final name = list.listName?.trim() ?? '';
+        if (name.isEmpty) continue;
+        final ids = list.mediaIds ?? const <String>[];
+        final lookup = byTypeAndId[list.mediaTypeIndex];
+        final resolved = (ids.isEmpty || lookup == null)
+            ? const <OfflineMedia>[]
+            : ids
+                .map((id) => lookup[id])
+                .whereType<OfflineMedia>()
+                .toList(growable: false);
+        nextCache['${list.mediaTypeIndex}::$name'] = resolved;
+      }
+      resolvedCustomListMedia.value = nextCache;
+      customListsRevision.value++;
+    } catch (e) {
+      Logger.e('Error rebuilding custom list media cache: $e');
+    }
+  }
+
+  @override
+  void onClose() {
+    _offlineMediaDebounce?.cancel();
+    _allCustomListsSub?.cancel();
+    _offlineMediasChangeSub?.cancel();
+    super.onClose();
+  }
+
+  List<OfflineMedia> getCachedCustomListMedia(CustomList customList) {
+    final name = customList.listName?.trim() ?? '';
+    if (name.isEmpty) return const <OfflineMedia>[];
+    return resolvedCustomListMedia.value['${customList.mediaTypeIndex}::$name'] ??
+        const <OfflineMedia>[];
   }
 
   Future<void> _ensureDefaultListsExist() async {
@@ -366,7 +502,38 @@ class OfflineStorageController extends GetxController {
       await isar.offlineMedias.put(media);
     });
 
+    _recordClearedHistory([mediaId], mediaType);
     return true;
+  }
+
+  void _recordClearedHistory(Iterable<String> mediaIds, ItemType mediaType) {
+    final raw = CloudSyncKeys.clearedHistoryIds.get<String>('');
+    final map = <String, int>{};
+    if (raw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          decoded.forEach((k, v) {
+            final ts = v is num ? v.toInt() : int.tryParse(v.toString());
+            if (ts != null) map[k.toString()] = ts;
+          });
+        }
+      } catch (_) {}
+    }
+    final now = DateTime.now().millisecondsSinceEpoch;
+    for (final id in mediaIds) {
+      if (id.isNotEmpty) {
+        map['${mediaType.index}:$id'] = now;
+      }
+    }
+    if (map.length > 100) {
+      final sorted = map.entries.toList()
+        ..sort((a, b) => b.value.compareTo(a.value));
+      map
+        ..clear()
+        ..addEntries(sorted.take(100));
+    }
+    CloudSyncKeys.clearedHistoryIds.set(jsonEncode(map));
   }
 
   Future<int> clearMediaHistoryBulk(
@@ -408,6 +575,12 @@ class OfflineStorageController extends GetxController {
       }
     });
 
+    if (clearedCount > 0) {
+      _recordClearedHistory(
+        mediaItems.map((m) => m.mediaId ?? '').where((id) => id.isNotEmpty),
+        mediaType,
+      );
+    }
     return clearedCount;
   }
 
@@ -459,6 +632,13 @@ class OfflineStorageController extends GetxController {
       await isar.customLists.delete(list.id);
     });
 
+    final key = '${mediaType.index}_$listName';
+    if (hiddenCustomListKeys.remove(key)) {
+      General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+      customListsRevision.value++;
+      update();
+    }
+
     Logger.i('Removed custom list: $listName');
   }
 
@@ -479,6 +659,14 @@ class OfflineStorageController extends GetxController {
       list.listName = newName;
       await isar.customLists.put(list);
     });
+
+    final oldKey = '${mediaType.index}_$oldName';
+    if (hiddenCustomListKeys.remove(oldKey)) {
+      hiddenCustomListKeys.add('${mediaType.index}_$newName');
+      General.hiddenCustomLists.set(hiddenCustomListKeys.toList());
+      customListsRevision.value++;
+      update();
+    }
 
     Logger.i('Renamed list: $oldName -> $newName');
   }
@@ -755,7 +943,7 @@ class OfflineStorageController extends GetxController {
     Media original,
     List<Chapter>? chapters,
     Chapter? currentChapter,
-    Source source,
+    Source? source,
   ) async {
     if (_isIncognito) return;
     if (currentChapter != null &&
@@ -776,7 +964,7 @@ class OfflineStorageController extends GetxController {
         if (existingNovel != null) {
           existingNovel.chapters = chapters;
           if (currentChapter != null) {
-            currentChapter.sourceName = source.name;
+            currentChapter.sourceName = source?.name ?? currentChapter.sourceName;
           }
           existingNovel.currentChapter = currentChapter;
           if (original.title.isNotEmpty &&
@@ -885,18 +1073,56 @@ class OfflineStorageController extends GetxController {
     });
   }
 
+  Future<void> removeWatchedEpisode(
+    String animeId,
+    Episode episode,
+  ) async {
+    if (_isIncognito) return;
+    await _synchronizedWrite(animeId, () async {
+      final existingAnime = getAnimeById(animeId);
+      if (existingAnime == null) return;
+
+      await isar.writeTxn(() async {
+        final watched = List<Episode>.from(existingAnime.watchedEpisodes ?? []);
+        watched.removeWhere((e) => e.isSameEpisode(episode));
+        existingAnime.watchedEpisodes = watched;
+
+        if (existingAnime.currentEpisode != null &&
+            existingAnime.currentEpisode!.isSameEpisode(episode)) {
+          existingAnime.currentEpisode =
+              watched.isNotEmpty ? watched.last : null;
+        }
+
+        await isar.offlineMedias.put(existingAnime);
+      });
+      update();
+    });
+  }
+
   Episode? getWatchedEpisode(String anilistId, String episodeNumber,
       {Episode? episode}) {
     final anime = getAnimeById(anilistId);
-    if (anime?.watchedEpisodes == null) return null;
+    if (anime == null) return null;
 
-    if (episode != null) {
-      return anime!.watchedEpisodes!
-          .firstWhereOrNull((e) => e.isSameEpisode(episode));
+    if (anime.watchedEpisodes != null) {
+      if (episode != null) {
+        final bySame = anime.watchedEpisodes!
+            .firstWhereOrNull((e) => e.isSameEpisode(episode));
+        if (bySame != null) return bySame;
+      }
+      final byNum = anime.watchedEpisodes!
+          .firstWhereOrNull((e) => e.number == episodeNumber);
+      if (byNum != null) return byNum;
     }
 
-    return anime!.watchedEpisodes!
-        .firstWhereOrNull((e) => e.number == episodeNumber);
+    final current = anime.currentEpisode;
+    if (current != null &&
+        ((episode != null && current.isSameEpisode(episode)) ||
+            current.number == episodeNumber)) {
+      return current;
+    }
+
+    return null;
   }
 
   Future<void> addOrUpdateReadChapter(
@@ -929,8 +1155,9 @@ class OfflineStorageController extends GetxController {
       bool isNewChapter = false;
       await isar.writeTxn(() async {
         existingManga!.readChapters ??= [];
-        chapter.sourceName =
-            source?.name ?? sourceController.activeMangaSource.value?.name;
+        chapter.sourceName = source?.name ??
+            chapter.sourceName ??
+            sourceController.activeMangaSource.value?.name;
         chapter.lastReadTime = DateTime.now().millisecondsSinceEpoch;
 
         final index = existingManga.readChapters!
@@ -973,6 +1200,40 @@ class OfflineStorageController extends GetxController {
           chapter: chapter,
         );
       }
+    });
+  }
+
+  Future<void> removeReadChapter(
+    String mangaId,
+    Chapter chapter,
+  ) async {
+    if (_isIncognito) return;
+    await _synchronizedWrite(mangaId, () async {
+      OfflineMedia? existingManga = getMangaById(mangaId);
+      existingManga ??= getNovelById(mangaId);
+      if (existingManga == null) return;
+
+      await isar.writeTxn(() async {
+        final read = List<Chapter>.from(existingManga!.readChapters ?? []);
+        read.removeWhere((c) =>
+            (chapter.link != null &&
+                chapter.link!.isNotEmpty &&
+                c.link == chapter.link) ||
+            (chapter.number != null && c.number == chapter.number));
+        existingManga.readChapters = read;
+
+        final current = existingManga.currentChapter;
+        if (current != null &&
+            ((chapter.link != null &&
+                    chapter.link!.isNotEmpty &&
+                    current.link == chapter.link) ||
+                (chapter.number != null && current.number == chapter.number))) {
+          existingManga.currentChapter = read.isNotEmpty ? read.last : null;
+        }
+
+        await isar.offlineMedias.put(existingManga);
+      });
+      update();
     });
   }
 
@@ -1201,7 +1462,9 @@ class OfflineStorageController extends GetxController {
       currentChapter: currentChapter,
       watchedEpisodes: [],
       readChapters: [],
-      serviceIndex: handler.serviceType.value.index,
+      serviceIndex: LocalLibraryPaths.isLocalMediaId(original.id)
+          ? ServicesType.offline.index
+          : handler.serviceType.value.index,
       mediaTypeIndex: original.mediaType.index,
     );
   }

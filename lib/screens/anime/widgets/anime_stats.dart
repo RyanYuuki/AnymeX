@@ -1,12 +1,12 @@
 // ignore_for_file: prefer_const_constructors
 
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
-import 'package:anymex/screens/anime/themes/anime_theme_view.dart';
 import 'package:anymex/screens/anime/widgets/watch_order_page.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/screens/news/news_page.dart';
@@ -80,7 +80,7 @@ class AnimeStats extends StatelessWidget {
           _buildCollapsibleSectionContainer(
             context,
             icon: Icons.analytics_outlined,
-            title: "Statistics",
+            title: context.l10n.statistics,
             child: _buildStatsGrid(context),
             isInitiallyExpanded: true,
           ),
@@ -92,7 +92,7 @@ class AnimeStats extends StatelessWidget {
                 child: _buildInfoCard(
                   context,
                   icon: Icons.language_rounded,
-                  title: "Romaji Title",
+                  title: context.l10n.romajiTitle,
                   content: AnymeXText(data.romajiTitle,
                     variant: TextVariant.semiBold,
                     size: 15,
@@ -107,7 +107,7 @@ class AnimeStats extends StatelessWidget {
           _buildCollapsibleInfoCard(
             context,
             icon: Icons.description_outlined,
-            title: "Synopsis",
+            title: context.l10n.synopsis,
             content: AnymeXText(data.description,
               size: 15,
               color: colorScheme.onSurface.opaque(0.9),
@@ -120,7 +120,7 @@ class AnimeStats extends StatelessWidget {
             const SizedBox(height: 16),
             _buildChipSection(
               context,
-              title: 'Synonyms',
+              title: context.l10n.synonyms,
               icon: Icons.translate_rounded,
               chips: data.synonyms.map((s) => _ChipData(label: s)).toList(),
             ),
@@ -129,7 +129,7 @@ class AnimeStats extends StatelessWidget {
             const SizedBox(height: 16),
             _buildChipSection(
               context,
-              title: 'Tags',
+              title: context.l10n.tags2,
               icon: Icons.label_rounded,
               chips: data.tags
                   .map((t) => _ChipData(
@@ -149,7 +149,7 @@ class AnimeStats extends StatelessWidget {
             const SizedBox(height: 16),
             _buildChipSection(
               context,
-              title: 'External & Streaming Links',
+              title: context.l10n.externalStreamingLinks,
               icon: Icons.open_in_new_rounded,
               chips: data.externalLinks!
                   .map((link) => _ChipData(
@@ -163,7 +163,7 @@ class AnimeStats extends StatelessWidget {
           _buildSectionContainer(
             context,
             icon: Icons.category_rounded,
-            title: "Genres",
+            title: context.l10n.genres,
             child: GridView.builder(
               physics: const NeverScrollableScrollPhysics(),
               padding: const EdgeInsets.only(top: 15),
@@ -273,67 +273,9 @@ class AnimeStats extends StatelessWidget {
     return _buildCollapsibleSectionContainer(
         context,
         icon: Icons.more,
-        title: "Others",
+        title: context.l10n.others,
         child: Column(
           children: [
-            GestureDetector(
-              onTap: () {
-                navigate(() => AnimeThemePlayerPage(animeDetails: data));
-              },
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.opaque(0.4),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: colorScheme.outline.opaque(0.2),
-                    width: 1.5,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: colorScheme.primary
-                            .opaque(0.15, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(
-                        Icons.music_note_rounded,
-                        size: 22,
-                        color: colorScheme.primary,
-                      ),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          AnymeXText("Openings & Endings",
-                            variant: TextVariant.bold,
-                            size: 14,
-                          ),
-                          const SizedBox(height: 4),
-                          AnymeXText("View opening and ending themes",
-                            variant: TextVariant.regular,
-                            size: 13,
-                            color: colorScheme.onSurface.opaque(0.6),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(
-                      Icons.arrow_forward_rounded,
-                      size: 20,
-                      color: colorScheme.primary.opaque(0.7),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
              FutureBuilder<List<NewsItem>>(
               future: MangaAnimeUtil.getAnimeNews(data),
               builder: (context, snapshot) {
@@ -374,12 +316,12 @@ class AnimeStats extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  AnymeXText("Recent News",
+                                  AnymeXText(context.l10n.recentNews,
                                     variant: TextVariant.bold,
                                     size: 14,
                                   ),
                                   const SizedBox(height: 4),
-                                  AnymeXText("Read latest updates about this anime",
+                                  AnymeXText(context.l10n.readLatestUpdatesAboutThisAnime,
                                     variant: TextVariant.regular,
                                     size: 13,
                                     color: colorScheme.onSurface.opaque(0.6),
@@ -401,10 +343,13 @@ class AnimeStats extends StatelessWidget {
                 );
               }
             ),
-            GestureDetector(
-              onTap: () {
-                navigate(() => WatchOrderPage(title: data.title));
-              },
+            if (data.mediaType == ItemType.anime &&
+                data.serviceType != ServicesType.simkl &&
+                data.serviceType != ServicesType.trakt)
+              GestureDetector(
+                onTap: () {
+                  navigate(() => WatchOrderPage(title: data.title));
+                },
               child: Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -437,12 +382,12 @@ class AnimeStats extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          AnymeXText("Watch Order",
+                          AnymeXText(context.l10n.watchOrder,
                             variant: TextVariant.bold,
                             size: 14,
                           ),
                           const SizedBox(height: 4),
-                          AnymeXText("View the chronological watch order of this anime",
+                          AnymeXText(context.l10n.viewTheChronologicalWatchOrderOf,
                             variant: TextVariant.regular,
                             size: 13,
                             color: colorScheme.onSurface.opaque(0.6),
@@ -476,7 +421,7 @@ class AnimeStats extends StatelessWidget {
         ? const SizedBox.shrink()
         : _buildSectionContainer(context,
             icon: Icons.tv_rounded,
-            title: "Seasons",
+            title: context.l10n.seasons,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -560,7 +505,7 @@ class AnimeStats extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: AnymeXText("EPISODE ${data.nextAiringEpisode?.episode} RELEASES IN",
+                child: AnymeXText(context.l10n.episodeReleasesIn((data.nextAiringEpisode?.episode).toString()),
                   variant: TextVariant.bold,
                   size: 13,
                   color: colorScheme.onSurface.opaque(0.7),
@@ -778,7 +723,7 @@ class AnimeStats extends StatelessWidget {
         'icon': Icons.radio_button_checked_outlined
       },
       {
-        'label': 'Popularity',
+        'label': context.l10n.popularity,
         'value': data.popularity,
         'icon': Icons.trending_up_rounded
       },
@@ -799,13 +744,13 @@ class AnimeStats extends StatelessWidget {
         'icon': Icons.timer_outlined
       },
       {
-        'label': 'Premiered',
+        'label': context.l10n.premiered,
         'value': data.premiered,
         'icon': Icons.event_outlined
       },
       if (data.studios?.isNotEmpty ?? false)
         {
-          'label': 'Studio',
+          'label': context.l10n.studio,
           'value': data.studios?.first ?? '',
           'icon': Icons.business_outlined,
           'onTap': () async {

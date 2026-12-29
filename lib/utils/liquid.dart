@@ -1,5 +1,6 @@
 // ignore_for_file: depend_on_referenced_packages, use_build_context_synchronously
 
+import 'package:anymex/database/database.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'dart:isolate';
@@ -17,10 +18,11 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:image/image.dart' as img;
-import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/utils/mesh_blur_helper.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/utils/app_directories.dart';
 
 class ProgressController extends GetxController {
   var currentStep = ''.obs;
@@ -109,7 +111,7 @@ class Liquid {
                         const SizedBox(height: 20),
                         AnymeXText(
                           progressController.currentStep.value.isEmpty
-                              ? 'Initializing...'
+                              ? Get.context!.l10n.initializingEllipsis
                               : progressController.currentStep.value,
                           textAlign: TextAlign.center,
                           style:
@@ -140,7 +142,7 @@ class Liquid {
       );
 
       progressController.setProcessing(true);
-      progressController.updateProgress('Preparing to process image...', 0.05);
+      progressController.updateProgress(Get.context!.l10n.preparingToProcessImage, 0.05);
 
       await _processAndSaveBlurredImageCustom(
         imagePath: imagePath,
@@ -173,15 +175,14 @@ class Liquid {
     bool isMesh = false,
   }) async {
     try {
-      progressController.updateProgress('Clearing previous background...', 0.1);
-      await _clearLiquidBackground();
+      progressController.updateProgress(Get.context!.l10n.clearingPreviousBackground, 0.1);
 
-      final Directory appDocDir = await getApplicationDocumentsDirectory();
-      final String savedPath = path.join(appDocDir.path,
+      final Directory targetDir = await getLiquidBackgroundDirectory();
+      final String savedPath = path.join(targetDir.path,
           'liquid_background_${DateTime.now().microsecondsSinceEpoch}.jpg');
 
       progressController.updateProgress(
-          'Initializing GPU acceleration...', 0.15);
+          Get.context!.l10n.initializingGpuAcceleration, 0.15);
 
       final File originalFile = File(imagePath);
       final Uint8List imageBytes = await originalFile.readAsBytes();
@@ -200,12 +201,12 @@ class Liquid {
 
       if (gpuResult != null) {
         progressController.updateProgress(
-            'Saving GPU-processed image...', 0.95);
+            Get.context!.l10n.savingGpuProcessedImage, 0.95);
         await File(savedPath).writeAsBytes(gpuResult);
         result = savedPath;
       } else {
         progressController.updateProgress(
-            'Falling back to CPU optimization...', 0.4);
+            Get.context!.l10n.fallingBackToCpu, 0.4);
 
         final ReceivePort progressPort = ReceivePort();
         progressPort.listen((data) {
@@ -234,16 +235,23 @@ class Liquid {
       }
 
       if (result != null) {
-        progressController.updateProgress('Applying new background...', 0.98);
+        progressController.updateProgress(Get.context!.l10n.applyingNewBackground, 0.98);
         final settings = Get.find<Settings>();
+        final String previousPath = settings.liquidBackgroundPath;
         settings.liquidBackgroundPath = result;
         Logger.i('Liquid background saved successfully: $result');
 
+        // The previous background file is no longer needed once the new
+        // file has been written and the setting updated.
+        if (previousPath.isNotEmpty && previousPath != result) {
+          await _clearLiquidBackground(path: previousPath);
+        }
+
         progressController.updateProgress(
-            'Background applied successfully! ✓', 1.0);
+            Get.context!.l10n.backgroundAppliedSuccessfully, 1.0);
         await Future.delayed(const Duration(milliseconds: 800));
       } else {
-        progressController.updateProgress('Failed to process image', 0.0);
+        progressController.updateProgress(Get.context!.l10n.failedToProcessImage, 0.0);
         Logger.i('Failed to process image');
         await Future.delayed(const Duration(seconds: 2));
       }
@@ -462,11 +470,43 @@ class Liquid {
     }
   }
 
-  static Future<void> _clearLiquidBackground() async {
+  static Future<Directory> getLiquidBackgroundDirectory() async {
+    final databaseDir = await Database().getDatabaseDirectory();
+    final Directory baseDir;
+    if (databaseDir != null) {
+      if (databaseDir.path.endsWith('databases')) {
+        baseDir = databaseDir.parent;
+      } else {
+        baseDir = Directory(path.join(databaseDir.path, 'AnymeX'));
+      }
+    } else {
+      final docs = await getAppDocumentsDirectory();
+      baseDir = Directory(path.join(docs.path, 'AnymeX'));
+    }
+
+    if (!await baseDir.exists()) {
+      await baseDir.create(recursive: true);
+    }
+    return baseDir;
+  }
+
+  static Future<void> clearLiquidBackground() async {
     final settings = Get.find<Settings>();
+    final String targetPath = settings.liquidBackgroundPath;
+    if (targetPath.isNotEmpty) {
+      final File file = File(targetPath);
+      if (await file.exists()) {
+        await file.delete();
+      }
+      settings.liquidBackgroundPath = '';
+    }
+  }
+
+  static Future<void> _clearLiquidBackground({String? path}) async {
+    final String targetPath = path ?? Get.find<Settings>().liquidBackgroundPath;
     try {
-      if (settings.liquidBackgroundPath.isNotEmpty) {
-        final File file = File(settings.liquidBackgroundPath);
+      if (targetPath.isNotEmpty) {
+        final File file = File(targetPath);
         if (await file.exists()) {
           await file.delete();
         }
@@ -634,7 +674,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                   ),
                                   alignment: Alignment.center,
                                   child: AnymeXText(
-                                    "Gaussian Blur",
+                                    Get.context!.l10n.gaussianBlur,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: blurStyle == 0
@@ -666,7 +706,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                   ),
                                   alignment: Alignment.center,
                                   child: AnymeXText(
-                                    "Fluid Mesh",
+                                    Get.context!.l10n.fluidMesh,
                                     style: TextStyle(
                                       fontWeight: FontWeight.w600,
                                       color: blurStyle == 1
@@ -685,13 +725,12 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                             Icon(Icons.blur_on,
                                 size: 20, color: colorScheme.primary),
                             const SizedBox(width: 8),
-                            const AnymeXText(
-                              "Blur Radius",
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                            AnymeXText(Get.context!.l10n.blurRadius,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             const Spacer(),
                             AnymeXText(
-                              "${blur.toInt()}px",
+                              Get.context!.l10n.pxValue((blur.toInt()).toString()),
                               style: TextStyle(
                                 color: colorScheme.primary,
                                 fontWeight: FontWeight.bold,
@@ -717,9 +756,8 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                             Icon(Icons.brightness_medium,
                                 size: 20, color: colorScheme.primary),
                             const SizedBox(width: 8),
-                            const AnymeXText(
-                              "Brightness",
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                            AnymeXText(Get.context!.l10n.brightness,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             const Spacer(),
                             AnymeXText(
@@ -749,9 +787,8 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                             Icon(Icons.contrast,
                                 size: 20, color: colorScheme.primary),
                             const SizedBox(width: 8),
-                            const AnymeXText(
-                              "Contrast",
-                              style: TextStyle(fontWeight: FontWeight.w600),
+                            AnymeXText(Get.context!.l10n.contrast,
+                              style: const TextStyle(fontWeight: FontWeight.w600),
                             ),
                             const Spacer(),
                             AnymeXText(
@@ -787,7 +824,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                child: const AnymeXText("Cancel"),
+                                child: AnymeXText(Get.context!.l10n.actionCancel),
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -808,7 +845,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                 ),
-                                child: const AnymeXText("Apply"),
+                                child: AnymeXText(Get.context!.l10n.actionApply),
                               ),
                             ),
                           ],

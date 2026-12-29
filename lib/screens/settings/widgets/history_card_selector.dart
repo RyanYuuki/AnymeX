@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/library/widgets/history_model.dart';
 import 'package:anymex/screens/settings/widgets/history_card_gate.dart';
@@ -47,7 +48,7 @@ void showHistoryCardStyleSelector(BuildContext context) {
         () {
           return AnymeXDialog(
             padding: const EdgeInsets.all(10),
-            title: 'Card Style',
+            title: context.l10n.cardStyle,
             onConfirm: () {
               settingsController.historyCardStyle = selectedStyle.value.index;
             },
@@ -75,15 +76,15 @@ class HistoryCardSelector extends StatelessWidget {
   });
 
   static final dummyData = HistoryModel(
-    title: 'Demon Slayer: Kimetsu no Yaiba',
+    title: Get.context!.l10n.demonSlayerKimetsuNoYaiba,
     cover: 'https://image.tmdb.org/t/p/w500/m9sWQLtoU1G5jdHOYUnykin0xxw.jpg',
     poster:
         'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx101922-WBsBl0ClmgYL.jpg',
     sourceName: 'Vumeto',
-    formattedEpisodeTitle: 'Episode 3',
+    formattedEpisodeTitle: Get.context!.l10n.episodeNumber('3'),
     progress: 243034,
     totalProgress: 1420061,
-    progressTitle: 'Sabito and Makomo',
+    progressTitle: Get.context!.l10n.sabitoAndMakomo,
     isManga: false,
     calculatedProgress: 0.1711433522926128,
     progressText: '19:37 left',
@@ -94,15 +95,15 @@ class HistoryCardSelector extends StatelessWidget {
   static final sampleDataList = [
     dummyData,
     HistoryModel(
-      title: 'Jujutsu Kaisen',
+      title: Get.context!.l10n.jujutsuKaisen,
       cover: 'https://image.tmdb.org/t/p/w500/gmU3rV6x0K5B63yv7N7N90m9p3k.jpg',
       poster:
           'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx113415-bbBWj4pEFseh.jpg',
       sourceName: 'Hianime',
-      formattedEpisodeTitle: 'Episode 12',
+      formattedEpisodeTitle: Get.context!.l10n.episodeNumber('12'),
       progress: 1100000,
       totalProgress: 1420000,
-      progressTitle: 'To You, Someday',
+      progressTitle: Get.context!.l10n.toYouSomeday,
       isManga: false,
       calculatedProgress: 0.77,
       progressText: '05:20 left',
@@ -110,15 +111,15 @@ class HistoryCardSelector extends StatelessWidget {
       onTap: () {},
     ),
     HistoryModel(
-      title: 'Attack on Titan',
+      title: Get.context!.l10n.attackOnTitan,
       cover: 'https://image.tmdb.org/t/p/w500/27UrwQ4VlK2hM4b6lA5mRz2X6Y7.jpg',
       poster:
           'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx16498-73IhOXpJZiDY.png',
       sourceName: 'AnimePahe',
-      formattedEpisodeTitle: 'Episode 75',
+      formattedEpisodeTitle: Get.context!.l10n.episodeNumber('75'),
       progress: 640000,
       totalProgress: 1420000,
-      progressTitle: 'Judgment',
+      progressTitle: Get.context!.l10n.judgment,
       isManga: false,
       calculatedProgress: 0.45,
       progressText: '12:45 left',
@@ -126,15 +127,15 @@ class HistoryCardSelector extends StatelessWidget {
       onTap: () {},
     ),
     HistoryModel(
-      title: 'Solo Leveling',
+      title: Get.context!.l10n.soloLeveling,
       cover: 'https://image.tmdb.org/t/p/w500/geCRueV3ElhRTr03BPJuVq0fk35.jpg',
       poster:
           'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx151807-m1gmSHZvlUR4.jpg',
       sourceName: 'Gogoanime',
-      formattedEpisodeTitle: 'Episode 8',
+      formattedEpisodeTitle: Get.context!.l10n.episodeNumber('8'),
       progress: 1280000,
       totalProgress: 1420000,
-      progressTitle: 'This Is Frustrating',
+      progressTitle: Get.context!.l10n.thisIsFrustrating,
       isManga: false,
       calculatedProgress: 0.90,
       progressText: '02:10 left',
@@ -142,15 +143,15 @@ class HistoryCardSelector extends StatelessWidget {
       onTap: () {},
     ),
     HistoryModel(
-      title: 'Frieren: Beyond Journey\'s End',
+      title: Get.context!.l10n.frierenBeyondJourneySEnd,
       cover: 'https://image.tmdb.org/t/p/w500/cuV2O53rOT2wb8GFUmp8G7vRgtm.jpg',
       poster:
           'https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx154587-n2222m.jpg',
       sourceName: 'Vumeto',
-      formattedEpisodeTitle: 'Episode 20',
+      formattedEpisodeTitle: Get.context!.l10n.episodeNumber('20'),
       progress: 70000,
       totalProgress: 1420000,
-      progressTitle: 'Necessary Murder',
+      progressTitle: Get.context!.l10n.necessaryMurder,
       isManga: false,
       calculatedProgress: 0.05,
       progressText: '22:15 left',
@@ -164,8 +165,16 @@ class HistoryCardSelector extends StatelessWidget {
     return DynamicStyleSelector<HistoryCardStyle>(
       values: HistoryCardStyle.values,
       selectedValue: initialStyle,
-      getTitle: (style) => style.displayName,
-      getDescription: (style) => style.description,
+      getTitle: (style) => switch (style) {
+        HistoryCardStyle.regular => context.l10n.historyStyleRegular,
+        HistoryCardStyle.blurred => context.l10n.historyStyleFrostedGlass,
+        HistoryCardStyle.bootiful => style.displayName,
+      },
+      getDescription: (style) => switch (style) {
+        HistoryCardStyle.regular => context.l10n.historyStyleRegularDesc,
+        HistoryCardStyle.blurred => context.l10n.historyStyleFrostedGlassDesc,
+        HistoryCardStyle.bootiful => context.l10n.historyStyleBootifulDesc,
+      },
       buildPreview: (style) => SizedBox(
         height: getHistoryCardHeight(style, context),
         child: HistoryCardGate(

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/notification/announcement.dart';
 import 'package:anymex/screens/anime/widgets/comments/discord_markdown.dart';
 import 'package:anymex/services/commentum_service.dart';
@@ -8,18 +9,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:timeago/timeago.dart' as timeago;
 
-/// Dedicated bottom sheet for announcements.
-///
-/// Shows ALL announcement information: title, category, pinned/featured
-/// badges, author, publish date, view count and the full markdown content.
-/// Opens from an announcement push notification tap or a notification-list
-/// tap — never routed through the comment/media navigation flow.
 class AnnouncementSheet extends StatefulWidget {
   final String announcementId;
-
-  /// Used when the announcement id is unavailable (e.g. legacy pushes sent
-  /// before the backend attached announcement_id): the sheet still opens and
-  /// shows whatever the push itself carried.
   final String? fallbackTitle;
   final String? fallbackBody;
 
@@ -40,11 +31,25 @@ class AnnouncementSheet extends StatefulWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => AnnouncementSheet(
-        announcementId: announcementId,
-        fallbackTitle: fallbackTitle,
-        fallbackBody: fallbackBody,
+      enableDrag: true,
+      showDragHandle: true,
+      sheetAnimationStyle: const AnimationStyle(
+        duration: Duration(milliseconds: 350),
+        reverseDuration: Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      ),
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (_) => ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: AnnouncementSheet(
+          announcementId: announcementId,
+          fallbackTitle: fallbackTitle,
+          fallbackBody: fallbackBody,
+        ),
       ),
     );
   }
@@ -132,9 +137,9 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: AnymeXText(
-                      'Announcement',
+                      context.l10n.announcement,
                       size: 16,
                       variant: TextVariant.semiBold,
                     ),
@@ -342,13 +347,13 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                   Icon(Icons.campaign_outlined,
                       size: 44, color: colors.onSurface.withOpacity(0.3)),
                   const SizedBox(height: 12),
-                  const AnymeXText('Announcement unavailable', size: 16,
+                  AnymeXText(context.l10n.announcementUnavailable, size: 16,
                       variant: TextVariant.semiBold),
                   const SizedBox(height: 6),
                   AnymeXText(
                     _loadFailed
-                        ? 'Could not load this announcement. Check your connection and try again.'
-                        : 'This announcement is no longer available.',
+                        ? context.l10n.couldNotLoadAnnouncement
+                        : context.l10n.announcementNoLongerAvailable,
                     size: 12,
                     color: colors.onSurface.withOpacity(0.6),
                     textAlign: TextAlign.center,
@@ -358,7 +363,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                     FilledButton.icon(
                       onPressed: _retry,
                       icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: const AnymeXText('Retry', size: 13),
+                      label: AnymeXText(context.l10n.retry, size: 13),
                     ),
                   ],
                 ],

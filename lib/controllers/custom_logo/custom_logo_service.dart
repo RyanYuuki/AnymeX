@@ -1,3 +1,5 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:get/get.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,7 +8,7 @@ import 'package:anymex/models/custom_logo_model.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
+import 'package:anymex/utils/app_directories.dart';
 
 class CustomLogoService {
   static const int maxFileSizeBytes = 20 * 1024 * 1024; // 20 MB
@@ -112,7 +114,7 @@ class CustomLogoService {
     if (file.path == null) return null;
     if (file.size > maxFileSizeBytes) {
       throw Exception(
-          'File size exceeds 20MB limit (${(file.size / (1024 * 1024)).toStringAsFixed(1)} MB)');
+          Get.context!.l10n.fileSizeExceedsLimit((file.size / (1024 * 1024)).toStringAsFixed(1)));
     }
     return file;
   }
@@ -136,7 +138,7 @@ class CustomLogoService {
       throw Exception('File path is invalid.');
     }
 
-    final appDocDir = await getApplicationDocumentsDirectory();
+    final appDocDir = await getAppDocumentsDirectory();
     final logosDir = Directory(p.join(appDocDir.path, 'custom_logos'));
     if (!await logosDir.exists()) {
       await logosDir.create(recursive: true);

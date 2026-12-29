@@ -1,3 +1,6 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'dart:io';
+import 'dart:ui';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Anilist/anilist_activity.dart';
 
@@ -24,6 +27,11 @@ import 'dart:developer';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
+import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/widgets/common/baked_blur_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class UserProfilePage extends StatefulWidget {
   final int userId;
@@ -35,6 +43,7 @@ class UserProfilePage extends StatefulWidget {
 
 class _UserProfilePageState extends State<UserProfilePage>
     with SingleTickerProviderStateMixin {
+  static final Map<String, Color> _paletteCache = {};
   late final AnimationController _bannerController;
   late final Animation<Alignment> _bannerAnim;
   int _selectedTab = 0;
@@ -52,10 +61,8 @@ class _UserProfilePageState extends State<UserProfilePage>
     'MESSAGE'
   ];
 
-  // Social tab
   final GlobalKey<SocialTabState> _socialTabKey = GlobalKey<SocialTabState>();
 
-  // Follow button
   bool? _isFollowingUser;
   bool? _isFollowerOfUser;
   bool _followToggling = false;
@@ -64,24 +71,34 @@ class _UserProfilePageState extends State<UserProfilePage>
   Color? _avatarDominantColor;
   String? _customBanner;
   String? _customDecoration;
-  String? _customNameplate;
   String? _customEffect;
   UserPoints? _userPoints;
   Map<String, dynamic>? _linkedAccounts;
 
   Future<void> _extractDominantColor(String imageUrl) async {
     if (imageUrl.isEmpty) return;
+    final cached = _paletteCache[imageUrl];
+    if (cached != null) {
+      if (mounted && _avatarDominantColor != cached) {
+        setState(() => _avatarDominantColor = cached);
+      }
+      return;
+    }
     try {
       final palette = await PaletteGenerator.fromImageProvider(
-        NetworkImage(imageUrl),
-        size: const Size(100, 100),
-        maximumColorCount: 5,
+        ResizeImage(NetworkImage(imageUrl), width: 32, height: 32),
+        size: const Size(32, 32),
+        maximumColorCount: 4,
       );
+      final color = palette.dominantColor?.color ??
+          palette.vibrantColor?.color ??
+          palette.mutedColor?.color;
+      if (color != null) {
+        _paletteCache[imageUrl] = color;
+      }
       if (mounted) {
         setState(() {
-          _avatarDominantColor = palette.dominantColor?.color ??
-              palette.vibrantColor?.color ??
-              palette.mutedColor?.color;
+          _avatarDominantColor = color;
         });
       }
     } catch (e) {
@@ -95,7 +112,7 @@ class _UserProfilePageState extends State<UserProfilePage>
     _bannerController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 12),
-    )..repeat(reverse: true);
+    );
     _bannerAnim = Tween<Alignment>(
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
@@ -123,7 +140,6 @@ class _UserProfilePageState extends State<UserProfilePage>
           setState(() {
             _customBanner = profileData['banner_url'] as String?;
             _customDecoration = profileData['avatar_decoration'] as String?;
-            _customNameplate = profileData['nameplate_theme'] as String?;
             _customEffect = profileData['profile_effect_url'] as String?;
             if (profileData['linked_accounts'] is Map) {
               _linkedAccounts =
@@ -183,7 +199,6 @@ class _UserProfilePageState extends State<UserProfilePage>
 
     final previousState = _isFollowingUser;
 
-    // UI update
     setState(() {
       _followToggling = true;
       _isFollowingUser = !(_isFollowingUser ?? false);
@@ -262,9 +277,9 @@ class _UserProfilePageState extends State<UserProfilePage>
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: AnymeXText('Activity refreshed'),
-        duration: Duration(milliseconds: 1200),
+      SnackBar(
+        content: AnymeXText(context.l10n.activityRefreshed),
+        duration: const Duration(milliseconds: 1200),
       ),
     );
   }
@@ -282,25 +297,25 @@ class _UserProfilePageState extends State<UserProfilePage>
         NavItem(
           selectedIcon: IconlyBold.home,
           unselectedIcon: IconlyLight.home,
-          label: 'Overview',
+          label: context.l10n.overview,
           onTap: (i) => setState(() => _selectedTab = 0),
         ),
         NavItem(
           selectedIcon: Icons.forum_rounded,
           unselectedIcon: Icons.forum_outlined,
-          label: 'Activity',
+          label: context.l10n.activity,
           onTap: (i) => setState(() => _selectedTab = 1),
         ),
         NavItem(
           selectedIcon: IconlyBold.chart,
           unselectedIcon: IconlyLight.chart,
-          label: 'Stats',
+          label: context.l10n.stats,
           onTap: (i) => setState(() => _selectedTab = 2),
         ),
         NavItem(
           selectedIcon: IconlyBold.user3,
           unselectedIcon: IconlyLight.user2,
-          label: 'Social',
+          label: context.l10n.social,
           onTap: (i) => setState(() => _selectedTab = 3),
         ),
       ];
@@ -310,11 +325,11 @@ class _UserProfilePageState extends State<UserProfilePage>
       return const Center(child: CircularProgressIndicator());
     }
     if (_userProfile == null) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(16.0),
           child: AnymeXText(
-            'Failed to load profile — account may be private or not found',
+            context.l10n.failedToLoadProfileAccountMay,
             textAlign: TextAlign.center,
           ),
         ),
@@ -359,7 +374,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                         children: [
                           Expanded(
                             child: HighlightCard(
-                              label: 'Anime',
+                              label: context.l10n.anime,
                               value: user.stats?.animeStats?.animeCount
                                       ?.toString() ??
                                   '0',
@@ -373,7 +388,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                           const SizedBox(width: 10),
                           Expanded(
                             child: HighlightCard(
-                              label: 'Manga',
+                              label: context.l10n.manga,
                               value: user.stats?.mangaStats?.mangaCount
                                       ?.toString() ??
                                   '0',
@@ -397,9 +412,8 @@ class _UserProfilePageState extends State<UserProfilePage>
       ],
     );
 
-    return NotificationListener<ScrollNotification>(
+    final content = NotificationListener<ScrollNotification>(
       onNotification: (scrollInfo) {
-        // trigger on scroll
         if (scrollInfo is ScrollUpdateNotification &&
             _selectedTab == 1 &&
             !_loadingMoreActivities &&
@@ -416,21 +430,197 @@ class _UserProfilePageState extends State<UserProfilePage>
         }
         return false;
       },
-      child: NestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) {
-          return [
-            if (!isDesktop)
-              _buildSliverAppBar(
-                  context, bannerUrl, user.cover, user, _bannerAnim),
-          ];
-        },
-        body: _selectedTab == 1
-            ? RefreshIndicator(
-                onRefresh: () => _refreshActivityTab(showMessage: false),
-                child: tabScrollView,
-              )
-            : tabScrollView,
-      ),
+      child: isDesktop
+          ? tabScrollView
+          : NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) {
+                return [
+                  if (!isDesktop)
+                    _buildSliverAppBar(
+                        context, bannerUrl, user.cover, user, _bannerAnim),
+                ];
+              },
+              body: _selectedTab == 1
+                  ? RefreshIndicator(
+                      onRefresh: () => _refreshActivityTab(showMessage: false),
+                      child: tabScrollView,
+                    )
+                  : tabScrollView,
+            ),
+    );
+
+    final blurScope = settingsController.detailsBlurScope;
+    final isMesh = settingsController.detailsBlurStyle == 1;
+    final isBaked = isMesh || settingsController.useComputedBlur;
+    final blurAmount =
+        UISettingsKeys.detailsBlurAmount.get<double>(20.0);
+    final brightness =
+        UISettingsKeys.detailsBackdropBrightness.get<double>(1.0);
+    final hasCustomBanner =
+        _customBanner != null && _customBanner!.trim().isNotEmpty;
+    final hasCover = user.cover != null && user.cover!.trim().isNotEmpty;
+    final effectiveBanner =
+        hasCustomBanner ? _customBanner! : (hasCover ? user.cover! : '');
+    final hasBanner = effectiveBanner.isNotEmpty;
+    final blurSourceUrl =
+        hasBanner ? effectiveBanner : (user.avatar ?? '');
+    final blurFallbackUrl =
+        (user.avatar != null && user.avatar!.isNotEmpty)
+            ? user.avatar!
+            : (hasBanner ? effectiveBanner : '');
+    final tintBlur = settingsController.tintBlur;
+    final colors = context.colors;
+    final blurColor = tintBlur ? colors.primary.opaque(0.4) : null;
+    final isDark =
+        Theme.of(context).brightness == Brightness.dark;
+    final baseArtworkColor = tintBlur
+        ? colors.primary
+        : (_avatarDominantColor ?? colors.primary);
+    final gradientBgColor = Color.alphaBlend(
+      baseArtworkColor.withValues(alpha: isDark ? 0.20 : 0.12),
+      colors.surface,
+    );
+
+    Widget buildBlurredImage({double? height}) {
+      if (blurSourceUrl.isEmpty) {
+        return Container(
+          height: height ?? double.infinity,
+          width: double.infinity,
+          color: gradientBgColor,
+        );
+      }
+      if (blurAmount <= 0) {
+        return ColorFiltered(
+          colorFilter: ColorFilter.matrix([
+            brightness, 0, 0, 0, 0,
+            0, brightness, 0, 0, 0,
+            0, 0, brightness, 0, 0,
+            0, 0, 0, 1, 0,
+          ]),
+          child: AnymeXImage(
+            imageUrl: blurSourceUrl,
+            errorImage: blurFallbackUrl,
+            radius: 0,
+            fit: BoxFit.cover,
+            width: double.infinity,
+            height: height ?? double.infinity,
+            color: blurColor,
+          ),
+        );
+      }
+      return isBaked
+          ? BakedBlurImage(
+              url: blurSourceUrl,
+              fallback: blurFallbackUrl,
+              saturation: 1.0,
+              blurAmount: blurAmount,
+              brightness: brightness,
+              color: blurColor,
+              fit: BoxFit.cover,
+              height: height,
+              width: double.infinity,
+              fadeBottom: true,
+              isMesh: isMesh,
+            )
+          : ColorFiltered(
+              colorFilter: ColorFilter.matrix([
+                brightness, 0, 0, 0, 0,
+                0, brightness, 0, 0, 0,
+                0, 0, brightness, 0, 0,
+                0, 0, 0, 1, 0,
+              ]),
+              child: ImageFiltered(
+                imageFilter: ImageFilter.blur(
+                    sigmaX: blurAmount, sigmaY: blurAmount),
+                child: AnymeXImage(
+                  imageUrl: blurSourceUrl,
+                  errorImage: blurFallbackUrl,
+                  radius: 0,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: height ?? double.infinity,
+                  color: blurColor,
+                ),
+              ),
+            );
+    }
+
+    if (blurScope == 2) {
+      final washHeight = (MediaQuery.sizeOf(context).height * 0.48)
+          .clamp(320.0, 520.0);
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Container(
+              color: gradientBgColor,
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: washHeight,
+            child: RepaintBoundary(
+              child: buildBlurredImage(height: washHeight),
+            ),
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: washHeight + 1.0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
+                  colors: [
+                    gradientBgColor.withValues(
+                        alpha: isDark ? 0.30 : 0.10),
+                    gradientBgColor.withValues(
+                        alpha: isDark ? 0.55 : 0.25),
+                    gradientBgColor.withValues(
+                        alpha: isDark ? 0.85 : 0.65),
+                    gradientBgColor,
+                    gradientBgColor,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          content,
+        ],
+      );
+    }
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: buildBlurredImage(),
+          ),
+        ),
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  colors.surface.withValues(alpha: 0.40),
+                  colors.surface.withValues(alpha: 0.65),
+                  colors.surface.withValues(alpha: 0.90),
+                ],
+                stops: const [0.0, 0.45, 1.0],
+              ),
+            ),
+          ),
+        ),
+        content,
+      ],
     );
   }
 
@@ -440,17 +630,18 @@ class _UserProfilePageState extends State<UserProfilePage>
         getResponsiveValue(context, mobileValue: false, desktopValue: true);
 
     return AnymeXScaffold(
-  backgroundColor: context.theme.colorScheme.surface,
-  extendBody: true,
-  bottomNavigationBar: isDesktop
-            ? null
-            : ResponsiveNavBar(
-                isDesktop: false,
-                currentIndex: _selectedTab,
-                items: _profileNavItems,
-              ),
-  body: _buildBody(context, isDesktop)
-);
+      backgroundColor: Colors.transparent,
+      extendBehindTitleBar: Platform.isWindows,
+      extendBody: true,
+      bottomNavigationBar: isDesktop
+          ? null
+          : ResponsiveNavBar(
+              isDesktop: false,
+              currentIndex: _selectedTab,
+              items: _profileNavItems,
+            ),
+      body: _buildBody(context, isDesktop),
+    );
   }
 
   List<Widget> _buildTabSlivers(BuildContext context, Profile user) {
@@ -519,8 +710,8 @@ class _UserProfilePageState extends State<UserProfilePage>
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const SectionHeader(
-              title: "Recent Activity", icon: Icons.forum_outlined),
+          SectionHeader(
+              title: context.l10n.recentActivity, icon: Icons.forum_outlined),
           Row(
             children: [
               if (!isOwner)
@@ -529,16 +720,16 @@ class _UserProfilePageState extends State<UserProfilePage>
                   onPressed: () {
                     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: AnymeXText('Please login first'),
-                          duration: Duration(milliseconds: 1500),
+                        SnackBar(
+                          content: AnymeXText(context.l10n.pleaseLoginFirst),
+                          duration: const Duration(milliseconds: 1500),
                         ),
                       );
                       return;
                     }
                     _showCreateMessageSheet(context);
                   },
-                  tooltip: "Message Friend",
+                  tooltip: context.l10n.messageFriend,
                   style: IconButton.styleFrom(
                     backgroundColor: context.theme.colorScheme.primaryContainer,
                     foregroundColor: context.theme.colorScheme.primary,
@@ -548,7 +739,7 @@ class _UserProfilePageState extends State<UserProfilePage>
               IconButton(
                 icon: const Icon(IconlyLight.filter),
                 onPressed: () => _showFilterSheet(context),
-                tooltip: "Filter Activities",
+                tooltip: context.l10n.filterActivities,
               ),
             ],
           ),
@@ -567,9 +758,9 @@ class _UserProfilePageState extends State<UserProfilePage>
                 children: [
                   const SizedBox(height: 12),
                   header,
-                  const PlaceholderTab(
-                      title: 'Activity',
-                      subtitle: 'No recent activity found for selected filters',
+                  PlaceholderTab(
+                      title: context.l10n.activity,
+                      subtitle: context.l10n.noRecentActivityFoundForSelected,
                       icon: IconlyLight.activity),
                 ],
               ),
@@ -678,12 +869,12 @@ class _UserProfilePageState extends State<UserProfilePage>
                       ),
                     ),
                   if (!_hasMoreActivities && _activities.isNotEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
                       child: Center(
                         child: AnymeXText(
-                          'No more activities',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          context.l10n.noMoreActivities,
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                       ),
                     ),
@@ -716,9 +907,9 @@ class _UserProfilePageState extends State<UserProfilePage>
     });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: AnymeXText('Activity deleted'),
-        duration: Duration(milliseconds: 1200),
+      SnackBar(
+        content: AnymeXText(context.l10n.activityDeleted),
+        duration: const Duration(milliseconds: 1200),
       ),
     );
   }
@@ -774,8 +965,8 @@ class _UserProfilePageState extends State<UserProfilePage>
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-                title: "Activity", icon: IconlyLight.activity),
+            child: SectionHeader(
+                title: context.l10n.activity, icon: IconlyLight.activity),
           ),
           const SizedBox(height: 10),
           Padding(
@@ -791,7 +982,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                   ? EdgeInsets.symmetric(horizontal: isDesktop ? 20.0 : 26.0)
                   : EdgeInsets.zero,
               child: buildListStatusCard(context,
-                  title: "ANIME LIST",
+                  title: context.l10n.animeList,
                   statuses: _animeStatuses,
                   userId: int.tryParse(user.id?.toString() ?? '0') ?? 0,
                   userName: user.name ?? "User",
@@ -805,7 +996,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                   ? EdgeInsets.symmetric(horizontal: isDesktop ? 20.0 : 26.0)
                   : EdgeInsets.zero,
               child: buildListStatusCard(context,
-                  title: "MANGA LIST",
+                  title: context.l10n.mangaList,
                   statuses: _mangaStatuses,
                   userId: int.tryParse(user.id?.toString() ?? '0') ?? 0,
                   userName: user.name ?? "User",
@@ -880,16 +1071,16 @@ class _UserProfilePageState extends State<UserProfilePage>
       children: [
         // Mobile stats ui
         const SizedBox(height: 12),
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20.0),
-          child: SectionHeader(title: "Stats", icon: IconlyLight.chart),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: SectionHeader(title: context.l10n.stats, icon: IconlyLight.chart),
         ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Container(
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow,
+              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color:
@@ -900,7 +1091,7 @@ class _UserProfilePageState extends State<UserProfilePage>
             child: Column(
               children: [
                 StatRow(
-                    label: "Episodes Watched",
+                    label: context.l10n.episodesWatched,
                     value:
                         user.stats?.animeStats?.episodesWatched?.toString() ??
                             '0',
@@ -908,21 +1099,21 @@ class _UserProfilePageState extends State<UserProfilePage>
                     compact: true),
                 const Divider(height: 16, thickness: 0.4),
                 StatRow(
-                    label: "Minutes Watched",
+                    label: context.l10n.minutesWatched,
                     value: user.stats?.animeStats?.minutesWatched?.toString() ??
                         '0',
                     icon: IconlyLight.timeCircle,
                     compact: true),
                 const Divider(height: 16, thickness: 0.4),
                 StatRow(
-                    label: "Chapters Read",
+                    label: context.l10n.chaptersRead,
                     value:
                         user.stats?.mangaStats?.chaptersRead?.toString() ?? '0',
                     icon: IconlyLight.paper,
                     compact: true),
                 const Divider(height: 16, thickness: 0.4),
                 StatRow(
-                    label: "Volumes Read",
+                    label: context.l10n.volumesRead,
                     value:
                         user.stats?.mangaStats?.volumesRead?.toString() ?? '0',
                     icon: IconlyLight.bookmark,
@@ -938,14 +1129,14 @@ class _UserProfilePageState extends State<UserProfilePage>
             children: [
               Expanded(
                   child: ScoreCard(
-                      label: "Anime Score",
+                      label: context.l10n.animeScore,
                       value:
                           user.stats?.animeStats?.meanScore?.toString() ?? '0',
                       compact: true)),
               const SizedBox(width: 8),
               Expanded(
                   child: ScoreCard(
-                      label: "Manga Score",
+                      label: context.l10n.mangaScore,
                       value:
                           user.stats?.mangaStats?.meanScore?.toString() ?? '0',
                       compact: true)),
@@ -1041,9 +1232,9 @@ class _UserProfilePageState extends State<UserProfilePage>
           onWillPop: () => confirmDiscardComposer(
             context,
             composerKey: composerKey,
-            discardTitle: 'Discard message?',
+            discardTitle: context.l10n.discardMessage,
             discardMessage:
-                'You have unsent text. Closing now will lose your message.',
+                context.l10n.youHaveUnsentTextClosingNow,
           ),
           child: Padding(
             padding: EdgeInsets.only(
@@ -1073,9 +1264,9 @@ class _UserProfilePageState extends State<UserProfilePage>
                         final discard = await confirmDiscardComposer(
                           context,
                           composerKey: composerKey,
-                          discardTitle: 'Discard message?',
+                          discardTitle: context.l10n.discardMessage,
                           discardMessage:
-                              'You have unsent text. Closing now will lose your message.',
+                              context.l10n.youHaveUnsentTextClosingNow,
                         );
                         if (discard && context.mounted) {
                           Navigator.pop(context);
@@ -1099,7 +1290,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                   child: ActivityComposerSheet(
                     key: composerKey,
                     isModal: true,
-                    hintText: "Write a message...",
+                    hintText: context.l10n.writeAMessage,
                     showPrivateToggle: true,
                     onSubmit: (text, {isPrivate = false}) async {
                       final anilistAuth = Get.find<AnilistAuth>();
@@ -1110,8 +1301,8 @@ class _UserProfilePageState extends State<UserProfilePage>
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
                               content: AnymeXText(isPrivate
-                                  ? 'Private message sent successfully!'
-                                  : 'Message posted successfully!'),
+                                  ? Get.context!.l10n.privateMessageSentSuccess
+                                  : Get.context!.l10n.messagePostedSuccess),
                               backgroundColor: Colors.green,
                             ),
                           );
@@ -1122,7 +1313,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              content: AnymeXText('Failed to post message: $e'),
+                              content: AnymeXText(context.l10n.failedToPostMessage(e.toString())),
                               backgroundColor: Colors.red,
                             ),
                           );

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -5,8 +6,11 @@ import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
+import 'package:anymex/models/Media/character.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Media/relation.dart';
+import 'package:anymex/models/Media/staff.dart';
+import 'package:anymex/models/Media/voice_actor.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/models/models_convertor/carousel_mapper.dart';
@@ -194,10 +198,15 @@ EpisodeInfo parseEpisodeInfo(dynamic rawNumber, [String? title]) {
   final cleanTitle = title?.trim() ?? '';
   if (cleanTitle.isNotEmpty) {
     for (final reg in [
-      RegExp(r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]*E(\d+)(?![\d\w])', caseSensitive: false),
-      RegExp(r'(?:^|[\s_.:\(\[-])Season\s*(\d+)[\s,:-]+(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])', caseSensitive: false),
+      RegExp(r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]*E(\d+)(?![\d\w])',
+          caseSensitive: false),
+      RegExp(
+          r'(?:^|[\s_.:\(\[-])Season\s*(\d+)[\s,:-]+(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])',
+          caseSensitive: false),
       RegExp(r'(?:^|[\s_.:\(\[-])(\d+)x(\d+)(?![\d\w])', caseSensitive: false),
-      RegExp(r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]+(?:Ep\.?|Episode\s+)?(\d+)(?![\d\w])', caseSensitive: false),
+      RegExp(
+          r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]+(?:Ep\.?|Episode\s+)?(\d+)(?![\d\w])',
+          caseSensitive: false),
     ]) {
       final match = reg.firstMatch(cleanTitle);
       if (match != null) {
@@ -212,7 +221,10 @@ EpisodeInfo parseEpisodeInfo(dynamic rawNumber, [String? title]) {
       }
     }
 
-    final epMatch = RegExp(r'(?:^|[\s_.:\(\[-])(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])', caseSensitive: false).firstMatch(cleanTitle);
+    final epMatch = RegExp(
+            r'(?:^|[\s_.:\(\[-])(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])',
+            caseSensitive: false)
+        .firstMatch(cleanTitle);
     if (epMatch != null) {
       final episode = int.tryParse(epMatch.group(1)!);
       if (episode != null) {
@@ -224,8 +236,11 @@ EpisodeInfo parseEpisodeInfo(dynamic rawNumber, [String? title]) {
   final cleanNum = rawNumber?.toString().trim() ?? '';
   if (cleanNum.isNotEmpty) {
     for (final reg in [
-      RegExp(r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]*E(\d+)(?![\d\w])', caseSensitive: false),
-      RegExp(r'(?:^|[\s_.:\(\[-])Season\s*(\d+)[\s,:-]+(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])', caseSensitive: false),
+      RegExp(r'(?:^|[\s_.:\(\[-])S(\d+)[\s:_.-]*E(\d+)(?![\d\w])',
+          caseSensitive: false),
+      RegExp(
+          r'(?:^|[\s_.:\(\[-])Season\s*(\d+)[\s,:-]+(?:Episode|Ep\.?)\s*(\d+)(?![\d\w])',
+          caseSensitive: false),
       RegExp(r'(?:^|[\s_.:\(\[-])(\d+)x(\d+)(?![\d\w])', caseSensitive: false),
     ]) {
       final match = reg.firstMatch(cleanNum);
@@ -264,13 +279,15 @@ String formatEpisodeNumberLabel(dynamic rawNumber, {String? title}) {
   return parseEpisodeInfo(rawNumber, title).number;
 }
 
-Episode DEpisodeToEpisode(DEpisode chapter) {
+Episode XEpisodeToEpisode(XEpisode chapter) {
   final info = parseEpisodeInfo(chapter.episodeNumber, chapter.name);
   final sortMap = <String, String>{};
   if (chapter.sortMap != null) {
     sortMap.addAll(chapter.sortMap!);
   }
-  if (info.season != null && !sortMap.containsKey('season') && !sortMap.containsKey('Season')) {
+  if (info.season != null &&
+      !sortMap.containsKey('season') &&
+      !sortMap.containsKey('Season')) {
     sortMap['season'] = info.season!;
   }
 
@@ -282,7 +299,8 @@ Episode DEpisodeToEpisode(DEpisode chapter) {
     title: chapter.name,
     thumbnail: chapter.thumbnail,
     desc: chapter.description,
-    filler: chapter.filler,
+    filler: (chapter.filler ?? false) ||
+        (chapter.name?.toLowerCase().contains('[filler]') ?? false),
     dateUpload: chapter.dateUpload,
   );
 }
@@ -369,11 +387,11 @@ String calcTime(String timestamp, {String format = "dd-MM-yyyy"}) {
   if (difference.inDays <= 14 && difference.inDays >= 0) {
     if (difference.inDays == 0) {
       if (difference.inHours < 1) {
-        return "${difference.inMinutes} minutes ago";
+        return Get.context!.l10n.minutesAgoLong(difference.inMinutes);
       }
-      return "${difference.inHours} hours ago";
+      return Get.context!.l10n.hoursAgoLong(difference.inHours);
     }
-    return "${difference.inDays} days ago";
+    return Get.context!.l10n.daysAgoLong(difference.inDays);
   }
 
   return DateFormat(format).format(dateTime);
@@ -384,7 +402,7 @@ String dateFormatHour(String timestamp) {
   return DateFormat.Hm().format(dateTime);
 }
 
-List<Chapter> DEpisodeToChapter(List<DEpisode> chapters, String title) {
+List<Chapter> XEpisodeToChapter(List<XEpisode> chapters, String title) {
   return chapters.map((e) {
     return Chapter(
       title: e.name,
@@ -542,7 +560,7 @@ List<CarouselData> convertData(List<dynamic> data,
   return data.map<CarouselData>((e) {
     switch (variant) {
       case DataVariant.extension:
-        return (e as DMedia).toCarouselData(variant: variant, isManga: isManga);
+        return (e as XMedia).toCarouselData(variant: variant, isManga: isManga);
       case DataVariant.offline:
         return (e as OfflineMedia)
             .toCarouselData(variant: variant, isManga: isManga);
@@ -565,13 +583,13 @@ String formatTimeAgo(int millisecondsSinceEpoch) {
   final difference = now.difference(date);
 
   if (difference.inSeconds < 60) {
-    return "${difference.inSeconds} seconds ago";
+    return Get.context!.l10n.secondsAgoLong(difference.inSeconds);
   } else if (difference.inMinutes < 60) {
-    return "${difference.inMinutes} minutes ago";
+    return Get.context!.l10n.minutesAgoLong(difference.inMinutes);
   } else if (difference.inHours < 24) {
-    return "${difference.inHours} hours ago";
+    return Get.context!.l10n.hoursAgoLong(difference.inHours);
   } else if (difference.inDays < 7) {
-    return "${difference.inDays} days ago";
+    return Get.context!.l10n.daysAgoLong(difference.inDays);
   } else {
     return "${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}";
   }
@@ -702,6 +720,34 @@ List<TrackedMedia> filterListByStatus(
     default:
       return [];
   }
+}
+
+bool isFilterableListLabel(String label) {
+  return const {
+    'Continue Watching',
+    'Continue Watching (Movies)',
+    'Continue Watching (Shows)',
+    'Continue Reading',
+    'Completed TV',
+    'Completed Movies',
+    'Completed Manga',
+    'Completed Shows',
+    'Completed Movie',
+    'Paused Animes',
+    'Paused Movies',
+    'Paused Manga',
+    'Paused Shows',
+    'Dropped Animes',
+    'Dropped Movies',
+    'Dropped Manga',
+    'Dropped Shows',
+    'Planning Animes',
+    'Planning Movies',
+    'Planning Manga',
+    'Planning Shows',
+    'Rewatching Animes',
+    'Rewatching Manga',
+  }.contains(label);
 }
 
 List<TrackedMedia> filterListByLabel(
@@ -885,7 +931,8 @@ Widget buildNewsSection(BuildContext context, List<NewsItem> news) {
             child: Row(
               children: [
                 Expanded(
-                  child: AnymeXText(decodedTitle,
+                  child: AnymeXText(
+                    decodedTitle,
                     size: 13,
                     maxLines: 2,
                     variant: TextVariant.semiBold,

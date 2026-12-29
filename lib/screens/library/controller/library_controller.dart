@@ -1,9 +1,12 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/custom_list.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
@@ -41,7 +44,6 @@ class LibraryController extends GetxController {
   final isLoading = false.obs;
 
   bool _isSwitchingCategory = false;
-  late bool _isUnified;
 
   List<OfflineMedia> get processedItems {
     final searched = applySearch(rawItems, searchQuery.value);
@@ -52,7 +54,6 @@ class LibraryController extends GetxController {
   void onInit() {
     super.onInit();
     _migrateGridDefaultToAuto();
-    _isUnified = General.unifiedLibrary.get<bool>(true);
     getPreferences();
     
     ever(type, (_) {
@@ -70,19 +71,41 @@ class LibraryController extends GetxController {
         _updateSourceStream();
       }
     });
-    
+    ever(offlineStorage.hiddenCustomListKeys, (_) {
+      if (!_isSwitchingCategory) {
+        _setupCustomListsSubscription();
+      }
+    });
+
     _setupCustomListsSubscription();
+  }
+
+  /// Re-subscribes to the database streams so data changed behind the
+  /// controller's back (e.g. cloud sync merge) is reflected without
+  /// destroying the controller and its UI state.
+  Future<void> refreshFromDatabase() async {
+    _setupCustomListsSubscription();
+    await _updateSourceStream();
   }
 
   void _setupCustomListsSubscription() {
     _customListsSubscription?.cancel();
     _customListsSubscription = offlineStorage.watchCustomLists(type.value).listen((lists) {
       final filteredLists = lists
-          .where((l) => l.mediaTypeIndex == type.value.index)
+          .where((l) =>
+              l.mediaTypeIndex == type.value.index &&
+              !offlineStorage.isCustomListHidden(l.listName, l.mediaTypeIndex))
           .toList();
       customLists.value = filteredLists;
       customListNames.value = filteredLists.map((l) => l.listName ?? '').toList();
       
+      final isLegacy = Get.isRegistered<Settings>()
+          ? Get.find<Settings>().useLegacyNavbar
+          : false;
+      if (!isLegacy && selectedListIndex.value == -1) {
+        selectedListIndex.value = 0;
+      }
+
       if (selectedListIndex.value != -1) {
         if (customListNames.isEmpty) {
           selectedListIndex.value = 0;
@@ -157,9 +180,13 @@ class LibraryController extends GetxController {
         LibraryKeys.libraryLastType.get<int>(ItemType.anime.index);
     type.value = ItemType.values[savedType];
 
+    final isLegacy = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().useLegacyNavbar
+        : false;
     final savedListIndex =
         DynamicKeys.libraryLastListIndex.get<int>(type.value.name, 0);
-    selectedListIndex.value = savedListIndex;
+    selectedListIndex.value =
+        (!isLegacy && savedListIndex == -1) ? 0 : savedListIndex;
 
     gridCount.value = DynamicKeys.libraryGridSize.get<int>(type.value.name, 0);
 
@@ -205,9 +232,13 @@ class LibraryController extends GetxController {
 
     type.value = typ;
 
+    final isLegacy = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().useLegacyNavbar
+        : false;
     final savedListIndex =
         DynamicKeys.libraryLastListIndex.get<int>(type.value.name, 0);
-    selectedListIndex.value = savedListIndex;
+    selectedListIndex.value =
+        (!isLegacy && savedListIndex == -1) ? 0 : savedListIndex;
     gridCount.value = DynamicKeys.libraryGridSize.get<int>(type.value.name, 0);
 
     if (searchQuery.isNotEmpty) {
@@ -216,9 +247,10 @@ class LibraryController extends GetxController {
     }
     _loadSortPrefs();
     _isSwitchingCategory = false;
+    rawItems.clear();
+    isLoading.value = true;
 
     _setupCustomListsSubscription();
-    _updateSourceStream();
 
     Future.microtask(savePreferences);
   }
@@ -238,7 +270,7 @@ class LibraryController extends GetxController {
     savePreferences();
 
     if (index == -1) {
-      snackBar('Hold to access history editor');
+      snackBar(Get.context!.l10n.holdToAccessHistoryEditor);
     }
   }
 
@@ -326,10 +358,14 @@ class LibraryController extends GetxController {
   }
 
   List<OfflineMedia> _filterByService(List<OfflineMedia> items) {
-    if (_isUnified) return items;
+    final isUnified = General.unifiedLibrary.get<bool>(true);
+    if (isUnified) return items;
     final currentServiceIndex = serviceHandler.serviceType.value.index;
     return items
-        .where((e) => e.serviceIndex == null || e.serviceIndex == currentServiceIndex)
+        .where((e) =>
+            LocalLibraryPaths.isLocalMediaId(e.mediaId) ||
+            e.serviceIndex == null ||
+            e.serviceIndex == currentServiceIndex)
         .toList();
   }
 
@@ -361,14 +397,18 @@ class LibraryController extends GetxController {
 
   Future<List<String>> getCustomListNames() async {
     final lists = await offlineStorage.getCustomListsByType(type.value);
-    return lists.map((l) => l.listName ?? '').toList();
+    return lists
+        .where((l) =>
+            !offlineStorage.isCustomListHidden(l.listName, l.mediaTypeIndex))
+        .map((l) => l.listName ?? '')
+        .toList();
   }
 
   Stream<List<OfflineMedia>> getCustomListStream(
       String listName, ItemType type) {
     return offlineStorage
         .watchCustomListData(listName, type)
-        .map((data) => _filterByService(data.listData));
+        .map((data) => data.listData);
   }
 
   Stream<List<OfflineMedia>> getProcessedCustomListStream(

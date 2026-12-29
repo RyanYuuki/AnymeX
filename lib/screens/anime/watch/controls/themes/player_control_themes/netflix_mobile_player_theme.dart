@@ -1,9 +1,13 @@
 // netflix_playerNFColorsontrol_theme_mobile.dart
 
+import 'dart:io';
+
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/netflix_shared.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -81,6 +85,19 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                       padding: EdgeInsets.only(top: 5),
                       child: DecoderQuickButton.netflix(isMobile: true),
                     ),
+                    if (Platform.isIOS && controller.isNativePlayer)
+                      Obx(() => controller.isAirplayAvailable.value
+                          ? NFRawButton(
+                              onTap: () => controller.showAirPlayPicker(),
+                              child: Icon(
+                                Icons.airplay_rounded,
+                                color: controller.isAirplayConnected.value
+                                    ? const Color(0xFFE50914)
+                                    : NFColors.white,
+                                size: 24,
+                              ),
+                            )
+                          : const SizedBox.shrink()),
                     const SizedBox(width: 4),
                     NFRawButton(
                       onTap: () => showNFMoreSheet(context, controller),
@@ -193,19 +210,23 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                           padding: const EdgeInsets.symmetric(horizontal: 16.0),
                           child: Row(
                             children: [
-                              Obx(() => AnymeXText(
-                                    controller.formattedCurrentPosition,
-                                    style: const TextStyle(
-                                      color: NFColors.white,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w600,
-                                      shadows: [
-                                        Shadow(
-                                            color: Colors.black87,
-                                            blurRadius: 2)
-                                      ],
-                                    ),
-                                  )),
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: controller.toggleTimestampMode,
+                                child: Obx(() => AnymeXText(
+                                      controller.formattedPlaybackTime,
+                                      style: const TextStyle(
+                                        color: NFColors.white,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w600,
+                                        shadows: [
+                                          Shadow(
+                                              color: Colors.black87,
+                                              blurRadius: 2)
+                                        ],
+                                      ),
+                                    )),
+                              ),
                               const SizedBox(width: 12),
                               const Expanded(
                                 child: ProgressSlider(style: SliderStyle.ios),
@@ -250,33 +271,30 @@ class NetflixMobilePlayerControlTheme extends PlayerControlTheme {
                             children: [
                               NFLabeledButton(
                                 icon: Icons.playlist_play_rounded,
-                                label: 'Episodes',
+                                label: context.l10n.episodes,
                                 onTap: () =>
                                     controller.isEpisodePaneOpened.value =
                                         !controller.isEpisodePaneOpened.value,
                               ),
-                              Obx(() {
-                                if (!controller.isTorrentStream.value) {
-                                  return const SizedBox.shrink();
-                                }
-                                return NFLabeledButton(
-                                  icon: Icons.folder_zip_rounded,
-                                  label: 'Torrent Files',
-                                  onTap: () => controller
-                                          .isTorrentFilesPaneOpened.value =
-                                      !controller.isTorrentFilesPaneOpened.value,
-                                );
-                              }),
+                              if (isPlayerControlButtonEnabled(
+                                  'comments', controller))
+                                NFLabeledButton(
+                                  icon: Icons.forum_rounded,
+                                  label: context.l10n.comments,
+                                  onTap: () =>
+                                      controller.isCommentsPaneOpened.value =
+                                          !controller.isCommentsPaneOpened.value,
+                                ),
                               NFLabeledButton(
                                 icon: Icons.subtitles_rounded,
-                                label: 'Audio & Subtitles',
+                                label: context.l10n.audioSubtitles,
                                 onTap: () =>
                                     controller.isTracksPaneOpened.value =
                                         !controller.isTracksPaneOpened.value,
                               ),
                               Obx(() => NFLabeledButton(
                                     icon: Icons.skip_next_rounded,
-                                    label: 'Next Ep.',
+                                    label: context.l10n.nextEp,
                                     enabled: controller.canGoForward.value,
                                     onTap: () => controller.navigator(true),
                                   )),

@@ -1,8 +1,10 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:math';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
@@ -10,6 +12,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/watch_view.dart';
 import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart';
 import 'package:anymex/screens/anime/widgets/episode_range.dart';
@@ -22,16 +25,19 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
-import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex_extension_runtime_bridge/Services/Aniyomi/Models/Source.dart';
 import 'package:anymex/widgets/animation/widget_animations.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
-import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -53,13 +59,26 @@ class EpisodeListBuilder extends StatefulWidget {
     required this.episodeList,
     required this.anilistData,
     this.isSliverMode = false,
+    this.seasons = const [],
+    this.selectedSeason,
+    this.isSeasonLoading = false,
+    this.onSeasonSelected,
     this.onSettingsTap,
+    this.onEpisodeOpened,
   });
 
   final List<Episode> episodeList;
   final Media? anilistData;
   final bool isSliverMode;
+  final List<XSeason> seasons;
+  final XSeason? selectedSeason;
+  final bool isSeasonLoading;
+  final ValueChanged<XSeason>? onSeasonSelected;
   final VoidCallback? onSettingsTap;
+
+  /// Called when the user opens an episode (tap/select/downloaded play),
+  /// so the details page can keep the current episode number in sync.
+  final ValueChanged<Episode>? onEpisodeOpened;
 
   static Future<void> showServerSheet(
     BuildContext context, {
@@ -68,16 +87,61 @@ class EpisodeListBuilder extends StatefulWidget {
     required Media anilistData,
     bool bypassDialog = false,
   }) async {
-    await AnymeXSheet.custom(
-      ServerSheetContent(
+    if ((episode.source == 'local' ||
+            LocalLibraryPaths.isLocalMediaId(anilistData.id)) &&
+        (episode.link?.isNotEmpty ?? false)) {
+      final localTrack =
+          (episode.videoTracks != null && episode.videoTracks!.isNotEmpty)
+              ? episode.videoTracks!.first
+              : hive.Video(
+                  url: episode.link!,
+                  quality: 'Local File',
+                  originalUrl: episode.link!,
+                );
+      final shouldTrack = await TrackBindingController.resolveShouldTrack(
+        media: anilistData,
+      );
+      if (!context.mounted) return;
+      await navigate(() => WatchScreen(
+            episodeSrc: localTrack,
+            currentEpisode: episode,
+            episodeList: episodeList,
+            anilistData: anilistData,
+            episodeTracks: [localTrack],
+            shouldTrack: shouldTrack ?? false,
+          ));
+      return;
+    }
+
+    final colors = context.colors;
+    await AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: Container(
+        width: 44,
+        height: 44,
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+          shape: BoxShape.circle,
+        ),
+        child: Center(
+          child: Icon(
+            Icons.play_arrow_rounded,
+            size: 22,
+            color: colors.primary,
+          ),
+        ),
+      ),
+      heroTitle: 'Episode ${episode.number}',
+      heroSubtitle: (episode.title != null && episode.title!.isNotEmpty)
+          ? episode.title!
+          : 'Select streaming server quality to watch',
+      customWidget: ServerSheetContent(
         episode: episode,
         episodeList: episodeList,
         anilistData: anilistData,
         bypassDialog: bypassDialog,
       ),
-      context,
-      showDragHandle: true,
-    );
+    ).show(context);
   }
 
   @override
@@ -89,6 +153,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   @override
   bool get wantKeepAlive => true;
   final selectedChunkIndex = 1.obs;
+  final isDescending = false.obs;
   final RxMap<String, String> selectedSortValues = <String, String>{}.obs;
   final selectedViewTab = 0.obs;
   final sourceController = Get.find<SourceController>();
@@ -108,6 +173,17 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   Worker? _userProgressWorker;
   Worker? _currentMediaWorker;
   VoidCallback? _offlineStorageListener;
+  bool get _isLocalMedia {
+    final media = widget.anilistData;
+    if (media != null &&
+        (LocalLibraryPaths.isLocalMediaId(media.id) ||
+            media.serviceType == ServicesType.offline)) {
+      return true;
+    }
+    return widget.episodeList.isNotEmpty &&
+        widget.episodeList.every((e) => e.source == 'local');
+  }
+
   bool _isUpdatingChunk = false;
   List<EpisodeSortSection> _cachedSortSections = const [];
   List<Episode> _cachedEpisodesToShow = const [];
@@ -158,17 +234,27 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     });
   }
 
+  bool _episodesChanged(List<Episode> oldList, List<Episode> newList) {
+    if (identical(oldList, newList)) return false;
+    if (oldList.length != newList.length) return true;
+    for (int i = 0; i < oldList.length; i++) {
+      final a = oldList[i];
+      final b = newList[i];
+      if (a.number != b.number ||
+          a.title != b.title ||
+          a.thumbnail != b.thumbnail ||
+          a.desc != b.desc ||
+          a.filler != b.filler) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   @override
   void didUpdateWidget(covariant EpisodeListBuilder oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final oldLen = oldWidget.episodeList.length;
-    final newLen = widget.episodeList.length;
-    final oldFirst = oldLen > 0 ? oldWidget.episodeList.first.number : null;
-    final newFirst = newLen > 0 ? widget.episodeList.first.number : null;
-    final oldLast = oldLen > 0 ? oldWidget.episodeList.last.number : null;
-    final newLast = newLen > 0 ? widget.episodeList.last.number : null;
-
-    if (oldLen != newLen || oldFirst != newFirst || oldLast != newLast) {
+    if (_episodesChanged(oldWidget.episodeList, widget.episodeList)) {
       _initEpisodes();
       _recomputeAllEpisodeData();
     }
@@ -266,7 +352,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
 
   void _initEpisodes() {
     if (widget.episodeList.isEmpty) {
-      final fallback = Episode(number: "1", title: "Episode 1");
+      final fallback = Episode(number: "1", title: context.l10n.episode1);
       savedEpisode.value = fallback;
       selectedEpisode.value = fallback;
       continueEpisode.value = fallback;
@@ -450,6 +536,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   }
 
   Future<void> fetchServers(Episode ep, {bool bypassDialog = false}) async {
+    widget.onEpisodeOpened?.call(ep);
     final mediaData =
         widget.anilistData ?? Media(serviceType: ServicesType.extensions);
     await EpisodeListBuilder.showServerSheet(
@@ -494,15 +581,18 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       final extName = sourceController.activeSource.value?.name ?? '';
       final downloadedEpisodes =
           downloadController.getDownloadedEpisodes(extName, mediaTitle);
-      final isDownloadedTab = selectedViewTab.value == 1;
+      final isDownloadedTab = !_isLocalMedia && selectedViewTab.value == 1;
 
       final chunkedEpisodes = _cachedChunkedEpisodes;
       final safeChunkIndex = chunkedEpisodes.isEmpty
           ? 0
           : selectedChunkIndex.value.clamp(0, chunkedEpisodes.length - 1);
-      final selectedEpisodes = chunkedEpisodes.isNotEmpty
+      final rawSelectedEpisodes = chunkedEpisodes.isNotEmpty
           ? chunkedEpisodes[safeChunkIndex]
           : <Episode>[];
+      final selectedEpisodes = isDescending.value
+          ? rawSelectedEpisodes.reversed.toList()
+          : rawSelectedEpisodes;
 
       if (widget.isSliverMode) {
         return SliverMainAxisGroup(
@@ -525,19 +615,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                 )
               else if (currentStyle.isGrid)
                 SliverGrid.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: getResponsiveCrossAxisCount(
-                      context,
-                      baseColumns: 1,
-                      maxColumns: 3,
-                      mobileItemWidth: 400,
-                      tabletItemWidth: 400,
-                      desktopItemWidth: 200,
-                    ),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    mainAxisExtent: currentStyle.id == 'minimal' ? 65 : 100,
-                  ),
+                  gridDelegate: buildMediaEntryGridDelegate(context),
                   itemCount: downloadedEpisodes.length,
                   itemBuilder: (context, index) {
                     final item = downloadedEpisodes[index];
@@ -557,8 +635,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                           widget.anilistData,
                           () => _playDownloadedEpisode(
                               item, downloadedEpisodes, extName, mediaTitle),
-                          () => _playDownloadedEpisode(
-                              item, downloadedEpisodes, extName, mediaTitle),
+                          () => _showEpisodeOptionsSheet(
+                            context,
+                            episode,
+                            isWatched: isWatched,
+                            onPlayDownloaded: () => _playDownloadedEpisode(
+                                item, downloadedEpisodes, extName, mediaTitle),
+                          ),
                           downloadButton: IconButton(
                             icon: Icon(
                               Icons.delete_outline_rounded,
@@ -583,8 +666,9 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     final isWatched = _isEpisodeWatched(episode);
                     final prog = _calculateEpisodeProgress(episode);
 
+                    final isLast = index == downloadedEpisodes.length - 1;
                     return Padding(
-                      padding: const EdgeInsets.only(bottom: 10),
+                      padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                       child: currentStyle.builder(
                         context,
                         episode,
@@ -594,8 +678,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                         widget.anilistData,
                         () => _playDownloadedEpisode(
                             item, downloadedEpisodes, extName, mediaTitle),
-                        () => _playDownloadedEpisode(
-                            item, downloadedEpisodes, extName, mediaTitle),
+                        () => _showEpisodeOptionsSheet(
+                          context,
+                          episode,
+                          isWatched: isWatched,
+                          onPlayDownloaded: () => _playDownloadedEpisode(
+                              item, downloadedEpisodes, extName, mediaTitle),
+                        ),
+                        isFirst: index == 0,
+                        isLast: isLast,
                         downloadButton: IconButton(
                           icon: Icon(
                             Icons.delete_outline_rounded,
@@ -611,19 +702,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                 )
             else if (currentStyle.isGrid)
               SliverGrid.builder(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: getResponsiveCrossAxisCount(
-                    context,
-                    baseColumns: 1,
-                    maxColumns: 3,
-                    mobileItemWidth: 400,
-                    tabletItemWidth: 400,
-                    desktopItemWidth: 200,
-                  ),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  mainAxisExtent: currentStyle.id == 'minimal' ? 65 : 100,
-                ),
+                gridDelegate: buildMediaEntryGridDelegate(context),
                 itemCount: selectedEpisodes.length,
                 itemBuilder: (context, index) {
                   final episode = selectedEpisodes[index];
@@ -640,16 +719,23 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     prog,
                     widget.anilistData,
                     () => _handleEpisodeSelection(episode),
-                    () {
-                      selectedEpisode.value = episode;
-                      fetchServers(episode, bypassDialog: true);
-                    },
-                    downloadButton: _buildEpisodeDownloadButton(
+                    () => _showEpisodeOptionsSheet(
                       context,
                       episode,
-                      extName,
-                      mediaTitle,
+                      isWatched: isWatched,
+                      onSelectServer: () {
+                        selectedEpisode.value = episode;
+                        fetchServers(episode, bypassDialog: true);
+                      },
                     ),
+                    downloadButton: _isLocalMedia
+                        ? null
+                        : _buildEpisodeDownloadButton(
+                            context,
+                            episode,
+                            extName,
+                            mediaTitle,
+                          ),
                   ).animatePop(index: index);
                 },
               )
@@ -663,8 +749,9 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   final isWatched = _isEpisodeWatched(episode);
                   final prog = _calculateEpisodeProgress(episode);
 
+                  final isLast = index == selectedEpisodes.length - 1;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                     child: currentStyle.builder(
                       context,
                       episode,
@@ -673,16 +760,25 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       prog,
                       widget.anilistData,
                       () => _handleEpisodeSelection(episode),
-                      () {
-                        selectedEpisode.value = episode;
-                        fetchServers(episode, bypassDialog: true);
-                      },
-                      downloadButton: _buildEpisodeDownloadButton(
+                      () => _showEpisodeOptionsSheet(
                         context,
                         episode,
-                        extName,
-                        mediaTitle,
+                        isWatched: isWatched,
+                        onSelectServer: () {
+                          selectedEpisode.value = episode;
+                          fetchServers(episode, bypassDialog: true);
+                        },
                       ),
+                      isFirst: index == 0,
+                      isLast: isLast,
+                      downloadButton: _isLocalMedia
+                          ? null
+                          : _buildEpisodeDownloadButton(
+                              context,
+                              episode,
+                              extName,
+                              mediaTitle,
+                            ),
                     ),
                   ).animatePop(index: index);
                 },
@@ -720,8 +816,9 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   final isWatched = _isEpisodeWatched(episode);
                   final prog = _calculateEpisodeProgress(episode);
 
+                  final isLast = index == downloadedEpisodes.length - 1;
                   return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
+                    padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                     child: currentStyle.builder(
                       context,
                       episode,
@@ -731,8 +828,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       widget.anilistData,
                       () => _playDownloadedEpisode(
                           item, downloadedEpisodes, extName, mediaTitle),
-                      () => _playDownloadedEpisode(
-                          item, downloadedEpisodes, extName, mediaTitle),
+                      () => _showEpisodeOptionsSheet(
+                        context,
+                        episode,
+                        isWatched: isWatched,
+                        onPlayDownloaded: () => _playDownloadedEpisode(
+                            item, downloadedEpisodes, extName, mediaTitle),
+                      ),
+                      isFirst: index == 0,
+                      isLast: isLast,
                       downloadButton: IconButton(
                         icon: Icon(
                           Icons.delete_outline_rounded,
@@ -759,8 +863,9 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                 final isWatched = _isEpisodeWatched(episode);
                 final prog = _calculateEpisodeProgress(episode);
 
+                final isLast = index == selectedEpisodes.length - 1;
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
+                  padding: EdgeInsets.only(bottom: isLast ? 0 : 4),
                   child: currentStyle.builder(
                     context,
                     episode,
@@ -769,16 +874,25 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                     prog,
                     widget.anilistData,
                     () => _handleEpisodeSelection(episode),
-                    () {
-                      selectedEpisode.value = episode;
-                      fetchServers(episode, bypassDialog: true);
-                    },
-                    downloadButton: _buildEpisodeDownloadButton(
+                    () => _showEpisodeOptionsSheet(
                       context,
                       episode,
-                      extName,
-                      mediaTitle,
+                      isWatched: isWatched,
+                      onSelectServer: () {
+                        selectedEpisode.value = episode;
+                        fetchServers(episode, bypassDialog: true);
+                      },
                     ),
+                    isFirst: index == 0,
+                    isLast: isLast,
+                    downloadButton: _isLocalMedia
+                        ? null
+                        : _buildEpisodeDownloadButton(
+                            context,
+                            episode,
+                            extName,
+                            mediaTitle,
+                          ),
                   ),
                 ).animatePop(index: index);
               },
@@ -786,6 +900,242 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         ],
       );
     });
+  }
+
+  Widget _buildDropdownPill({
+    required BuildContext context,
+    required String label,
+    Widget? leading,
+  }) {
+    final colors = context.colors;
+    final containerBg = Color.lerp(
+            colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+        .opaque(0.3, iReallyMeanIt: true);
+    return Container(
+      height: 36,
+      padding: EdgeInsets.only(left: leading != null ? 8 : 14, right: 14),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leading != null) ...[
+            leading,
+            const SizedBox(width: 8),
+          ],
+          AnymeXText(
+            label,
+            size: 12.5,
+            variant: TextVariant.semiBold,
+            color: colors.onSurface,
+          ),
+          const SizedBox(width: 5),
+          Icon(
+            Icons.keyboard_arrow_down_rounded,
+            size: 16,
+            color: colors.onSurface.opaque(0.7, iReallyMeanIt: true),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSegmentedTabs({
+    required BuildContext context,
+    required int onlineCount,
+    required int downloadedCount,
+    required bool isDownloadedTab,
+  }) {
+    final colors = context.colors;
+    final containerBg = Color.lerp(
+            colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+        .opaque(0.3, iReallyMeanIt: true);
+    final activeTabBg = Color.lerp(
+            colors.surfaceContainerHighest, colors.primaryContainer, 0.15)!
+        .opaque(0.65, iReallyMeanIt: true);
+
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: containerBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => selectedViewTab.value = 0,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: !isDownloadedTab ? activeTabBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: AnymeXText(
+                  context.l10n.onlineCount(onlineCount),
+                  size: 12,
+                  variant:
+                      !isDownloadedTab ? TextVariant.bold : TextVariant.regular,
+                  color: !isDownloadedTab
+                      ? colors.onSurface
+                      : colors.onSurface.opaque(0.5, iReallyMeanIt: true),
+                ),
+              ),
+            ),
+          ),
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => selectedViewTab.value = 1,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                curve: Curves.easeInOut,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isDownloadedTab ? activeTabBg : Colors.transparent,
+                  borderRadius: BorderRadius.circular(11),
+                ),
+                child: AnymeXText(
+                  context.l10n.downloadedCount(downloadedCount),
+                  size: 12,
+                  variant:
+                      isDownloadedTab ? TextVariant.bold : TextVariant.regular,
+                  color: isDownloadedTab
+                      ? colors.onSurface
+                      : colors.onSurface.opaque(0.5, iReallyMeanIt: true),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHeaderActionButton({
+    required BuildContext context,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    final colors = context.colors;
+    final containerBg = Color.lerp(
+            colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+        .opaque(0.3, iReallyMeanIt: true);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 38,
+          width: 38,
+          decoration: BoxDecoration(
+            color: containerBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: colors.onSurface.opaque(0.85, iReallyMeanIt: true),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSeasonDropdown(BuildContext context) {
+    final currentSeason = widget.selectedSeason ?? widget.seasons.first;
+    final currentLabel = formatSeasonDisplayLabel(
+      title: currentSeason.title,
+      seasonNumber: currentSeason.seasonNumber,
+    );
+    final currentCover = currentSeason.cover;
+    final Widget? pillLeading = widget.isSeasonLoading
+        ? SizedBox(
+            width: 16,
+            height: 16,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: context.colors.primary,
+            ),
+          )
+        : (currentCover != null && currentCover.isNotEmpty)
+            ? ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: AnymeXImage(
+                  imageUrl: currentCover,
+                  width: 22,
+                  height: 22,
+                  radius: 10,
+                ),
+              )
+            : null;
+
+    return AnymeXPopupMenuButton<XSeason>(
+      title: 'Seasons',
+      theme: Theme.of(context),
+      items: widget.seasons.map((season) {
+        final isSelected = season.url == currentSeason.url &&
+            season.title == currentSeason.title &&
+            season.seasonNumber == currentSeason.seasonNumber;
+        final label = formatSeasonDisplayLabel(
+          title: season.title,
+          seasonNumber: season.seasonNumber,
+        );
+        final cover = season.cover;
+        final sub = formatSeasonSubtitle(
+          displayLabel: label,
+          seasonNumber: season.seasonNumber,
+        );
+
+        return AnymeXMenuItem<XSeason>(
+          title: label,
+          subtitle: sub,
+          value: season,
+          leading: (cover != null && cover.isNotEmpty)
+              ? ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: AnymeXImage(
+                    imageUrl: cover,
+                    width: 30,
+                    height: 42,
+                    radius: 6,
+                  ),
+                )
+              : null,
+          trailing: isSelected
+              ? Icon(Icons.check_rounded,
+                  size: 16, color: context.colors.primary)
+              : null,
+          color: isSelected ? context.colors.primary : null,
+          onTap: () {
+            if (!isSelected) {
+              widget.onSeasonSelected?.call(season);
+            }
+          },
+        );
+      }).toList(),
+      child: _buildDropdownPill(
+        context: context,
+        label: currentLabel,
+        leading: pillLeading,
+      ),
+    );
   }
 
   Widget _buildHeaderCard(
@@ -797,147 +1147,305 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     required String extName,
     required String mediaTitle,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHighest
-            .opaque(0.2, iReallyMeanIt: true),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: context.colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: AnymeXPills(
-                  scrollPadding: EdgeInsets.zero,
-                  items: [
-                    PillItem(
-                      label: 'Online',
-                      count: widget.episodeList.length,
-                      isSelected: selectedViewTab.value == 0,
-                      onTap: () => selectedViewTab.value = 0,
-                    ),
-                    PillItem(
-                      label: 'Downloaded',
-                      count: downloadedCount,
-                      isSelected: selectedViewTab.value == 1,
-                      onTap: () => selectedViewTab.value = 1,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: () =>
-                      _showBatchDownloadSheet(context, extName, mediaTitle),
-                  borderRadius: BorderRadius.circular(14),
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: context.colors.surfaceContainerHighest
-                          .opaque(0.35, iReallyMeanIt: true),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: context.colors.outline
-                            .opaque(0.15, iReallyMeanIt: true),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.file_download_outlined,
-                      size: 16,
-                      color: context.colors.primary,
+          if (!_isLocalMedia || widget.onSettingsTap != null) ...[
+            Row(
+              children: [
+                if (!_isLocalMedia) ...[
+                  Expanded(
+                    child: _buildSegmentedTabs(
+                      context: context,
+                      onlineCount: widget.episodeList.length,
+                      downloadedCount: downloadedCount,
+                      isDownloadedTab: isDownloadedTab,
                     ),
                   ),
-                ),
-              ),
-              if (widget.onSettingsTap != null) ...[
-                const SizedBox(width: 8),
-                Material(
-                  color: Colors.transparent,
-                  child: InkWell(
-                    onTap: widget.onSettingsTap,
-                    borderRadius: BorderRadius.circular(14),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: context.colors.surfaceContainerHighest
-                            .opaque(0.35, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: context.colors.outline
-                              .opaque(0.15, iReallyMeanIt: true),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.settings_outlined,
-                            size: 16,
-                            color: context.colors.primary,
+                  const SizedBox(width: 8),
+                  _buildHeaderActionButton(
+                    context: context,
+                    icon: Icons.file_download_outlined,
+                    onTap: () =>
+                        _showBatchDownloadSheet(context, extName, mediaTitle),
+                  ),
+                ] else
+                  const Spacer(),
+                if (widget.onSettingsTap != null) ...[
+                  const SizedBox(width: 8),
+                  _buildHeaderActionButton(
+                    context: context,
+                    icon: Icons.tune_rounded,
+                    onTap: widget.onSettingsTap!,
+                  ),
+                ],
+              ],
+            ),
+          ],
+          if (!isDownloadedTab) ...[
+            if (!_isLocalMedia || widget.onSettingsTap != null)
+              const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (widget.seasons.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: _buildSeasonDropdown(context),
                           ),
-                          const SizedBox(width: 8),
-                          AnymeXText(
-                            'Settings',
-                            size: 12,
-                            color: context.colors.primary,
-                            variant: TextVariant.bold,
-                          ),
+                        ...sortSections.map((section) {
+                          if (widget.seasons.isNotEmpty &&
+                              section.key == 'season') {
+                            return const SizedBox.shrink();
+                          }
+                          final values = _availableValuesForKey(section.key,
+                              sections: sortSections);
+                          if (values.length <= 1) {
+                            return const SizedBox.shrink();
+                          }
+
+                          final currentValue =
+                              selectedSortValues[section.key] ?? values.first;
+                          final currentLabel = formatEpisodeSortLabel(
+                            section.labelPrefix,
+                            currentValue,
+                          );
+
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: AnymeXPopupMenuButton<String>(
+                              title: section.title,
+                              theme: Theme.of(context),
+                              items: values.map((val) {
+                                final isSelected =
+                                    selectedSortValues[section.key] == val;
+                                final displayLabel = formatEpisodeSortLabel(
+                                  section.labelPrefix,
+                                  val,
+                                );
+                                return AnymeXMenuItem<String>(
+                                  title: displayLabel,
+                                  value: val,
+                                  trailing: isSelected
+                                      ? Icon(Icons.check_rounded,
+                                          size: 16,
+                                          color: context.colors.primary)
+                                      : null,
+                                  color: isSelected
+                                      ? context.colors.primary
+                                      : null,
+                                  onTap: () {
+                                    if (selectedSortValues[section.key] !=
+                                        val) {
+                                      selectedSortValues[section.key] = val;
+                                      _recomputeAllEpisodeData(
+                                          preserveChunk: false);
+                                    }
+                                  },
+                                );
+                              }).toList(),
+                              child: _buildDropdownPill(
+                                context: context,
+                                label: currentLabel,
+                              ),
+                            ),
+                          );
+                        }),
+                        if (chunkedEpisodes.isNotEmpty) ...[
+                          Builder(builder: (context) {
+                            final safeChunkIndex = selectedChunkIndex.value
+                                .clamp(0, chunkedEpisodes.length - 1);
+                            final chunkLabel = safeChunkIndex == 0
+                                ? 'All'
+                                : context.l10n.epRange(
+                                    formatEpisodeNumberLabel(
+                                        chunkedEpisodes[safeChunkIndex]
+                                            .first
+                                            .number),
+                                    formatEpisodeNumberLabel(
+                                        chunkedEpisodes[safeChunkIndex]
+                                            .last
+                                            .number),
+                                  );
+
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: AnymeXPopupMenuButton<int>(
+                                title: context.l10n.episodeRange,
+                                theme: Theme.of(context),
+                                items: List.generate(chunkedEpisodes.length,
+                                    (index) {
+                                  final isSelected = safeChunkIndex == index;
+                                  final label = index == 0
+                                      ? context.l10n.allWithCount(
+                                          '${_cachedEpisodesToShow.length}')
+                                      : context.l10n.epRangeWithCount(
+                                          formatEpisodeNumberLabel(
+                                              chunkedEpisodes[index]
+                                                  .first
+                                                  .number),
+                                          formatEpisodeNumberLabel(
+                                              chunkedEpisodes[index]
+                                                  .last
+                                                  .number),
+                                          '${chunkedEpisodes[index].length}',
+                                        );
+                                  return AnymeXMenuItem<int>(
+                                    title: label,
+                                    value: index,
+                                    trailing: isSelected
+                                        ? Icon(Icons.check_rounded,
+                                            size: 16,
+                                            color: context.colors.primary)
+                                        : null,
+                                    color: isSelected
+                                        ? context.colors.primary
+                                        : null,
+                                    onTap: () {
+                                      if (selectedChunkIndex.value != index) {
+                                        selectedChunkIndex.value = index;
+                                      }
+                                    },
+                                  );
+                                }),
+                                child: _buildDropdownPill(
+                                  context: context,
+                                  label: chunkLabel,
+                                ),
+                              ),
+                            );
+                          }),
                         ],
-                      ),
+                        Obx(() {
+                          final desc = isDescending.value;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: AnymeXPopupMenuButton<bool>(
+                              title: 'Order',
+                              theme: Theme.of(context),
+                              items: [
+                                AnymeXMenuItem<bool>(
+                                  title: 'Ascending',
+                                  value: false,
+                                  leadingIcon: Icons.arrow_upward_rounded,
+                                  trailing: !desc
+                                      ? Icon(Icons.check_rounded,
+                                          size: 16,
+                                          color: context.colors.primary)
+                                      : null,
+                                  color: !desc ? context.colors.primary : null,
+                                  onTap: () => isDescending.value = false,
+                                ),
+                                AnymeXMenuItem<bool>(
+                                  title: 'Descending',
+                                  value: true,
+                                  leadingIcon: Icons.arrow_downward_rounded,
+                                  trailing: desc
+                                      ? Icon(Icons.check_rounded,
+                                          size: 16,
+                                          color: context.colors.primary)
+                                      : null,
+                                  color: desc ? context.colors.primary : null,
+                                  onTap: () => isDescending.value = true,
+                                ),
+                              ],
+                              child: _buildDropdownPill(
+                                context: context,
+                                label: desc ? 'Descending' : 'Ascending',
+                              ),
+                            ),
+                          );
+                        }),
+                        Obx(() {
+                          final activeTheme = MediaEntryTileTheme.fromId(
+                            EpisodeStyleRegistry.currentStyleId.value,
+                          );
+                          final activeMode = MediaEntryTileMode.fromId(
+                            settingsController.entryTileMode,
+                          );
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (activeTheme != MediaEntryTileTheme.grid) ...[
+                                AnymeXPopupMenuButton<MediaEntryTileMode>(
+                                  title: 'Detail Mode',
+                                  theme: Theme.of(context),
+                                  items: MediaEntryTileMode.values.map((mode) {
+                                    final isSelected = activeMode == mode;
+                                    return AnymeXMenuItem<MediaEntryTileMode>(
+                                      title: mode.displayName,
+                                      value: mode,
+                                      trailing: isSelected
+                                          ? Icon(Icons.check_rounded,
+                                              size: 16,
+                                              color: context.colors.primary)
+                                          : null,
+                                      color: isSelected
+                                          ? context.colors.primary
+                                          : null,
+                                      onTap: () {
+                                        settingsController.entryTileMode =
+                                            mode.name;
+                                      },
+                                    );
+                                  }).toList(),
+                                  child: _buildDropdownPill(
+                                    context: context,
+                                    label: activeMode.displayName,
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                              ],
+                              AnymeXPopupMenuButton<MediaEntryTileTheme>(
+                                title: context.l10n.layoutStyle,
+                                theme: Theme.of(context),
+                                items: MediaEntryTileTheme.values.map((theme) {
+                                  final isSelected = activeTheme == theme;
+                                  return AnymeXMenuItem<MediaEntryTileTheme>(
+                                    title: theme.displayName,
+                                    value: theme,
+                                    trailing: isSelected
+                                        ? Icon(Icons.check_rounded,
+                                            size: 16,
+                                            color: context.colors.primary)
+                                        : null,
+                                    color: isSelected
+                                        ? context.colors.primary
+                                        : null,
+                                    onTap: () {
+                                      EpisodeStyleRegistry.setStyle(theme.name);
+                                    },
+                                  );
+                                }).toList(),
+                                child: _buildDropdownPill(
+                                  context: context,
+                                  label: activeTheme.displayName,
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ],
                     ),
                   ),
+                ),
+                const SizedBox(width: 8),
+                AnymeXText(
+                  '${_cachedEpisodesToShow.length} episodes',
+                  size: 12,
+                  variant: TextVariant.regular,
+                  color:
+                      context.colors.primary.opaque(0.85, iReallyMeanIt: true),
                 ),
               ],
-            ],
-          ),
-          if (!isDownloadedTab) ...[
-            ...sortSections.map((section) {
-              final values =
-                  _availableValuesForKey(section.key, sections: sortSections);
-              if (values.length <= 1) return const SizedBox.shrink();
-
-              return Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: EpisodeSortKeySelector(
-                  title: section.title,
-                  labelPrefix:
-                      section.labelPrefix != "Type" ? section.labelPrefix : "",
-                  sortKeys: values,
-                  selectedSortKey: RxnString(selectedSortValues[section.key]),
-                  onSortKeySelected: (sortValue) {
-                    if (selectedSortValues[section.key] == sortValue) {
-                      return;
-                    }
-                    selectedSortValues[section.key] = sortValue;
-                    _recomputeAllEpisodeData(preserveChunk: false);
-                  },
-                ),
-              );
-            }),
-            if (chunkedEpisodes.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: EpisodeChunkSelector(
-                  chunks: chunkedEpisodes,
-                  selectedChunkIndex: selectedChunkIndex,
-                  onChunkSelected: (index) {
-                    if (index != selectedChunkIndex.value) {
-                      selectedChunkIndex.value = index;
-                    }
-                  },
-                ),
-              ),
+            ),
           ],
         ],
       ),
@@ -958,7 +1466,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
             ),
             const SizedBox(height: 12),
             AnymeXText(
-              'No downloaded episodes found for this anime',
+              context.l10n.noDownloadedEpisodesFoundForThis,
               size: 14,
               variant: TextVariant.semiBold,
               color: context.colors.onSurface.opaque(0.7),
@@ -972,7 +1480,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: AnymeXText(
-                  'Switch to Online',
+                  context.l10n.switchToOnline,
                   color: context.colors.onPrimary,
                   variant: TextVariant.bold,
                 ),
@@ -1010,24 +1518,22 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
       switch (state.status) {
         case DownloadItemStatus.downloaded:
           return Tooltip(
-            message: 'Downloaded',
+            message: context.l10n.downloaded2,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(10),
                 onTap: () {
-                  snackBar('Episode ${episode.number} is downloaded');
+                  snackBar(context.l10n.episodeIsDownloaded(episode.number.toString()));
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.primary.opaque(0.15, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.primary.opaque(0.35, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.check_rounded,
@@ -1040,7 +1546,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           );
         case DownloadItemStatus.downloading:
           return Tooltip(
-            message: 'Downloading (${(state.progress * 100).toInt()}%)',
+            message: context.l10n.downloading2(((state.progress * 100).toInt()).toString()),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -1051,15 +1557,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.primary.opaque(0.1, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.primary.opaque(0.25, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Stack(
                     alignment: Alignment.center,
@@ -1086,18 +1590,16 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           );
         case DownloadItemStatus.queued:
           return Tooltip(
-            message: 'Queued for download',
+            message: context.l10n.queuedForDownload,
             child: Container(
+              clipBehavior: Clip.antiAlias,
               width: 32,
               height: 32,
-              decoration: BoxDecoration(
+              decoration: AnymeXBorder.decoration(
+                context,
                 color: colors.surfaceContainerHighest
                     .opaque(0.3, iReallyMeanIt: true),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: colors.outline.opaque(0.12, iReallyMeanIt: true),
-                  width: 0.8,
-                ),
+                radius: 10,
               ),
               child: Stack(
                 alignment: Alignment.center,
@@ -1121,7 +1623,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           );
         case DownloadItemStatus.failed:
           return Tooltip(
-            message: 'Download failed. Tap to retry.',
+            message: context.l10n.downloadFailedTapToRetry,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -1138,15 +1640,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.error.opaque(0.15, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.error.opaque(0.35, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.refresh_rounded,
@@ -1159,7 +1659,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
           );
         case DownloadItemStatus.notDownloaded:
           return Tooltip(
-            message: 'Download Episode',
+            message: context.l10n.downloadEpisode,
             child: Material(
               color: Colors.transparent,
               child: InkWell(
@@ -1176,16 +1676,14 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                   }
                 },
                 child: Container(
+                  clipBehavior: Clip.antiAlias,
                   width: 32,
                   height: 32,
-                  decoration: BoxDecoration(
+                  decoration: AnymeXBorder.decoration(
+                    context,
                     color: colors.surfaceContainerHighest
                         .opaque(0.3, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: colors.outline.opaque(0.12, iReallyMeanIt: true),
-                      width: 0.8,
-                    ),
+                    radius: 10,
                   ),
                   child: Icon(
                     Icons.download_rounded,
@@ -1206,6 +1704,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     String extName,
     String mediaTitle,
   ) async {
+    widget.onEpisodeOpened?.call(item.episode);
     final meta =
         await downloadController.ensureMediaMetaLoaded(extName, mediaTitle) ??
             await downloadController.getMediaMeta(extName, mediaTitle) ??
@@ -1250,17 +1749,17 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const AnymeXText('Delete Episode', variant: TextVariant.bold),
+        title: AnymeXText(context.l10n.deleteEpisode, variant: TextVariant.bold),
         content: AnymeXText(
-            'Are you sure you want to delete Episode ${epMeta.episode.number}?'),
+            context.l10n.confirmDeleteEpisode(epMeta.episode.number)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const AnymeXText('Cancel'),
+            child: AnymeXText(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText('Delete', color: ctx.colors.error),
+            child: AnymeXText(context.l10n.delete, color: ctx.colors.error),
           ),
         ],
       ),
@@ -1275,6 +1774,99 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     }
   }
 
+  Future<void> _toggleEpisodeWatched(
+    Episode episode, {
+    required bool markWatched,
+  }) async {
+    final animeId = widget.anilistData?.id;
+    if (animeId == null || animeId.isEmpty) return;
+
+    if (markWatched) {
+      if (offlineStorage.getAnimeById(animeId) == null &&
+          widget.anilistData != null) {
+        await offlineStorage.addOrUpdateAnime(
+          widget.anilistData!,
+          widget.episodeList,
+          episode,
+        );
+      }
+      final copy = Episode.fromJson(episode.toJson());
+      final dur = copy.durationInMilliseconds ?? 0;
+      copy.durationInMilliseconds = dur > 0 ? dur : 1;
+      copy.timeStampInMilliseconds = copy.durationInMilliseconds;
+      await offlineStorage.addOrUpdateWatchedEpisode(animeId, copy);
+    } else {
+      await offlineStorage.removeWatchedEpisode(animeId, episode);
+    }
+
+    if (!mounted) return;
+    setState(() {
+      offlineWatchedEpisodes =
+          offlineStorage.getAnimeById(animeId)?.watchedEpisodes ?? [];
+    });
+  }
+
+  void _showEpisodeOptionsSheet(
+    BuildContext context,
+    Episode episode, {
+    required bool isWatched,
+    VoidCallback? onSelectServer,
+    VoidCallback? onPlayDownloaded,
+  }) {
+    final options = <_BatchOption>[
+      (
+        title: isWatched ? 'Mark as unwatched' : 'Mark as watched',
+        subtitle: isWatched
+            ? 'Remove Episode ${episode.number} from watched history'
+            : 'Save Episode ${episode.number} as watched',
+        icon: isWatched
+            ? Icons.visibility_off_rounded
+            : Icons.check_circle_outline_rounded,
+        enabled: widget.anilistData?.id.isNotEmpty ?? false,
+        onTap: () => _toggleEpisodeWatched(episode, markWatched: !isWatched),
+      ),
+      if (onSelectServer != null)
+        (
+          title: 'Select server',
+          subtitle: 'Choose a streaming server for Episode ${episode.number}',
+          icon: Icons.dns_rounded,
+          enabled: true,
+          onTap: onSelectServer,
+        ),
+      if (onPlayDownloaded != null)
+        (
+          title: 'Play downloaded',
+          subtitle: 'Play offline file for Episode ${episode.number}',
+          icon: Icons.play_arrow_rounded,
+          enabled: true,
+          onTap: onPlayDownloaded,
+        ),
+    ];
+
+    AnymeXSheet(
+      title: 'Episode ${episode.number}',
+      message: episode.title?.trim().isNotEmpty == true
+          ? episode.title!.trim()
+          : widget.anilistData?.title,
+      showDragHandle: true,
+      contentWidget: AnymeXTileBuilder<_BatchOption>(
+        items: options,
+        isSelection: false,
+        isEnabled: (item) => item.enabled,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.subtitle,
+        getIcon: (item) => item.icon,
+        showChevron: (item) => item.enabled,
+        onItemPressed: (item) {
+          if (item.enabled) {
+            Navigator.pop(context);
+            item.onTap();
+          }
+        },
+      ),
+    ).show(context);
+  }
+
   void _showBatchDownloadSheet(
     BuildContext context,
     String extName,
@@ -1282,7 +1874,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   ) {
     final activeSrc = sourceController.activeSource.value;
     if (activeSrc == null) {
-      snackBar('No active source selected');
+      snackBar(context.l10n.noActiveSourceSelected);
       return;
     }
     final episodesToShow = _cachedEpisodesToShow.isNotEmpty
@@ -1317,8 +1909,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
 
     final options = <_BatchOption>[
       (
-        title: 'Download Unwatched Episodes',
-        subtitle: '${unwatched.length} episodes',
+        title: context.l10n.downloadUnwatchedEpisodes,
+        subtitle: context.l10n.episodes2(unwatched.length.toString()),
         icon: Icons.playlist_play_rounded,
         enabled: unwatched.isNotEmpty,
         onTap: () {
@@ -1331,8 +1923,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         },
       ),
       (
-        title: 'Download Current Section',
-        subtitle: '${chunkNotDownloaded.length} episodes',
+        title: context.l10n.downloadCurrentSection,
+        subtitle: context.l10n.episodes2(chunkNotDownloaded.length.toString()),
         icon: Icons.view_carousel_outlined,
         enabled: chunkNotDownloaded.isNotEmpty,
         onTap: () {
@@ -1345,8 +1937,8 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         },
       ),
       (
-        title: 'Download All Episodes',
-        subtitle: '${allNotDownloaded.length} episodes',
+        title: context.l10n.downloadAllEpisodes,
+        subtitle: context.l10n.episodes2(allNotDownloaded.length.toString()),
         icon: Icons.file_download_outlined,
         enabled: allNotDownloaded.isNotEmpty,
         onTap: () {
@@ -1361,7 +1953,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     ];
 
     AnymeXSheet(
-      title: 'Batch Download',
+      title: context.l10n.batchDownload,
       message: mediaTitle,
       showDragHandle: true,
       contentWidget: AnymeXTileBuilder<_BatchOption>(
@@ -1421,7 +2013,8 @@ class ContinueEpisodeButton extends StatelessWidget {
         final resolvedTitle = (isGenericMovie || isMovieMedia)
             ? (data.title.isNotEmpty ? data.title : "Episode ${episode.number}")
             : rawTitle;
-        final episodeLabel = 'Episode ${episode.number}: $resolvedTitle';
+        final episodeLabel = context.l10n
+            .episodeNumberTitle(episode.number, resolvedTitle);
         final double progressPercentage;
         if (progressEpisode.number != episode.number ||
             progressEpisode.timeStampInMilliseconds == null ||
@@ -1552,9 +2145,24 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   final sourceController = Get.find<SourceController>();
   final RxnString streamError = RxnString();
   late final RxBool rememberServer;
+  late final RxBool useLegacyFetcher;
   StreamSubscription? streamSubscription;
   String? scrapeToken;
+  bool _handedOffStream = false;
   bool _hasAutoSelected = false;
+
+  bool get _isAniyomiSource {
+    final source = sourceController.activeSource.value;
+    if (source == null) return false;
+    return source is ASource ||
+        source.extensionType.toLowerCase().contains('aniyomi') ||
+        sourceTypeName(source).toLowerCase().contains('aniyomi');
+  }
+
+  String get _activeSourceKey =>
+      sourceController.activeSource.value?.id?.toString() ??
+      sourceController.activeSource.value?.name ??
+      'default';
 
   @override
   void initState() {
@@ -1562,14 +2170,18 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
     final savedSticky =
         DynamicKeys.stickyServer.get<String?>(widget.anilistData.id.toString());
     rememberServer = (savedSticky != null && savedSticky.isNotEmpty).obs;
+    useLegacyFetcher =
+        DynamicKeys.legacyVideoFetcher.get<bool>(_activeSourceKey, false).obs;
     fetchServers();
   }
 
   @override
   void dispose() {
-    streamSubscription?.cancel();
-    if (scrapeToken != null) {
-      sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+    if (!_handedOffStream) {
+      streamSubscription?.cancel();
+      if (scrapeToken != null) {
+        sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+      }
     }
     super.dispose();
   }
@@ -1618,10 +2230,16 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   }
 
   Future<void> fetchServers() async {
+    await streamSubscription?.cancel();
+    streamSubscription = null;
+    if (scrapeToken != null) {
+      sourceController.activeSource.value?.cancelRequest(scrapeToken!);
+    }
+    streamError.value = null;
     streamList.clear();
     isServerStreamLoading.value = true;
     final ep = widget.episode;
-    final sourceEpisode = DEpisode(
+    final sourceEpisode = XEpisode(
       episodeNumber: ep.number,
       url: ep.link,
       sortMap: ep.sortMap.isEmpty ? null : ep.sortMap,
@@ -1632,15 +2250,19 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
 
     final activeSource = sourceController.activeSource.value;
     if (activeSource == null) {
-      errorSnackBar('No active source selected');
+      isServerStreamLoading.value = false;
+      errorSnackBar(context.l10n.noActiveSourceSelected);
       return;
     }
 
     final methods = activeSource.methods;
-    final videoStream = methods.getVideoListStream(
-      sourceEpisode,
-      parameters: SourceParams(cancelToken: scrapeToken),
-    );
+    final useLegacy = _isAniyomiSource && useLegacyFetcher.value;
+    final videoStream = useLegacy
+        ? null
+        : methods.getVideoListStream(
+            sourceEpisode,
+            parameters: SourceParams(cancelToken: scrapeToken),
+          );
     final videoFuture = videoStream == null
         ? methods.getVideoList(
             sourceEpisode,
@@ -1687,64 +2309,28 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
       DynamicKeys.stickyServer
           .set(mediaId, video.quality ?? video.originalUrl ?? '');
     }
+    ActiveServerStream? activeStream;
+    if (streamSubscription != null && isServerStreamLoading.value) {
+      _handedOffStream = true;
+      activeStream = ActiveServerStream(
+        tracks: streamList,
+        isLoading: isServerStreamLoading,
+        subscription: streamSubscription,
+        source: sourceController.activeSource.value,
+        cancelToken: scrapeToken,
+      );
+    }
+    final tracksSnapshot = List<hive.Video>.from(streamList);
     if (mounted && Navigator.canPop(context)) {
       Navigator.pop(context);
     }
     final mediaData = widget.anilistData;
-    final dbId =
-        '${mediaData.id}_${mediaData.serviceType.name}_${mediaData.type}';
-
-    final auth = Get.find<ServiceHandler>();
-    final isLoggedInOnline = auth.isLoggedIn.value &&
-        auth.serviceType.value != ServicesType.extensions;
-
-    if (!isLoggedInOnline) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-            shouldTrack: false,
-          ));
-      return;
-    }
-
-    final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
-
-    if (savedTracking != null && !widget.bypassDialog) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-            shouldTrack: savedTracking,
-          ));
-      return;
-    }
-
-    if (General.shouldAskForTrack.get(true) == false) {
-      await navigate(() => WatchScreen(
-            episodeSrc: video,
-            episodeList: widget.episodeList,
-            anilistData: mediaData,
-            currentEpisode: widget.episode,
-            episodeTracks: streamList,
-          ));
-      return;
-    }
-
-    final isExtension = mediaData.serviceType == ServicesType.extensions;
-    final hasTrackBinding = Get.isRegistered<TrackBindingController>() &&
-        Get.find<TrackBindingController>().hasAnyBinding(mediaData.id);
-
-    bool? shouldTrack;
-    if (isExtension) {
-      shouldTrack = hasTrackBinding;
-    } else {
-      shouldTrack = await showTrackingDialog(context, dbId: dbId);
-    }
+    final shouldTrack = await TrackBindingController.resolveShouldTrack(
+      media: mediaData,
+      context: context,
+      bypassSaved: widget.bypassDialog,
+      askDialog: (ctx, id) => showTrackingDialog(ctx, dbId: id),
+    );
 
     if (shouldTrack != null) {
       await navigate(() => WatchScreen(
@@ -1752,78 +2338,38 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
             episodeList: widget.episodeList,
             anilistData: mediaData,
             currentEpisode: widget.episode,
-            episodeTracks: streamList,
-            shouldTrack: shouldTrack!,
+            episodeTracks: tracksSnapshot,
+            shouldTrack: shouldTrack,
+            activeServerStream: activeStream,
           ));
+    } else {
+      activeStream?.cancel();
     }
   }
 
-  Widget _buildSheetHeader(ColorScheme theme) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: theme.primaryContainer.opaque(0.3, iReallyMeanIt: true),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child:
-                Icon(Icons.play_arrow_rounded, size: 20, color: theme.primary),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnymeXText(
-                  'Episode ${widget.episode.number}',
-                  variant: TextVariant.bold,
-                  maxLines: 1,
-                  size: 16,
-                ),
-                AnymeXText(
-                  (widget.episode.title != null &&
-                          widget.episode.title!.isNotEmpty)
-                      ? widget.episode.title!
-                      : 'Select streaming server quality to watch',
-                  size: 12,
-                  maxLines: 1,
-                  color: theme.onSurface.opaque(0.5, iReallyMeanIt: true),
-                ),
-              ],
-            ),
-          ),
-          AnymexOnTap(
-            onTap: () => Navigator.pop(context),
-            child: Icon(Icons.close_rounded,
-                color: theme.onSurface.opaque(0.5, iReallyMeanIt: true)),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildScrapingLoadingState() {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      child: const Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ExpressiveLoadingIndicator(),
-          SizedBox(height: 16),
-          AnymeXText(
-            'Scanning for video streams...',
-            size: 16,
-            variant: TextVariant.semiBold,
-          ),
-          SizedBox(height: 8),
-          AnymeXText(
-            'This may take a few seconds',
-            size: 12,
-          ),
-        ],
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ExpressiveLoadingIndicator(),
+            const SizedBox(height: 16),
+            AnymeXText(
+              context.l10n.scanningForVideoStreams,
+              size: 16,
+              variant: TextVariant.semiBold,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            AnymeXText(
+              context.l10n.thisMayTakeAFewSeconds,
+              size: 12,
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1833,8 +2379,8 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const SizedBox(height: 10),
-        const AnymeXText(
-          "Error Occurred",
+        AnymeXText(
+          context.l10n.errorOccurred,
           variant: TextVariant.bold,
           size: 18,
         ),
@@ -1858,11 +2404,11 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
   }
 
   Widget _buildEmptyState() {
-    return const SizedBox(
+    return SizedBox(
       height: 200,
       child: Center(
         child: AnymeXText(
-          "No servers available",
+          context.l10n.noServersAvailable,
           variant: TextVariant.bold,
           size: 16,
         ),
@@ -1880,9 +2426,10 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
         maxHeight: MediaQuery.sizeOf(context).height * 0.5,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+        padding: const EdgeInsets.symmetric(vertical: 4),
         child: AnymeXTileBuilder<hive.Video>(
           lazy: true,
+          style: TileStyle.modern,
           items: streamList,
           isSelection: false,
           getTitle: (video) => video.quality?.toUpperCase() ?? "UNKNOWN",
@@ -1946,8 +2493,8 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
                       color: theme.primary.opaque(0.15, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(8),
                     ),
-                    child: const AnymeXText(
-                      'Default',
+                    child: AnymeXText(
+                      context.l10n.defaultLabel,
                       size: 11,
                       variant: TextVariant.bold,
                     ),
@@ -1968,9 +2515,10 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
           headerChildren: [
             Obx(
               () => AnymeXTile.checkbox(
+                style: TileStyle.modern,
                 icon: Icons.bookmark_outline_rounded,
-                title: 'Remember Server',
-                subtitle: 'Auto-select this server quality for this anime',
+                title: context.l10n.rememberServer,
+                subtitle: context.l10n.autoSelectThisServerQualityFor,
                 value: rememberServer.value,
                 onChanged: (val) {
                   rememberServer.value = val;
@@ -1996,7 +2544,7 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
                     ),
                     const SizedBox(width: 8),
                     AnymeXText(
-                      'Scanning for more servers...',
+                      context.l10n.scanningForMoreServers,
                       size: 12,
                       color: theme.onSurface.opaque(0.5, iReallyMeanIt: true),
                     ),
@@ -2011,28 +2559,19 @@ class _ServerSheetContentState extends State<ServerSheetContent> {
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _buildSheetHeader(context.colors),
-        Flexible(
-          child: Obx(() {
-            if (isServerStreamLoading.value && streamList.isEmpty) {
-              return _buildScrapingLoadingState();
-            } else if (streamError.value != null) {
-              return _buildErrorState(streamError.value!);
-            } else if (streamList.isEmpty && !isServerStreamLoading.value) {
-              return _buildEmptyState();
-            } else {
-              return _buildServerList(
-                widget.anilistData,
-                showBottomLoader: isServerStreamLoading.value,
-              );
-            }
-          }),
-        ),
-        const SizedBox(height: 12),
-      ],
-    );
+    return Obx(() {
+      if (isServerStreamLoading.value && streamList.isEmpty) {
+        return _buildScrapingLoadingState();
+      } else if (streamError.value != null) {
+        return _buildErrorState(streamError.value!);
+      } else if (streamList.isEmpty && !isServerStreamLoading.value) {
+        return _buildEmptyState();
+      } else {
+        return _buildServerList(
+          widget.anilistData,
+          showBottomLoader: isServerStreamLoading.value,
+        );
+      }
+    });
   }
 }

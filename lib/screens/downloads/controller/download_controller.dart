@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -11,6 +12,7 @@ import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/track.dart' as hive;
 import 'package:anymex/screens/downloads/model/download_models.dart';
+import 'package:anymex/screens/downloads/services/download_paths.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/media_downloader.dart';
@@ -25,7 +27,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:anymex/utils/language.dart';
@@ -102,7 +103,9 @@ class DownloadController extends GetxController {
   }
 
   static String formatSpeed(double bytesPerSec) {
-    if (bytesPerSec <= 0) return '0 KB/s';
+    if (bytesPerSec <= 0) {
+      return Get.context?.l10n.zeroKbPerSec ?? '0 KB/s';
+    }
     if (bytesPerSec < 1024) {
       return '${bytesPerSec.toStringAsFixed(0)} B/s';
     } else if (bytesPerSec < 1024 * 1024) {
@@ -433,11 +436,13 @@ class DownloadController extends GetxController {
   void _initForegroundTask() {
     if (!Platform.isAndroid && !Platform.isIOS) return;
 
+    final ctx = Get.context;
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'anymex_downloads',
-        channelName: 'AnymeX Downloads',
-        channelDescription: 'Persistent background downloading service.',
+        channelName: ctx?.l10n.anymexDownloads ?? 'AnymeX Downloads',
+        channelDescription: ctx?.l10n.persistentBackgroundDownloadingService ??
+            'Persistent background downloading service',
         channelImportance: NotificationChannelImportance.LOW,
         priority: NotificationPriority.LOW,
       ),
@@ -475,8 +480,8 @@ class DownloadController extends GetxController {
     if (!Platform.isAndroid) return;
     if (!await FlutterForegroundTask.isRunningService) {
       await FlutterForegroundTask.startService(
-        notificationTitle: 'AnymeX Downloads',
-        notificationText: 'Starting background service...',
+        notificationTitle: Get.context!.l10n.anymexDownloads,
+        notificationText: Get.context!.l10n.startingBackgroundService,
         callback: startBackgroundService,
       );
     }
@@ -582,6 +587,10 @@ class DownloadController extends GetxController {
           }
         } else if (type == 'NOTIFICATION_TAPPED') {
           _handleNotificationTap();
+        } else if (type == 'SERVICE_STOPPING') {
+          // The task handler shuts itself down when downloads drain. Drop the
+          // dead port so the next download transparently restarts the service.
+          _bgSendPort = null;
         }
       } catch (e) {
         debugPrint(e.toString());
@@ -607,7 +616,7 @@ class DownloadController extends GetxController {
     await _loadIndex();
     _notifyDownloadComplete(
       title: task.mediaTitle,
-      subtitle: 'Episode ${task.episode.number}',
+      subtitle: Get.context!.l10n.episode2(task.episode.number.toString()),
       posterUrl: task.media?.poster ?? task.media?.cover,
       isManga: false,
       mediaId: task.media?.id.toString(),
@@ -646,7 +655,7 @@ class DownloadController extends GetxController {
     if (!enabled) return;
     NotificationService.instance.showRichNotification(
       id: DateTime.now().millisecondsSinceEpoch ~/ 1000,
-      title: 'Download Completed',
+      title: Get.context!.l10n.downloadCompleted,
       body: '$title - $subtitle',
       imageUrl: posterUrl,
       channelId: 'downloads',
@@ -661,6 +670,8 @@ class DownloadController extends GetxController {
   }
 
   final List<String> _pendingPayloads = [];
+  Timer? _pendingSendRetry;
+
   void _processPendingPayloads() {
     for (var p in _pendingPayloads) {
       _bgSendPort?.send(p);
@@ -674,29 +685,58 @@ class DownloadController extends GetxController {
     if (_bgSendPort == null) {
       _pendingPayloads.add(str);
       _startBackgroundServiceIfNotRunning();
+      _schedulePendingSendRetry();
     } else {
       _bgSendPort?.send(str);
     }
   }
 
+  /// Keeps queued payloads from getting stuck when the service is mid-restart
+  /// (e.g. the task handler stopped itself right as a new download started).
+  void _schedulePendingSendRetry() {
+    if (_pendingSendRetry?.isActive ?? false) return;
+    var attempts = 0;
+    _pendingSendRetry =
+        Timer.periodic(const Duration(seconds: 3), (timer) async {
+      if (_pendingPayloads.isEmpty || attempts++ >= 20) {
+        timer.cancel();
+        return;
+      }
+      if (_bgSendPort != null) {
+        _processPendingPayloads();
+        timer.cancel();
+        return;
+      }
+      await _startBackgroundServiceIfNotRunning();
+    });
+  }
+
   Future<void> _onTaskFinished(ActiveDownloadTask task, String fileName) async {
     await _writeEpisodeMeta(task, fileName);
     await _loadIndex();
-    _saveActiveTasks();
-    _notifyDownloadComplete(
-      title: task.mediaTitle,
-      subtitle: 'Episode ${task.episode.number}',
-      posterUrl: task.media?.poster ?? task.media?.cover,
-      isManga: false,
-      mediaId: task.media?.id.toString(),
-      episodeOrChapter: task.episode.number,
-    );
+    await _saveActiveTasks();
+    try {
+      final ctx = Get.context;
+      if (ctx != null) {
+        _notifyDownloadComplete(
+          title: task.mediaTitle,
+          subtitle: ctx.l10n.episode2(task.episode.number.toString()),
+          posterUrl: task.media?.poster ?? task.media?.cover,
+          isManga: false,
+          mediaId: task.media?.id.toString(),
+          episodeOrChapter: task.episode.number,
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _saveActiveTasks() async {
     try {
       final root = await _getRootDir();
-      final file = File(p.join(root.path, 'active_tasks.json'));
+      final file = await DownloadPaths.getStateFile(
+        'active_tasks.json',
+        rootPath: root.path,
+      );
       final json = activeTasks
           .where((t) =>
               t.status != DownloadStatus.completed &&
@@ -712,7 +752,10 @@ class DownloadController extends GetxController {
   Future<void> _saveMangaActiveTasks() async {
     try {
       final root = await _getRootDir();
-      final file = File(p.join(root.path, 'active_manga_tasks.json'));
+      final file = await DownloadPaths.getStateFile(
+        'active_manga_tasks.json',
+        rootPath: root.path,
+      );
       final json = activeMangaTasks
           .where((t) =>
               t.status != MangaDownloadStatus.completed &&
@@ -728,14 +771,27 @@ class DownloadController extends GetxController {
   Future<void> _loadActiveTasks() async {
     try {
       final root = await _getRootDir();
-      final file = File(p.join(root.path, 'active_tasks.json'));
+      final file = await DownloadPaths.getStateFile(
+        'active_tasks.json',
+        rootPath: root.path,
+      );
       if (!await file.exists()) return;
 
       final raw = jsonDecode(await file.readAsString()) as List;
       final tasks = raw.map((e) => ActiveDownloadTask.fromJson(e)).toList();
       for (final t in tasks) {
-        if (t.media?.mediaId != null && t.media!.mediaId!.isNotEmpty) {
-          t.extensionName = 'AnymeX';
+        if (t.filePath != null && t.filePath!.isNotEmpty) {
+          t.filePath = DownloadPaths.toAbsolutePath(t.filePath!, root.path);
+        }
+        if (t.subtitles != null) {
+          t.subtitles = t.subtitles!
+              .map((sub) => sub.file != null && sub.file!.isNotEmpty
+                  ? hive.Track(
+                      file: DownloadPaths.toAbsolutePath(sub.file!, root.path),
+                      label: sub.label,
+                    )
+                  : sub)
+              .toList();
         }
       }
       activeTasks.addAll(tasks);
@@ -747,17 +803,15 @@ class DownloadController extends GetxController {
   Future<void> _loadMangaActiveTasks() async {
     try {
       final root = await _getRootDir();
-      final file = File(p.join(root.path, 'active_manga_tasks.json'));
+      final file = await DownloadPaths.getStateFile(
+        'active_manga_tasks.json',
+        rootPath: root.path,
+      );
       if (!await file.exists()) return;
 
       final raw = jsonDecode(await file.readAsString()) as List;
       final tasks =
           raw.map((e) => ActiveMangaDownloadTask.fromJson(e)).toList();
-      for (final t in tasks) {
-        if (t.media?.mediaId != null && t.media!.mediaId!.isNotEmpty) {
-          t.extensionName = 'AnymeX';
-        }
-      }
       activeMangaTasks.addAll(tasks);
     } catch (e) {
       debugPrint(e.toString());
@@ -768,7 +822,7 @@ class DownloadController extends GetxController {
       {String? passedToken,
       String? preferredQuality,
       Duration timeout = const Duration(seconds: 20)}) async {
-    final deEpisode = DEpisode(
+    final deEpisode = XEpisode(
       episodeNumber: ep.number,
       url: ep.link,
       sortMap: ep.sortMap.isEmpty ? null : ep.sortMap,
@@ -825,6 +879,7 @@ class DownloadController extends GetxController {
     String? firstEpisodeVideoUrl,
     Map<String, String>? firstEpisodeHeaders,
     List<hive.Track>? firstEpisodeSubtitles,
+    List<hive.Track>? firstEpisodeAudios,
     bool isFromMetadataPage = true,
   }) async {
     final mediaTitle = media.name ?? 'Unknown';
@@ -851,6 +906,7 @@ class DownloadController extends GetxController {
         videoUrl: i == 0 ? firstEpisodeVideoUrl : null,
         videoHeaders: i == 0 ? firstEpisodeHeaders : null,
         videoSubtitles: i == 0 ? firstEpisodeSubtitles : null,
+        videoAudios: i == 0 ? firstEpisodeAudios : null,
         media: media,
       );
     }
@@ -865,6 +921,7 @@ class DownloadController extends GetxController {
     String? videoUrl,
     Map<String, String>? videoHeaders,
     List<hive.Track>? videoSubtitles,
+    List<hive.Track>? videoAudios,
     required OfflineMedia media,
   }) {
     activeTasks.removeWhere((t) =>
@@ -881,6 +938,11 @@ class DownloadController extends GetxController {
       sortMap: episode.sortMap,
     );
 
+    if ((episode.source == null || episode.source!.trim().isEmpty) &&
+        (source.name?.trim().isNotEmpty ?? false)) {
+      episode.source = source.name!.trim();
+    }
+
     final placeholder = ActiveDownloadTask(
       taskId: taskId,
       mediaTitle: sanitizedTitle,
@@ -892,6 +954,7 @@ class DownloadController extends GetxController {
       status: DownloadStatus.queued,
       videoHeaders: videoHeaders,
       subtitles: videoSubtitles,
+      audios: videoAudios,
       media: media,
     );
 
@@ -947,7 +1010,7 @@ class DownloadController extends GetxController {
       if (task.videoUrl.isEmpty) {
         if (source == null) {
           task.status = DownloadStatus.failed;
-          task.errorMessage = 'Source not found for resuming scrape';
+          task.errorMessage = Get.context!.l10n.sourceNotFoundResumingScrape;
           activeTasks.refresh();
           _activeTaskCount--;
           return;
@@ -980,7 +1043,7 @@ class DownloadController extends GetxController {
 
         if (videos.isEmpty) {
           task.status = DownloadStatus.awaitingServerSelection;
-          task.errorMessage = 'No servers found. Please select manually.';
+          task.errorMessage = Get.context!.l10n.noServersFoundSelectManually;
           task.availableServers = [];
           activeTasks.refresh();
           _saveActiveTasks();
@@ -997,8 +1060,8 @@ class DownloadController extends GetxController {
 
         if (bestLabel.isEmpty) {
           task.status = DownloadStatus.awaitingServerSelection;
-          task.errorMessage =
-              'No server matched "${preferredQuality ?? '720p'}". Please select manually.';
+          task.errorMessage = Get.context!.l10n
+              .noServerMatchedSelectManually(preferredQuality ?? '720p');
           activeTasks.refresh();
           _saveActiveTasks();
           _activeTaskCount--;
@@ -1016,9 +1079,11 @@ class DownloadController extends GetxController {
 
       if (task.videoUrl.isEmpty) {
         task.status = DownloadStatus.failed;
-        task.errorMessage = 'Empty video URL';
+        task.errorMessage = Get.context!.l10n.emptyVideoUrl;
         activeTasks.refresh();
+        _saveActiveTasks();
         _activeTaskCount--;
+        _processScrapeQueue();
         return;
       }
 
@@ -1054,13 +1119,12 @@ class DownloadController extends GetxController {
         isHls: isHls,
       );
 
-      final rootDir = await _getRootDir();
-      final subDir = p.join(
-        'Anime',
-        MediaDownloader.sanitizePathSegment(task.extensionName),
-        MediaDownloader.sanitizePathSegment(task.mediaTitle),
+      final fullDirPath = await _getMediaDirPath(
+        task.mediaTitle,
+        task.extensionName,
+        mediaType: 'Anime',
+        mediaId: task.media?.mediaId,
       );
-      final fullDirPath = p.join(rootDir.path, subDir);
 
       final mDownloader = MediaDownloader(
         taskId: task.taskId,
@@ -1075,6 +1139,7 @@ class DownloadController extends GetxController {
                 )
               ],
         subtitles: task.subtitles,
+        audios: task.audios,
         subDownloadDir: fullDirPath,
         m3u8Url: isHls ? task.videoUrl : null,
         videoFileName: fileName,
@@ -1083,22 +1148,13 @@ class DownloadController extends GetxController {
         episodeNumber: task.episode.number,
       );
 
-      final subFolder =
-          p.join(fullDirPath, 'Episode_${task.episode.number}_subs');
-      final localSubs = task.subtitles?.map((s) {
-        final ext = MediaDownloader.getSubtitleExtension(s.file ?? '');
-        final safeName = MediaDownloader.sanitizePathSegment('${s.label}$ext');
-        return hive.Track(
-          file: p.join(subFolder, safeName),
-          label: s.label,
-        );
-      }).toList();
-      task.subtitles = localSubs;
-
       _activeFileTasks.add(task.taskId);
 
       await mDownloader.download((progress) {
-        task.progress = progress.completed / progress.total;
+        if (task.status == DownloadStatus.completed) return;
+        task.progress = progress.isCompleted
+            ? 1.0
+            : (progress.total > 0 ? progress.completed / progress.total : 0.0);
         task.status = DownloadStatus.downloading;
         _updateSpeed(task.taskId, task.progress,
             bytes: progress.bytes, isManga: false);
@@ -1112,12 +1168,26 @@ class DownloadController extends GetxController {
         }
       });
 
+      task.subtitles = mDownloader.downloadedSubtitles.isNotEmpty
+          ? mDownloader.downloadedSubtitles
+          : (task.subtitles
+              ?.where((s) =>
+                  (s.file ?? '').isNotEmpty &&
+                  !s.file!.startsWith('http') &&
+                  File(s.file!).existsSync())
+              .toList());
+      task.audios = mDownloader.downloadedAudios.isNotEmpty
+          ? mDownloader.downloadedAudios
+          : null;
+
       _clearSpeed(task.taskId);
       _lastProgressUpdate.remove(task.taskId);
       task.status = DownloadStatus.completed;
       task.filePath = p.join(fullDirPath, fileName);
       task.progress = 1.0;
+      activeTasks.refresh();
       await _onTaskFinished(task, fileName);
+      activeTasks.refresh();
 
       _activeFileTasks.remove(task.taskId);
       _activeTaskCount--;
@@ -1151,15 +1221,16 @@ class DownloadController extends GetxController {
     if (downloading.isEmpty && queued == 0) {
       _sendToBackground({
         'type': 'UPDATE_NOTIFICATION',
-        'title': 'AnymeX Downloads',
-        'text': 'All downloads complete.'
+        'title': Get.context!.l10n.anymexDownloads,
+        'text': Get.context!.l10n.allDownloadsComplete
       });
       return;
     }
     final active = downloading.isNotEmpty ? downloading.first : null;
     final title = active != null
-        ? '${active.mediaTitle} · Ep ${active.episode.number}'
-        : 'AnymeX Downloads';
+        ? Get.context!.l10n
+            .mediaTitleEp(active.mediaTitle, active.episode.number)
+        : Get.context!.l10n.anymexDownloads;
     final pct =
         active != null ? '${(active.progress * 100).toStringAsFixed(0)}%' : '';
     final text = [
@@ -1169,7 +1240,7 @@ class DownloadController extends GetxController {
     _sendToBackground({
       'type': 'UPDATE_NOTIFICATION',
       'title': title,
-      'text': text.isNotEmpty ? text : 'Downloading…'
+      'text': text.isNotEmpty ? text : Get.context!.l10n.downloading
     });
   }
 
@@ -1257,20 +1328,20 @@ class DownloadController extends GetxController {
       final chapterUrl = task.chapter.link;
       if (chapterUrl == null || chapterUrl.isEmpty) {
         task.status = MangaDownloadStatus.failed;
-        task.errorMessage = 'Chapter has no URL';
-        snackBar('Download failed: ${task.chapterDisplay} has no URL');
+        task.errorMessage = Get.context!.l10n.chapterHasNoUrl;
+        snackBar(Get.context!.l10n.downloadFailedHasNoUrl(task.chapterDisplay.toString()));
         activeMangaTasks.refresh();
         return;
       }
 
       final pages = await source.methods.getPageList(
-        DEpisode(episodeNumber: '1', url: chapterUrl),
+        XEpisode(episodeNumber: '1', url: chapterUrl),
       );
 
       if (pages.isEmpty) {
         task.status = MangaDownloadStatus.failed;
-        task.errorMessage = 'No pages found for this chapter';
-        snackBar('Download failed: No pages found for ${task.chapterDisplay}');
+        task.errorMessage = Get.context!.l10n.noPagesFoundForChapter;
+        snackBar(Get.context!.l10n.downloadFailedNoPagesFoundFor(task.chapterDisplay.toString()));
         activeMangaTasks.refresh();
         return;
       }
@@ -1280,11 +1351,15 @@ class DownloadController extends GetxController {
 
       final mediaDir =
           await _getMangaMediaDirPath(task.mediaTitle, task.extensionName);
-      final chapterDir = Directory(p.join(
+      final finalChapterDir = Directory(p.join(
         mediaDir,
         MediaDownloader.sanitizePathSegment(task.chapterDisplay),
       ));
+      final chapterDir = Directory(p.join(mediaDir, 'temp_${task.taskId}'));
 
+      if (await chapterDir.exists()) {
+        await chapterDir.delete(recursive: true);
+      }
       await chapterDir.create(recursive: true);
 
       final pageUrls = pages.map((page) {
@@ -1308,18 +1383,30 @@ class DownloadController extends GetxController {
         concurrentDownloads: 3,
       );
 
-      await mDownloader.download((progress) {
-        task.progress = progress.completed / progress.total;
-        _updateSpeed(task.taskId, task.progress,
-            bytes: progress.bytes, isManga: true);
-        final now = DateTime.now();
-        final last = _lastProgressUpdate[task.taskId];
-        if (last == null ||
-            now.difference(last).inMilliseconds > _progressThrottleMs) {
-          _lastProgressUpdate[task.taskId] = now;
-          activeMangaTasks.refresh();
+      try {
+        await mDownloader.download((progress) {
+          task.progress = progress.completed / progress.total;
+          _updateSpeed(task.taskId, task.progress,
+              bytes: progress.bytes, isManga: true);
+          final now = DateTime.now();
+          final last = _lastProgressUpdate[task.taskId];
+          if (last == null ||
+              now.difference(last).inMilliseconds > _progressThrottleMs) {
+            _lastProgressUpdate[task.taskId] = now;
+            activeMangaTasks.refresh();
+          }
+        });
+      } catch (e) {
+        if (await chapterDir.exists()) {
+          await chapterDir.delete(recursive: true);
         }
-      });
+        rethrow;
+      }
+
+      if (await finalChapterDir.exists()) {
+        await finalChapterDir.delete(recursive: true);
+      }
+      await chapterDir.rename(finalChapterDir.path);
 
       _clearSpeed(task.taskId);
       _lastProgressUpdate.remove(task.taskId);
@@ -1329,7 +1416,7 @@ class DownloadController extends GetxController {
     } catch (e) {
       task.status = MangaDownloadStatus.failed;
       task.errorMessage = e.toString();
-      snackBar('Download failed: ${task.chapterDisplay}');
+      snackBar(Get.context!.l10n.downloadFailed(task.chapterDisplay.toString()));
     } finally {
       activeMangaTasks.refresh();
       _saveMangaActiveTasks();
@@ -1346,8 +1433,12 @@ class DownloadController extends GetxController {
 
   Future<void> _writeChapterMeta(
       ActiveMangaDownloadTask task, String imageDir, int pageCount) async {
-    final mediaDir =
-        await _getMangaMediaDirPath(task.mediaTitle, task.extensionName);
+    final root = await _getRootDir();
+    final mediaDir = await _getMangaMediaDirPath(
+      task.mediaTitle,
+      task.extensionName,
+      mediaId: task.media?.mediaId,
+    );
     final metaFile = File(p.join(mediaDir, 'metadata.json'));
 
     DownloadedMangaMeta meta;
@@ -1355,7 +1446,7 @@ class DownloadController extends GetxController {
       try {
         final raw =
             jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-        meta = DownloadedMangaMeta.fromJson(raw);
+        meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
       } catch (_) {
         meta = const DownloadedMangaMeta(chapters: []);
       }
@@ -1364,34 +1455,41 @@ class DownloadController extends GetxController {
     }
 
     final chapterNum = task.chapter.number;
-    final alreadyExists = meta.chapters.any(
-      (c) => c.chapter.number == chapterNum,
+    final scanlator = task.chapter.scanlator?.trim().toLowerCase() ?? '';
+    final existingIdx = meta.chapters.indexWhere(
+      (c) =>
+          c.chapter.number == chapterNum &&
+          (c.chapter.scanlator?.trim().toLowerCase() ?? '') == scanlator,
+    );
+    final updatedEntry = DownloadedChapterMeta(
+      chapter: task.chapter
+        ..localPath = imageDir
+        ..link = (task.chapter.link != null && task.chapter.link!.isNotEmpty)
+            ? task.chapter.link
+            : imageDir,
+      imageDir: imageDir,
+      pageCount: pageCount,
+      downloadedAt: DateTime.now().millisecondsSinceEpoch,
     );
 
-    if (!alreadyExists) {
-      final updatedChapters = [
-        ...meta.chapters,
-        DownloadedChapterMeta(
-          chapter: task.chapter
-            ..localPath = imageDir
-            ..link =
-                (task.chapter.link != null && task.chapter.link!.isNotEmpty)
-                    ? task.chapter.link
-                    : imageDir,
-          imageDir: imageDir,
-          pageCount: pageCount,
-          downloadedAt: DateTime.now().millisecondsSinceEpoch,
-        ),
-      ];
-      updatedChapters.sort(
-          (a, b) => (a.chapter.number ?? 0).compareTo(b.chapter.number ?? 0));
-      meta = DownloadedMangaMeta(
-        chapters: updatedChapters,
-        media: meta.media ?? task.media,
-      );
+    final updatedChapters = [...meta.chapters];
+    if (existingIdx != -1) {
+      updatedChapters[existingIdx] = updatedEntry;
+    } else {
+      updatedChapters.add(updatedEntry);
     }
+    updatedChapters.sort(
+        (a, b) => (a.chapter.number ?? 0).compareTo(b.chapter.number ?? 0));
+    meta = DownloadedMangaMeta(
+      chapters: updatedChapters,
+      media: meta.media ?? task.media,
+      layoutVersion: meta.layoutVersion,
+    );
 
-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(meta.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mangaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
     await _loadIndex();
   }
@@ -1428,31 +1526,27 @@ class DownloadController extends GetxController {
 
   Future<DownloadedMangaMeta?> getMangaMeta(String ext, String title) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var mediaDir = p.join(root.path, 'Manga', sExt, sTitle);
-    var targetExt = ext;
-    if (!await Directory(mediaDir).exists()) {
-      final unifiedDir = p.join(root.path, 'Manga', 'AnymeX', sTitle);
-      if (await Directory(unifiedDir).exists()) {
-        mediaDir = unifiedDir;
-        targetExt = 'AnymeX';
-      } else {
-        return null;
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Manga',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return null;
+
     await _syncMediaFolderMeta(
-      mediaDir: mediaDir,
-      ext: targetExt,
+      mediaDir: resolved.dirPath,
+      ext: resolved.extensionName,
       title: title,
       mediaType: 'Manga',
+      rootPath: root.path,
     );
-    final metaFile = File(p.join(mediaDir, 'metadata.json'));
+    final metaFile = File(p.join(resolved.dirPath, 'metadata.json'));
     if (!await metaFile.exists()) return null;
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    final result = DownloadedMangaMeta.fromJson(raw);
-    mangaMetaCache[_cacheKey(targetExt, title)] = result;
+    final result = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
+    mangaMetaCache[_cacheKey(resolved.extensionName, title)] = result;
     return result;
   }
 
@@ -1470,6 +1564,19 @@ class DownloadController extends GetxController {
       dl.DownloadIsolatePool.instance.cancelTask(taskId);
       mangaTask.status = MangaDownloadStatus.paused;
       activeMangaTasks.refresh();
+    }
+
+    // Also stop the copy running in the background service, otherwise a
+    // "paused" download keeps going and its notification never clears (#621).
+    bool isRunning = false;
+    if (Platform.isAndroid || Platform.isIOS) {
+      isRunning = await FlutterForegroundTask.isRunningService;
+    }
+    if (isRunning) {
+      _sendToBackground({
+        'type': 'CANCEL_TASK',
+        'taskId': taskId,
+      });
     }
 
     _saveActiveTasks();
@@ -1615,41 +1722,53 @@ class DownloadController extends GetxController {
     _saveActiveTasks();
   }
 
-  Future<Directory> _getRootDir() async {
-    final customPath = DownloadKeys.downloadPath.get<String>('');
-    if (customPath.isNotEmpty) {
-      final dir = Directory(customPath);
-      if (await dir.exists()) return dir;
-    }
+  Future<Directory> _getRootDir() => DownloadPaths.getRootDir();
 
-    if (Platform.isAndroid) {
-      final ext = await getExternalStorageDirectory();
-      if (ext != null) {
-        return Directory(p.join(ext.path, 'AnymeX', 'Downloads'));
-      }
-    }
-    final docs = await getApplicationDocumentsDirectory();
-    return Directory(p.join(docs.path, 'AnymeX', 'Downloads'));
-  }
+  Future<void> _ensureNoMediaInDownloadDirs(String rootPath) =>
+      DownloadPaths.ensureNoMediaInDownloadDirs(rootPath);
 
-  Future<String> _getMediaDirPath(String title, String sourceName,
-      {String mediaType = 'Anime', bool create = true}) async {
+  Future<String> _getMediaDirPath(
+    String title,
+    String sourceName, {
+    String mediaType = 'Anime',
+    String? mediaId,
+    bool create = true,
+  }) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(sourceName);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    final dir = Directory(p.join(root.path, mediaType, sExt, sTitle));
-    if (create && !await dir.exists()) await dir.create(recursive: true);
-    return dir.path;
+    final resolved = await DownloadPaths.resolveTargetTitleDir(
+      rootPath: root.path,
+      mediaType: mediaType,
+      title: title,
+      extensionName: sourceName,
+      mediaId: mediaId,
+      create: create,
+    );
+    return resolved.dirPath;
   }
 
-  Future<String> _getMangaMediaDirPath(String title, String sourceName,
-          {bool create = true}) =>
-      _getMediaDirPath(title, sourceName, mediaType: 'Manga', create: create);
+  Future<String> _getMangaMediaDirPath(
+    String title,
+    String sourceName, {
+    String? mediaId,
+    bool create = true,
+  }) =>
+      _getMediaDirPath(
+        title,
+        sourceName,
+        mediaType: 'Manga',
+        mediaId: mediaId,
+        create: create,
+      );
 
   Future<void> _writeEpisodeMeta(
       ActiveDownloadTask task, String fileName) async {
-    final mediaDir = await _getMediaDirPath(task.mediaTitle, task.extensionName,
-        mediaType: 'Anime');
+    final root = await _getRootDir();
+    final mediaDir = await _getMediaDirPath(
+      task.mediaTitle,
+      task.extensionName,
+      mediaType: 'Anime',
+      mediaId: task.media?.mediaId,
+    );
     final metaFile = File(p.join(mediaDir, 'metadata.json'));
 
     DownloadedMediaMeta meta;
@@ -1657,7 +1776,7 @@ class DownloadController extends GetxController {
       try {
         final raw =
             jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-        meta = DownloadedMediaMeta.fromJson(raw);
+        meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
       } catch (e) {
         meta = const DownloadedMediaMeta(episodes: []);
       }
@@ -1680,6 +1799,7 @@ class DownloadController extends GetxController {
           filePath: task.filePath ?? '',
           quality: task.videoQuality,
           subtitles: task.subtitles,
+          audios: task.audios,
         ),
       ];
       updatedEps.sort((a, b) {
@@ -1693,22 +1813,32 @@ class DownloadController extends GetxController {
         episodes: updatedEps,
         watchedProgress: meta.watchedProgress,
         media: meta.media ?? task.media,
+        layoutVersion: meta.layoutVersion,
       );
     }
 
-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(meta.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mediaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
   }
 
   Future<void> setMediaMeta(String ext, String title, OfflineMedia media,
       {String mediaType = 'Anime'}) async {
-    final mediaDir = await _getMediaDirPath(title, ext, mediaType: mediaType);
+    final root = await _getRootDir();
+    final mediaDir = await _getMediaDirPath(
+      title,
+      ext,
+      mediaType: mediaType,
+      mediaId: media.mediaId,
+    );
 
     await _updateGlobalSummary(
       title: title,
       poster: media.poster ?? media.cover,
       extensionName: ext,
-      folderName: title,
+      folderName: p.basename(mediaDir),
       mediaType: mediaType,
     );
 
@@ -1719,7 +1849,7 @@ class DownloadController extends GetxController {
         try {
           final raw =
               jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-          meta = DownloadedMediaMeta.fromJson(raw);
+          meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
         } catch (_) {
           meta = const DownloadedMediaMeta(episodes: []);
         }
@@ -1731,10 +1861,11 @@ class DownloadController extends GetxController {
         episodes: meta.episodes,
         watchedProgress: meta.watchedProgress,
         media: media,
+        layoutVersion: meta.layoutVersion,
       );
 
       await metaFile.writeAsString(
-        jsonEncode(meta.toJson()),
+        jsonEncode(meta.toJson(rootPath: root.path)),
         flush: true,
       );
       mediaMetaCache[_cacheKey(ext, title)] = meta;
@@ -1745,7 +1876,7 @@ class DownloadController extends GetxController {
         try {
           final raw =
               jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-          meta = DownloadedMangaMeta.fromJson(raw);
+          meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
         } catch (_) {
           meta = const DownloadedMangaMeta(chapters: []);
         }
@@ -1756,10 +1887,11 @@ class DownloadController extends GetxController {
       meta = DownloadedMangaMeta(
         chapters: meta.chapters,
         media: media,
+        layoutVersion: meta.layoutVersion,
       );
 
       await metaFile.writeAsString(
-        jsonEncode(meta.toJson()),
+        jsonEncode(meta.toJson(rootPath: root.path)),
         flush: true,
       );
       mangaMetaCache[_cacheKey(ext, title)] = meta;
@@ -1775,7 +1907,10 @@ class DownloadController extends GetxController {
   }) async {
     final root = await _getRootDir();
     if (!await root.exists()) await root.create(recursive: true);
-    final indexFile = File(p.join(root.path, 'metadata.json'));
+    final indexFile = await DownloadPaths.getStateFile(
+      'metadata.json',
+      rootPath: root.path,
+    );
 
     List<DownloadedMediaSummary> items = [];
     if (await indexFile.exists()) {
@@ -1832,7 +1967,10 @@ class DownloadController extends GetxController {
   }) async {
     final root = await _getRootDir();
     if (!await root.exists()) return null;
-    final indexFile = File(p.join(root.path, 'metadata.json'));
+    final indexFile = await DownloadPaths.getStateFile(
+      'metadata.json',
+      rootPath: root.path,
+    );
     if (!await indexFile.exists()) return null;
 
     try {
@@ -1907,6 +2045,7 @@ class DownloadController extends GetxController {
   Future<void> _loadIndex() async {
     try {
       final root = await _getRootDir();
+      await _ensureNoMediaInDownloadDirs(root.path);
       _ensureNoMediaInTempDirs(root.path);
       await resyncDownloads();
     } catch (e) {
@@ -2025,6 +2164,11 @@ class DownloadController extends GetxController {
     required String mediaType,
   }) async {
     try {
+      final safeFolderName = MediaDownloader.sanitizePathSegment(folderName);
+      if (safeFolderName != folderName) {
+        targetDir = Directory(p.join(p.dirname(targetDir.path), safeFolderName));
+        folderName = safeFolderName;
+      }
       if (!await targetDir.exists()) await targetDir.create(recursive: true);
 
       if (mediaType == 'Anime') {
@@ -2238,7 +2382,10 @@ class DownloadController extends GetxController {
       await _consolidateDownloads();
 
       final Map<String, DownloadedMediaSummary> summaryMap = {};
-      final indexFile = File(p.join(root.path, 'metadata.json'));
+      final indexFile = await DownloadPaths.getStateFile(
+        'metadata.json',
+        rootPath: root.path,
+      );
       if (await indexFile.exists()) {
         try {
           final raw = jsonDecode(await indexFile.readAsString())
@@ -2250,11 +2397,102 @@ class DownloadController extends GetxController {
             summaryMap[
                     '${summary.mediaType}_${summary.extensionName}_${summary.folderName}'] =
                 summary;
+            summaryMap['${summary.mediaType}_${summary.folderName}'] = summary;
           }
         } catch (_) {}
       }
 
       final List<DownloadedMediaSummary> verifiedSummaries = [];
+      final Set<String> seenMediaKeys = {};
+
+      Future<bool> isFlatMediaDir(Directory candidate, String type) async {
+        if (await File(p.join(candidate.path, 'metadata.json')).exists()) {
+          return true;
+        }
+        await for (final child in candidate.list()) {
+          if (type == 'Anime' && child is File) {
+            final extName = p.extension(child.path).toLowerCase();
+            if (['.mp4', '.mkv', '.avi', '.webm', '.mov', '.ts', '.m3u8']
+                .contains(extName)) {
+              return true;
+            }
+          } else if (type == 'Manga' && child is Directory) {
+            final hasImages = await child.list().any((e) =>
+                e is File &&
+                ['.png', '.jpg', '.jpeg', '.webp']
+                    .contains(p.extension(e.path).toLowerCase()));
+            if (hasImages) return true;
+          }
+        }
+        return false;
+      }
+
+      Future<void> processMediaDir(
+        Directory mediaEntity,
+        String extName,
+        String type,
+      ) async {
+        final folderName = p.basename(mediaEntity.path);
+        final key = '${type}_${extName}_$folderName';
+        final existingSummary =
+            summaryMap[key] ?? summaryMap['${type}_$folderName'];
+        var title = existingSummary?.title.isNotEmpty == true
+            ? existingSummary!.title
+            : folderName;
+        var poster = existingSummary?.poster;
+
+        final hasContent = await _syncMediaFolderMeta(
+          mediaDir: mediaEntity.path,
+          ext: extName,
+          title: title,
+          mediaType: type,
+          rootPath: root.path,
+        );
+
+        String? mediaId;
+        if (type == 'Anime') {
+          final cached = mediaMetaCache[_cacheKey(extName, title)] ??
+              mediaMetaCache[_cacheKey(extName, folderName)];
+          final m = cached?.media;
+          if (m != null) {
+            mediaId = m.mediaId;
+            if (poster == null || poster.isEmpty) {
+              poster = (m.poster?.isNotEmpty == true) ? m.poster : m.cover;
+            }
+            if (title == folderName && m.name?.isNotEmpty == true) {
+              title = m.name!;
+            }
+          }
+        } else {
+          final cached = mangaMetaCache[_cacheKey(extName, title)] ??
+              mangaMetaCache[_cacheKey(extName, folderName)];
+          final m = cached?.media;
+          if (m != null) {
+            mediaId = m.mediaId;
+            if (poster == null || poster.isEmpty) {
+              poster = (m.poster?.isNotEmpty == true) ? m.poster : m.cover;
+            }
+            if (title == folderName && m.name?.isNotEmpty == true) {
+              title = m.name!;
+            }
+          }
+        }
+
+        if (hasContent) {
+          final dedupKey = (mediaId != null && mediaId.isNotEmpty)
+              ? '${type}_id_$mediaId'
+              : '${type}_${folderName.toLowerCase()}';
+          if (seenMediaKeys.add(dedupKey)) {
+            verifiedSummaries.add(DownloadedMediaSummary(
+              title: title,
+              poster: poster,
+              extensionName: extName,
+              folderName: folderName,
+              mediaType: type,
+            ));
+          }
+        }
+      }
 
       for (final type in ['Anime', 'Manga']) {
         final typeDir = Directory(p.join(root.path, type));
@@ -2264,60 +2502,14 @@ class DownloadController extends GetxController {
           if (extEntity is! Directory) continue;
           final extName = p.basename(extEntity.path);
 
+          if (await isFlatMediaDir(extEntity, type)) {
+            await processMediaDir(extEntity, 'AnymeX', type);
+            continue;
+          }
+
           await for (final mediaEntity in extEntity.list()) {
             if (mediaEntity is! Directory) continue;
-            final folderName = p.basename(mediaEntity.path);
-
-            final key = '${type}_${extName}_$folderName';
-            final existingSummary = summaryMap[key];
-            var title = existingSummary?.title.isNotEmpty == true
-                ? existingSummary!.title
-                : folderName;
-            var poster = existingSummary?.poster;
-
-            final hasContent = await _syncMediaFolderMeta(
-              mediaDir: mediaEntity.path,
-              ext: extName,
-              title: title,
-              mediaType: type,
-            );
-
-            if (type == 'Anime') {
-              final cached = mediaMetaCache[_cacheKey(extName, title)] ??
-                  mediaMetaCache[_cacheKey(extName, folderName)];
-              final m = cached?.media;
-              if (m != null) {
-                if (poster == null || poster.isEmpty) {
-                  poster = (m.poster?.isNotEmpty == true) ? m.poster : m.cover;
-                }
-                if (title == folderName && m.name?.isNotEmpty == true) {
-                  title = m.name!;
-                }
-              }
-            } else {
-              final cached = mangaMetaCache[_cacheKey(extName, title)] ??
-                  mangaMetaCache[_cacheKey(extName, folderName)];
-              final m = cached?.media;
-              if (m != null) {
-                if (poster == null || poster.isEmpty) {
-                  poster = (m.poster?.isNotEmpty == true) ? m.poster : m.cover;
-                }
-                if (title == folderName && m.name?.isNotEmpty == true) {
-                  title = m.name!;
-                }
-              }
-            }
-
-            if (hasContent) {
-              final summary = DownloadedMediaSummary(
-                title: title,
-                poster: poster,
-                extensionName: extName,
-                folderName: folderName,
-                mediaType: type,
-              );
-              verifiedSummaries.add(summary);
-            }
+            await processMediaDir(mediaEntity, extName, type);
           }
         }
       }
@@ -2339,6 +2531,7 @@ class DownloadController extends GetxController {
     required String ext,
     required String title,
     required String mediaType,
+    required String rootPath,
   }) async {
     final dir = Directory(mediaDir);
     if (!await dir.exists()) return false;
@@ -2350,7 +2543,7 @@ class DownloadController extends GetxController {
         try {
           final raw =
               jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-          meta = DownloadedMediaMeta.fromJson(raw);
+          meta = DownloadedMediaMeta.fromJson(raw, rootPath: rootPath);
         } catch (_) {}
       }
 
@@ -2376,18 +2569,33 @@ class DownloadController extends GetxController {
           }
         }
         if (await file.exists() && await file.length() > 0) {
-          verifiedEpisodes.add(epMeta.filePath == epFilePath
-              ? epMeta
-              : DownloadedEpisodeMeta(
-                  episode: epMeta.episode,
-                  fileName: epMeta.fileName.isNotEmpty
-                      ? epMeta.fileName
-                      : p.basename(epFilePath),
-                  downloadedAt: epMeta.downloadedAt,
-                  filePath: epFilePath,
-                  quality: epMeta.quality,
-                  subtitles: epMeta.subtitles,
-                ));
+          final resolvedFileName = epMeta.fileName.isNotEmpty
+              ? epMeta.fileName
+              : p.basename(epFilePath);
+          final existingSubs = epMeta.subtitles;
+          final resolvedSubs = (existingSubs != null && existingSubs.isNotEmpty)
+              ? existingSubs
+              : (await DownloadPaths.findEpisodeSubtitles(
+                  mediaDir: mediaDir,
+                  episodeNumber: epMeta.number,
+                  episodeFileName: resolvedFileName,
+                ))
+                  .map((f) => hive.Track(
+                        file: f.path,
+                        label: p.basenameWithoutExtension(f.path),
+                      ))
+                  .toList();
+          verifiedEpisodes.add(
+              epMeta.filePath == epFilePath && epMeta.subtitles == resolvedSubs
+                  ? epMeta
+                  : DownloadedEpisodeMeta(
+                      episode: epMeta.episode,
+                      fileName: resolvedFileName,
+                      downloadedAt: epMeta.downloadedAt,
+                      filePath: epFilePath,
+                      quality: epMeta.quality,
+                      subtitles: resolvedSubs,
+                    ));
           if (epMeta.fileName.isNotEmpty) {
             existingFileNames.add(epMeta.fileName);
           }
@@ -2411,11 +2619,21 @@ class DownloadController extends GetxController {
                 final season = _parseSeasonFromFileName(fileName);
                 final sortMap = <String, String>{};
                 if (season != null) sortMap['season'] = season;
+                final subs = (await DownloadPaths.findEpisodeSubtitles(
+                  mediaDir: mediaDir,
+                  episodeNumber: epNum,
+                  episodeFileName: fileName,
+                ))
+                    .map((f) => hive.Track(
+                          file: f.path,
+                          label: p.basenameWithoutExtension(f.path),
+                        ))
+                    .toList();
 
                 final newEp = DownloadedEpisodeMeta(
                   episode: Episode(
                     number: epNum,
-                    title: 'Episode $epNum',
+                    title: Get.context!.l10n.episode3(epNum.toString()),
                     sortKeys: sortMap.keys.toList(),
                     sortVals: sortMap.values.toList(),
                   ),
@@ -2423,6 +2641,7 @@ class DownloadController extends GetxController {
                   downloadedAt:
                       entity.lastModifiedSync().millisecondsSinceEpoch,
                   filePath: entity.path,
+                  subtitles: subs,
                 );
                 verifiedEpisodes.add(newEp);
                 existingFileNames.add(fileName);
@@ -2443,6 +2662,7 @@ class DownloadController extends GetxController {
         episodes: verifiedEpisodes,
         watchedProgress: meta.watchedProgress,
         media: meta.media,
+        layoutVersion: meta.layoutVersion,
       );
 
       final hasActiveAnime = activeTasks.any((t) =>
@@ -2452,7 +2672,8 @@ class DownloadController extends GetxController {
       mediaMetaCache[_cacheKey(ext, title)] = updatedMeta;
 
       if (verifiedEpisodes.isNotEmpty || hasActiveAnime || meta.media != null) {
-        await metaFile.writeAsString(jsonEncode(updatedMeta.toJson()),
+        await metaFile.writeAsString(
+            jsonEncode(updatedMeta.toJson(rootPath: rootPath)),
             flush: true);
         return verifiedEpisodes.isNotEmpty;
       } else {
@@ -2466,7 +2687,7 @@ class DownloadController extends GetxController {
         try {
           final raw =
               jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-          meta = DownloadedMangaMeta.fromJson(raw);
+          meta = DownloadedMangaMeta.fromJson(raw, rootPath: rootPath);
         } catch (_) {}
       }
 
@@ -2552,6 +2773,7 @@ class DownloadController extends GetxController {
       final updatedMeta = DownloadedMangaMeta(
         chapters: verifiedChapters,
         media: meta.media,
+        layoutVersion: meta.layoutVersion,
       );
 
       final hasActiveManga = activeMangaTasks.any((t) =>
@@ -2561,7 +2783,8 @@ class DownloadController extends GetxController {
       mangaMetaCache[_cacheKey(ext, title)] = updatedMeta;
 
       if (verifiedChapters.isNotEmpty || hasActiveManga || meta.media != null) {
-        await metaFile.writeAsString(jsonEncode(updatedMeta.toJson()),
+        await metaFile.writeAsString(
+            jsonEncode(updatedMeta.toJson(rootPath: rootPath)),
             flush: true);
         return verifiedChapters.isNotEmpty;
       } else {
@@ -2611,25 +2834,20 @@ class DownloadController extends GetxController {
     int durationMs,
   ) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var targetExt = ext;
-    var mediaDir = p.join(root.path, 'Anime', sExt, sTitle);
-    var metaFile = File(p.join(mediaDir, 'metadata.json'));
-    if (!await metaFile.exists()) {
-      final unifiedDir = p.join(root.path, 'Anime', 'AnymeX', sTitle);
-      final unifiedMeta = File(p.join(unifiedDir, 'metadata.json'));
-      if (await unifiedMeta.exists()) {
-        mediaDir = unifiedDir;
-        metaFile = unifiedMeta;
-        targetExt = 'AnymeX';
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Anime',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return;
+    final targetExt = resolved.extensionName;
+    final metaFile = File(p.join(resolved.dirPath, 'metadata.json'));
     if (!await metaFile.exists()) return;
 
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    final meta = DownloadedMediaMeta.fromJson(raw);
+    final meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
 
     final updatedEps = meta.episodes.map((ep) {
       if (ep.number == epNumber && _mapsEqual(ep.sortMap, sortMap)) {
@@ -2644,8 +2862,12 @@ class DownloadController extends GetxController {
       episodes: updatedEps,
       watchedProgress: meta.watchedProgress,
       media: meta.media,
+      layoutVersion: meta.layoutVersion,
     );
-    await metaFile.writeAsString(jsonEncode(updated.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(updated.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mediaMetaCache[_cacheKey(targetExt, title)] = updated;
     await _loadIndex();
   }
@@ -2658,25 +2880,20 @@ class DownloadController extends GetxController {
     int totalPages,
   ) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var targetExt = ext;
-    var mediaDir = p.join(root.path, 'Manga', sExt, sTitle);
-    var metaFile = File(p.join(mediaDir, 'metadata.json'));
-    if (!await metaFile.exists()) {
-      final unifiedDir = p.join(root.path, 'Manga', 'AnymeX', sTitle);
-      final unifiedMeta = File(p.join(unifiedDir, 'metadata.json'));
-      if (await unifiedMeta.exists()) {
-        mediaDir = unifiedDir;
-        metaFile = unifiedMeta;
-        targetExt = 'AnymeX';
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Manga',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return;
+    final targetExt = resolved.extensionName;
+    final metaFile = File(p.join(resolved.dirPath, 'metadata.json'));
     if (!await metaFile.exists()) return;
 
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    final meta = DownloadedMangaMeta.fromJson(raw);
+    final meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
 
     final updatedChapters = meta.chapters.map((ch) {
       final chNum = ch.chapter.number?.toString();
@@ -2691,37 +2908,38 @@ class DownloadController extends GetxController {
     final updated = DownloadedMangaMeta(
       chapters: updatedChapters,
       media: meta.media,
+      layoutVersion: meta.layoutVersion,
     );
-    await metaFile.writeAsString(jsonEncode(updated.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(updated.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mangaMetaCache[_cacheKey(targetExt, title)] = updated;
   }
 
   Future<DownloadedMediaMeta?> getMediaMeta(String ext, String title) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var mediaDir = p.join(root.path, 'Anime', sExt, sTitle);
-    var targetExt = ext;
-    if (!await Directory(mediaDir).exists()) {
-      final unifiedDir = p.join(root.path, 'Anime', 'AnymeX', sTitle);
-      if (await Directory(unifiedDir).exists()) {
-        mediaDir = unifiedDir;
-        targetExt = 'AnymeX';
-      } else {
-        return null;
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Anime',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return null;
+    final mediaDir = resolved.dirPath;
+    final targetExt = resolved.extensionName;
     await _syncMediaFolderMeta(
       mediaDir: mediaDir,
       ext: targetExt,
       title: title,
       mediaType: 'Anime',
+      rootPath: root.path,
     );
     final metaFile = File(p.join(mediaDir, 'metadata.json'));
     if (!await metaFile.exists()) return null;
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    final result = DownloadedMediaMeta.fromJson(raw);
+    final result = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
     mediaMetaCache[_cacheKey(targetExt, title)] = result;
     return result;
   }
@@ -2729,17 +2947,28 @@ class DownloadController extends GetxController {
   Future<void> deleteMedia(String ext, String title,
       {String mediaType = 'Anime'}) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    final directDir = Directory(p.join(root.path, mediaType, sExt, sTitle));
-    if (await directDir.exists()) {
-      await directDir.delete(recursive: true);
+    final sExt = DownloadPaths.sanitizeSegment(ext);
+    final sTitle = DownloadPaths.sanitizeSegment(title);
+    final candidates = <String>{
+      p.join(root.path, mediaType, sTitle),
+      p.join(root.path, mediaType, 'AnymeX', sTitle),
+      p.join(root.path, mediaType, sExt, sTitle),
+      p.join(root.path, sExt, sTitle),
+    };
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: mediaType,
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved != null) {
+      candidates.add(resolved.dirPath);
     }
-    if (sExt != 'AnymeX') {
-      final unifiedDir =
-          Directory(p.join(root.path, mediaType, 'AnymeX', sTitle));
-      if (await unifiedDir.exists()) {
-        await unifiedDir.delete(recursive: true);
+    for (final path in candidates) {
+      final dir = Directory(path);
+      if (await dir.exists()) {
+        await dir.delete(recursive: true);
+        await DownloadPaths.pruneEmptyParentDirs(dir, root.path);
       }
     }
     mediaMetaCache.remove(_cacheKey(ext, title));
@@ -2756,25 +2985,20 @@ class DownloadController extends GetxController {
   Future<void> deleteEpisode(String ext, String title, String epNumber,
       Map<String, String> sortMap) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var targetExt = ext;
-    var mediaDir = p.join(root.path, 'Anime', sExt, sTitle);
-    var metaFile = File(p.join(mediaDir, 'metadata.json'));
-    if (!await metaFile.exists()) {
-      final unifiedDir = p.join(root.path, 'Anime', 'AnymeX', sTitle);
-      final unifiedMeta = File(p.join(unifiedDir, 'metadata.json'));
-      if (await unifiedMeta.exists()) {
-        mediaDir = unifiedDir;
-        metaFile = unifiedMeta;
-        targetExt = 'AnymeX';
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Anime',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return;
+    final targetExt = resolved.extensionName;
+    final metaFile = File(p.join(resolved.dirPath, 'metadata.json'));
     if (!await metaFile.exists()) return;
 
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    var meta = DownloadedMediaMeta.fromJson(raw);
+    var meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
 
     final ep = meta.episodes.firstWhereOrNull(
       (e) => e.number == epNumber && _mapsEqual(e.sortMap, sortMap),
@@ -2782,6 +3006,13 @@ class DownloadController extends GetxController {
     if (ep != null) {
       final epFile = File(ep.filePath);
       if (await epFile.exists()) await epFile.delete();
+      for (final sub in ep.subtitles ?? const []) {
+        final subPath = sub.file;
+        if (subPath != null && subPath.isNotEmpty) {
+          final subFile = File(subPath);
+          if (await subFile.exists()) await subFile.delete();
+        }
+      }
     }
 
     meta = DownloadedMediaMeta(
@@ -2792,8 +3023,12 @@ class DownloadController extends GetxController {
           .toList(),
       watchedProgress: meta.watchedProgress,
       media: meta.media,
+      layoutVersion: meta.layoutVersion,
     );
-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(meta.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mediaMetaCache[_cacheKey(targetExt, title)] = meta;
     await _loadIndex();
   }
@@ -2801,25 +3036,20 @@ class DownloadController extends GetxController {
   Future<void> deleteChapter(
       String ext, String title, double? chapterNum) async {
     final root = await _getRootDir();
-    final sExt = MediaDownloader.sanitizePathSegment(ext);
-    final sTitle = MediaDownloader.sanitizePathSegment(title);
-    var targetExt = ext;
-    var mediaDir = p.join(root.path, 'Manga', sExt, sTitle);
-    var metaFile = File(p.join(mediaDir, 'metadata.json'));
-    if (!await metaFile.exists()) {
-      final unifiedDir = p.join(root.path, 'Manga', 'AnymeX', sTitle);
-      final unifiedMeta = File(p.join(unifiedDir, 'metadata.json'));
-      if (await unifiedMeta.exists()) {
-        mediaDir = unifiedDir;
-        metaFile = unifiedMeta;
-        targetExt = 'AnymeX';
-      }
-    }
+    final resolved = await DownloadPaths.findTitleDir(
+      rootPath: root.path,
+      mediaType: 'Manga',
+      title: title,
+      extensionName: ext,
+    );
+    if (resolved == null) return;
+    final targetExt = resolved.extensionName;
+    final metaFile = File(p.join(resolved.dirPath, 'metadata.json'));
     if (!await metaFile.exists()) return;
 
     final raw =
         jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-    var meta = DownloadedMangaMeta.fromJson(raw);
+    var meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
 
     final ch = meta.chapters.firstWhereOrNull(
       (c) => c.chapter.number == chapterNum,
@@ -2834,16 +3064,23 @@ class DownloadController extends GetxController {
       chapters:
           meta.chapters.where((c) => c.chapter.number != chapterNum).toList(),
       media: meta.media,
+      layoutVersion: meta.layoutVersion,
     );
 
-    await metaFile.writeAsString(jsonEncode(meta.toJson()), flush: true);
+    await metaFile.writeAsString(
+      jsonEncode(meta.toJson(rootPath: root.path)),
+      flush: true,
+    );
     mangaMetaCache[_cacheKey(targetExt, title)] = meta;
     await _loadIndex();
   }
 
   Future<void> _removeFromGlobalIndex(String ext, String title) async {
     final root = await _getRootDir();
-    final indexFile = File(p.join(root.path, 'metadata.json'));
+    final indexFile = await DownloadPaths.getStateFile(
+      'metadata.json',
+      rootPath: root.path,
+    );
     if (!await indexFile.exists()) return;
 
     final raw =
@@ -2899,14 +3136,14 @@ class DownloadController extends GetxController {
       ActiveDownloadTask task, List<hive.Track> subs) async {
     try {
       final root = await _getRootDir();
-      final subsDir = Directory(p.join(
-        root.path,
-        'Anime',
-        MediaDownloader.sanitizePathSegment(task.extensionName),
-        MediaDownloader.sanitizePathSegment(task.mediaTitle),
-        'Episode_${task.episode.number}_subs',
-      ));
-      if (!await subsDir.exists()) await subsDir.create(recursive: true);
+      final mediaDir = await DownloadPaths.resolveTargetTitleDir(
+        rootPath: root.path,
+        mediaType: 'Anime',
+        title: task.mediaTitle,
+        extensionName: task.extensionName,
+        mediaId: task.media?.mediaId,
+      );
+      final epStem = 'Episode_${DownloadPaths.sanitizeSegment(task.episode.number)}';
 
       final localSubs = <hive.Track>[];
       for (final sub in subs) {
@@ -2914,9 +3151,10 @@ class DownloadController extends GetxController {
 
         try {
           final ext = MediaDownloader.getSubtitleExtension(sub.file!);
-          final fileName = MediaDownloader.sanitizePathSegment(
-              '${sub.label ?? "Unknown"}$ext');
-          final filePath = p.join(subsDir.path, fileName);
+          final safeLabel =
+              DownloadPaths.sanitizeSegment(sub.label ?? 'Unknown');
+          final fileName = '$epStem.$safeLabel$ext';
+          final filePath = p.join(mediaDir.dirPath, fileName);
           final response = await http.get(Uri.parse(sub.file!));
           if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
             await File(filePath).writeAsBytes(response.bodyBytes);

@@ -67,7 +67,7 @@ class SourceMapper {
     return score.clamp(0.0, 1.0);
   }
 
-  static Media createMediaFromExtension(DMedia data, ItemType type) {
+  static Media createMediaFromExtension(XMedia data, ItemType type) {
     final activeSource = type == ItemType.manga
         ? sourceController.activeMangaSource.value
         : type == ItemType.novel
@@ -125,7 +125,6 @@ class SourceMapper {
         : sourceController.activeSource.value;
 
     if (activeSource == null) {
-      Logger.i("No active source found!");
       searchedTitle.value = "No active source";
       onSearchError?.call("No active source found.");
       return null;
@@ -133,7 +132,7 @@ class SourceMapper {
 
     double bestScore = 0;
     dynamic bestMatch;
-    List<DMedia> fallbackResults = [];
+    List<XMedia> fallbackResults = [];
     bool hasError = false;
 
     Future<void> search(
@@ -144,7 +143,7 @@ class SourceMapper {
       final token = "map_${mappingToken}_${query.hashCode}";
       sourceController.updateToken(isManga ? 'manga_search' : 'search', token);
 
-      List<DMedia> results;
+      List<XMedia> results;
       try {
         results = (await activeSource.methods.search(
           query,
@@ -220,7 +219,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.7 && bestMatch != null) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -229,7 +228,7 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
@@ -241,13 +240,11 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
     if (!hasError && bestScore < 0.96 && synonyms.isNotEmpty) {
-      Logger.i(
-          "Confidence low (${bestScore.toStringAsFixed(2)}). Trying synonyms...");
       final limitedSynonyms = synonyms.take(3);
       for (final synonym in limitedSynonyms) {
         if (hasError || isInterrupted() || bestScore >= 0.96) break;
@@ -257,12 +254,11 @@ class SourceMapper {
       if (hasError || isInterrupted()) return null;
       if (bestScore >= 0.98) {
         searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-        return Media.froDMedia(bestMatch, type);
+        return Media.froXMedia(bestMatch, type);
       }
     }
 
     if (!hasError && bestScore < 0.7) {
-      Logger.i("No good match. Trying heavy normalization...");
       if (englishTitle.isNotEmpty) {
         await search(_normalizeHeavy(englishTitle), englishTitle, true);
       }
@@ -276,7 +272,7 @@ class SourceMapper {
 
     if (bestScore >= 0.7 && bestMatch != null) {
       searchedTitle.value = "Found: ${bestMatch.title ?? ''}";
-      return Media.froDMedia(bestMatch, type);
+      return Media.froXMedia(bestMatch, type);
     }
 
     searchedTitle.value = fallbackResults.isNotEmpty
@@ -284,7 +280,7 @@ class SourceMapper {
         : "No Match Found";
 
     return fallbackResults.isNotEmpty
-        ? Media.froDMedia(fallbackResults.first, type)
+        ? Media.froXMedia(fallbackResults.first, type)
         : (isManga
             ? Media(
                 serviceType: ServicesType.anilist, mediaType: ItemType.manga)

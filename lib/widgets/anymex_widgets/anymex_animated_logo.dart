@@ -8,6 +8,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXAnimatedLogo extends StatefulWidget {
   final double size;
@@ -70,6 +72,34 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
     }
   }
 
+  @override
+  void didUpdateWidget(covariant AnymeXAnimatedLogo oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final nextType = widget.forceAnimationType ?? _getStoredAnimationType();
+    final nextCustomPath = widget.forceCustomLogoPath != null
+        ? widget.forceCustomLogoPath
+        : (widget.forceAnimationType == null
+            ? CustomLogoService.getSelectedCustomLogoPath()
+            : null);
+
+    if (nextType != _animationType || nextCustomPath != _customLogoPath) {
+      _animationType = nextType;
+      _customLogoPath = nextCustomPath;
+      _controller.duration = _getDurationForAnimationType(_animationType);
+      _animation = Tween<double>(begin: 0, end: 1).animate(
+        CurvedAnimation(
+          parent: _controller,
+          curve: _getCurveForAnimationType(_animationType),
+        ),
+      );
+      _replayKeyCounter++;
+      _controller.reset();
+      if (widget.autoPlay) {
+        _startAnimation();
+      }
+    }
+  }
+
   LogoAnimationType _getStoredAnimationType() {
     try {
       final index = ThemeKeys.logoAnimationType.get<int>(0);
@@ -81,6 +111,8 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
 
   Duration _getDurationForAnimationType(LogoAnimationType type) {
     switch (type) {
+      case LogoAnimationType.cloverPulse:
+        return const Duration(milliseconds: 1800);
       case LogoAnimationType.smokeTrace:
         return const Duration(milliseconds: 5600);
       default:
@@ -90,6 +122,8 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
 
   Curve _getCurveForAnimationType(LogoAnimationType type) {
     switch (type) {
+      case LogoAnimationType.cloverPulse:
+        return Curves.easeOutCubic;
       case LogoAnimationType.smokeTrace:
         return Curves.linear;
       case LogoAnimationType.bottomToTop:
@@ -193,6 +227,7 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
         builder: (context, child) {
           // Don't show anything during initial delay (except smokeTrace or custom logo which starts immediately)
           if (_animation.value < 0.05 &&
+              _animationType != LogoAnimationType.cloverPulse &&
               _animationType != LogoAnimationType.smokeTrace &&
               _customLogoPath == null) {
             return const SizedBox.shrink();
@@ -209,6 +244,8 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
     }
 
     switch (_animationType) {
+      case LogoAnimationType.cloverPulse:
+        return _buildCloverPulseLogo();
       case LogoAnimationType.bottomToTop:
         return _buildBottomToTopLogo();
       case LogoAnimationType.fadeIn:
@@ -255,6 +292,27 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
   }
 
   // custom logo file
+  Widget _buildCloverPulseLogo() {
+    final theme = Theme.of(context);
+    final intro = Curves.easeOutBack
+        .transform((_animation.value / 0.55).clamp(0.0, 1.0));
+    final opacity = (_animation.value / 0.25).clamp(0.0, 1.0);
+
+    return _CloverPulseCanvas(
+      size: widget.size,
+      introScale: intro,
+      opacity: opacity,
+      cloverColor: theme.colorScheme.primary,
+      logoChild: ColorFiltered(
+        colorFilter: ColorFilter.mode(
+          theme.colorScheme.onPrimary,
+          BlendMode.srcIn,
+        ),
+        child: _buildBaseLogo(widget.size),
+      ),
+    );
+  }
+
   Widget _buildCustomLogoFile(String filePath,
       {bool useOriginalSize = false}) {
     Widget content = Image.file(
@@ -1478,4 +1536,87 @@ class _TrianglePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _CloverPulseCanvas extends StatefulWidget {
+  final double size;
+  final double introScale;
+  final double opacity;
+  final Color cloverColor;
+  final Widget logoChild;
+
+  const _CloverPulseCanvas({
+    required this.size,
+    required this.introScale,
+    required this.opacity,
+    required this.cloverColor,
+    required this.logoChild,
+  });
+
+  @override
+  State<_CloverPulseCanvas> createState() => _CloverPulseCanvasState();
+}
+
+class _CloverPulseCanvasState extends State<_CloverPulseCanvas>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _loopController = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 8),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _loopController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: widget.opacity,
+      child: Transform.scale(
+        scale: widget.introScale,
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedBuilder(
+                animation: _loopController,
+                builder: (context, _) {
+                  final v = _loopController.value;
+                  final breath = 0.93 + 0.09 * (0.5 + 0.5 * math.sin(v * 4 * math.pi));
+                  return Transform.rotate(
+                    angle: v * 2 * math.pi,
+                    child: Transform.scale(
+                      scale: breath,
+                      child: M3EShapeContainer(
+                        kind: getAppAccentShapeKind(),
+                        width: widget.size * 0.92,
+                        height: widget.size * 0.92,
+                        color: widget.cloverColor,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              SizedBox(
+                width: widget.size * 0.54,
+                height: widget.size * 0.54,
+                child: FittedBox(
+                  fit: BoxFit.contain,
+                  child: SizedBox(
+                    width: widget.size,
+                    height: widget.size,
+                    child: widget.logoChild,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

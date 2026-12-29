@@ -5,9 +5,12 @@ import 'dart:math';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/models/Anilist/anilist_notification.dart';
+import 'package:anymex/screens/notifications/notification_controller.dart';
+import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/notification.dart';
 import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
 class AnilistNotificationService extends GetxService {
   static AnilistNotificationService get instance =>
@@ -25,6 +28,7 @@ class AnilistNotificationService extends GetxService {
         restartPolling();
       } else {
         stopPolling();
+        AnilistBackgroundSync.cancel();
       }
     });
 
@@ -49,10 +53,16 @@ class AnilistNotificationService extends GetxService {
     stopPolling();
     final enabled =
         KvHelper.get<bool>('anilist_notifications_enabled', defaultVal: true);
-    if (!enabled) return;
+    if (!enabled) {
+      AnilistBackgroundSync.cancel();
+      return;
+    }
 
-    final mins =
-        KvHelper.get<int>('anilist_polling_interval_minutes', defaultVal: 30);
+    final mins = AnilistBackgroundSync.effectiveIntervalMinutes;
+
+    AnilistBackgroundSync.schedule(
+        intervalMinutes: KvHelper.get<int>('anilist_polling_interval_minutes',
+            defaultVal: 30));
 
     Future.delayed(const Duration(seconds: 4), () {
       pollNotifications();
@@ -72,6 +82,15 @@ class AnilistNotificationService extends GetxService {
           KvHelper.get<bool>('anilist_notifications_enabled', defaultVal: true);
       if (!enabled) return;
 
+      if (Get.isRegistered<NotificationController>()) {
+        final notifController = Get.find<NotificationController>();
+        final lastFetch = notifController.lastAnilistFetchTime;
+        if (lastFetch != null &&
+            DateTime.now().difference(lastFetch).inSeconds < 90) {
+          return;
+        }
+      }
+
       final items = await anilistAuth.getNotifications(
         page: 1,
         perPage: 30,
@@ -82,13 +101,15 @@ class AnilistNotificationService extends GetxService {
 
       if (items.isEmpty) return;
 
-      final lastSeen = KvHelper.get<int>(
+      var lastSeen = KvHelper.get<int>(
           'last_seen_anilist_notification_timestamp',
           defaultVal: 0);
+      lastSeen = max(lastSeen, await AnilistBackgroundSync.getLastSeen());
 
       if (lastSeen == 0) {
         KvHelper.set(
             'last_seen_anilist_notification_timestamp', items.first.createdAt);
+        await AnilistBackgroundSync.setLastSeen(items.first.createdAt);
         return;
       }
 
@@ -100,6 +121,7 @@ class AnilistNotificationService extends GetxService {
           newItems.map((e) => e.createdAt).reduce(max);
       KvHelper.set(
           'last_seen_anilist_notification_timestamp', maxTimestamp);
+      await AnilistBackgroundSync.setLastSeen(maxTimestamp);
 
       final allowAiring =
           KvHelper.get<bool>('anilist_notif_airing', defaultVal: true);
@@ -123,7 +145,8 @@ class AnilistNotificationService extends GetxService {
 
       if (eligible.isEmpty) return;
 
-      if (eligible.length <= 3) {
+      final separate = AnilistBackgroundSync.separateNotifications;
+      if (separate || eligible.length <= 3) {
         for (final item in eligible) {
           NotificationService.instance.showRichNotification(
             id: item.id != 0
@@ -139,6 +162,8 @@ class AnilistNotificationService extends GetxService {
               'source': 'anilist',
               'kind': item.kind.name,
               'media_id': item.mediaId,
+              'is_manga': item.mediaType?.toUpperCase() == 'MANGA',
+              'media_type': item.mediaType,
               'user_id': item.userId,
               'activity_id': item.activityId,
             }),
@@ -149,8 +174,8 @@ class AnilistNotificationService extends GetxService {
             eligible.take(3).map((e) => '• ${e.displayBody}').join('\n');
         NotificationService.instance.showRichNotification(
           id: 999001,
-          title: '${eligible.length} New AniList Updates',
-          body: '$summaryText\n+${eligible.length - 3} more',
+          title: Get.context!.l10n.newAnilistUpdates(eligible.length.toString()),
+          body: Get.context!.l10n.nMore(summaryText.toString(), (eligible.length - 3).toString()),
           channelId: 'anilist_social',
           payload: jsonEncode({
             'source': 'anilist',

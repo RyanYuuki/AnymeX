@@ -1,3 +1,5 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/widgets/common/installed_extensions_gridview.dart';
 import 'package:anymex/widgets/common/scroll_aware_app_bar.dart';
@@ -58,6 +60,15 @@ class _NovelHomePageState extends State<NovelHomePage> {
                 SizedBox(height: statusBarHeight + appBarHeight),
                 const SizedBox(height: 10),
                 Obx(() {
+                  final currentService = serviceHandler.serviceType.value;
+                  if (currentService == ServicesType.offline ||
+                      currentService == ServicesType.mangabaka ||
+                      currentService == ServicesType.mangaupdates ||
+                      currentService == ServicesType.kitsu) {
+                    return Column(
+                      children: serviceHandler.novelWidgets(context),
+                    );
+                  }
                   final sourceController = Get.find<SourceController>();
                   sourceController.installedNovelExtensions.toList();
                   return InstalledExtensionsGridView(
@@ -73,16 +84,18 @@ class _NovelHomePageState extends State<NovelHomePage> {
             isVisible: _isAppBarVisibleExternally,
             scrollController: _scrollController,
             headerContent: Header(
-              title: 'Novels',
+              title: context.l10n.novels,
               subtitleWidget: const HeaderGreetingSubtitle(),
               actions: [
-                HeaderActionButton(
-                  icon: IconlyLight.search,
-                  onTap: () => navigate(() => const SearchPage(
-                        searchTerm: '',
-                        type: ItemType.novel,
-                      )),
-                ),
+                if (Get.find<ServiceHandler>().serviceType.value !=
+                    ServicesType.offline)
+                  HeaderActionButton(
+                    icon: IconlyLight.search,
+                    onTap: () => navigate(() => const SearchPage(
+                          searchTerm: '',
+                          type: ItemType.novel,
+                        )),
+                  ),
               ],
             ),
             visibleStatusBarStyle: SystemUiOverlayStyle(

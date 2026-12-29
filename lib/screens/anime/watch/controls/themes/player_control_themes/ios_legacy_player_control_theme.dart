@@ -1,15 +1,17 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/cupertino.dart';
@@ -83,7 +85,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         children: [
           _IosLegacyGlassIconButton(
             icon: CupertinoIcons.back,
-            tooltip: 'Back',
+            tooltip: context.l10n.back,
             onPressed: () => Get.back(),
           ),
           const SizedBox(width: 12),
@@ -95,7 +97,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                 AnymeXText(
                   controller.currentEpisode.value.title ??
                       controller.itemName ??
-                      'Unknown Title',
+                      context.l10n.unknownTitle,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleSmall?.copyWith(
@@ -110,7 +112,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                   children: [
                     _IosLegacyGlassTag(
                       text: controller.currentEpisode.value.number == 'Offline'
-                          ? 'Offline'
+                          ? context.l10n.offlineLabel
                           : 'Episode ${controller.currentEpisode.value.number}',
                     ),
                     if (((controller.anilistData.title == '?'
@@ -139,37 +141,22 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
           const SizedBox(width: 10),
           _IosLegacyGlassIconButton(
             icon: CupertinoIcons.lock_fill,
-            tooltip: 'Lock Controls',
+            tooltip: context.l10n.lockControls,
             onPressed: () => controller.isLocked.value = true,
           ),
           const SizedBox(width: 8),
           _IosLegacyGlassIconButton(
             icon: CupertinoIcons.fullscreen,
-            tooltip: 'Fullscreen',
+            tooltip: context.l10n.fullscreen,
             onPressed: controller.toggleFullScreen,
           ),
           const SizedBox(width: 8),
           _IosLegacyGlassIconButton(
             icon: CupertinoIcons.settings_solid,
-            tooltip: 'Settings',
+            tooltip: context.l10n.settings,
             onPressed: () {
-              controller.showSheetWithPause(
-                () => showModalBottomSheet(
-                  context: Get.context!,
-                  isScrollControlled: true,
-                  backgroundColor: Colors.transparent,
-                  builder: (sheetContext) => Container(
-                    height: MediaQuery.of(sheetContext).size.height,
-                    clipBehavior: Clip.antiAlias,
-                    decoration: const BoxDecoration(
-                      color: Colors.transparent,
-                      borderRadius:
-                          BorderRadius.vertical(top: Radius.circular(28)),
-                    ),
-                    child: const SettingsPlayer(isModal: true),
-                  ),
-                ),
-              );
+              controller.isSettingsPaneOpened.value =
+                  !controller.isSettingsPaneOpened.value;
             },
           ),
         ],
@@ -201,7 +188,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                 children: [
                   _IosLegacyGlassIconButton(
                     icon: CupertinoIcons.backward_end_fill,
-                    tooltip: 'Previous Episode',
+                    tooltip: context.l10n.previousEpisode,
                     enabled: controller.canGoBackward.value,
                     onPressed: () => controller.navigator(false),
                   ),
@@ -210,7 +197,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                     icon: isDesktop
                         ? CupertinoIcons.gobackward_30
                         : CupertinoIcons.gobackward_15,
-                    tooltip: isDesktop ? 'Replay 30s' : 'Replay',
+                    tooltip: isDesktop ? context.l10n.replay30s : context.l10n.replay,
                     onPressed: () {
                       final currentPos = controller.currentPosition.value;
                       final seekBy = Duration(
@@ -234,7 +221,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                     icon: isDesktop
                         ? CupertinoIcons.goforward_30
                         : CupertinoIcons.goforward_15,
-                    tooltip: isDesktop ? 'Forward 30s' : 'Forward',
+                    tooltip: isDesktop ? context.l10n.forward30s : context.l10n.forward,
                     onPressed: () {
                       final currentPos = controller.currentPosition.value;
                       final duration = controller.episodeDuration.value;
@@ -249,7 +236,7 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
                   const SizedBox(width: 12),
                   _IosLegacyGlassIconButton(
                     icon: CupertinoIcons.forward_end_fill,
-                    tooltip: 'Next Episode',
+                    tooltip: context.l10n.nextEpisode,
                     enabled: controller.canGoForward.value,
                     onPressed: () => controller.navigator(true),
                   ),
@@ -392,13 +379,29 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
         List<String>.from(decodedConfig['leftButtonIds'] ?? []);
     final List<String> rightButtonIds =
         List<String>.from(decodedConfig['rightButtonIds'] ?? []);
+    final List<String> popupIds = resolvePlayerPopupButtonIds(decodedConfig)
+        .where((id) => shouldDisplayPlayerControl(id, controller))
+        .toList();
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
 
-    bool isVisible(String id) => id == 'torrent'
-        ? (controller.isTorrentStream.value &&
-            ((buttonConfigs[id]?['visible'] as bool?) ?? true))
-        : ((buttonConfigs[id]?['visible'] as bool?) ?? true);
+    bool isVisible(String id) {
+      if ((id == 'shaders' || id == 'sync_subs') && controller.isNativePlayer) {
+        return false;
+      }
+      if (id == 'airplay' && (!Platform.isIOS || !controller.isNativePlayer)) {
+        return false;
+      }
+      if (id == 'comments' &&
+          (controller.isOffline.value ||
+              controller.anilistData.uniqueId.isEmpty)) {
+        return false;
+      }
+      return id == 'torrent'
+          ? (controller.isTorrentStream.value &&
+              ((buttonConfigs[id]?['visible'] as bool?) ?? true))
+          : ((buttonConfigs[id]?['visible'] as bool?) ?? true);
+    }
 
     final Map<String, Widget> buttonWidgets = {
       'playlist': ControlButton(
@@ -407,62 +410,71 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
           controller.isEpisodePaneOpened.value =
               !controller.isEpisodePaneOpened.value;
         },
-        tooltip: 'Playlist',
+        tooltip: context.l10n.playlist,
         compact: true,
       ),
-      'torrent': ControlButton(
-        icon: Icons.folder_zip_rounded,
-        onPressed: () => controller.isTorrentFilesPaneOpened.value =
-            !controller.isTorrentFilesPaneOpened.value,
-        tooltip: 'Torrent Files',
+      'comments': ControlButton(
+        icon: Icons.forum_rounded,
+        onPressed: () {
+          controller.isCommentsPaneOpened.value =
+              !controller.isCommentsPaneOpened.value;
+        },
+        tooltip: context.l10n.comments,
         compact: true,
       ),
       'shaders': ControlButton(
         icon: Icons.tune_rounded,
         onPressed: () => controller.openColorProfileBottomSheet(context),
-        tooltip: 'Shaders & Color Profiles',
+        tooltip: context.l10n.shadersColorProfiles,
+        compact: true,
+      ),
+      'airplay': ControlButton(
+        icon: Icons.airplay_rounded,
+        onPressed: () => controller.showAirPlayPicker(),
+        tooltip: controller.airPlayDeviceName.value ?? 'AirPlay',
+        isPrimary: controller.isAirplayConnected.value,
         compact: true,
       ),
       'source': ControlButton(
         icon: Icons.high_quality_rounded,
         onPressed: () => controller.isSourcePaneOpened.value =
             !controller.isSourcePaneOpened.value,
-        tooltip: 'Quality',
+        tooltip: context.l10n.quality,
         compact: true,
       ),
       'tracks': ControlButton(
         icon: Icons.subtitles_rounded,
         onPressed: () => controller.isTracksPaneOpened.value =
             !controller.isTracksPaneOpened.value,
-        tooltip: 'Subtitles',
+        tooltip: context.l10n.subtitles,
         compact: true,
       ),
       'sync_subs': ControlButton(
         icon: Icons.sync_rounded,
         onPressed: () => controller.isSyncSubsPaneOpened.value =
             !controller.isSyncSubsPaneOpened.value,
-        tooltip: 'Sync Subs',
+        tooltip: context.l10n.syncSubs,
         compact: true,
       ),
       'server': ControlButton(
         icon: Icons.cloud_rounded,
         onPressed: () =>
             PlayerBottomSheets.showVideoServers(context, controller),
-        tooltip: 'Server',
+        tooltip: context.l10n.server,
         compact: true,
       ),
       'quality': ControlButton(
         icon: Icons.high_quality_rounded,
         onPressed: () =>
             PlayerBottomSheets.showVideoQuality(context, controller),
-        tooltip: 'Quality',
+        tooltip: context.l10n.quality,
         compact: true,
       ),
       'audio': ControlButton(
         icon: Icons.volume_up_rounded,
         onPressed: () => controller.isAudioPaneOpened.value =
             !controller.isAudioPaneOpened.value,
-        tooltip: 'Audio',
+        tooltip: context.l10n.audio,
         compact: true,
       ),
       'orientation': Obx(() {
@@ -472,16 +484,90 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
               ? Icons.screen_lock_rotation_rounded
               : Icons.screen_rotation_rounded,
           onPressed: controller.toggleOrientation,
-          tooltip: isLocked ? 'Unlock Orientation' : 'Lock Orientation',
+          tooltip: isLocked ? context.l10n.unlockOrientation : context.l10n.lockOrientation,
           compact: true,
         );
       }),
       'cast': ControlButton(
         icon: Icons.cast_rounded,
         onPressed: () => CastDeviceDialog.show(context, controller),
-        tooltip: 'Cast to Device',
+        tooltip: context.l10n.castToDevice,
         compact: true,
       ),
+      'watch_together': Obx(() {
+        if (!Get.isRegistered<WatchiumService>()) {
+          return ControlButton(
+            icon: Icons.people_outline_rounded,
+            onPressed: () {},
+            tooltip: context.l10n.watchTogether,
+            compact: true,
+          );
+        }
+        final watchium = Get.find<WatchiumService>();
+        final inRoom = watchium.inRoom.value;
+        final unread = watchium.unreadChatCount.value;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ControlButton(
+              icon: inRoom
+                  ? Icons.people_rounded
+                  : Icons.people_outline_rounded,
+              onPressed: () {
+                if (inRoom) {
+                  watchium.isPartyPaneOpened.value =
+                      !watchium.isPartyPaneOpened.value;
+                } else {
+                  controller.isWatchTogetherPaneOpened.value =
+                      !controller.isWatchTogetherPaneOpened.value;
+                }
+              },
+              tooltip: inRoom
+                  ? context.l10n.watchTogetherInRoom
+                  : context.l10n.watchTogether,
+              compact: true,
+            ),
+            if (inRoom)
+              Positioned(
+                right: unread > 0 ? -3 : 1,
+                top: unread > 0 ? -3 : 1,
+                child: IgnorePointer(
+                  child: unread > 0
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 4, vertical: 1),
+                          constraints:
+                              const BoxConstraints(minWidth: 16, minHeight: 16),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white, width: 1.2),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            unread > 99 ? '99+' : '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                              height: 1.0,
+                            ),
+                          ),
+                        )
+                      : Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                ),
+              ),
+          ],
+        );
+      }),
     };
 
     final leftWidgets = leftButtonIds
@@ -498,7 +584,8 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
 
     if (controller.isTorrentStream.value &&
         !leftButtonIds.contains('torrent') &&
-        !rightButtonIds.contains('torrent')) {
+        !rightButtonIds.contains('torrent') &&
+        !popupIds.contains('torrent')) {
       final torrentBtn = buttonWidgets['torrent'];
       if (torrentBtn != null) {
         if (leftWidgets.isNotEmpty) {
@@ -507,6 +594,26 @@ class IosLegacyPlayerControlTheme extends PlayerControlTheme {
           leftWidgets.add(torrentBtn);
         }
       }
+    }
+
+    final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
+        Get.find<WatchiumService>().inRoom.value;
+    final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        (rightButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        popupIds.contains('watch_together');
+    if (inWatchTogetherRoom && !watchTogetherPresent) {
+      final watchTogetherBtn = buttonWidgets['watch_together'];
+      if (watchTogetherBtn != null) {
+        rightWidgets.add(watchTogetherBtn);
+      }
+    }
+
+    if (popupIds.isNotEmpty) {
+      rightWidgets.add(
+        buildPlayerPopupMenuButton(context, controller, popupIds),
+      );
     }
 
     final isDesktop = !_isMobilePlatform;
@@ -910,9 +1017,8 @@ class _IosLegacyUnlockButtonState extends State<_IosLegacyUnlockButton>
                     },
                   ),
                   const SizedBox(width: 10),
-                  const AnymeXText(
-                    'Hold to Unlock',
-                    style: TextStyle(
+                  AnymeXText(context.l10n.holdToUnlock,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

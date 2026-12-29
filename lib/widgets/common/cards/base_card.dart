@@ -1,8 +1,10 @@
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 
 abstract class CarouselCard extends StatelessWidget {
   final CarouselData itemData;
@@ -50,6 +52,52 @@ abstract class CarouselCard extends StatelessWidget {
       variant: variant,
       type: type,
       position: BadgePosition.bottomRight,
+    );
+  }
+
+  Widget buildScoreBadge(
+    BuildContext context,
+    DataVariant variant, {
+    double top = 6,
+    double right = 6,
+  }) {
+    return MediaScoreBadge(
+      itemData: itemData,
+      variant: variant,
+      top: top,
+      right: right,
+    );
+  }
+
+  Widget buildTopBadgeRow(
+      BuildContext context, DataVariant variant, ItemType type) {
+    final leftBadge = MediaBadge(
+      itemData: itemData,
+      variant: variant,
+      type: type,
+      position: BadgePosition.topLeft,
+    );
+    final ratingPos = Get.isRegistered<Settings>()
+        ? Get.find<Settings>().cardCustomization.ratingPosition
+        : 'top_right';
+    final score =
+        ratingPos == 'top_right' ? resolveListCardScore(itemData, variant) : null;
+
+    return Positioned(
+      top: 6,
+      left: 6,
+      right: 6,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Flexible(child: leftBadge.buildTopLeftPill(context, constrainText: true)),
+          if (score != null) ...[
+            const SizedBox(width: 4),
+            MediaScorePill(score: score),
+          ],
+        ],
+      ),
     );
   }
 

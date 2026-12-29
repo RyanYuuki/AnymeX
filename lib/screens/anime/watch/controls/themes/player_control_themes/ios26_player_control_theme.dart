@@ -1,13 +1,13 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
-import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/bottom_sheet.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/cupertino.dart';
@@ -70,52 +70,49 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                         children: [
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.back,
-                            tooltip: 'Back',
+                            tooltip: context.l10n.back,
                             onPressed: () => Get.back(),
                           ),
                           const SizedBox(width: 4),
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.lock_fill,
-                            tooltip: 'Lock Controls',
+                            tooltip: context.l10n.lockControls,
                             onPressed: () => controller.isLocked.value = true,
                           ),
                           const SizedBox(width: 4),
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.gear_alt_fill,
-                            tooltip: 'Player Settings',
+                            tooltip: context.l10n.playerSettings,
                             onPressed: () {
-                              controller.showSheetWithPause(
-                                () => showModalBottomSheet(
-                                  context: Get.context!,
-                                  isScrollControlled: true,
-                                  backgroundColor: Colors.transparent,
-                                  builder: (sheetContext) => Container(
-                                    height:
-                                        MediaQuery.of(sheetContext).size.height,
-                                    clipBehavior: Clip.antiAlias,
-                                    decoration: const BoxDecoration(
-                                      color: Colors.transparent,
-                                      borderRadius: BorderRadius.vertical(
-                                          top: Radius.circular(28)),
-                                    ),
-                                    child: const SettingsPlayer(isModal: true),
-                                  ),
-                                ),
-                              );
+                              controller.isSettingsPaneOpened.value =
+                                  !controller.isSettingsPaneOpened.value;
                             },
                           ),
                           if (Platform.isAndroid || Platform.isIOS) ...[
                             const SizedBox(width: 4),
                             _Ios26CapsuleIconButton(
                               icon: CupertinoIcons.square_on_square,
-                              tooltip: 'Picture in Picture',
+                              tooltip: context.l10n.pictureInPicture,
                               onPressed: () => controller.enterPip(),
                             ),
                           ],
+                          if (Platform.isIOS && controller.isNativePlayer)
+                            Obx(() => controller.isAirplayAvailable.value
+                                ? Padding(
+                                    padding: const EdgeInsets.only(left: 4),
+                                    child: _Ios26CapsuleIconButton(
+                                      icon: Icons.airplay_rounded,
+                                      tooltip: controller.airPlayDeviceName.value ??
+                                          'AirPlay',
+                                      onPressed: () =>
+                                          controller.showAirPlayPicker(),
+                                    ),
+                                  )
+                                : const SizedBox.shrink()),
                           const SizedBox(width: 4),
                           _Ios26CapsuleIconButton(
                             icon: CupertinoIcons.arrow_up_right_square,
-                            tooltip: 'External Player',
+                            tooltip: context.l10n.externalPlayer,
                             onPressed: () => controller.launchExternalPlayer(),
                           ),
                         ],
@@ -139,22 +136,22 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                         ? Icons.screen_lock_rotation_rounded
                                         : CupertinoIcons.device_phone_portrait,
                                     tooltip: controller.isOrientationLocked.value
-                                        ? 'Unlock Orientation'
-                                        : 'Lock Orientation',
+                                        ? context.l10n.unlockOrientation
+                                        : context.l10n.lockOrientation,
                                     onPressed: () =>
                                         controller.toggleOrientation(),
                                   )),
                               const SizedBox(width: 4),
                               _Ios26CapsuleIconButton(
                                 icon: Icons.fit_screen,
-                                tooltip: 'Aspect Ratio',
+                                tooltip: context.l10n.aspectRatio,
                                 onPressed: () => controller.toggleVideoFit(),
                               ),
                               if (!_isMobilePlatform) ...[
                                 const SizedBox(width: 4),
                                 _Ios26CapsuleIconButton(
                                   icon: CupertinoIcons.fullscreen,
-                                  tooltip: 'Fullscreen',
+                                  tooltip: context.l10n.fullscreen,
                                   onPressed: controller.toggleFullScreen,
                                 ),
                               ],
@@ -196,7 +193,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                 children: [
                   _Ios26GlassCircleButton(
                     icon: Icons.skip_previous_rounded,
-                    tooltip: 'Previous Episode',
+                    tooltip: context.l10n.previousEpisode,
                     size: 52,
                     onPressed: controller.canGoBackward.value
                         ? () => controller.navigator(false)
@@ -211,7 +208,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                   const SizedBox(width: 20),
                   _Ios26GlassCircleButton(
                     icon: Icons.skip_next_rounded,
-                    tooltip: 'Next Episode',
+                    tooltip: context.l10n.nextEpisode,
                     size: 52,
                     onPressed: controller.canGoForward.value
                         ? () => controller.navigator(true)
@@ -332,31 +329,41 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                               ),
                                             ),
                                             const SizedBox(width: 8),
-                                            Obx(() {
-                                              final pos = PlayerUtils.formatDuration(
-                                                  controller.currentPosition.value);
-                                              final dur = PlayerUtils.formatDuration(
-                                                  controller.episodeDuration.value);
-                                              return Container(
-                                                padding: const EdgeInsets.symmetric(
-                                                    horizontal: 8, vertical: 3),
-                                                decoration: BoxDecoration(
-                                                  color: Colors.black.withOpacity(0.35),
-                                                  borderRadius: BorderRadius.circular(8),
-                                                  border: Border.all(
-                                                      color: Colors.white.withOpacity(0.15)),
-                                                ),
-                                                child: AnymeXText(
-                                                  '$pos / $dur',
-                                                  style: const TextStyle(
-                                                    color: Colors.white,
-                                                    fontSize: 12,
-                                                    fontWeight: FontWeight.w600,
-                                                    letterSpacing: 0.2,
+                                            GestureDetector(
+                                              behavior: HitTestBehavior.opaque,
+                                              onTap:
+                                                  controller.toggleTimestampMode,
+                                              child: Obx(() {
+                                                final pos =
+                                                    controller.formattedPlaybackTime;
+                                                final dur =
+                                                    controller.formattedEpisodeDuration;
+                                                return Container(
+                                                  padding:
+                                                      const EdgeInsets.symmetric(
+                                                          horizontal: 8,
+                                                          vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.black
+                                                        .withOpacity(0.35),
+                                                    borderRadius:
+                                                        BorderRadius.circular(8),
+                                                    border: Border.all(
+                                                        color: Colors.white
+                                                            .withOpacity(0.15)),
                                                   ),
-                                                ),
-                                              );
-                                            }),
+                                                  child: AnymeXText(
+                                                    '$pos / $dur',
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 12,
+                                                      fontWeight: FontWeight.w600,
+                                                      letterSpacing: 0.2,
+                                                    ),
+                                                  ),
+                                                );
+                                              }),
+                                            ),
                                           ],
                                         ),
                                       ],
@@ -405,19 +412,36 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     _Ios26GlassPillButton(
-                                      label: 'Episodes',
+                                      label: context.l10n.episodes,
                                       onPressed: () {
                                         controller.isTracksPaneOpened.value = false;
                                         controller.isSpeedPaneOpened.value = false;
                                         controller.isSyncSubsPaneOpened.value = false;
                                         controller.isSourcePaneOpened.value = false;
+                                        controller.isCommentsPaneOpened.value = false;
                                         controller.isEpisodePaneOpened.value =
                                             !controller.isEpisodePaneOpened.value;
                                       },
                                     ),
+                                    if (isPlayerControlButtonEnabled(
+                                        'comments', controller)) ...[
+                                      const SizedBox(width: 8),
+                                      _Ios26GlassPillButton(
+                                        label: context.l10n.comments,
+                                        onPressed: () {
+                                          controller.isEpisodePaneOpened.value = false;
+                                          controller.isTracksPaneOpened.value = false;
+                                          controller.isSpeedPaneOpened.value = false;
+                                          controller.isSyncSubsPaneOpened.value = false;
+                                          controller.isSourcePaneOpened.value = false;
+                                          controller.isCommentsPaneOpened.value =
+                                              !controller.isCommentsPaneOpened.value;
+                                        },
+                                      ),
+                                    ],
                                     const SizedBox(width: 8),
                                     _Ios26GlassPillButton(
-                                      label: 'Tracks',
+                                      label: context.l10n.tracks,
                                       onPressed: () {
                                         controller.isEpisodePaneOpened.value = false;
                                         controller.isSpeedPaneOpened.value = false;
@@ -427,26 +451,6 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                             !controller.isTracksPaneOpened.value;
                                       },
                                     ),
-                                    Obx(() {
-                                      if (!controller.isTorrentStream.value) {
-                                        return const SizedBox.shrink();
-                                      }
-                                      return Padding(
-                                        padding: const EdgeInsets.only(left: 8),
-                                        child: _Ios26GlassPillButton(
-                                          label: 'Files',
-                                          onPressed: () {
-                                            controller.isEpisodePaneOpened.value = false;
-                                            controller.isSpeedPaneOpened.value = false;
-                                            controller.isSyncSubsPaneOpened.value = false;
-                                            controller.isSourcePaneOpened.value = false;
-                                            controller.isTracksPaneOpened.value = false;
-                                            controller.isTorrentFilesPaneOpened.value =
-                                                !controller.isTorrentFilesPaneOpened.value;
-                                          },
-                                        ),
-                                      );
-                                    }),
                                     const SizedBox(width: 8),
                                     Obx(() => _Ios26GlassPillButton(
                                           label: controller.skipButtonLabel,
@@ -455,7 +459,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                     if (!controller.isOffline.value) ...[
                                       const SizedBox(width: 8),
                                       _Ios26GlassPillButton(
-                                        label: 'Servers',
+                                        label: context.l10n.servers,
                                         onPressed: () {
                                           PlayerBottomSheets.showVideoServers(
                                               context, controller);
@@ -463,7 +467,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                       ),
                                       const SizedBox(width: 8),
                                       _Ios26GlassPillButton(
-                                        label: 'Quality',
+                                        label: context.l10n.quality,
                                         onPressed: () {
                                           PlayerBottomSheets.showVideoQuality(
                                               context, controller);
@@ -480,22 +484,30 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      _Ios26CapsuleIconButton(
-                                        icon: CupertinoIcons.timer,
-                                        tooltip: 'Sync Subtitles',
-                                        onPressed: () {
-                                          controller.isEpisodePaneOpened.value = false;
-                                          controller.isTracksPaneOpened.value = false;
-                                          controller.isSpeedPaneOpened.value = false;
-                                          controller.isSourcePaneOpened.value = false;
-                                          controller.isSyncSubsPaneOpened.value =
-                                              !controller.isSyncSubsPaneOpened.value;
-                                        },
-                                      ),
-                                      const SizedBox(width: 4),
+                                      if (!controller.isNativePlayer) ...[
+                                        _Ios26CapsuleIconButton(
+                                          icon: CupertinoIcons.timer,
+                                          tooltip: context.l10n.syncSubtitles,
+                                          onPressed: () {
+                                            controller.isEpisodePaneOpened.value =
+                                                false;
+                                            controller.isTracksPaneOpened.value =
+                                                false;
+                                            controller.isSpeedPaneOpened.value =
+                                                false;
+                                            controller.isSourcePaneOpened.value =
+                                                false;
+                                            controller.isSyncSubsPaneOpened
+                                                    .value =
+                                                !controller.isSyncSubsPaneOpened
+                                                    .value;
+                                          },
+                                        ),
+                                        const SizedBox(width: 4),
+                                      ],
                                       _Ios26CapsuleIconButton(
                                         icon: CupertinoIcons.speaker_2_fill,
-                                        tooltip: 'Audio Tracks',
+                                        tooltip: context.l10n.audioTracks,
                                         onPressed: () =>
                                             PlayerBottomSheets.showAudioTracks(
                                                 context, controller),
@@ -503,7 +515,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                       const SizedBox(width: 4),
                                       _Ios26CapsuleIconButton(
                                         icon: CupertinoIcons.speedometer,
-                                        tooltip: 'Playback Speed',
+                                        tooltip: context.l10n.playbackSpeed,
                                         onPressed: () {
                                           controller.isEpisodePaneOpened.value = false;
                                           controller.isTracksPaneOpened.value = false;
@@ -516,19 +528,21 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                       const SizedBox(width: 4),
                                       _Ios26CapsuleIconButton(
                                         icon: CupertinoIcons.tv,
-                                        tooltip: 'Cast to Device',
+                                        tooltip: context.l10n.castToDevice,
                                         onPressed: () =>
                                             CastDeviceDialog.show(context, controller),
                                       ),
-                                      const SizedBox(width: 4),
-                                      _Ios26CapsuleIconButton(
-                                        icon:
-                                            CupertinoIcons.slider_horizontal_3,
-                                        tooltip: 'Shaders & Colors',
-                                        onPressed: () => controller
-                                            .openColorProfileBottomSheet(
-                                                context),
-                                      ),
+                                      if (!controller.isNativePlayer) ...[
+                                        const SizedBox(width: 4),
+                                        _Ios26CapsuleIconButton(
+                                          icon:
+                                              CupertinoIcons.slider_horizontal_3,
+                                          tooltip: context.l10n.shadersColors,
+                                          onPressed: () => controller
+                                              .openColorProfileBottomSheet(
+                                                  context),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
@@ -1017,9 +1031,8 @@ class _Ios26UnlockButtonState extends State<_Ios26UnlockButton>
                     },
                   ),
                   const SizedBox(width: 10),
-                  const AnymeXText(
-                    'Hold to Unlock',
-                    style: TextStyle(
+                  AnymeXText(context.l10n.holdToUnlock,
+                    style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,

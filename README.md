@@ -60,7 +60,7 @@
 >  
 > **Services:** AnymeX integrates only with the official APIs of supported services (AniList, MyAnimeList, Simkl). Third-party extensions are the responsibility of their creators, not the AnymeX developers.  
 >  
-> **By using AnymeX, you agree to comply with our [Terms of Service](./TOS.md). Please review the ToS to understand our DMCA-compliant, tracking functionality and our non-involvement with any content or services beyond AniList, MyAnimeList, and Simkl.**
+> **By using AnymeX, you agree to comply with our [Terms of Service](./TOS.md) and [Privacy Policy](./TOS.md#privacy-statement). Please review the ToS to understand our DMCA-compliant, tracking functionality and our non-involvement with any content or services beyond supported tracking services.**
 
 ## Downloads
 
@@ -122,6 +122,10 @@ Join our communities to stay updated and contribute to the discussion:
 <a href="https://t.me/AnymeX_Discussion" style="display: inline-block;"><img src="https://files.catbox.moe/z66xwr.png" alt="Telegram" height="40" style="vertical-align: middle;"></a>
 <a href="https://www.reddit.com/r/AnymeX_/" style="display: inline-block;"><img src="https://cdn3.iconfinder.com/data/icons/2018-social-media-black-and-white-logos/1000/2018_social_media_popular_app_logo_reddit-1024.png" alt="Reddit" height="40" style="vertical-align: middle;"></a>
 
+## Languages
+AnymeX is available in over 40 languages, on every platform. English, Español, Bahasa Indonesia, العربية, 简体中文 and 繁體中文 are fully translated; the rest are translated by the community on Weblate.
+Change it in **Settings > Content & Preferences > Language**. Want to add or improve a language? See the [localization guide](./lib/l10n/README.md).
+
 ## Contribute
 
 We welcome contributions, from translations to new features.  
@@ -155,6 +159,10 @@ Your efforts are invaluable.
 ## Stats
 
 ![Alt](https://repobeats.axiom.co/api/embed/3525f48156824c4d59e27eddedb26b53225f6733.svg "Repobeats analytics image")
+
+## Trakt Notice
+
+AnymeX uses Trakt but is not endorsed or certified by Trakt.
 
 ## License
 

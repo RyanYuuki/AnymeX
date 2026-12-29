@@ -1,9 +1,13 @@
 // ignore_for_file: invalid_use_of_protected_member
 
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
+import 'package:anymex/screens/extensions/ExtensionList.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
+import 'package:anymex/screens/extensions/widgets/plugin_manager.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/logger.dart';
@@ -11,9 +15,11 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Services/CloudStream/CloudStreamSourceMethods.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -22,12 +28,20 @@ class ExtensionListTileWidget extends StatefulWidget {
   final Source source;
   final ItemType mediaType;
   final VoidCallback? onUpdate;
+  final String? resolvedRepoUrl;
+  final bool isFirst;
+  final bool isLast;
+  final BorderRadius? borderRadius;
 
   const ExtensionListTileWidget({
     super.key,
     required this.source,
     required this.mediaType,
     this.onUpdate,
+    this.resolvedRepoUrl,
+    this.isFirst = true,
+    this.isLast = true,
+    this.borderRadius,
   });
 
   @override
@@ -38,46 +52,137 @@ class ExtensionListTileWidget extends StatefulWidget {
 class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
   bool _isLoading = false;
 
+  String get _sourceName => widget.source.name?.trim().isNotEmpty == true
+      ? widget.source.name!.trim()
+      : (widget.source.id ?? 'extension');
+
+  /// Resolves the manager that owns this extension. The manager only exists
+  /// once its runtime is available (e.g. Aniyomi/CloudStream need the runtime
+  /// host APK), so a missing manager used to make installs fail silently.
+  Future<bool> _ensureManagerAvailable() async {
+    try {
+      getSourceManager(widget.source);
+      return true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'No extension manager available for $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (!mounted) return false;
+
+      final l10n = context.l10n;
+      final runtimeLoaded = await AnymeXRuntimeBridge.isLoaded();
+      if (!mounted) return false;
+
+      if (runtimeLoaded) {
+        errorSnackBar(l10n.failedToInstall(_sourceName, e.toString()));
+        return false;
+      }
+
+      final managerName = widget.source.managerId?.trim().isNotEmpty == true
+          ? widget.source.managerId!.trim()
+          : _sourceName;
+      errorSnackBar(l10n.toUseRepositoriesAndExtensions(managerName));
+      await PluginManager().ensurePluginLoaded(context);
+      return false;
+    }
+  }
+
   Future<void> _handleInstall() async {
     if (_isLoading) return;
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var installed = false;
     try {
       await widget.source.install();
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i(e.toString());
+      installed = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to install $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(context.l10n.failedToInstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
     }
+
+    if (!installed) return;
+    await _refreshAfterChange();
   }
 
   Future<void> _handleUpdate() async {
     if (_isLoading) return;
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var updated = false;
     try {
       final manager = getSourceManager(widget.source);
       await manager.updateSource(widget.source);
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i(e.toString());
+      updated = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to update $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(context.l10n.failedToInstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
     }
+
+    if (!updated) return;
+    await _refreshAfterChange();
   }
 
   Future<void> _handleUninstall() async {
+    if (!await _ensureManagerAvailable()) return;
     _setLoading(true);
+    var uninstalled = false;
     try {
       Logger.i("Uninstalling => ${widget.source.id}");
       await widget.source.uninstall();
-      await sourceController.refreshSourceState(widget.source);
-      widget.onUpdate?.call();
-    } catch (e) {
-      Logger.i("Uninstall Failed => ${e.toString()}");
+      uninstalled = true;
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Failed to uninstall $_sourceName',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      if (mounted) {
+        errorSnackBar(
+            context.l10n.failedToUninstall(_sourceName, e.toString()));
+      }
     } finally {
       _setLoading(false);
+    }
+
+    if (!uninstalled) return;
+    await _refreshAfterChange();
+  }
+
+  /// A refresh failure must not be reported as a failed install/uninstall:
+  /// the extension change already succeeded, and the list can be refreshed
+  /// later without asking the user to install again.
+  Future<void> _refreshAfterChange() async {
+    try {
+      await sourceController.refreshSourceState(widget.source);
+      widget.onUpdate?.call();
+      if (mounted) {
+        successSnackBar(context.l10n.installedSuccessfully(_sourceName));
+      }
+    } catch (e, stackTrace) {
+      Logger.e(
+        'Extension changed but refreshing $_sourceName failed',
+        error: e,
+        stackTrace: stackTrace,
+      );
+      widget.onUpdate?.call();
     }
   }
 
@@ -164,12 +269,26 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
 
     return Obx(() {
       final isInstalled = _isInstalled;
+      final showRepoBadge = Get.isRegistered<Settings>() &&
+          Get.find<Settings>().showExtensionRepoBadge.value;
+      final repoUrl = (widget.source.repo?.trim().isNotEmpty ?? false)
+          ? widget.source.repo!.trim()
+          : (widget.resolvedRepoUrl ?? '');
+      final repoCreator = (showRepoBadge && repoUrl.isNotEmpty)
+          ? formatExtensionRepoCreator(repoUrl)
+          : '';
+
+      final tileRadius = widget.borderRadius ??
+          BorderRadius.vertical(
+            top: Radius.circular(widget.isFirst ? 18 : 4),
+            bottom: Radius.circular(widget.isLast ? 18 : 4),
+          );
 
       return Container(
-        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 4),
+        margin: EdgeInsets.fromLTRB(2, 0, 2, widget.isLast ? 4 : 2),
         decoration: BoxDecoration(
           color: theme.surfaceContainerHighest.withOpacity(0.35),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: tileRadius,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
@@ -282,6 +401,34 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                           ),
                         ],
                       ),
+                      if (repoCreator.isNotEmpty)
+                        Tooltip(
+                          message: repoUrl,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(8),
+                            onTap: () {
+                              Clipboard.setData(ClipboardData(text: repoUrl));
+                              snackBar(context.l10n.copiedRepoUrl(repoCreator));
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: theme.primaryContainer,
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: AnymeXText(
+                                repoCreator,
+                                style: TextStyle(
+                                  fontFamily: 'Linotte',
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 10.0,
+                                  color: theme.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       if (widget.source.isNsfw == true)
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -308,7 +455,9 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
               ),
             ),
             const SizedBox(width: 16),
-            (_isLoading || sourceController.updatingSourceIds.contains(widget.source.id?.toString()))
+            (_isLoading ||
+                    sourceController.updatingSourceIds
+                        .contains(widget.source.id?.toString()))
                 ? const SizedBox(
                     height: 40,
                     width: 40,
@@ -329,7 +478,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       return _actionButton(
         icon: Icons.download_rounded,
         color: theme.primary,
-        tooltip: "Download",
+        tooltip: context.l10n.download,
         onTap: _handleInstall,
         borderRadius: BorderRadius.circular(30),
       );
@@ -342,7 +491,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           _actionButton(
             icon: Icons.refresh_rounded,
             color: theme.tertiary,
-            tooltip: "Update",
+            tooltip: context.l10n.update,
             onTap: _handleUpdate,
             borderRadius: const BorderRadius.horizontal(
               left: Radius.circular(20),
@@ -353,7 +502,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           _actionButton(
             icon: Iconsax.trash,
             color: theme.error,
-            tooltip: "Delete",
+            tooltip: context.l10n.delete,
             iconSize: 17,
             onTap: () => _onActionTap(false),
             borderRadius: BorderRadius.circular(5),
@@ -362,7 +511,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           _actionButton(
             icon: Iconsax.setting,
             color: theme.secondary,
-            tooltip: "Settings",
+            tooltip: context.l10n.settings,
             iconSize: 17,
             onTap: _handleOpenSettings,
             borderRadius: const BorderRadius.horizontal(
@@ -384,7 +533,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
         _actionButton(
           icon: Iconsax.trash,
           color: theme.error,
-          tooltip: "Delete",
+          tooltip: context.l10n.delete,
           iconSize: 17,
           onTap: () => _onActionTap(false),
           borderRadius: BorderRadius.horizontal(
@@ -397,7 +546,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           _actionButton(
             icon: Iconsax.setting,
             color: theme.secondary,
-            tooltip: "Settings",
+            tooltip: context.l10n.settings,
             iconSize: 17,
             onTap: _handleOpenSettings,
             borderRadius: const BorderRadius.horizontal(
@@ -417,11 +566,11 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       _handleUpdate();
     } else {
       AnymeXDialog(
-        title: "Delete Extension",
-        message: "Are you sure you want to delete this extension?",
+        title: context.l10n.deleteExtension,
+        message: context.l10n.areYouSureYouWantToDeleteThis,
         onConfirm: _handleUninstall,
-        confirmText: "Delete",
-        cancelText: "Cancel",
+        confirmText: context.l10n.delete,
+        cancelText: context.l10n.cancel,
       ).show(context);
     }
   }

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
@@ -67,7 +68,17 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   final _isLoading = true.obs;
   final _errorMsg = Rxn<String>();
   final _selectedQuality = RxnString();
+  final _selectedAudioIndices = <int>{}.obs;
   bool _isDisposed = false;
+
+  void _selectQuality(String quality) {
+    _selectedQuality.value = quality;
+    _selectedAudioIndices.clear();
+    final video = _servers.firstWhereOrNull((v) => v.quality == quality);
+    if (video?.audios != null && video!.audios!.isNotEmpty) {
+      _selectedAudioIndices.add(0);
+    }
+  }
   String? _cancelToken;
   StreamSubscription? _streamSubscription;
 
@@ -98,7 +109,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
       }
 
       final firstEp = widget.episodes.first;
-      final deEpisode = DEpisode(
+      final deEpisode = XEpisode(
         episodeNumber: firstEp.number,
         url: firstEp.link,
         sortMap: firstEp.sortMap.isEmpty ? null : firstEp.sortMap,
@@ -139,7 +150,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
         final vids = rawVideos.map((v) => hive.Video.fromVideo(v)).toList();
         _servers.value = vids;
         if (vids.isNotEmpty) {
-          _selectedQuality.value = vids.first.quality;
+          _selectQuality(vids.first.quality ?? 'Unknown');
         }
         _isLoading.value = false;
       }
@@ -167,7 +178,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
     if (isTorrent) {
       try {
         final addon = await TorrentService.instance.ensureTorrServerReady(
-          contextMessage: 'Preparing torrent for download...',
+          contextMessage: Get.context!.l10n.preparingTorrentForDownload,
         );
         TorrentServerOverlay.dismiss();
 
@@ -189,13 +200,21 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
         }
       } catch (e) {
         TorrentServerOverlay.dismiss();
-        snackBar('Failed to prepare torrent: $e');
+        snackBar(Get.context!.l10n.failedToPrepareTorrent(e.toString()));
         return;
       }
     }
 
     if (!context.mounted) return;
     Navigator.pop(context, true);
+
+    final availableAudios = selectedVideo?.audios ?? const [];
+    final chosenAudios = widget.episodes.length == 1 && availableAudios.isNotEmpty
+        ? [
+            for (final idx in _selectedAudioIndices)
+              if (idx >= 0 && idx < availableAudios.length) availableAudios[idx],
+          ]
+        : null;
 
     await downloadController.enqueueDownloadBatch(
       episodes: widget.episodes,
@@ -207,11 +226,12 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
           widget.episodes.length == 1 ? selectedVideo?.headers : null,
       firstEpisodeSubtitles:
           widget.episodes.length == 1 ? selectedVideo?.subtitles : null,
+      firstEpisodeAudios: chosenAudios,
       isFromMetadataPage: widget.isFromMetadataPage,
     );
     snackBar(
-      'Downloading ${widget.episodes.length} episode${widget.episodes.length != 1 ? 's' : ''}...',
-      title: 'Download Started',
+      Get.context!.l10n.downloadingEpisodesCount(widget.episodes.length),
+      title: Get.context!.l10n.downloadStarted,
     );
   }
 
@@ -253,11 +273,13 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AnymeXText('Choose Quality',
+                AnymeXText(context.l10n.chooseQuality,
                     variant: TextVariant.bold,
                     size: 16),
                 AnymeXText(
-                  '${widget.source.name ?? 'Unknown'}${widget.source.lang != null && widget.source.lang!.isNotEmpty ? ' (${completeLanguageName(widget.source.lang!)})' : ''} · auto-matched for batch',
+                  context.l10n.autoMatchedForBatch(
+                    '${widget.source.name ?? 'Unknown'}${widget.source.lang != null && widget.source.lang!.isNotEmpty ? ' (${completeLanguageName(widget.source.lang!)})' : ''}',
+                  ),
                   size: 12,
                   color: theme.onSurface.opaque(0.5),
                 ),
@@ -277,18 +299,18 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   Widget _buildBody(ColorScheme theme) {
     return Obx(() {
       if (_isLoading.value && _servers.isEmpty) {
-        return const Padding(
-          padding: EdgeInsets.all(40),
+        return Padding(
+          padding: const EdgeInsets.all(40),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              ExpressiveLoadingIndicator(),
-              SizedBox(height: 16),
-              AnymeXText('Fetching available servers...',
-                  style: TextStyle(fontSize: 14, color: Colors.grey)),
-              SizedBox(height: 6),
-              AnymeXText('This may take up to 30 seconds',
-                  style: TextStyle(fontSize: 12, color: Colors.grey)),
+              const ExpressiveLoadingIndicator(),
+              const SizedBox(height: 16),
+              AnymeXText(context.l10n.fetchingAvailableServers,
+                  style: const TextStyle(fontSize: 14, color: Colors.grey)),
+              const SizedBox(height: 6),
+              AnymeXText(context.l10n.thisMayTakeUpTo30,
+                  style: const TextStyle(fontSize: 12, color: Colors.grey)),
             ],
           ),
         );
@@ -303,7 +325,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
               Icon(Icons.error_outline_rounded,
                   size: 48, color: theme.error.opaque(0.6)),
               const SizedBox(height: 12),
-              const AnymeXText('Failed to fetch servers',
+              AnymeXText(context.l10n.failedToFetchServers,
                   variant: TextVariant.semiBold,
                   size: 15),
               const SizedBox(height: 6),
@@ -322,7 +344,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                     border: Border.all(color: theme.primary.opaque(0.4)),
                   ),
                   child:
-                      AnymeXText('Retry', size: 14, color: theme.primary),
+                      AnymeXText(context.l10n.retry, size: 14, color: theme.primary),
                 ),
               ),
             ],
@@ -339,7 +361,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
               Icon(Icons.cloud_off_rounded,
                   size: 48, color: theme.onSurface.opaque(0.2)),
               const SizedBox(height: 12),
-              AnymeXText('No servers available',
+              AnymeXText(context.l10n.noServersAvailable,
                   variant: TextVariant.semiBold,
                   size: 15,
                   color: theme.onSurface.opaque(0.4)),
@@ -368,7 +390,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                         height: 16,
                         child: ExpressiveLoadingIndicator()),
                     const SizedBox(width: 8),
-                    AnymeXText('Scanning for more servers...',
+                    AnymeXText(context.l10n.scanningForMoreServers,
                         size: 12,
                         color: theme.onSurface.opaque(0.5)),
                   ],
@@ -389,7 +411,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                         final hasTracksInfo = subCount > 0 || audioCount > 0;
 
                         return AnymexOnTap(
-                            onTap: () => _selectedQuality.value = quality,
+                            onTap: () => _selectQuality(quality),
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 180),
                               margin: const EdgeInsets.only(bottom: 8),
@@ -524,8 +546,8 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         border: Border.all(
                                             color: Colors.orange.withOpacity(0.3)),
                                       ),
-                                      child: const AnymeXText('HLS',
-                                          style: TextStyle(
+                                      child: AnymeXText(context.l10n.hls,
+                                          style: const TextStyle(
                                               fontSize: 10,
                                               color: Colors.orange,
                                               fontWeight: FontWeight.w600)),
@@ -540,8 +562,8 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         border: Border.all(
                                             color: Colors.green.withOpacity(0.3)),
                                       ),
-                                      child: const AnymeXText('Direct',
-                                          style: TextStyle(
+                                      child: AnymeXText(context.l10n.direct,
+                                          style: const TextStyle(
                                               fontSize: 10,
                                               color: Colors.green,
                                               fontWeight: FontWeight.w600)),
@@ -559,10 +581,54 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
   Widget _buildFooter(ColorScheme theme) {
     return Obx(() {
       final canDownload = _selectedQuality.value != null && _servers.isNotEmpty;
+      final selectedVideo = _servers
+          .firstWhereOrNull((v) => v.quality == _selectedQuality.value);
+      final audios = widget.episodes.length == 1
+          ? (selectedVideo?.audios ?? const [])
+          : const [];
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: AnymexOnTap(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (audios.isNotEmpty) ...[
+                AnymeXText(
+                  'Audio tracks to download',
+                  size: 12,
+                  variant: TextVariant.semiBold,
+                  color: theme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < audios.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        FilterChip(
+                          label: AnymeXText(
+                            audios[i].label ?? 'Track ${i + 1}',
+                            size: 12,
+                            variant: TextVariant.semiBold,
+                          ),
+                          selected: _selectedAudioIndices.contains(i),
+                          onSelected: (selected) {
+                            if (selected) {
+                              _selectedAudioIndices.add(i);
+                            } else {
+                              _selectedAudioIndices.remove(i);
+                            }
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              AnymexOnTap(
             onTap: canDownload ? _startDownload : null,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 200),
@@ -582,9 +648,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                           : theme.onSurface.opaque(0.4)),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: AnymeXText(canDownload
-                          ? 'Download (${widget.episodes.length} ep${widget.episodes.length != 1 ? 's' : ''}) · ${_selectedQuality.value}'
-                          : 'Loading servers...',
+                    child: AnymeXText(
+                      canDownload
+                          ? '${context.l10n.downloadEpsCount(widget.episodes.length)} · ${_selectedQuality.value}'
+                          : context.l10n.loadingServersEllipsis,
                       size: 14,
                       variant: TextVariant.semiBold,
                       isMarquee: true,
@@ -597,6 +664,8 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                 ],
               ),
             ),
+              ),
+            ],
           ),
         ),
       );
@@ -627,7 +696,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: AnymeXText(
-                      video.quality ?? 'Server Tracks',
+                      video.quality ?? context.l10n.serverTracks,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.bold,
@@ -649,7 +718,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnymeXText(
-                        'Subtitles (${subtitles.length})',
+                        context.l10n.subtitlesCount(subtitles.length),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -659,7 +728,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                       const SizedBox(height: 8),
                       if (subtitles.isEmpty)
                         AnymeXText(
-                          'No subtitle tracks available',
+                          context.l10n.noSubtitleTracksAvailable,
                           style: TextStyle(
                               fontSize: 12, color: theme.onSurface.opaque(0.5)),
                         )
@@ -690,7 +759,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                             )),
                       const SizedBox(height: 16),
                       AnymeXText(
-                        'Audio Tracks (${audios.length})',
+                        context.l10n.audioTracksCount(audios.length),
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 14,
@@ -700,7 +769,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                       const SizedBox(height: 8),
                       if (audios.isEmpty)
                         AnymeXText(
-                          'No audio tracks available',
+                          context.l10n.noAudioTracksAvailable,
                           style: TextStyle(
                               fontSize: 12, color: theme.onSurface.opaque(0.5)),
                         )

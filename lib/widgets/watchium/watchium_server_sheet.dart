@@ -10,20 +10,18 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
-/// Shows a bottom sheet with servers from the room's content data.
-/// When the user picks a server, the player opens directly.
 void showWatchiumServerSheet({
   required BuildContext context,
   required WatchiumAnimeContent content,
 }) {
   final servers = content.availableServers;
   if (servers.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: AnymeXText('No servers available for this room')),
-    );
+    errorSnackBar(context.l10n.noServersAvailableForThisRoom);
     return;
   }
 
@@ -31,6 +29,88 @@ void showWatchiumServerSheet({
     _WatchiumServerSheetContent(content: content),
     context,
     showDragHandle: true,
+  );
+}
+
+Future<void> openWatchiumContentDirectly({
+  required BuildContext context,
+  required WatchiumAnimeContent content,
+  String? preferredServerId,
+}) async {
+  final playableServers = content.availableServers
+      .where((s) => s.url != null && s.url!.isNotEmpty)
+      .toList();
+  if (playableServers.isEmpty) {
+    errorSnackBar(context.l10n.noServersAvailableForThisRoom);
+    return;
+  }
+
+  WatchiumAnimeServer selected = playableServers.first;
+  if (preferredServerId != null && preferredServerId.isNotEmpty) {
+    final match =
+        playableServers.where((s) => s.serverId == preferredServerId);
+    if (match.isNotEmpty) {
+      selected = match.first;
+    }
+  }
+
+  await _openWatchiumPlayer(context, content, selected);
+}
+
+Future<void> _openWatchiumPlayer(
+  BuildContext context,
+  WatchiumAnimeContent content,
+  WatchiumAnimeServer server,
+) async {
+  final video = server.toVideo();
+  if (video.url == null || video.url!.isEmpty) {
+    errorSnackBar(context.l10n.thisServerHasNoPlayableUrl);
+    return;
+  }
+
+  final allTracks = content.availableServers
+      .where((s) => s.url != null && s.url!.isNotEmpty)
+      .map((s) => s.toVideo())
+      .toList();
+
+  final episode = Episode(
+    number: content.episodeNumber.toString(),
+    title: context.l10n.episode7(content.episodeNumber.toString()),
+  );
+
+  final animeId = content.anilistId?.toString() ??
+      content.malId?.toString() ??
+      content.animeId;
+  final media = Media(
+    id: animeId,
+    idMal: content.malId?.toString() ?? '0',
+    title: content.animeTitle,
+    romajiTitle: content.animeTitle,
+    poster: content.animeCoverImage ?? '?',
+    largePoster: content.animeCoverImage ?? '?',
+    totalEpisodes: content.totalEpisodes?.toString() ?? '?',
+    serviceType: ServicesType.anilist,
+  );
+
+  final dbId = '${animeId}_${ServicesType.anilist.name}_anime';
+  final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
+  bool shouldTrack = false;
+
+  if (savedTracking != null) {
+    shouldTrack = savedTracking;
+  } else if (General.shouldAskForTrack.get(true)) {
+    shouldTrack = await showTrackingDialog(context, dbId: dbId) ?? false;
+  }
+
+  navigate(
+    () => WatchScreen(
+      episodeSrc: video,
+      currentEpisode: episode,
+      episodeList: [episode],
+      anilistData: media,
+      episodeTracks: allTracks,
+      shouldTrack: shouldTrack,
+    ),
   );
 }
 
@@ -87,10 +167,10 @@ class _WatchiumServerSheetContent extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AnymeXText('Choose Quality',
+                AnymeXText(context.l10n.chooseQuality,
                     variant: TextVariant.bold,
                     size: 16),
-                AnymeXText('Select streaming server quality to watch',
+                AnymeXText(context.l10n.selectStreamingServerQualityToWatch,
                   size: 12,
                   color: theme.onSurface.opaque(0.5),
                 ),
@@ -107,59 +187,8 @@ class _WatchiumServerSheetContent extends StatelessWidget {
     );
   }
 
-  void _openPlayer(BuildContext context, WatchiumAnimeServer server) async {
-    final video = server.toVideo();
-    if (video.url == null || video.url!.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: AnymeXText('This server has no playable URL')),
-      );
-      return;
-    }
-
-    final allTracks = content.availableServers
-        .where((s) => s.url != null && s.url!.isNotEmpty)
-        .map((s) => s.toVideo())
-        .toList();
-
-    final episode = Episode(
-      number: content.episodeNumber.toString(),
-      title: 'Episode ${content.episodeNumber}',
-    );
-
-    final animeId = content.anilistId?.toString() ??
-        content.malId?.toString() ??
-        content.animeId;
-    final media = Media(
-      id: animeId,
-      idMal: content.malId?.toString() ?? '0',
-      title: content.animeTitle,
-      romajiTitle: content.animeTitle,
-      poster: content.animeCoverImage ?? '?',
-      largePoster: content.animeCoverImage ?? '?',
-      totalEpisodes: content.totalEpisodes?.toString() ?? '?',
-      serviceType: ServicesType.anilist,
-    );
-
-    final dbId = '${animeId}_${ServicesType.anilist.name}_anime';
-    final savedTracking = DynamicKeys.trackingPermission.get<bool?>(dbId);
-    bool shouldTrack = false;
-
-    if (savedTracking != null) {
-      shouldTrack = savedTracking;
-    } else if (General.shouldAskForTrack.get(true)) {
-      shouldTrack = await showTrackingDialog(context, dbId: dbId) ?? false;
-    }
-
-    navigate(
-      () => WatchScreen(
-        episodeSrc: video,
-        currentEpisode: episode,
-        episodeList: [episode],
-        anilistData: media,
-        episodeTracks: allTracks,
-        shouldTrack: shouldTrack,
-      ),
-    );
+  void _openPlayer(BuildContext context, WatchiumAnimeServer server) {
+    _openWatchiumPlayer(context, content, server);
   }
 }
 
@@ -263,8 +292,8 @@ class _ServerTile extends StatelessWidget {
                       border:
                           Border.all(color: Colors.green.withOpacity(0.3)),
                     ),
-                    child: const AnymeXText('Direct',
-                        style: TextStyle(
+                    child: AnymeXText(context.l10n.direct,
+                        style: const TextStyle(
                             fontSize: 10,
                             color: Colors.green,
                             fontWeight: FontWeight.w600)),

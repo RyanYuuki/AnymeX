@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/discord/discord_login.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
@@ -59,7 +60,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
 
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Discord RPC',
+      headerTitle: context.l10n.discordRpc,
       body: Builder(
         builder: (ctx) => ScrollWrapper(
           comfortPadding: false,
@@ -68,23 +69,25 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
             SizedBox(height: AnymeXHeaderScope.of(ctx)),
             _buildAccountCard(context, rpc, colors),
             const SizedBox(height: 16),
+            _buildConnectionSection(context, rpc),
+            const SizedBox(height: 16),
             AnymeXSectionBuilder(
-              title: 'General & Privacy',
+              title: context.l10n.generalPrivacy,
               children: [
                 Obx(
                   () => AnymeXTile.toggle(
                     icon: Icons.discord,
-                    title: 'Enable Discord RPC',
-                    subtitle: 'Broadcast your activity to Discord',
+                    title: context.l10n.enableDiscordRpc,
+                    subtitle: context.l10n.broadcastYourActivityToDiscord,
                     value: rpc.isEnabled,
                     onChanged: (val) => rpc.setEnabled(val),
                   ),
                 ),
                 AnymeXTile.toggle(
                   icon: Icons.explicit_rounded,
-                  title: 'Hide NSFW Content',
+                  title: context.l10n.hideNsfwContent,
                   subtitle:
-                      'Suppress activity when watching or reading NSFW content',
+                      context.l10n.suppressActivityWhenWatchingOrReading,
                   value: hideNsfw,
                   onChanged: (val) {
                     setState(() {
@@ -95,8 +98,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile.toggle(
                   icon: Icons.timer_outlined,
-                  title: 'Show Timestamps',
-                  subtitle: 'Display playback or reading progress timestamps',
+                  title: context.l10n.showTimestamps,
+                  subtitle: context.l10n.displayPlaybackOrReadingProgressTimestamps,
                   value: showTimestamps,
                   onChanged: (val) {
                     setState(() {
@@ -109,18 +112,18 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
             ),
             const SizedBox(height: 16),
             AnymeXSectionBuilder(
-              title: 'Activity Phrasing',
+              title: context.l10n.activityPhrasing,
               children: [
                 AnymeXTile(
                   icon: Icons.movie_creation_outlined,
-                  title: 'Watching Anime',
+                  title: context.l10n.watchingAnime,
                   subtitle: animeWatching,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Watching Anime Phrasing',
+                    title: context.l10n.watchingAnimePhrasing,
                     currentVal: animeWatching,
                     defaultVal: 'Watching \$anime',
-                    hintText: 'Watching \$anime',
-                    variablesHelp: 'Variables: \$anime, \$episode, \$totalEpisodes',
+                    hintText: context.l10n.watchingAnime2,
+                    variablesHelp: context.l10n.variablesLabel('\$anime, \$episode, \$totalEpisodes'),
                     onSave: (val) {
                       setState(() {
                         animeWatching = val;
@@ -131,14 +134,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.info_outline_rounded,
-                  title: 'Viewing Anime Details',
+                  title: context.l10n.viewingAnimeDetails,
                   subtitle: animeDetails,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Anime Details Phrasing',
+                    title: context.l10n.animeDetailsPhrasing,
                     currentVal: animeDetails,
                     defaultVal: 'Viewing \$anime',
-                    hintText: 'Viewing \$anime',
-                    variablesHelp: 'Variables: \$anime',
+                    hintText: context.l10n.viewingAnime,
+                    variablesHelp: context.l10n.variablesLabel('\$anime'),
                     onSave: (val) {
                       setState(() {
                         animeDetails = val;
@@ -149,15 +152,15 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.menu_book_outlined,
-                  title: 'Reading Manga',
+                  title: context.l10n.readingManga,
                   subtitle: mangaReading,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Reading Manga Phrasing',
+                    title: context.l10n.readingMangaPhrasing,
                     currentVal: mangaReading,
                     defaultVal: 'Reading \$manga',
-                    hintText: 'Reading \$manga',
+                    hintText: context.l10n.readingManga2,
                     variablesHelp:
-                        'Variables: \$manga, \$chapter, \$page, \$totalPages',
+                        context.l10n.variablesLabel('\$manga, \$chapter, \$page, \$totalPages'),
                     onSave: (val) {
                       setState(() {
                         mangaReading = val;
@@ -168,14 +171,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.info_outline_rounded,
-                  title: 'Viewing Manga Details',
+                  title: context.l10n.viewingMangaDetails,
                   subtitle: mangaDetails,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Manga Details Phrasing',
+                    title: context.l10n.mangaDetailsPhrasing,
                     currentVal: mangaDetails,
                     defaultVal: 'Viewing \$manga',
-                    hintText: 'Viewing \$manga',
-                    variablesHelp: 'Variables: \$manga',
+                    hintText: context.l10n.viewingManga,
+                    variablesHelp: context.l10n.variablesLabel('\$manga'),
                     onSave: (val) {
                       setState(() {
                         mangaDetails = val;
@@ -186,14 +189,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.auto_stories_outlined,
-                  title: 'Reading Novel',
+                  title: context.l10n.readingNovel,
                   subtitle: novelReading,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Reading Novel Phrasing',
+                    title: context.l10n.readingNovelPhrasing,
                     currentVal: novelReading,
                     defaultVal: 'Reading \$novel',
-                    hintText: 'Reading \$novel',
-                    variablesHelp: 'Variables: \$novel, \$chapter',
+                    hintText: context.l10n.readingNovel2,
+                    variablesHelp: context.l10n.variablesLabel('\$novel, \$chapter'),
                     onSave: (val) {
                       setState(() {
                         novelReading = val;
@@ -204,14 +207,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.info_outline_rounded,
-                  title: 'Viewing Novel Details',
+                  title: context.l10n.viewingNovelDetails,
                   subtitle: novelDetails,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Novel Details Phrasing',
+                    title: context.l10n.novelDetailsPhrasing,
                     currentVal: novelDetails,
                     defaultVal: 'Viewing \$novel',
-                    hintText: 'Viewing \$novel',
-                    variablesHelp: 'Variables: \$novel',
+                    hintText: context.l10n.viewingNovel,
+                    variablesHelp: context.l10n.variablesLabel('\$novel'),
                     onSave: (val) {
                       setState(() {
                         novelDetails = val;
@@ -222,14 +225,14 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ),
                 AnymeXTile(
                   icon: Icons.explore_outlined,
-                  title: 'Browsing / Idle',
+                  title: context.l10n.browsingIdle,
                   subtitle: idleFormat,
                   onTap: () => _showPhrasingDialog(
-                    title: 'Browsing Phrasing',
+                    title: context.l10n.browsingPhrasing,
                     currentVal: idleFormat,
                     defaultVal: 'Browsing \$status',
-                    hintText: 'Browsing \$status',
-                    variablesHelp: 'Variables: \$status, \$title',
+                    hintText: context.l10n.browsingStatus,
+                    variablesHelp: context.l10n.variablesLabel('\$status, \$title'),
                     onSave: (val) {
                       setState(() {
                         idleFormat = val;
@@ -253,8 +256,11 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
   ) {
     return Obx(() {
       final isDesktop = !rpc.isMobile;
+      final isOAuth = rpc.isOAuthLinked;
       final isLoggedIn = rpc.isLoggedIn;
-      final userData = isLoggedIn ? rpc.profile.value : null;
+      final userData = (isOAuth || !isDesktop) && isLoggedIn
+          ? rpc.profile.value
+          : null;
 
       return Container(
         width: double.infinity,
@@ -272,8 +278,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
         child: Row(
           children: [
             _buildAvatar(
-              isDesktop ? null : userData?.avatarUrl,
-              isLoggedIn,
+              userData?.avatarUrl,
+              isOAuth || isLoggedIn,
               colors,
             ),
             const SizedBox(width: 16),
@@ -282,11 +288,13 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnymeXText(
-                    isDesktop
-                        ? 'Discord Desktop'
-                        : (isLoggedIn
-                            ? (userData?.displayName ?? 'Discord User')
-                            : 'Connect Discord'),
+                    isOAuth
+                        ? (userData?.displayName ?? context.l10n.discordUser)
+                        : isDesktop
+                            ? context.l10n.discordDesktop
+                            : (isLoggedIn
+                                ? (userData?.displayName ?? context.l10n.discordUser)
+                                : context.l10n.connectDiscord),
                     variant: TextVariant.bold,
                     size: 16,
                   ),
@@ -298,7 +306,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                         width: 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: isLoggedIn && rpc.isEnabled
+                          color: (isOAuth || isLoggedIn) && rpc.isEnabled
                               ? const Color(0xFF43B581)
                               : colors.onSurfaceVariant,
                           shape: BoxShape.circle,
@@ -306,14 +314,20 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                       ),
                       const SizedBox(width: 6),
                       AnymeXText(
-                        isDesktop
-                            ? (rpc.isConnected ? 'Connected' : 'Disconnected')
-                            : (isLoggedIn
-                                ? (rpc.isEnabled
-                                    ? 'Rich Presence Active'
-                                    : 'Rich Presence Disabled')
-                                : 'Not Connected'),
-                        color: isLoggedIn && rpc.isEnabled
+                        isOAuth
+                            ? (rpc.isEnabled
+                                ? context.l10n.richPresenceActive
+                                : context.l10n.richPresenceDisabled)
+                            : isDesktop
+                                ? (rpc.isConnected
+                                    ? context.l10n.statusConnected
+                                    : context.l10n.statusDisconnected)
+                                : (isLoggedIn
+                                    ? (rpc.isEnabled
+                                        ? context.l10n.richPresenceActive
+                                        : context.l10n.richPresenceDisabled)
+                                    : context.l10n.notConnected),
+                        color: (isOAuth || isLoggedIn) && rpc.isEnabled
                             ? const Color(0xFF43B581)
                             : colors.onSurfaceVariant,
                         size: 12,
@@ -324,46 +338,48 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                 ],
               ),
             ),
-            if (!isDesktop && isLoggedIn)
-              GestureDetector(
-                onTap: () => _showLogoutDialog(context, rpc),
-                child: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    IconlyBold.logout,
-                    color: colors.error,
-                    size: 18,
-                  ),
-                ),
-              ),
-            if (!isDesktop && !isLoggedIn)
-              GestureDetector(
-                onTap: () => context.showDiscordLogin(
-                  (token) => rpc.onLoginSuccess(token),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 18,
-                    vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF5865F2).opaque(0.6),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const AnymeXText(
-                    'Login',
-                    variant: TextVariant.bold,
-                    size: 13,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
           ],
         ),
+      );
+    });
+  }
+
+  Widget _buildConnectionSection(
+    BuildContext context,
+    DiscordRPCController rpc,
+  ) {
+    return Obx(() {
+      final isDesktop = !rpc.isMobile;
+      final isOAuth = rpc.isOAuthLinked;
+      final isLoggedIn = rpc.isLoggedIn;
+
+      return AnymeXSectionBuilder(
+        title: context.l10n.connectDiscord,
+        children: [
+          if (!isOAuth)
+            AnymeXTile(
+              icon: Icons.login_rounded,
+              title: context.l10n.login,
+              subtitle: context.l10n.discordOAuthSubtitle,
+              onTap: () => rpc.loginWithOAuth(context),
+            ),
+          if (!isDesktop && !isOAuth && !isLoggedIn)
+            AnymeXTile(
+              icon: Icons.key_rounded,
+              title: context.l10n.discordLoginWithToken,
+              subtitle: context.l10n.discordTokenLoginSubtitle,
+              onTap: () => context.showDiscordLogin(
+                (token) => rpc.onLoginSuccess(token),
+              ),
+            ),
+          if (isOAuth || (!isDesktop && isLoggedIn))
+            AnymeXTile(
+              icon: IconlyBold.logout,
+              title: context.l10n.disconnectDiscord,
+              subtitle: context.l10n.yourRichPresenceActivityWillStop,
+              onTap: () => _showLogoutDialog(context, rpc),
+            ),
+        ],
       );
     });
   }
@@ -405,10 +421,10 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
 
   void _showLogoutDialog(BuildContext context, DiscordRPCController rpc) {
     AnymeXDialog(
-      title: 'Disconnect Discord?',
-      message: 'Your rich presence activity will stop updating.',
-      confirmText: 'Disconnect',
-      cancelText: 'Cancel',
+      title: context.l10n.disconnectDiscord,
+      message: context.l10n.yourRichPresenceActivityWillStop,
+      confirmText: context.l10n.disconnect,
+      cancelText: context.l10n.cancel,
       onConfirm: () => rpc.logout(),
     ).show(context);
   }
@@ -426,8 +442,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
 
     AnymeXDialog(
       title: title,
-      confirmText: 'Save',
-      cancelText: 'Cancel',
+      confirmText: context.l10n.save,
+      cancelText: context.l10n.cancel,
       onConfirm: () {
         final val = controller.text.trim();
         onSave(val.isEmpty ? defaultVal : val);
@@ -438,7 +454,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AnymeXText(
-              'Dynamic variables will be replaced automatically. You can also use a static phrase.',
+              context.l10n.dynamicVariablesWillBeReplacedAutomatically,
               size: 12,
               color: colors.onSurfaceVariant,
               textAlign: TextAlign.center,
@@ -466,7 +482,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
                   });
                 },
                 icon: const Icon(Icons.refresh_rounded, size: 16),
-                label: const AnymeXText('Reset to default', size: 12),
+                label: AnymeXText(context.l10n.resetToDefault, size: 12),
               ),
             ),
           ],

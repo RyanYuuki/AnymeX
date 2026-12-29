@@ -1,3 +1,6 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/screens/downloads/services/download_paths.dart';
+import 'package:get/get.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -48,6 +51,7 @@ class ActiveDownloadTask {
   String? filePath;
   String? errorMessage;
   List<t.Track>? subtitles;
+  List<t.Track>? audios;
   List<hive.Video>? availableServers;
   OfflineMedia? media;
 
@@ -65,6 +69,7 @@ class ActiveDownloadTask {
     this.filePath,
     this.errorMessage,
     this.subtitles,
+    this.audios,
     this.availableServers,
     this.media,
   });
@@ -83,6 +88,7 @@ class ActiveDownloadTask {
         'filePath': filePath,
         'errorMessage': errorMessage,
         'subtitles': subtitles?.map((t) => t.toJson()).toList(),
+        if (audios != null) 'audios': audios!.map((t) => t.toJson()).toList(),
         if (media != null) 'media': media!.toJson(),
       };
 
@@ -104,6 +110,9 @@ class ActiveDownloadTask {
         subtitles: (json['subtitles'] as List<dynamic>?)
             ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
             .toList(),
+        audios: (json['audios'] as List<dynamic>?)
+            ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
+            .toList(),
         media: json['media'] != null
             ? OfflineMedia.fromJson(json['media'] as Map<String, dynamic>)
             : null,
@@ -111,7 +120,9 @@ class ActiveDownloadTask {
 
   String get episodeDisplayId {
     final title = episode.title;
-    if (title != null && title.isNotEmpty) return 'Ep ${episode.number} · $title';
+    if (title != null && title.isNotEmpty) {
+      return Get.context!.l10n.epDotTitle(episode.number, title);
+    }
     return 'Episode ${episode.number}';
   }
 }
@@ -123,6 +134,7 @@ class DownloadedEpisodeMeta {
   final String filePath;
   final String? quality;
   final List<t.Track>? subtitles;
+  final List<t.Track>? audios;
 
   const DownloadedEpisodeMeta({
     required this.episode,
@@ -131,28 +143,80 @@ class DownloadedEpisodeMeta {
     required this.filePath,
     this.quality,
     this.subtitles,
+    this.audios,
   });
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({String? rootPath}) => {
         'episode': episode.toJson(),
         'fileName': fileName,
         'downloadedAt': downloadedAt,
-        'filePath': filePath,
+        'filePath': rootPath != null
+            ? DownloadPaths.toRelativePath(filePath, rootPath)
+            : filePath,
         'quality': quality,
-        'subtitles': subtitles?.map((t) => t.toJson()).toList(),
+        'subtitles': subtitles
+            ?.map((sub) => rootPath != null && sub.file != null
+                ? t.Track(
+                    file: DownloadPaths.toRelativePath(sub.file!, rootPath),
+                    label: sub.label,
+                  ).toJson()
+                : sub.toJson())
+            .toList(),
+        if (audios != null)
+          'audios': audios!
+              .map((audio) => rootPath != null && audio.file != null
+                  ? t.Track(
+                      file: DownloadPaths.toRelativePath(audio.file!, rootPath),
+                      label: audio.label,
+                    ).toJson()
+                  : audio.toJson())
+              .toList(),
       };
 
-  factory DownloadedEpisodeMeta.fromJson(Map<String, dynamic> json) =>
-      DownloadedEpisodeMeta(
-        episode: Episode.fromJson(json['episode'] as Map<String, dynamic>),
-        fileName: json['fileName'] as String? ?? '',
-        downloadedAt: json['downloadedAt'] as int? ?? 0,
-        filePath: json['filePath'] as String? ?? '',
-        quality: json['quality'] as String?,
-        subtitles: (json['subtitles'] as List<dynamic>?)
-            ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
-            .toList(),
-      );
+  factory DownloadedEpisodeMeta.fromJson(
+    Map<String, dynamic> json, {
+    String? rootPath,
+  }) {
+    final rawPath = json['filePath'] as String? ?? '';
+    final resolvedPath = rootPath != null
+        ? DownloadPaths.toAbsolutePath(rawPath, rootPath)
+        : rawPath;
+    final rawSubs = (json['subtitles'] as List<dynamic>?)
+        ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final resolvedSubs = (rootPath != null && rawSubs != null)
+        ? rawSubs
+            .map((sub) => sub.file != null && sub.file!.isNotEmpty
+                ? t.Track(
+                    file: DownloadPaths.toAbsolutePath(sub.file!, rootPath),
+                    label: sub.label,
+                  )
+                : sub)
+            .toList()
+        : rawSubs;
+    final rawAudios = (json['audios'] as List<dynamic>?)
+        ?.map((e) => t.Track.fromJson(e as Map<String, dynamic>))
+        .toList();
+    final resolvedAudios = (rootPath != null && rawAudios != null)
+        ? rawAudios
+            .map((audio) => audio.file != null && audio.file!.isNotEmpty
+                ? t.Track(
+                    file: DownloadPaths.toAbsolutePath(audio.file!, rootPath),
+                    label: audio.label,
+                  )
+                : audio)
+            .toList()
+        : rawAudios;
+    return DownloadedEpisodeMeta(
+      episode: Episode.fromJson(json['episode'] as Map<String, dynamic>),
+      fileName: json['fileName'] as String? ?? '',
+      downloadedAt: json['downloadedAt'] as int? ?? 0,
+      filePath: resolvedPath,
+      quality: json['quality'] as String?,
+      subtitles: resolvedSubs,
+      audios: resolvedAudios,
+    );
+  }
 
   String get number => episode.number;
   String? get title => episode.title;
@@ -160,7 +224,9 @@ class DownloadedEpisodeMeta {
   Map<String, String> get sortMap => episode.sortMap;
   String get displayId {
     final validValues = sortMap.values.where((v) => v.trim().isNotEmpty).toList();
-    if (validValues.isNotEmpty) return 'Ep $number (${validValues.join(', ')})';
+    if (validValues.isNotEmpty) {
+      return Get.context!.l10n.epWithValues(number, validValues.join(', '));
+    }
     return title ?? 'Episode $number';
   }
 }
@@ -202,24 +268,33 @@ class DownloadedMediaMeta {
   final List<DownloadedEpisodeMeta> episodes;
   final Map<String, int> watchedProgress;
   final OfflineMedia? media;
+  final int layoutVersion;
 
   const DownloadedMediaMeta({
     required this.episodes,
     this.watchedProgress = const {},
     this.media,
+    this.layoutVersion = DownloadPaths.currentLayoutVersion,
   });
 
-  Map<String, dynamic> toJson() => {
-        'episodes': episodes.map((e) => e.toJson()).toList(),
+  Map<String, dynamic> toJson({String? rootPath}) => {
+        'layoutVersion': layoutVersion,
+        'episodes': episodes.map((e) => e.toJson(rootPath: rootPath)).toList(),
         'watchedProgress': watchedProgress,
         if (media != null) 'media': media!.toJson(),
       };
 
-  factory DownloadedMediaMeta.fromJson(Map<String, dynamic> json) =>
+  factory DownloadedMediaMeta.fromJson(
+    Map<String, dynamic> json, {
+    String? rootPath,
+  }) =>
       DownloadedMediaMeta(
+        layoutVersion: (json['layoutVersion'] as num?)?.toInt() ?? 1,
         episodes: (json['episodes'] as List<dynamic>? ?? [])
-            .map((e) =>
-                DownloadedEpisodeMeta.fromJson(e as Map<String, dynamic>))
+            .map((e) => DownloadedEpisodeMeta.fromJson(
+                  e as Map<String, dynamic>,
+                  rootPath: rootPath,
+                ))
             .toList(),
         watchedProgress: (json['watchedProgress'] as Map<dynamic, dynamic>?)
                 ?.map((k, v) => MapEntry(k.toString(), v as int)) ??
@@ -243,20 +318,49 @@ class DownloadedChapterMeta {
     required this.downloadedAt,
   });
 
-  Map<String, dynamic> toJson() => {
-        'chapter': chapter.toJson(),
-        'imageDir': imageDir,
-        'pageCount': pageCount,
-        'downloadedAt': downloadedAt,
-      };
-
-  factory DownloadedChapterMeta.fromJson(Map<String, dynamic> json) =>
-      DownloadedChapterMeta(
-        chapter: Chapter.fromJson(json['chapter'] as Map<String, dynamic>),
-        imageDir: json['imageDir'] as String? ?? '',
-        pageCount: json['pageCount'] as int? ?? 0,
-        downloadedAt: json['downloadedAt'] as int? ?? 0,
+  Map<String, dynamic> toJson({String? rootPath}) {
+    final storedDir = rootPath != null
+        ? DownloadPaths.toRelativePath(imageDir, rootPath)
+        : imageDir;
+    final chapterJson = chapter.toJson();
+    if (rootPath != null &&
+        chapterJson['localPath'] is String &&
+        (chapterJson['localPath'] as String).isNotEmpty) {
+      chapterJson['localPath'] = DownloadPaths.toRelativePath(
+        chapterJson['localPath'] as String,
+        rootPath,
       );
+    }
+    return {
+      'chapter': chapterJson,
+      'imageDir': storedDir,
+      'pageCount': pageCount,
+      'downloadedAt': downloadedAt,
+    };
+  }
+
+  factory DownloadedChapterMeta.fromJson(
+    Map<String, dynamic> json, {
+    String? rootPath,
+  }) {
+    final rawDir = json['imageDir'] as String? ?? '';
+    final resolvedDir = rootPath != null
+        ? DownloadPaths.toAbsolutePath(rawDir, rootPath)
+        : rawDir;
+    final chapter = Chapter.fromJson(json['chapter'] as Map<String, dynamic>);
+    if (rootPath != null &&
+        chapter.localPath != null &&
+        chapter.localPath!.isNotEmpty) {
+      chapter.localPath =
+          DownloadPaths.toAbsolutePath(chapter.localPath!, rootPath);
+    }
+    return DownloadedChapterMeta(
+      chapter: chapter,
+      imageDir: resolvedDir,
+      pageCount: json['pageCount'] as int? ?? 0,
+      downloadedAt: json['downloadedAt'] as int? ?? 0,
+    );
+  }
 
   String get displayTitle {
     final num = chapter.number;
@@ -270,22 +374,31 @@ class DownloadedChapterMeta {
 class DownloadedMangaMeta {
   final List<DownloadedChapterMeta> chapters;
   final OfflineMedia? media;
+  final int layoutVersion;
 
   const DownloadedMangaMeta({
     required this.chapters,
     this.media,
+    this.layoutVersion = DownloadPaths.currentLayoutVersion,
   });
 
-  Map<String, dynamic> toJson() => {
-        'chapters': chapters.map((c) => c.toJson()).toList(),
+  Map<String, dynamic> toJson({String? rootPath}) => {
+        'layoutVersion': layoutVersion,
+        'chapters': chapters.map((c) => c.toJson(rootPath: rootPath)).toList(),
         if (media != null) 'media': media!.toJson(),
       };
 
-  factory DownloadedMangaMeta.fromJson(Map<String, dynamic> json) =>
+  factory DownloadedMangaMeta.fromJson(
+    Map<String, dynamic> json, {
+    String? rootPath,
+  }) =>
       DownloadedMangaMeta(
+        layoutVersion: (json['layoutVersion'] as num?)?.toInt() ?? 1,
         chapters: (json['chapters'] as List<dynamic>? ?? [])
-            .map((e) =>
-                DownloadedChapterMeta.fromJson(e as Map<String, dynamic>))
+            .map((e) => DownloadedChapterMeta.fromJson(
+                  e as Map<String, dynamic>,
+                  rootPath: rootPath,
+                ))
             .toList(),
         media: json['media'] != null
             ? OfflineMedia.fromJson(json['media'] as Map<String, dynamic>)

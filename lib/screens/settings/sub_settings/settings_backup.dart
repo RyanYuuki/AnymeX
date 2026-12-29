@@ -1,22 +1,27 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'package:anymex/controllers/services/backup_restore/backup_restore_service.dart';
-import 'package:anymex/controllers/sync/progress_sync_section.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/backup_and_restore_widgets.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/services/auto_backup_service.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class BackupRestorePage extends StatefulWidget {
-  const BackupRestorePage({super.key});
+  final bool embedded;
+
+  const BackupRestorePage({super.key, this.embedded = false});
 
   @override
   State<BackupRestorePage> createState() => _BackupRestorePageState();
@@ -65,11 +70,11 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         options: options,
       );
       if (path != null && mounted) {
-        snackBar("Backup saved successfully!");
+        snackBar(context.l10n.backupSavedSuccessfully);
       }
     } catch (e) {
       if (mounted) {
-        snackBar("Backup failed: ${e.toString()}");
+        snackBar(context.l10n.backupFailed((e.toString()).toString()));
       }
     } finally {
       if (mounted) {
@@ -86,7 +91,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
       if (path == null) return;
       await _loadBackupFile(path);
     } catch (e) {
-      snackBar("Error selecting file: ${e.toString()}");
+      snackBar(Get.context!.l10n.errorSelectingFile((e.toString()).toString()));
     }
   }
 
@@ -112,7 +117,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
 
       final info = await controller.getBackupInfo(path, password: password);
       if (info == null) {
-        snackBar("Invalid backup file or incorrect password");
+        snackBar(Get.context!.l10n.invalidBackupFileOrIncorrectPassword);
         setState(() {
           _isLoadingFile = false;
         });
@@ -153,19 +158,19 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         setState(() {
           _isLoadingFile = false;
         });
-        snackBar("Failed to load backup: ${e.toString()}");
+        snackBar(context.l10n.failedToLoadBackup((e.toString()).toString()));
       }
     }
   }
 
   Future<void> _executeRestore() async {
     if (_selectedFilePath == null || _loadedBackupInfo == null) {
-      snackBar("Please select a backup file first");
+      snackBar(context.l10n.pleaseSelectABackupFileFirst);
       return;
     }
 
     if (!_restoreOptions.hasAnySelected) {
-      snackBar("Please select at least one item to restore.");
+      snackBar(context.l10n.pleaseSelectAtLeastOneItemTo);
       return;
     }
 
@@ -181,14 +186,14 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         options: _restoreOptions,
       );
       if (mounted) {
-        snackBar("Backup restored successfully!");
+        snackBar(context.l10n.backupRestoredSuccessfully);
         if (needsHostPrompt) {
           _showMissingRuntimeDialog();
         }
       }
     } catch (e) {
       if (mounted) {
-        snackBar("Restore failed: ${e.toString()}");
+        snackBar(context.l10n.restoreFailed((e.toString()).toString()));
       }
     } finally {
       if (mounted) {
@@ -218,8 +223,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const AnymeXText(
-                "Conflict Handling",
+              AnymeXText(
+                context.l10n.conflictHandling,
                 variant: TextVariant.bold,
                 size: 18,
               ),
@@ -227,10 +232,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               ListTile(
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
-                title: const AnymeXText("Merge",
+                title: AnymeXText(context.l10n.merge,
                     variant: TextVariant.bold, size: 15),
-                subtitle: const AnymeXText(
-                    "Combine backup data with existing data on this device",
+                subtitle: AnymeXText(
+                    context.l10n.combineBackupDataWithExistingData,
                     size: 12),
                 trailing: _conflictMode == 'Merge'
                     ? Icon(Icons.check_circle_rounded,
@@ -244,10 +249,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               ListTile(
                 shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16)),
-                title: const AnymeXText("Overwrite",
+                title: AnymeXText(context.l10n.overwrite,
                     variant: TextVariant.bold, size: 15),
-                subtitle: const AnymeXText(
-                    "Replace existing data on this device with backup",
+                subtitle: AnymeXText(
+                    context.l10n.replaceExistingDataOnThisDevice,
                     size: 12),
                 trailing: _conflictMode == 'Overwrite'
                     ? Icon(Icons.check_circle_rounded,
@@ -271,9 +276,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     showDialog(
       context: context,
       builder: (ctx) => AnymeXDialog(
-        title: "Runtime Host Required",
-        confirmText: "Go to Runtime Manager",
-        cancelText: "Later",
+        title: context.l10n.runtimeHostRequired,
+        confirmText: context.l10n.goToRuntimeManager,
+        cancelText: context.l10n.later,
         onConfirm: () {
           Get.to(() => const SettingsExtensionManager());
         },
@@ -291,7 +296,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: AnymeXText(
-                    "Missing Runtime Host",
+                    context.l10n.missingRuntimeHost,
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
@@ -325,84 +330,77 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: AnymeXText(
-            "EXPORT",
+            context.l10n.exportLabel,
             size: 12,
             variant: TextVariant.bold,
             color: theme.colorScheme.onSurfaceVariant.opaque(0.7),
           ),
         ),
-        AnymeXTileBuilder<dynamic>(
-          items: const [],
-          getTitle: (_) => '',
-          onItemPressed: (_) {},
-          children: [
-            AnymeXTile(
-              icon: Icons.archive_outlined,
-              title: "Export Device Backup",
-              subtitle:
-                  "Create a full .anymex archive of your media library, settings, extensions, and host runtime",
-              trailing: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.opaque(0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: AnymeXText(
-                  "NEW",
-                  size: 11,
-                  variant: TextVariant.bold,
-                  color: theme.colorScheme.primary,
-                ),
+        AnymeXContainer(
+          color: theme.colorScheme.surfaceContainer
+              .opaque(0.45, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(18.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXTile(
+                backgroundColor: Colors.transparent,
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(18.0)),
+                icon: Icons.archive_outlined,
+                title: context.l10n.exportDeviceBackup,
+                subtitle:
+                    context.l10n.createAFullAnymexArchiveOf,
+                showChevron: false,
+                onTap: controller.isBackingUp.value ? null : _openExportSheet,
               ),
-              onTap: controller.isBackingUp.value ? null : _openExportSheet,
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed:
-                      controller.isBackingUp.value ? null : _openExportSheet,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: theme.colorScheme.primary,
-                    foregroundColor: theme.colorScheme.onPrimary,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed:
+                        controller.isBackingUp.value ? null : _openExportSheet,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: theme.colorScheme.primary,
+                      foregroundColor: theme.colorScheme.onPrimary,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      elevation: 0,
                     ),
-                    elevation: 0,
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (controller.isBackingUp.value)
-                        SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                                theme.colorScheme.onPrimary),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        if (controller.isBackingUp.value)
+                          SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                  theme.colorScheme.onPrimary),
+                            ),
+                          )
+                        else ...[
+                          Icon(Icons.file_upload_outlined,
+                              color: theme.colorScheme.onPrimary, size: 20),
+                          const SizedBox(width: 8),
+                          AnymeXText(
+                            "Configure & Export",
+                            variant: TextVariant.bold,
+                            color: theme.colorScheme.onPrimary,
+                            size: 15,
                           ),
-                        )
-                      else ...[
-                        Icon(Icons.file_upload_outlined,
-                            color: theme.colorScheme.onPrimary, size: 20),
-                        const SizedBox(width: 8),
-                        AnymeXText(
-                          "Configure & Export",
-                          variant: TextVariant.bold,
-                          color: theme.colorScheme.onPrimary,
-                          size: 15,
-                        ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -454,53 +452,111 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         Padding(
           padding: const EdgeInsets.only(left: 4, bottom: 8),
           child: AnymeXText(
-            "IMPORT",
+            context.l10n.importLabel,
             size: 12,
             variant: TextVariant.bold,
             color: theme.colorScheme.onSurfaceVariant.opaque(0.7),
           ),
         ),
-        AnymeXTileBuilder<dynamic>(
-          items: const [],
-          getTitle: (_) => '',
-          onItemPressed: (_) {},
-          children: [
-            AnymeXTile(
-              icon: Icons.folder_open_rounded,
-              title: "Backup Archive",
-              subtitle:
-                  _selectedFileName ?? "Select an .anymex, .tachibk, .proto.gz, or .zip backup file",
-              trailing: _selectedFileName != null
-                  ? Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.opaque(0.12),
-                        borderRadius: BorderRadius.circular(8),
+        if (info == null)
+          AnymeXContainer(
+            color: theme.colorScheme.surfaceContainer
+                .opaque(0.45, iReallyMeanIt: true),
+            borderRadius: BorderRadius.circular(18.0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnymeXTile(
+                  backgroundColor: Colors.transparent,
+                  borderRadius:
+                      const BorderRadius.vertical(top: Radius.circular(18.0)),
+                  icon: Icons.folder_open_rounded,
+                  title: context.l10n.backupArchive,
+                  subtitle:
+                      "Select an .anymex, .tachibk, .proto.gz, or .zip backup file",
+                  showChevron: false,
+                  onTap: _isLoadingFile ? null : _pickAndLoadFile,
+                ),
+                if (_isLoadingFile)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _pickAndLoadFile,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: theme.colorScheme.primary,
+                          foregroundColor: theme.colorScheme.onPrimary,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.file_open_outlined,
+                                color: theme.colorScheme.onPrimary, size: 20),
+                            const SizedBox(width: 8),
+                            AnymeXText(
+                              "Choose a backup file (.anymex)",
+                              variant: TextVariant.bold,
+                              color: theme.colorScheme.onPrimary,
+                              size: 15,
+                            ),
+                          ],
+                        ),
                       ),
-                      child: AnymeXText(
-                        (info?['format'] as String?)?.toUpperCase() ?? "LOADED",
-                        size: 10,
-                        variant: TextVariant.bold,
-                        color: theme.colorScheme.primary,
-                      ),
-                    )
-                  : Icon(Icons.arrow_forward_ios_rounded,
-                      size: 14, color: theme.colorScheme.onSurfaceVariant),
-              onTap: _pickAndLoadFile,
+                    ),
+                  ),
+              ],
             ),
-            if (_isLoadingFile)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (info != null) ...[
+          )
+        else
+          AnymeXTileBuilder<dynamic>(
+            items: const [],
+            getTitle: (_) => '',
+            onItemPressed: (_) {},
+            children: [
+              AnymeXTile(
+                icon: Icons.folder_open_rounded,
+                title: context.l10n.backupArchive,
+                subtitle: _selectedFileName ??
+                    "Select an .anymex, .tachibk, .proto.gz, or .zip backup file",
+                trailing: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.opaque(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: AnymeXText(
+                    (info['format'] as String?)?.toUpperCase() ?? "LOADED",
+                    size: 10,
+                    variant: TextVariant.bold,
+                    color: theme.colorScheme.primary,
+                  ),
+                ),
+                onTap: _pickAndLoadFile,
+              ),
+              if (_isLoadingFile)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 32),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
               AnymeXTile(
                 icon: Icons.tune_rounded,
-                title: "Conflict Handling",
+                title: context.l10n.conflictHandling,
                 subtitle: _conflictMode == 'Merge'
-                    ? "Merge with existing device data"
-                    : "Overwrite existing device data",
+                    ? context.l10n.mergeWithExistingDeviceData
+                    : context.l10n.overwriteExistingDeviceData,
                 trailing: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -516,7 +572,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnymeXText(
-                        _conflictMode,
+                        _conflictMode == 'Merge'
+                            ? context.l10n.merge
+                            : context.l10n.overwrite,
                         size: 13,
                         variant: TextVariant.semiBold,
                         color: theme.colorScheme.primary,
@@ -530,9 +588,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 onTap: () => _showConflictHandlingMenu(context),
               ),
               AnymeXExpansionTile(
-                title: "Media Library",
-                subtitle:
-                    "$totalTitles titles • $animeCount anime · $mangaCount manga · $novelCount novel",
+                title: context.l10n.mediaLibrary,
+                subtitle: context.l10n.backupLibrarySummary(
+                    totalTitles, animeCount, mangaCount, novelCount),
                 icon: Icons.video_library_rounded,
                 initialExpanded: true,
                 useCard: false,
@@ -541,8 +599,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     if (info['hasAnime'] ?? false)
                       AnymeXTile.checkbox(
                         icon: Icons.movie_filter_rounded,
-                        title: "Anime Library",
-                        subtitle: "$animeCount titles and history",
+                        title: context.l10n.animeLibrary,
+                        subtitle: context.l10n.titlesAndHistory(animeCount.toString()),
                         value: _restoreOptions.anime,
                         onChanged: (v) =>
                             setState(() => _restoreOptions.anime = v),
@@ -550,8 +608,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     if (info['hasManga'] ?? false)
                       AnymeXTile.checkbox(
                         icon: Icons.menu_book_rounded,
-                        title: "Manga Library",
-                        subtitle: "$mangaCount titles and chapters",
+                        title: context.l10n.mangaLibrary,
+                        subtitle: context.l10n.titlesAndChapters(mangaCount.toString()),
                         value: _restoreOptions.manga,
                         onChanged: (v) =>
                             setState(() => _restoreOptions.manga = v),
@@ -559,8 +617,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     if (info['hasNovel'] ?? false)
                       AnymeXTile.checkbox(
                         icon: Icons.auto_stories_rounded,
-                        title: "Novel Library",
-                        subtitle: "$novelCount titles and reading state",
+                        title: context.l10n.novelLibrary,
+                        subtitle: context.l10n.titlesAndReadingState(novelCount.toString()),
                         value: _restoreOptions.novel,
                         onChanged: (v) =>
                             setState(() => _restoreOptions.novel = v),
@@ -570,27 +628,27 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               ),
               AnymeXTile.checkbox(
                 icon: Icons.insights_rounded,
-                title: "Progress & History",
+                title: context.l10n.progressHistory,
                 subtitle: (info['hasStats'] ?? false)
-                    ? "Episode progress, reading logs, and activity stats"
-                    : "No progress or activity data in backup",
+                    ? context.l10n.episodeProgressReadingLogsStats
+                    : context.l10n.noProgressOrActivityDataInBackup,
                 enabled: info['hasStats'] ?? false,
                 value: _restoreOptions.stats,
                 onChanged: (v) => setState(() => _restoreOptions.stats = v),
               ),
               AnymeXTile.checkbox(
                 icon: Icons.playlist_play_rounded,
-                title: "Custom Lists",
-                subtitle: "$totalLists custom lists across media",
+                title: context.l10n.customLists,
+                subtitle: context.l10n.customListsAcrossMedia(totalLists.toString()),
                 enabled: totalLists > 0,
                 value: _restoreOptions.customLists,
                 onChanged: (v) =>
                     setState(() => _restoreOptions.customLists = v),
               ),
               AnymeXExpansionTile(
-                title: "Extensions & Sources",
-                subtitle:
-                    "$extDataCount configurations • $extFilesCount packages",
+                title: context.l10n.extensionsSources,
+                subtitle: context.l10n.backupExtensionsSummary(
+                    extDataCount, extFilesCount),
                 icon: Icons.extension_rounded,
                 initialExpanded: true,
                 useCard: false,
@@ -599,8 +657,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     if (info['hasExtensionsData'] ?? false)
                       AnymeXTile.checkbox(
                         icon: Icons.source_rounded,
-                        title: "Configurations & Repos",
-                        subtitle: "$extDataCount registered extension entries",
+                        title: context.l10n.configurationsRepos,
+                        subtitle: context.l10n.registeredExtensionEntries(extDataCount.toString()),
                         value: _restoreOptions.extensionsData,
                         onChanged: (v) =>
                             setState(() => _restoreOptions.extensionsData = v),
@@ -608,8 +666,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     if (info['hasExtensionFiles'] ?? false)
                       AnymeXTile.checkbox(
                         icon: Icons.folder_zip_rounded,
-                        title: "Installed Packages",
-                        subtitle: "$extFilesCount extension zip bundles",
+                        title: context.l10n.installedPackages,
+                        subtitle: context.l10n.extensionZipBundles(extFilesCount.toString()),
                         value: _restoreOptions.extensionFiles,
                         onChanged: (v) =>
                             setState(() => _restoreOptions.extensionFiles = v),
@@ -619,9 +677,10 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               ),
               if (hasAnySettings)
                 AnymeXExpansionTile(
-                  title: "App Settings & Sessions",
-                  subtitle:
-                      "Themes, playback, reader${hasAuthTokens ? ' • Auth tokens' : ''}",
+                  title: context.l10n.appSettingsSessions,
+                  subtitle: hasAuthTokens
+                      ? '${context.l10n.backupSettingsSummary} • ${context.l10n.authTokensLabel}'
+                      : context.l10n.backupSettingsSummary,
                   icon: Icons.settings_rounded,
                   initialExpanded: true,
                   useCard: false,
@@ -630,8 +689,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasAppearance)
                         AnymeXTile.checkbox(
                           icon: Icons.palette_outlined,
-                          title: "Appearance & Theme",
-                          subtitle: "UI layout, colors, and visual styles",
+                          title: context.l10n.appearanceTheme,
+                          subtitle: context.l10n.uiLayoutColorsAndVisualStyles,
                           value: _restoreOptions.settings.appearance,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.appearance = v),
@@ -639,9 +698,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasPlayer)
                         AnymeXTile.checkbox(
                           icon: Icons.play_circle_outline_rounded,
-                          title: "Video Player",
+                          title: context.l10n.videoPlayer,
                           subtitle:
-                              "Player controls, subtitles, and playback preferences",
+                              context.l10n.playerControlsSubtitlesAndPlaybackPreferences,
                           value: _restoreOptions.settings.player,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.player = v),
@@ -649,9 +708,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasReader)
                         AnymeXTile.checkbox(
                           icon: Icons.chrome_reader_mode_outlined,
-                          title: "Reader Preferences",
+                          title: context.l10n.readerPreferences,
                           subtitle:
-                              "Manga & novel viewer settings, tap zones",
+                              context.l10n.mangaNovelViewerSettingsTapZones,
                           value: _restoreOptions.settings.reader,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.reader = v),
@@ -659,9 +718,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasExtSettings)
                         AnymeXTile.checkbox(
                           icon: Icons.extension_outlined,
-                          title: "Extension Preferences",
+                          title: context.l10n.extensionPreferences,
                           subtitle:
-                              "Extension settings and source configurations",
+                              context.l10n.extensionSettingsAndSourceConfigurations,
                           value: _restoreOptions.settings.extensions,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.extensions = v),
@@ -669,8 +728,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasDownloadSettings)
                         AnymeXTile.checkbox(
                           icon: Icons.download_done_rounded,
-                          title: "Downloads & Storage",
-                          subtitle: "Download quality, storage paths",
+                          title: context.l10n.downloadsStorage,
+                          subtitle: context.l10n.downloadQualityStoragePaths,
                           value: _restoreOptions.settings.downloads,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.downloads = v),
@@ -678,9 +737,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasGeneralSettings)
                         AnymeXTile.checkbox(
                           icon: Icons.tune_rounded,
-                          title: "General Preferences",
+                          title: context.l10n.generalPreferences,
                           subtitle:
-                              "General app settings and sync services",
+                              context.l10n.generalAppSettingsAndSyncServices,
                           value: _restoreOptions.settings.general,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.general = v),
@@ -688,8 +747,8 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                       if (hasAuthTokens)
                         AnymeXTile.checkbox(
                           icon: Icons.vpn_key_outlined,
-                          title: "Login Sessions",
-                          subtitle: "Account tokens (AniList, MAL, Simkl)",
+                          title: context.l10n.loginSessions,
+                          subtitle: context.l10n.accountTokensAnilistMalSimkl,
                           value: _restoreOptions.settings.authTokens,
                           onChanged: (v) => setState(
                               () => _restoreOptions.settings.authTokens = v),
@@ -700,7 +759,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               if (hasRuntime)
                 AnymeXTile.checkbox(
                   icon: Icons.memory_rounded,
-                  title: "Runtime Host",
+                  title: context.l10n.runtimeHost,
                   subtitle:
                       "$runtimePlatform runtime${runtimeSizeStr.isNotEmpty ? ' • $runtimeSizeStr' : ''}",
                   value: _restoreOptions.runtimeHost,
@@ -741,7 +800,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                               color: theme.colorScheme.onPrimary, size: 20),
                           const SizedBox(width: 8),
                           AnymeXText(
-                            "Import Backup",
+                            context.l10n.importBackup,
                             variant: TextVariant.bold,
                             color: theme.colorScheme.onPrimary,
                             size: 15,
@@ -752,50 +811,13 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                   ),
                 ),
               ),
-            ] else ...[
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
-                child: Center(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: _pickAndLoadFile,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 20, vertical: 14),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest
-                            .opaque(0.3),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: theme.colorScheme.outlineVariant.opaque(0.3),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.file_open_outlined,
-                              color: theme.colorScheme.primary, size: 20),
-                          const SizedBox(width: 10),
-                          AnymeXText(
-                            "Choose a backup file (.anymex)",
-                            variant: TextVariant.semiBold,
-                            color: theme.colorScheme.primary,
-                            size: 14,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             ],
           ],
         ),
         const SizedBox(height: 12),
         Center(
           child: AnymeXText(
-            "External backups restore metadata and configurations safely.",
+            context.l10n.externalBackupsRestoreMetadataAndConfigurations,
             size: 12,
             color: theme.colorScheme.onSurfaceVariant.opaque(0.6),
           ),
@@ -804,37 +826,221 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     );
   }
 
+  Future<void> _showOptionPicker<T>({
+    required String title,
+    required List<T> items,
+    required T value,
+    required String Function(T) itemLabel,
+    required ValueChanged<T> onChanged,
+  }) async {
+    final selected = await showModalBottomSheet<T>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: context.colors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: context.colors.outline.opaque(0.45),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: AnymeXText(
+                    title,
+                    style: TextStyle(
+                      color: context.colors.onSurface,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: (maxH - 90).clamp(120.0, 560.0),
+                  ),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    primary: false,
+                    itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      final sel = item == value;
+                      return Material(
+                        color: sel
+                            ? context.colors.primary.opaque(0.16)
+                            : context.colors.surfaceContainer.opaque(0.72),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.pop(sheetCtx, item),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 13),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: AnymeXText(
+                                    itemLabel(item),
+                                    style: TextStyle(
+                                      color: context.colors.onSurface,
+                                      fontSize: 15,
+                                      fontWeight: sel
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  sel
+                                      ? Icons.check_circle_rounded
+                                      : Icons.circle_outlined,
+                                  size: 19,
+                                  color: sel
+                                      ? context.colors.primary
+                                      : context.colors.onSurface.opaque(0.5),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (selected != null) onChanged(selected);
+  }
+
+  Widget _buildAutoBackupSection(BuildContext context) {
+    final l10n = context.l10n;
+    final enabled = AutoBackupService.enabled;
+    final interval = AutoBackupService.intervalHours;
+    final maxKeep = AutoBackupService.maxKeep;
+    final lastRun = AutoBackupService.lastRunTime;
+    final lastRunText = lastRun == null
+        ? l10n.neverLabel
+        : '${lastRun.year}-${lastRun.month.toString().padLeft(2, '0')}-${lastRun.day.toString().padLeft(2, '0')} '
+            '${lastRun.hour.toString().padLeft(2, '0')}:${lastRun.minute.toString().padLeft(2, '0')}';
+
+    return AnymeXSectionBuilder(
+      title: l10n.autoBackup,
+      children: [
+        AnymeXTile.toggle(
+          icon: Icons.schedule_rounded,
+          title: l10n.enableAutoBackup,
+          subtitle: l10n.enableAutoBackupSubtitle,
+          value: enabled,
+          onChanged: (v) {
+            AutoBackupService.setEnabled(v);
+            setState(() {});
+          },
+        ),
+        if (enabled) ...[
+          AnymeXTile(
+            icon: Icons.timer_outlined,
+            title: l10n.backupInterval,
+            subtitle: l10n.everyNHours(interval),
+            onTap: () => _showOptionPicker<int>(
+              title: l10n.backupInterval,
+              items: const [12, 24, 48],
+              value: interval,
+              itemLabel: (h) => l10n.everyNHours(h),
+              onChanged: (h) {
+                AutoBackupService.setIntervalHours(h);
+                setState(() {});
+              },
+            ),
+          ),
+          AnymeXTile(
+            icon: Icons.folder_copy_outlined,
+            title: l10n.keepLastBackups,
+            subtitle: l10n.keepLastNBackups(maxKeep),
+            onTap: () => _showOptionPicker<int>(
+              title: l10n.keepLastBackups,
+              items: const [3, 5, 10],
+              value: maxKeep,
+              itemLabel: (n) => l10n.keepLastN(n),
+              onChanged: (n) {
+                AutoBackupService.setMaxKeep(n);
+                setState(() {});
+              },
+            ),
+          ),
+          AnymeXTile(
+            icon: Icons.backup_outlined,
+            title: l10n.runAutoBackupNow,
+            subtitle: l10n.lastBackupStatus(lastRunText),
+            onTap: () async {
+              final ok = await AutoBackupService.instance.runNow();
+              if (!mounted) return;
+              setState(() {});
+              snackBar(ok ? l10n.autoBackupSaved : l10n.autoBackupFailed);
+            },
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FutureBuilder<Map<String, dynamic>>(
+          future: controller.getLibraryStats(),
+          builder: (context, snapshot) {
+            if (snapshot.hasData && snapshot.data != null) {
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: LibraryDashboard(stats: snapshot.data!),
+              );
+            }
+            return const SizedBox.shrink();
+          },
+        ),
+        _buildExportSection(context),
+        const SizedBox(height: 24),
+        _buildAutoBackupSection(context),
+        const SizedBox(height: 24),
+        _buildImportSection(context),
+      ],
+    );
+
+    if (widget.embedded) {
+      return content;
+    }
+
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Backup',
+      headerTitle: context.l10n.backup,
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
           padding: EdgeInsets.fromLTRB(
               16.0, AnymeXHeaderScope.of(ctx), 16.0, 32.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FutureBuilder<Map<String, dynamic>>(
-                future: controller.getLibraryStats(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasData && snapshot.data != null) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 24),
-                      child: LibraryDashboard(stats: snapshot.data!),
-                    );
-                  }
-                  return const SizedBox.shrink();
-                },
-              ),
-              _buildExportSection(context),
-              const SizedBox(height: 24),
-              _buildImportSection(context),
-              const SizedBox(height: 24),
-              const ProgressSyncSection(),
-            ],
-          ),
+          child: content,
         ),
       ),
     );

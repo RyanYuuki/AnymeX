@@ -1,5 +1,8 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/profile/widgets/stats_overview_cards.dart';
 import 'package:anymex/utils/al_about_me.dart';
+import 'package:anymex/services/translation_service.dart';
+import 'package:anymex/widgets/common/translatable_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
@@ -32,8 +35,8 @@ class AboutSection extends StatelessWidget {
               : EdgeInsets.zero,
           child: Row(
             children: [
-              const Expanded(
-                child: SectionHeader(title: 'About', icon: IconlyLight.profile),
+              Expanded(
+                child: SectionHeader(title: context.l10n.about, icon: IconlyLight.profile),
               ),
               if (!isDesktop && onToggle != null)
                 InkWell(
@@ -65,7 +68,7 @@ class AboutSection extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow,
+              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
                 color:
@@ -85,7 +88,13 @@ class AboutSection extends StatelessWidget {
                         ),
                       ),
                     )
-                  : AnilistAboutMe(about: aboutText),
+                  : TranslatableSynopsis(
+                      text: aboutText,
+                      autoTranslate:
+                          TranslationService.autoTranslateProfileBio,
+                      contentBuilder: (ctx, text) =>
+                          AnilistAboutMe(about: text),
+                    ),
             ),
           ),
         ),

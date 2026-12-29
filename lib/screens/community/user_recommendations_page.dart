@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
@@ -107,7 +108,7 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
 
   @override
   Widget build(BuildContext context) {
-    final username = widget.user.displayName ?? 'Unknown User';
+    final username = widget.user.displayName ?? context.l10n.unknownUser;
     final avatarUrl = widget.user.displayAvatar;
     final isAdmin = widget.user.isAdmin;
 
@@ -144,7 +145,7 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
                     size: 16, color: context.colors.primary),
               ],
               const SizedBox(width: 4),
-              AnymeXText("'s Recs",
+              AnymeXText(context.l10n.sRecs,
                 variant: TextVariant.semiBold,
                 color: context.colors.onSurfaceVariant,
               ),
@@ -189,7 +190,7 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
                   size: 16, color: context.colors.primary),
             ],
             const SizedBox(width: 4),
-            AnymeXText("'s Recs",
+            AnymeXText(context.l10n.sRecs,
               variant: TextVariant.semiBold,
               color: context.colors.onSurfaceVariant,
             ),
@@ -201,19 +202,19 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
           tabAlignment: TabAlignment.start,
           padding: const EdgeInsets.only(left: 12, right: 12),
           tabs: [
-            Tab(text: 'All (${allItems.length})'),
+            Tab(text: context.l10n.all3(allItems.length.toString())),
             Tab(
                 text:
-                    'Anime (${allItems.where((i) => i.category == 'anime').length})'),
+                    context.l10n.animeCountTab(allItems.where((i) => i.category == 'anime').length)),
             Tab(
                 text:
-                    'Manga (${allItems.where((i) => i.category == 'manga').length})'),
+                    context.l10n.mangaCountTab(allItems.where((i) => i.category == 'manga').length)),
             Tab(
                 text:
-                    'Shows (${allItems.where((i) => i.category == 'shows').length})'),
+                    context.l10n.showsCountTab(allItems.where((i) => i.category == 'shows').length)),
             Tab(
                 text:
-                    'Movies (${allItems.where((i) => i.category == 'movies').length})'),
+                    context.l10n.moviesCountTab(allItems.where((i) => i.category == 'movies').length)),
           ],
         ),
       ),
@@ -240,7 +241,7 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
                 size: 48,
                 color: context.colors.onSurfaceVariant.withOpacity(0.5)),
             const SizedBox(height: 12),
-            AnymeXText('No recommendations found',
+            AnymeXText(context.l10n.noRecommendationsFound,
               color: context.colors.onSurfaceVariant.withOpacity(0.7),
               variant: TextVariant.semiBold,
             ),

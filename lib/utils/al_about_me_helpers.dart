@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
 
@@ -51,7 +52,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
                     .withOpacity(0.7)),
             const SizedBox(width: 8),
             AnymeXText(
-              'Spoiler \u2014 tap to reveal',
+              context.l10n.spoilerU2014TapToReveal,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
@@ -370,8 +371,8 @@ class _AnilistWebmPlayerState extends State<AnilistWebmPlayer> {
         url: widget.url,
         icon: Icons.videocam_rounded,
         color: context.theme.colorScheme.primary,
-        title: 'WebM Video',
-        subtitle: 'Tap to open in browser',
+        title: context.l10n.webmVideo,
+        subtitle: context.l10n.tapToOpenInBrowser,
       );
     }
 

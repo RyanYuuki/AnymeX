@@ -1,3 +1,11 @@
+import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/details_page.dart';
+import 'package:anymex/screens/manga/details_page.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
+    show ItemType;
 import 'package:flutter/material.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
@@ -15,9 +23,11 @@ import 'package:anymex/screens/profile/widgets/profile_common.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 
-void showActivityDetailsSheet(BuildContext context, AnilistActivity activity) {
-  showModalBottomSheet(
+Future<void> showActivityDetailsSheet(
+    BuildContext context, AnilistActivity activity) {
+  return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     isDismissible: false,
     enableDrag: false,
@@ -50,11 +60,6 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     _fetchReplies();
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
   Future<void> _fetchReplies() async {
     final fetched =
         await Get.find<AnilistAuth>().fetchActivityReplies(widget.activity.id);
@@ -62,7 +67,6 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
       setState(() {
         replies = fetched;
       });
-      // One batched lookup so every reply frame resolves from cache.
       if (Get.isRegistered<CommentumService>()) {
         Get.find<CommentumService>().prefetchCustomizations(
             [for (final r in fetched) r.authorId?.toString()]);
@@ -73,9 +77,9 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   Future<bool> _postReply(String text) async {
     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: AnymeXText('Please login first'),
-          duration: Duration(milliseconds: 1500),
+        SnackBar(
+          content: AnymeXText(context.l10n.pleaseLoginFirst),
+          duration: const Duration(milliseconds: 1500),
         ),
       );
       return false;
@@ -98,11 +102,9 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
         .postActivityReply(widget.activity.id, text);
 
     if (success && mounted) {
-      // reply count
       setState(() {
         widget.activity.replyCount++;
       });
-      // Re-fetch replies
       await _fetchReplies();
       return true;
     }
@@ -112,9 +114,9 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   void _toggleReplyLike(ActivityReply reply) async {
     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: AnymeXText('Please login first'),
-          duration: Duration(milliseconds: 1500),
+        SnackBar(
+          content: AnymeXText(context.l10n.pleaseLoginFirst),
+          duration: const Duration(milliseconds: 1500),
         ),
       );
       return;
@@ -137,29 +139,16 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   }
 
   Future<void> _deleteReply(ActivityReply reply) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: context.theme.colorScheme.surfaceContainerHigh,
-        title: const AnymeXText('Delete Reply'),
-        content:
-            const AnymeXText('Are you sure you want to delete this reply?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: AnymeXText('Cancel',
-                style: TextStyle(color: context.theme.colorScheme.primary)),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: AnymeXText('Delete',
-                style: TextStyle(color: context.theme.colorScheme.error)),
-          ),
-        ],
-      ),
-    );
+    bool confirmed = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteReply,
+      message: context.l10n.areYouSureYouWantToDeleteThisReply,
+      confirmText: context.l10n.delete,
+      cancelText: context.l10n.cancel,
+      onConfirm: () => confirmed = true,
+    ).show(context);
 
-    if (confirmed == true) {
+    if (confirmed) {
       final success =
           await Get.find<AnilistAuth>().deleteActivityReply(reply.id);
       if (success && mounted) {
@@ -174,7 +163,6 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   }
 
   Future<void> _editReply(ActivityReply reply) async {
-    // Strip html (edit)
     final rawText =
         reply.text.replaceAll('<br>', '\n').replaceAll(RegExp(r'<[^>]*>'), '');
 
@@ -205,16 +193,29 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     }
   }
 
+  Future<bool> _confirmDiscardReply() async {
+    return confirmDiscardComposer(
+      context,
+      composerKey: _composerKey,
+      discardTitle: context.l10n.discardReply,
+      discardMessage: context.l10n.youHaveUnsentTextClosingNowWill,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () => confirmDiscardComposer(
-        context,
-        composerKey: _composerKey,
-        discardTitle: 'Discard reply?',
-        discardMessage:
-            'You have unsent text. Closing now will lose your reply.',
-      ),
+    final colors = context.theme.colorScheme;
+    final replyList = replies;
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        final discard = await _confirmDiscardReply();
+        if (discard && context.mounted) {
+          Navigator.pop(context);
+        }
+      },
       child: Padding(
         padding:
             EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -225,42 +226,46 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
           builder: (context, scrollController) {
             return Container(
               decoration: BoxDecoration(
-                color: context.theme.colorScheme.surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
+                color: colors.surface,
+                borderRadius: BorderRadius.vertical(
+                  top: Radius.circular(28.multiplyRadius()),
+                ),
               ),
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
                     child: Row(
                       children: [
-                        Expanded(
-                          child: Center(
-                            child: Container(
-                              width: 40,
-                              height: 4,
-                              decoration: BoxDecoration(
-                                color: Colors.grey.withOpacity(0.3),
-                                borderRadius: BorderRadius.circular(2),
+                        AnymeXText(
+                          context.l10n.repliesLabel,
+                          size: 24,
+                          variant: TextVariant.bold,
+                          color: colors.onSurface,
+                        ),
+                        const Spacer(),
+                        Material(
+                          color: colors.surfaceContainerHigh,
+                          borderRadius:
+                              BorderRadius.circular(24.multiplyRadius()),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () async {
+                              final discard = await _confirmDiscardReply();
+                              if (discard && context.mounted) {
+                                Navigator.pop(context);
+                              }
+                            },
+                            child: SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: Icon(
+                                Icons.close_rounded,
+                                size: 22,
+                                color: colors.onSurface,
                               ),
                             ),
                           ),
-                        ),
-                        IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () async {
-                            final discard = await confirmDiscardComposer(
-                              context,
-                              composerKey: _composerKey,
-                              discardTitle: 'Discard reply?',
-                              discardMessage:
-                                  'You have unsent text. Closing now will lose your reply.',
-                            );
-                            if (discard && context.mounted) {
-                              Navigator.pop(context);
-                            }
-                          },
                         ),
                       ],
                     ),
@@ -270,55 +275,66 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                       onRefresh: _fetchReplies,
                       child: ListView(
                         controller: scrollController,
+                        padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                         physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics()),
                         children: [
-                          ActivityCard(
-                            activity: widget.activity,
-                            onTap: () {},
-                            onReplyTap: () {},
-                          ),
-                          const Divider(indent: 16, endIndent: 16),
-                          if (replies == null)
+                          _buildHeroCard(context),
+                          const SizedBox(height: 14),
+                          if (replyList == null)
                             const Padding(
                               padding: EdgeInsets.all(32.0),
                               child: Center(child: CircularProgressIndicator()),
                             )
-                          else if (replies!.isEmpty)
-                            const Padding(
-                              padding: EdgeInsets.all(32.0),
+                          else if (replyList.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.all(32.0),
                               child: Center(
-                                child:
-                                    AnymeXText("No replies yet. Be the first!"),
+                                child: AnymeXText(
+                                  context.l10n.noRepliesYetBeTheFirst,
+                                  color: colors.onSurfaceVariant,
+                                ),
                               ),
                             )
                           else
-                            ...replies!.map((reply) => _buildReplyCard(reply)),
-                          const SizedBox(height: 20),
+                            ...replyList.asMap().entries.map((entry) {
+                              final index = entry.key;
+                              final reply = entry.value;
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  bottom: index == replyList.length - 1 ? 0 : 4,
+                                ),
+                                child: _buildReplyCard(
+                                  reply,
+                                  index: index,
+                                  total: replyList.length,
+                                ),
+                              );
+                            }),
                         ],
                       ),
                     ),
                   ),
                   Container(
-                    padding: EdgeInsets.only(
-                      left: 16,
-                      right: 16,
-                      top: 8,
-                      bottom: 12 + MediaQuery.paddingOf(context).bottom,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      8,
+                      16,
+                      12 + MediaQuery.paddingOf(context).bottom,
                     ),
                     decoration: BoxDecoration(
-                      color: context.theme.colorScheme.surfaceContainer,
+                      color: colors.surfaceContainer.withValues(alpha: 0.45),
                       border: Border(
                         top: BorderSide(
-                          color: context.theme.dividerColor.withOpacity(0.1),
+                          color: colors.outlineVariant.withValues(alpha: 0.14),
                         ),
                       ),
                     ),
                     child: ActivityComposerSheet(
                       key: _composerKey,
                       hintText: _editingReplyId != null
-                          ? "Edit reply..."
-                          : "Write a reply...",
+                          ? context.l10n.editReplyHint
+                          : 'Write a reply',
                       showCancelButton: _editingReplyId != null || _isReplying,
                       onCancel: () {
                         setState(() {
@@ -338,175 +354,387 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     );
   }
 
-  Widget _buildReplyCard(ActivityReply reply) {
-    final subtleText = context.theme.colorScheme.onSurface.withOpacity(0.7);
-    final currentUserId =
-        Get.find<AnilistAuth>().profileData.value.id.toString();
+  Future<void> _toggleActivityLike() async {
+    final anilistAuth = Get.find<AnilistAuth>();
+    if (!anilistAuth.isLoggedIn.value) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: AnymeXText(context.l10n.pleaseLoginFirst),
+          duration: const Duration(milliseconds: 1500),
+        ),
+      );
+      return;
+    }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-      child: Row(
+    final activity = widget.activity;
+    setState(() {
+      activity.isLiked = !activity.isLiked;
+      activity.likeCount += activity.isLiked ? 1 : -1;
+    });
+
+    final mutationType = activity.type == 'MESSAGE' ? 'MESSAGE' : 'ACTIVITY';
+    final success = await anilistAuth.toggleLike(activity.id, mutationType);
+
+    if (!success && mounted) {
+      setState(() {
+        activity.isLiked = !activity.isLiked;
+        activity.likeCount += activity.isLiked ? 1 : -1;
+      });
+    }
+  }
+
+  void _openActivityMedia() {
+    final activity = widget.activity;
+    if (activity.mediaId == null) return;
+    final isManga = activity.type == 'MANGA_LIST';
+    final media = Media(
+      id: activity.mediaId!.toString(),
+      title: activity.mediaTitle ?? '',
+      poster: activity.mediaCoverUrl ?? '',
+      serviceType: ServicesType.anilist,
+      mediaType: isManga ? ItemType.manga : ItemType.anime,
+    );
+    if (isManga) {
+      navigateWithSlide(
+          () => MangaDetailsPage(media: media, tag: 'activity-${activity.id}'));
+    } else {
+      navigateWithSlide(
+          () => AnimeDetailsPage(media: media, tag: 'activity-${activity.id}'));
+    }
+  }
+
+  String _heroStatusLine(AnilistActivity activity) {
+    final status = (activity.status ?? '').trim();
+    final progress = (activity.progress ?? '').trim();
+    if (progress.isNotEmpty) {
+      final capStatus = status.isNotEmpty
+          ? '${status[0].toUpperCase()}${status.substring(1)}'
+          : (activity.type == 'MANGA_LIST'
+              ? 'Read chapter'
+              : 'Watched episode');
+      return '$capStatus $progress';
+    }
+    if (status.isEmpty) return '';
+    return '${status[0].toUpperCase()}${status.substring(1)}';
+  }
+
+  Widget _buildHeroCard(BuildContext context) {
+    final activity = widget.activity;
+    final colorScheme = context.theme.colorScheme;
+    final isListActivity =
+        activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
+    final subtleText = colorScheme.onSurface.withValues(alpha: 0.65);
+
+    if (!isListActivity) {
+      return ActivityCard(
+        activity: activity,
+        onTap: () {},
+        onReplyTap: () => _focusComposer(),
+      );
+    }
+
+    final liked = activity.isLiked;
+    final mediaAccent = parseActivityMediaColor(activity.mediaColor);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final baseSurface = colorScheme.surfaceContainer.withValues(alpha: 0.42);
+    final cardBg = mediaAccent != null
+        ? Color.alphaBlend(
+            mediaAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+            baseSurface,
+          )
+        : baseSurface;
+    final statusColor = mediaAccent != null
+        ? Color.lerp(
+            mediaAccent,
+            isDark ? Colors.white : Colors.black,
+            isDark ? 0.42 : 0.25,
+          )!
+        : colorScheme.primary;
+    final outerRadius = 28.multiplyRadius();
+    final innerRadius = 14.multiplyRadius();
+    final midRadius = 8.multiplyRadius();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(outerRadius),
+      ),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          GestureDetector(
-            onTap: () {
-              if (reply.authorId != null) {
-                Navigator.pop(context); // Close bottom
-                final currentUserId =
-                    Get.find<ServiceHandler>().profileData.value.id;
-                if (reply.authorId.toString() == currentUserId) {
-                  navigateWithSlide(() => const ProfilePage());
-                } else {
-                  navigateWithSlide(
-                      () => UserProfilePage(userId: reply.authorId!));
-                }
-              }
-            },
-            child: CommentumAvatar(
-              userId: reply.authorId?.toString(),
-              avatarUrl: reply.authorAvatarUrl,
-              size: 32,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    GestureDetector(
-                      onTap: () {
-                        if (reply.authorId != null) {
-                          Navigator.pop(context); // Close bottom sheet
-                          final currentUserId =
-                              Get.find<ServiceHandler>().profileData.value.id;
-                          if (reply.authorId.toString() == currentUserId) {
-                            navigateWithSlide(() => const ProfilePage());
-                          } else {
-                            navigateWithSlide(
-                                () => UserProfilePage(userId: reply.authorId!));
-                          }
-                        }
-                      },
-                      child: AnymeXText(
-                        reply.authorName ?? 'User',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(20.multiplyRadius()),
+                child: activity.mediaCoverUrl != null
+                    ? CachedNetworkImage(
+                        imageUrl: activity.mediaCoverUrl!,
+                        width: 92,
+                        height: 132,
+                        fit: BoxFit.cover,
+                      )
+                    : Container(
+                        width: 92,
+                        height: 132,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              mediaAccent ?? colorScheme.primaryContainer,
+                              cardBg,
+                            ],
+                          ),
                         ),
                       ),
-                    ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     AnymeXText(
-                      reply.timeAgo,
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: subtleText,
+                      '${activity.authorName ?? 'User'} · ${activity.timeAgo}',
+                      size: 13,
+                      color: subtleText,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 6),
+                    if (_heroStatusLine(activity).isNotEmpty)
+                      AnymeXText(
+                        _heroStatusLine(activity),
+                        size: 13,
+                        variant: TextVariant.bold,
+                        color: statusColor,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    const SizedBox(height: 6),
+                    AnymeXText(
+                      activity.mediaTitle ?? '',
+                      size: 21,
+                      variant: TextVariant.bold,
+                      color: colorScheme.onSurface,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                AnilistAboutMe(
-                  about: reply.text,
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: Material(
+                  color: liked
+                      ? const Color(0xFFFFB1C8)
+                      : Colors.white.withValues(alpha: isDark ? 0.08 : 0.14),
+                  borderRadius: BorderRadius.horizontal(
+                    left: Radius.circular(innerRadius),
+                    right: Radius.circular(midRadius),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _toggleActivityLike,
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: AnymeXText(
+                          liked
+                              ? '♥ ${activity.likeCount} liked'
+                              : '♡ ${activity.likeCount} likes',
+                          size: 14,
+                          variant: TextVariant.bold,
+                          color: liked
+                              ? const Color(0xFF4A1028)
+                              : colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Material(
+                  color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.14),
+                  borderRadius: BorderRadius.horizontal(
+                    left: Radius.circular(midRadius),
+                    right: Radius.circular(innerRadius),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: _openActivityMedia,
+                    child: SizedBox(
+                      height: 48,
+                      child: Center(
+                        child: AnymeXText(
+                          activity.type == 'MANGA_LIST'
+                              ? 'Open manga'
+                              : 'Open anime',
+                          size: 14,
+                          variant: TextVariant.bold,
+                          color: colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildReplyCard(
+    ActivityReply reply, {
+    required int index,
+    required int total,
+  }) {
+    final colorScheme = context.theme.colorScheme;
+    final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
+    final currentUserId =
+        Get.find<AnilistAuth>().profileData.value.id.toString();
+    final isFirst = index == 0;
+    final isLast = index == total - 1;
+    final outer = 24.multiplyRadius();
+    final inner = 8.multiplyRadius();
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(isFirst ? outer : inner),
+          bottom: Radius.circular(isLast ? outer : inner),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: () {
+                  if (reply.authorId != null) {
+                    Navigator.pop(context);
+                    final meId =
+                        Get.find<ServiceHandler>().profileData.value.id;
+                    if (reply.authorId.toString() == meId) {
+                      navigateWithSlide(() => const ProfilePage());
+                    } else {
+                      navigateWithSlide(
+                          () => UserProfilePage(userId: reply.authorId!));
+                    }
+                  }
+                },
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Row(
-                      children: [
-                        InkWell(
-                          onTap: () {
-                            if (_editingReplyId != null) {
-                              setState(() => _editingReplyId = null);
-                            }
-                            _focusComposer('@${reply.authorName} ');
-                          },
-                          borderRadius: BorderRadius.circular(16),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8.0, vertical: 4.0),
-                            child: AnymeXText(
-                              'reply',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: context.theme.colorScheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (reply.authorId.toString() == currentUserId) ...[
-                          InkWell(
-                            onTap: () => _deleteReply(reply),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8.0, vertical: 4.0),
-                              child: AnymeXText(
-                                'delete',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context.theme.colorScheme.error,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                          InkWell(
-                            onTap: () => _editReply(reply),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8.0, vertical: 4.0),
-                              child: AnymeXText(
-                                'edit',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: context
-                                      .theme.colorScheme.onSurfaceVariant,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
+                    AnymeXText(
+                      reply.authorName ?? 'User',
+                      size: 13,
+                      variant: TextVariant.bold,
+                      color: colorScheme.onSurface,
                     ),
-                    InkWell(
-                      onTap: () => _toggleReplyLike(reply),
-                      onLongPress: () => _showReplyLikedBySheet(context, reply),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 6.0, vertical: 4.0),
-                        child: Row(
-                          children: [
-                            Icon(
-                              reply.isLiked
-                                  ? Icons.favorite
-                                  : Icons.favorite_border,
-                              size: 14,
-                              color: reply.isLiked ? Colors.red : subtleText,
-                            ),
-                            const SizedBox(width: 4),
-                            AnymeXText(
-                              '${reply.likeCount}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: reply.isLiked ? Colors.red : subtleText,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    const SizedBox(width: 4),
+                    AnymeXText(
+                      '· ${reply.timeAgo}',
+                      size: 13,
+                      color: subtleText,
                     ),
                   ],
+                ),
+              ),
+              const Spacer(),
+              if (reply.authorId.toString() == currentUserId) ...[
+                InkWell(
+                  onTap: () => _editReply(reply),
+                  borderRadius: BorderRadius.circular(12.multiplyRadius()),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.edit_outlined,
+                        size: 15, color: subtleText),
+                  ),
+                ),
+                InkWell(
+                  onTap: () => _deleteReply(reply),
+                  borderRadius: BorderRadius.circular(12.multiplyRadius()),
+                  child: Padding(
+                    padding: const EdgeInsets.all(4),
+                    child: Icon(Icons.delete_outline_rounded,
+                        size: 15, color: colorScheme.error),
+                  ),
                 ),
               ],
-            ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          AnilistAboutMe(about: reply.text),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              InkWell(
+                onTap: () => _toggleReplyLike(reply),
+                onLongPress: () => _showReplyLikedBySheet(context, reply),
+                borderRadius: BorderRadius.circular(12.multiplyRadius()),
+                child: SizedBox(
+                  height: 40,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        reply.isLiked
+                            ? Icons.favorite_rounded
+                            : Icons.favorite_border_rounded,
+                        size: 15,
+                        color: reply.isLiked
+                            ? const Color(0xFFFFB1C8)
+                            : colorScheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      AnymeXText(
+                        '${reply.likeCount}',
+                        size: 13,
+                        variant: TextVariant.bold,
+                        color: reply.isLiked
+                            ? const Color(0xFFFFB1C8)
+                            : colorScheme.primary,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              InkWell(
+                onTap: () {
+                  if (_editingReplyId != null) {
+                    setState(() => _editingReplyId = null);
+                  }
+                  _focusComposer('@${reply.authorName} ');
+                },
+                borderRadius: BorderRadius.circular(12.multiplyRadius()),
+                child: SizedBox(
+                  height: 40,
+                  child: Center(
+                    child: AnymeXText(
+                      context.l10n.reply2,
+                      size: 13,
+                      variant: TextVariant.bold,
+                      color: colorScheme.primary,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -560,7 +788,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                         const Icon(Icons.favorite, color: Colors.red, size: 20),
                         const SizedBox(width: 8),
                         AnymeXText(
-                          'Liked by',
+                          context.l10n.likedBy,
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,

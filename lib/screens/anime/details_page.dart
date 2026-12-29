@@ -7,16 +7,18 @@ class AnimeDetailsPage extends StatelessWidget {
   final Media media;
   final String tag;
   final Source? source;
-  final int initialTabIndex;
+  final int? initialTabIndex;
   final String? scrollToCommentId;
+  final bool isLibraryEntry;
 
   const AnimeDetailsPage({
     super.key,
     required this.media,
     required this.tag,
     this.source,
-    this.initialTabIndex = 0,
+    this.initialTabIndex,
     this.scrollToCommentId,
+    this.isLibraryEntry = false,
   });
 
   @override
@@ -27,6 +29,7 @@ class AnimeDetailsPage extends StatelessWidget {
       source: source,
       initialTabIndex: initialTabIndex,
       scrollToCommentId: scrollToCommentId,
+      isLibraryEntry: isLibraryEntry,
     );
   }
 }

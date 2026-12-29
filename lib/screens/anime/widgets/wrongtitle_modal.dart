@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -27,7 +28,7 @@ class WrongTitleModal extends StatefulWidget {
     this.mediaId,
   });
   final String initialText;
-  final Function(DMedia) onTap;
+  final Function(XMedia) onTap;
   final bool isManga;
   final bool isNovel;
   final String? mediaId;
@@ -37,7 +38,7 @@ class WrongTitleModal extends StatefulWidget {
 }
 
 class _WrongTitleModalState extends State<WrongTitleModal> {
-  late Future<List<DMedia?>?> searchFuture;
+  late Future<List<XMedia?>?> searchFuture;
   late TextEditingController controller;
   final sourceController = Get.find<SourceController>();
   final RxString searchStatus = "".obs;
@@ -72,7 +73,7 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
     super.dispose();
   }
 
-  Future<List<DMedia?>?> performSearch() async {
+  Future<List<XMedia?>?> performSearch() async {
     searchStatus.value = "Searching: ${controller.text}";
     final source = widget.isNovel
         ? sourceController.activeNovelSource.value
@@ -154,8 +155,8 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                       size: 20,
                     ),
                     tooltip: _isCardView
-                        ? 'Switch to List View'
-                        : 'Switch to Card View',
+                        ? context.l10n.switchToListView
+                        : context.l10n.switchToCardView,
                   ),
                 ),
               ],
@@ -172,7 +173,7 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                 : const SizedBox.shrink()),
             const SizedBox(height: 10),
             Expanded(
-              child: FutureBuilder<List<DMedia?>?>(
+              child: FutureBuilder<List<XMedia?>?>(
                 future: searchFuture,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState == ConnectionState.waiting) {
@@ -188,15 +189,15 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                     final results = snapshot.data ?? [];
 
                     if (results.isEmpty) {
-                      return const Center(
-                        child: AnymeXText('No results found.'),
+                      return Center(
+                        child: AnymeXText(context.l10n.noResultsFound),
                       );
                     }
 
                     if (!_isCardView) {
                       return SingleChildScrollView(
-                        child: AnymeXTileBuilder<DMedia>(
-                          items: results.whereType<DMedia>().toList(),
+                        child: AnymeXTileBuilder<XMedia>(
+                          items: results.whereType<XMedia>().toList(),
                           isSelection: false,
                           maxLines: 5,
                           showChevron: (_) => false,
@@ -309,8 +310,8 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                       },
                     );
                   } else {
-                    return const Center(
-                      child: AnymeXText('No data available.'),
+                    return Center(
+                      child: AnymeXText(context.l10n.noDataAvailable),
                     );
                   }
                 },
@@ -324,7 +325,7 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
 }
 
 Future<void> showWrongTitleModal(
-    BuildContext context, String initialText, Function(DMedia) onTap,
+    BuildContext context, String initialText, Function(XMedia) onTap,
     {bool isManga = false, bool isNovel = false, String? mediaId}) {
   final isDesktop = MediaQuery.sizeOf(context).width > 600;
 

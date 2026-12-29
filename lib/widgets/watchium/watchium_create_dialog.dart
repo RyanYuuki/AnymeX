@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/watchium/watchium_models.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
@@ -96,7 +97,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AnymeXText('Watch Together',
+                AnymeXText(context.l10n.watchTogether,
                   variant: TextVariant.bold,
                   size: 16,
                 ),
@@ -138,8 +139,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
         _buildField(
           cs,
           controller: null,
-          label: 'Room Code',
-          hint: 'e.g. ABC123',
+          label: context.l10n.roomCode,
+          hint: context.l10n.eGAbc123,
           prefixIcon: Icons.vpn_key_rounded,
           letterSpacing: 2,
           onChanged: (v) => _joinCode = v.toUpperCase(),
@@ -154,7 +155,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
         _buildField(
           cs,
           controller: null,
-          label: 'Password (if required)',
+          label: context.l10n.passwordIfRequired,
           prefixIcon: Icons.lock_outline_rounded,
           obscureText: _obscurePassword,
           suffixIcon: _buildVisibilityToggle(cs),
@@ -181,7 +182,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     ),
                   )
                 : const Icon(Icons.login_rounded, size: 18),
-            label: AnymeXText(_isCreating ? 'Joining...' : 'Join Room',
+            label: AnymeXText(_isCreating ? context.l10n.joining : context.l10n.joinRoom,
               variant: TextVariant.semiBold,
               size: 14,
               color: cs.onPrimary,
@@ -238,16 +239,14 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnymeXText(
-                        'Extension Not Supported for Rooms',
+                        context.l10n.extensionNotSupportedForRooms,
                         variant: TextVariant.semiBold,
                         size: 13,
                         color: cs.error,
                       ),
                       const SizedBox(height: 4),
                       AnymeXText(
-                        'This extension routes video through an internal device proxy or IP-locked stream that cannot be shared with friends.\n\n'
-                        'Please switch to a different extension to host a Watch Together room. If you need help or recommendations for working extensions, feel free to ask in our Discord or Telegram support channels.\n\n'
-                        'We are working on a solution to support all extensions in an upcoming update.',
+                        '${context.l10n.watchiumProxyCannotShare}\n\n${context.l10n.watchiumSwitchExtensionHelp}\n\n${context.l10n.watchTogetherUpcomingSupportNote}',
                         size: 11,
                         color: cs.onSurface.opaque(0.75),
                       ),
@@ -263,7 +262,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             Icon(Icons.people_alt_rounded,
                 size: 18, color: cs.onSurface.opaque(0.7)),
             const SizedBox(width: 8),
-            const AnymeXText('Max Members',
+            AnymeXText(context.l10n.maxMembers,
               variant: TextVariant.semiBold,
               size: 13,
             ),
@@ -323,11 +322,11 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AnymeXText('Private Room',
+                      AnymeXText(context.l10n.privateRoom,
                         variant: TextVariant.semiBold,
                         size: 13,
                       ),
-                      AnymeXText('Friends need a password to join',
+                      AnymeXText(context.l10n.friendsNeedAPasswordToJoin,
                         size: 11,
                         color: cs.onSurface.opaque(0.4),
                       ),
@@ -353,8 +352,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             child: _buildField(
               cs,
               controller: null,
-              label: 'Room Password',
-              hint: 'Set a password for your room',
+              label: context.l10n.roomPassword,
+              hint: context.l10n.setAPasswordForYourRoom,
               prefixIcon: Icons.password_rounded,
               obscureText: _obscurePassword,
               suffixIcon: _buildVisibilityToggle(cs),
@@ -377,7 +376,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     size: 16, color: cs.primary),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: AnymeXText('Share the code or invite link with friends.',
+                  child: AnymeXText(context.l10n.shareTheCodeOrInviteLink,
                     size: 12,
                     color: cs.onSurface.opaque(0.6),
                   ),
@@ -415,8 +414,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                   ),
             label: AnymeXText(
               _isCreating
-                  ? 'Creating...'
-                  : (isLocalProxy ? 'Extension Unsupported' : 'Create Room'),
+                  ? context.l10n.creatingEllipsis
+                  : (isLocalProxy ? context.l10n.extensionUnsupported : context.l10n.createRoom),
               variant: TextVariant.semiBold,
               size: 14,
               color: isLocalProxy ? cs.onSurface.opaque(0.4) : cs.onPrimary,
@@ -529,8 +528,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
   Future<void> _createRoom() async {
     if (_hasLocalProxyStreams()) {
       warningSnackBar(
-        'This extension is not supported for rooms yet. Please switch to a different extension.',
-        title: 'Unsupported Extension',
+        context.l10n.extensionNotSupportedForRoomsYet,
+        title: context.l10n.unsupportedExtension,
       );
       return;
     }
@@ -617,7 +616,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
     if (code.length != 6) {
       Logger.w('Join room from dialog: invalid code length ${code.length}',
           'WATCHIUM_UI');
-      setState(() => _error = 'Room code must be 6 characters');
+      setState(() => _error = context.l10n.roomCodeMustBe6);
       return;
     }
 
@@ -639,7 +638,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
         Logger.i('Join room from dialog: room $code requires a password',
             'WATCHIUM_UI');
         setState(() => _error =
-            'This room requires a password. Please enter it above.');
+            context.l10n.roomRequiresPassword);
         return;
       }
 
@@ -654,7 +653,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
         final err = watchium.error.value;
         Logger.w('Join room failed: $err', 'WATCHIUM_UI');
         setState(
-            () => _error = err.isEmpty ? 'Failed to join room' : err);
+            () => _error = err.isEmpty ? context.l10n.failedToJoinRoom2 : err);
       }
     } catch (e) {
       Logger.e('Join room exception', error: e, loggerName: 'WATCHIUM_UI');
@@ -687,8 +686,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                       color: Colors.green, size: 22),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
-                  child: AnymeXText('Room Created!',
+                Expanded(
+                  child: AnymeXText(context.l10n.roomCreated,
                     variant: TextVariant.bold,
                     size: 16,
                   ),
@@ -723,7 +722,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
               ],
             ),
             const SizedBox(height: 14),
-            AnymeXText('Share this code with friends:',
+            AnymeXText(context.l10n.shareThisCodeWithFriends,
               size: 12,
               color: cs.onSurface.opaque(0.5),
             ),
@@ -754,7 +753,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                   child: OutlinedButton.icon(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: code));
-                      successSnackBar('Room code copied to clipboard', title: 'Copied');
+                      successSnackBar(context.l10n.roomCodeCopiedToClipboard, title: context.l10n.copied);
                     },
                     style: OutlinedButton.styleFrom(
                       foregroundColor: cs.primary,
@@ -765,7 +764,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                       ),
                     ),
                     icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: const AnymeXText('Copy Code',
+                    label: AnymeXText(context.l10n.copyCode,
                       variant: TextVariant.semiBold,
                       size: 13,
                     ),
@@ -776,7 +775,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                   child: FilledButton.icon(
                     onPressed: () {
                       Clipboard.setData(ClipboardData(text: shareUrl));
-                      successSnackBar('Invite link copied!', title: 'Copied');
+                      successSnackBar(context.l10n.inviteLinkCopied, title: context.l10n.copied);
                     },
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 12),
@@ -785,7 +784,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                       ),
                     ),
                     icon: const Icon(Icons.link_rounded, size: 16),
-                    label: const AnymeXText('Copy Link',
+                    label: AnymeXText(context.l10n.copyLink,
                       variant: TextVariant.semiBold,
                       size: 13,
                       color: Colors.white,

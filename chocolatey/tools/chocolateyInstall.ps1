@@ -2,8 +2,8 @@ $ErrorActionPreference = 'Stop'
 
 $packageName = 'com.ryan.anymex'
 $toolsDir = "$(Split-Path -Parent $MyInvocation.MyCommand.Definition)"
-$url = 'https://github.com/RyanYuuki/AnymeX/releases/download/v3.2.0/AnymeX-Windows.zip'
-$checksum = 'ED0CB15A3C14F90A60EBE3E19C8F10575CBB1F2D05D4E46876B073AF81941280'
+$url = 'https://github.com/RyanYuuki/AnymeX/releases/download/v3.2.4/AnymeX-Windows.zip'
+$checksum = 'FA89C210C3BAA33028C769E05CF2F6BCEC67F46916955D5AD11E4A3DF34F9C8C'
 
 Install-ChocolateyZipPackage -PackageName $packageName `
   -Url $url -UnzipLocation $toolsDir `
@@ -17,6 +17,11 @@ $targetPath = Join-Path $toolsDir 'anymex.exe'
 Install-ChocolateyShortcut -ShortcutFilePath $shortcutPath `
   -TargetPath $targetPath `
   -Description 'An open-source, cross-platform desktop app for streaming and tracking anime, manga, and novels across multiple services (AL, MAL, SIMKL).'
+
+
+
+
+
 
 
 

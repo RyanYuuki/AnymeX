@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -11,12 +12,60 @@ import 'package:get/get.dart';
 
 import 'ExtensionItem.dart';
 
+String normalizeExtensionRepoUrl(String? raw) {
+  if (raw == null) return '';
+  return raw.trim().toLowerCase().replaceAll(RegExp(r'/+$'), '');
+}
+
+String? resolveSourceRepoUrl(
+  Source source,
+  Map<String, ({String norm, String raw})> repoLookup,
+) {
+  final direct = source.repo?.trim() ?? '';
+  if (direct.isNotEmpty) return direct;
+  final id = source.id?.trim() ?? '';
+  if (id.isNotEmpty) {
+    final byId = repoLookup['id:$id'];
+    if (byId != null) return byId.raw;
+  }
+  final sig =
+      'sig:${(source.name ?? '').toLowerCase()}_${(source.lang ?? '').toLowerCase()}_${(source.managerId ?? '').toLowerCase()}';
+  return repoLookup[sig]?.raw;
+}
+
+String formatExtensionRepoCreator(String repoUrl) {
+  final trimmed = repoUrl.trim();
+  if (trimmed.isEmpty) return '';
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) return trimmed;
+  final host = uri.host.toLowerCase();
+  final segments = uri.pathSegments.where((s) => s.isNotEmpty).toList();
+  if ((host == 'raw.githubusercontent.com' ||
+          host == 'github.com' ||
+          host == 'gitlab.com' ||
+          host == 'codeberg.org' ||
+          host == 'gitea.com') &&
+      segments.isNotEmpty) {
+    return '@${segments.first}';
+  }
+  if (host == 'cdn.jsdelivr.net' &&
+      segments.length >= 2 &&
+      segments.first == 'gh') {
+    return '@${segments[1]}';
+  }
+  if (host.endsWith('.github.io')) {
+    return '@${host.split('.').first}';
+  }
+  return host.replaceFirst(RegExp(r'^www\.'), '');
+}
+
 class ExtensionList extends StatefulWidget {
   final bool installed;
   final ItemType itemType;
   final String query;
   final String selectedLanguage;
   final String selectedSourceType;
+  final String selectedRepo;
   final bool showRecommended;
   final bool isTabScreen;
 
@@ -26,6 +75,7 @@ class ExtensionList extends StatefulWidget {
     required this.itemType,
     required this.selectedLanguage,
     required this.selectedSourceType,
+    this.selectedRepo = 'all',
     this.showRecommended = true,
     this.isTabScreen = false,
     super.key,
@@ -80,7 +130,10 @@ class _ExtensionListState extends State<ExtensionList>
     super.dispose();
   }
 
-  List<Source> _computeRecommended(List<Source> available) {
+  List<Source> _computeRecommended(
+    List<Source> available,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
     const extens = ['anymex'];
     const preferredLangs = {'en', 'all', 'multi'};
 
@@ -91,7 +144,7 @@ class _ExtensionListState extends State<ExtensionList>
           preferredLangs.contains(lang);
     }).toList();
 
-    return _filterData(recommended);
+    return _filterData(recommended, repoLookup: repoLookup);
   }
 
   Future<void> _refreshData() async {
@@ -101,6 +154,7 @@ class _ExtensionListState extends State<ExtensionList>
   List<Source> _buildNotInstalledEntries(
     List<Source> installed,
     List<Source> available,
+    Map<String, ({String norm, String raw})> repoLookup,
   ) {
     final installedIds =
         installed.map((e) => '${e.name}_${e.lang}_${e.extensionType}').toSet();
@@ -110,20 +164,58 @@ class _ExtensionListState extends State<ExtensionList>
       return !installedIds.contains(key);
     }).toList(growable: false);
 
-    return _filterData(notInstalled);
+    return _filterData(notInstalled, repoLookup: repoLookup);
   }
 
-  List<Source> _filterData(List<Source> data) {
+  Map<String, ({String norm, String raw})> _buildAvailableRepoLookup(
+      List<Source> available) {
+    final lookup = <String, ({String norm, String raw})>{};
+    for (final s in available) {
+      final raw = s.repo?.trim() ?? '';
+      final norm = normalizeExtensionRepoUrl(raw);
+      if (norm.isEmpty) continue;
+      final entry = (norm: norm, raw: raw);
+      final id = s.id?.trim() ?? '';
+      if (id.isNotEmpty) {
+        lookup.putIfAbsent('id:$id', () => entry);
+      }
+      final sig =
+          'sig:${(s.name ?? '').toLowerCase()}_${(s.lang ?? '').toLowerCase()}_${(s.managerId ?? '').toLowerCase()}';
+      lookup.putIfAbsent(sig, () => entry);
+    }
+    return lookup;
+  }
+
+  bool _matchesRepo(
+    Source source,
+    String normalizedSelectedRepo,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
+    final resolved = resolveSourceRepoUrl(source, repoLookup);
+    if (resolved == null || resolved.isEmpty) return false;
+    return normalizeExtensionRepoUrl(resolved) == normalizedSelectedRepo;
+  }
+
+  List<Source> _filterData(
+    List<Source> data, {
+    Map<String, ({String norm, String raw})> repoLookup = const {},
+  }) {
     if (data.isEmpty) return data;
 
     final lang = widget.selectedLanguage;
     final sourceType = widget.selectedSourceType;
+    final selectedRepoNorm = widget.selectedRepo == 'all'
+        ? ''
+        : normalizeExtensionRepoUrl(widget.selectedRepo);
     final query = widget.query.toLowerCase();
     final hasLangFilter = lang != 'all';
     final hasSourceFilter = sourceType != 'all';
+    final hasRepoFilter = selectedRepoNorm.isNotEmpty;
     final hasQuery = query.isNotEmpty;
 
-    if (!hasLangFilter && !hasQuery && !hasSourceFilter) return data;
+    if (!hasLangFilter && !hasQuery && !hasSourceFilter && !hasRepoFilter) {
+      return data;
+    }
 
     final targetLang = hasLangFilter ? completeLanguageCode(lang) : '';
 
@@ -138,6 +230,10 @@ class _ExtensionListState extends State<ExtensionList>
         }
       }
       if (hasSourceFilter && !_matchesSourceType(element, sourceType)) {
+        return false;
+      }
+      if (hasRepoFilter &&
+          !_matchesRepo(element, selectedRepoNorm, repoLookup)) {
         return false;
       }
       if (hasQuery && !(element.name?.toLowerCase() ?? '').contains(query)) {
@@ -268,7 +364,10 @@ class _ExtensionListState extends State<ExtensionList>
 
   void _onReorder(int oldIndex, int newIndex) {
     final allInstalled = _getInstalledList().toList(growable: false);
-    final visible = _applyOrder(_filterData(allInstalled));
+    final availableSources = _getAvailableList().toList(growable: false);
+    final repoLookup = _buildAvailableRepoLookup(availableSources);
+    final visible =
+        _applyOrder(_filterData(allInstalled, repoLookup: repoLookup));
 
     if (oldIndex < 0 || oldIndex >= visible.length) return;
     if (newIndex > oldIndex) newIndex -= 1;
@@ -317,22 +416,27 @@ class _ExtensionListState extends State<ExtensionList>
         child: Obx(() {
           final installedSources = _getInstalledList().toList(growable: false);
           final availableSources = _getAvailableList().toList(growable: false);
+          final repoLookup = _buildAvailableRepoLookup(availableSources);
 
           final installed = widget.installed
-              ? _applyOrder(_filterData(installedSources))
+              ? _applyOrder(
+                  _filterData(installedSources, repoLookup: repoLookup))
               : const <Source>[];
           final updates = widget.installed
               ? _filterData(
                   installedSources
-                      .where((source) => sourceController.extensionHasUpdate(source))
+                      .where((source) =>
+                          sourceController.extensionHasUpdate(source))
                       .toList(growable: false),
+                  repoLookup: repoLookup,
                 )
               : const <Source>[];
           final notInstalled = widget.installed
               ? const <Source>[]
-              : _buildNotInstalledEntries(installedSources, availableSources);
+              : _buildNotInstalledEntries(
+                  installedSources, availableSources, repoLookup);
           final recommended = !widget.installed && widget.showRecommended
-              ? _computeRecommended(availableSources)
+              ? _computeRecommended(availableSources, repoLookup)
               : const <Source>[];
 
           final isEmpty = widget.installed
@@ -343,23 +447,23 @@ class _ExtensionListState extends State<ExtensionList>
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: widget.installed
-                ? _buildInstalledView(installed, updates)
+                ? _buildInstalledView(installed, updates, repoLookup)
                 : CustomScrollView(
                     controller: _controller,
                     slivers: [
                       if (widget.showRecommended && recommended.isNotEmpty)
-                        _buildSection('Recommended', recommended),
+                        _buildSection('Recommended', recommended, repoLookup),
                       if (!widget.installed && notInstalled.isNotEmpty)
-                        _buildGroupedSection(notInstalled),
+                        _buildGroupedSection(notInstalled, repoLookup),
                       if (isEmpty)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: Center(
                             child: Padding(
-                              padding: EdgeInsets.all(20.0),
+                              padding: const EdgeInsets.all(20.0),
                               child: AnymeXText(
-                                'No extensions found',
+                                context.l10n.noExtensionsFound,
                                 style:
-                                    TextStyle(fontSize: 16, color: Colors.grey),
+                                    const TextStyle(fontSize: 16, color: Colors.grey),
                               ),
                             ),
                           ),
@@ -375,7 +479,11 @@ class _ExtensionListState extends State<ExtensionList>
     );
   }
 
-  Widget _buildInstalledView(List<Source> installed, List<Source> updates) {
+  Widget _buildInstalledView(
+    List<Source> installed,
+    List<Source> updates,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
     final isDesktop = MediaQuery.sizeOf(context).width > 600;
     final bottomScrollPadding = (isDesktop || !widget.isTabScreen)
         ? 60.0
@@ -384,12 +492,12 @@ class _ExtensionListState extends State<ExtensionList>
     final hasInstalled = installed.isNotEmpty;
 
     if (!hasUpdates && !hasInstalled) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(20.0),
+          padding: const EdgeInsets.all(20.0),
           child: AnymeXText(
-            'No extensions found',
-            style: TextStyle(fontSize: 16, color: Colors.grey),
+            context.l10n.noExtensionsFound,
+            style: const TextStyle(fontSize: 16, color: Colors.grey),
           ),
         ),
       );
@@ -398,7 +506,7 @@ class _ExtensionListState extends State<ExtensionList>
     return CustomScrollView(
       controller: _controller,
       slivers: [
-        if (hasUpdates) _buildUpdateSection(updates),
+        if (hasUpdates) _buildUpdateSection(updates, repoLookup),
         if (hasInstalled) ...[
           SliverToBoxAdapter(child: _buildInstalledHeader()),
           SliverReorderableList(
@@ -411,6 +519,9 @@ class _ExtensionListState extends State<ExtensionList>
                 key: ValueKey(source.uniqueId),
                 index: index,
                 source: source,
+                repoLookup: repoLookup,
+                isFirst: index == 0,
+                isLast: index == installed.length - 1,
               );
             },
           ),
@@ -426,7 +537,7 @@ class _ExtensionListState extends State<ExtensionList>
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
       child: AnymeXText(
-        'Hold and drag any item to reorder',
+        context.l10n.holdAndDragAnyItemTo,
         style: TextStyle(
           fontSize: 11,
           color: Colors.grey.withValues(alpha: 0.55),
@@ -441,6 +552,9 @@ class _ExtensionListState extends State<ExtensionList>
     required Key key,
     required int index,
     required Source source,
+    required Map<String, ({String norm, String raw})> repoLookup,
+    required bool isFirst,
+    required bool isLast,
   }) {
     return _CustomReorderableDelayedDragStartListener(
       key: key,
@@ -449,6 +563,9 @@ class _ExtensionListState extends State<ExtensionList>
       child: ExtensionListTileWidget(
         source: source,
         mediaType: widget.itemType,
+        resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+        isFirst: isFirst,
+        isLast: isLast,
       ),
     );
   }
@@ -472,7 +589,11 @@ class _ExtensionListState extends State<ExtensionList>
     );
   }
 
-  Widget _buildSection(String? title, List<Source> entries) {
+  Widget _buildSection(
+    String? title,
+    List<Source> entries,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
@@ -488,6 +609,9 @@ class _ExtensionListState extends State<ExtensionList>
             key: ValueKey('recommended_${source.uniqueId}'),
             source: source,
             mediaType: widget.itemType,
+            resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+            isFirst: itemIndex == 0,
+            isLast: itemIndex == entries.length - 1,
           );
         },
         childCount: entries.length + (title != null ? 1 : 0),
@@ -495,7 +619,10 @@ class _ExtensionListState extends State<ExtensionList>
     );
   }
 
-  Widget _buildUpdateSection(List<Source> updates) {
+  Widget _buildUpdateSection(
+    List<Source> updates,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
     return SliverList(
       delegate: SliverChildBuilderDelegate(
         (context, index) {
@@ -511,7 +638,7 @@ class _ExtensionListState extends State<ExtensionList>
                       color: context.colors.tertiary,
                       borderRadius: BorderRadius.circular(30),
                     ),
-                    child: AnymeXText('Update All',
+                    child: AnymeXText(context.l10n.updateAll,
                       size: 12,
                       variant: TextVariant.semiBold,
                       color: context.colors.onTertiary,
@@ -519,11 +646,15 @@ class _ExtensionListState extends State<ExtensionList>
               ),
             );
           }
-          final source = updates[index - 1];
+          final itemIndex = index - 1;
+          final source = updates[itemIndex];
           return ExtensionListTileWidget(
             key: ValueKey('update_${source.uniqueId}'),
             source: source,
             mediaType: widget.itemType,
+            resolvedRepoUrl: resolveSourceRepoUrl(source, repoLookup),
+            isFirst: itemIndex == 0,
+            isLast: itemIndex == updates.length - 1,
           );
         },
         childCount: updates.length + 1,
@@ -531,7 +662,10 @@ class _ExtensionListState extends State<ExtensionList>
     );
   }
 
-  Widget _buildGroupedSection(List<Source> entries) {
+  Widget _buildGroupedSection(
+    List<Source> entries,
+    Map<String, ({String norm, String raw})> repoLookup,
+  ) {
     final grouped = <String, List<Source>>{};
     for (final source in entries) {
       final lang = completeLanguageName(source.lang?.toLowerCase() ?? '');
@@ -545,8 +679,12 @@ class _ExtensionListState extends State<ExtensionList>
       items.add(_ListItem.header(key));
       final sources = grouped[key]!
         ..sort((a, b) => (a.name ?? '').compareTo(b.name ?? ''));
-      for (final source in sources) {
-        items.add(_ListItem.source(source));
+      for (int i = 0; i < sources.length; i++) {
+        items.add(_ListItem.source(
+          sources[i],
+          isFirst: i == 0,
+          isLast: i == sources.length - 1,
+        ));
       }
     }
 
@@ -561,6 +699,9 @@ class _ExtensionListState extends State<ExtensionList>
             key: ValueKey(item.source!.uniqueId),
             source: item.source!,
             mediaType: widget.itemType,
+            resolvedRepoUrl: resolveSourceRepoUrl(item.source!, repoLookup),
+            isFirst: item.isFirst,
+            isLast: item.isLast,
           );
         },
         childCount: items.length,
@@ -635,11 +776,18 @@ class _ListItem {
   final bool isHeader;
   final String? headerTitle;
   final Source? source;
+  final bool isFirst;
+  final bool isLast;
 
   _ListItem.header(this.headerTitle)
       : isHeader = true,
-        source = null;
-  _ListItem.source(this.source)
-      : isHeader = false,
+        source = null,
+        isFirst = false,
+        isLast = false;
+  _ListItem.source(
+    this.source, {
+    this.isFirst = true,
+    this.isLast = true,
+  })  : isHeader = false,
         headerTitle = null;
 }

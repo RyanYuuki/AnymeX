@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -5,7 +6,7 @@ import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_player.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 Future<void> _handleBack() async {
   final ctx = Get.context;
@@ -25,11 +28,48 @@ Future<void> _handleBack() async {
 
 class TopControls extends StatelessWidget {
   final bool enableBlur;
+  final bool useCloverStyle;
 
   const TopControls({
     super.key,
     this.enableBlur = false,
+    this.useCloverStyle = false,
   });
+
+  Widget _buildBackButton(ThemeData theme) {
+    if (!useCloverStyle) {
+      return ControlButton(
+        icon: Icons.arrow_back_ios_rounded,
+        onPressed: () => _handleBack(),
+        tooltip: Get.context!.l10n.back,
+        isPrimary: true,
+      );
+    }
+    return Tooltip(
+      message: Get.context!.l10n.back,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: () => _handleBack(),
+          borderRadius: BorderRadius.circular(22),
+          child: M3EShapeContainer(
+            kind: getAppAccentShapeKind(),
+            width: 42,
+            height: 42,
+            color: theme.colorScheme.surfaceContainerHighest
+                .opaque(0.78, iReallyMeanIt: true),
+            child: Center(
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 18,
+                color: theme.colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -93,7 +133,7 @@ class TopControls extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: isDesktop ? 32 : 20,
-          vertical: isDesktop ? 24 : 8,
+          vertical: isDesktop ? 10 : 8,
         ),
         child: isDesktop ? _buildLayout(theme) : _buildMobileLayout(theme),
       ),
@@ -113,12 +153,7 @@ class TopControls extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       child: Row(
         children: [
-          ControlButton(
-            icon: Icons.arrow_back_ios_rounded,
-            onPressed: () => _handleBack(),
-            tooltip: 'Back',
-            isPrimary: true,
-          ),
+          _buildBackButton(theme),
           const SizedBox(width: 20),
           Expanded(
             child: Column(
@@ -131,7 +166,7 @@ class TopControls extends StatelessWidget {
                       child: AnymeXText(
                         controller.currentEpisode.value.title ??
                             controller.itemName ??
-                            'Unknown Title',
+                            Get.context!.l10n.unknownTitle,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: Get.isDarkMode
                               ? theme.colorScheme.onSurface
@@ -188,7 +223,7 @@ class TopControls extends StatelessWidget {
                         ),
                         child: AnymeXText(
                           controller.currentEpisode.value.number == "Offline"
-                              ? "Offline"
+                              ? Get.context!.l10n.offlineLabel
                               : "Episode ${controller.currentEpisode.value.number}",
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: isDark
@@ -214,50 +249,32 @@ class TopControls extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           const DecoderQuickButton(isMobile: true),
-          const SizedBox(width: 8),
-          ControlButton(
-            icon: Icons.lock_rounded,
-            onPressed: () => controller.isLocked.value = true,
-            tooltip: 'Lock Controls',
-            compact: true,
-          ),
-          const SizedBox(width: 8),
-          if (Platform.isAndroid || Platform.isIOS)
-            ControlButton(
-              icon: Icons.picture_in_picture_rounded,
-              onPressed: () => controller.enterPip(),
-              tooltip: 'Picture in Picture',
-              compact: true,
-            ),
-          const SizedBox(width: 8),
-          ControlButton(
-            icon: Icons.settings_rounded,
-            onPressed: () {
-              Get.find<PlayerController>().showSheetWithPause(
-                () => showModalBottomSheet(
-                    context: Get.context!,
-                    isScrollControlled: true,
-                    backgroundColor: Colors.transparent,
-                    builder: (context) => Container(
-                          height: MediaQuery.sizeOf(context).height,
-                          clipBehavior: Clip.antiAlias,
-                          decoration: const BoxDecoration(
-                            color: Colors.transparent,
-                            borderRadius:
-                                BorderRadius.vertical(top: Radius.circular(28)),
-                          ),
-                          child: const SettingsPlayer(
-                            isModal: true,
-                          ),
-                        )),
-              );
-            },
-            tooltip: 'Settings',
-            compact: true,
-          ),
+          ..._buildConfiguredTopButtons(Get.context ?? Get.overlayContext!, controller),
         ],
       ),
     );
+  }
+
+  List<Widget> _buildConfiguredTopButtons(
+      BuildContext context, PlayerController controller) {
+    final decoded = readPlayerControlConfig();
+    final topIds = resolvePlayerTopButtonIds(decoded);
+    final buttonConfigs =
+        Map<String, dynamic>.from(decoded['buttonConfigs'] ?? {});
+    final buttonMap = buildPlayerControlButtonMap(context, controller);
+    final widgets = <Widget>[];
+
+    for (final id in topIds) {
+      final visible = (buttonConfigs[id]?['visible'] as bool?) ?? true;
+      if (!visible) continue;
+      if (!shouldDisplayPlayerControl(id, controller)) continue;
+      final btn = buttonMap[id];
+      if (btn != null) {
+        widgets.add(const SizedBox(width: 8));
+        widgets.add(btn);
+      }
+    }
+    return widgets;
   }
 
   Widget _buildLayout(ThemeData theme) {
@@ -271,12 +288,7 @@ class TopControls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             child: Row(
               children: [
-                ControlButton(
-                  icon: Icons.arrow_back_ios_rounded,
-                  onPressed: () => _handleBack(),
-                  tooltip: 'Back',
-                  isPrimary: true,
-                ),
+                _buildBackButton(theme),
                 const SizedBox(width: 24),
                 Expanded(
                   child: Column(
@@ -289,7 +301,7 @@ class TopControls extends StatelessWidget {
                             child: AnymeXText(
                               controller.currentEpisode.value.title ??
                                   controller.itemName ??
-                                  'Unknown Title',
+                                  Get.context!.l10n.unknownTitle,
                               style: theme.textTheme.titleMedium?.copyWith(
                                 color: Get.isDarkMode
                                     ? theme.colorScheme.onSurface
@@ -346,7 +358,7 @@ class TopControls extends StatelessWidget {
                               child: AnymeXText(
                                 controller.currentEpisode.value.number ==
                                         "Offline"
-                                    ? "Offline"
+                                    ? Get.context!.l10n.offlineLabel
                                     : "Episode ${controller.currentEpisode.value.number}",
                                 style: theme.textTheme.bodyMedium?.copyWith(
                                   color: isDark
@@ -397,33 +409,18 @@ class TopControls extends StatelessWidget {
               ControlButton(
                 icon: Icons.fullscreen_rounded,
                 onPressed: () => controller.toggleFullScreen(),
-                tooltip: 'Fullscreen',
+                tooltip: Get.context!.l10n.fullscreen,
                 compact: true,
               ),
               const SizedBox(width: 8),
               ControlButton(
                 icon: Icons.settings_rounded,
                 onPressed: () {
-                  Get.find<PlayerController>().showSheetWithPause(
-                    () => showModalBottomSheet(
-                        context: Get.context!,
-                        isScrollControlled: true,
-                        backgroundColor: Colors.transparent,
-                        builder: (context) => Container(
-                              height: MediaQuery.sizeOf(context).height,
-                              clipBehavior: Clip.antiAlias,
-                              decoration: const BoxDecoration(
-                                color: Colors.transparent,
-                                borderRadius: BorderRadius.vertical(
-                                    top: Radius.circular(28)),
-                              ),
-                              child: const SettingsPlayer(
-                                isModal: true,
-                              ),
-                            )),
-                  );
+                  final player = Get.find<PlayerController>();
+                  player.isSettingsPaneOpened.value =
+                      !player.isSettingsPaneOpened.value;
                 },
-                tooltip: 'Settings',
+                tooltip: Get.context!.l10n.settings,
                 compact: true,
               ),
             ],
@@ -443,7 +440,7 @@ class TopControls extends StatelessWidget {
     );
     final titleText = controller.currentEpisode.value.title ??
         controller.itemName ??
-        'Unknown Title';
+        Get.context!.l10n.unknownTitle;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -453,12 +450,7 @@ class TopControls extends StatelessWidget {
         children: [
           Row(
             children: [
-              ControlButton(
-                icon: Icons.arrow_back_ios_rounded,
-                onPressed: () => _handleBack(),
-                tooltip: 'Back',
-                isPrimary: true,
-              ),
+              _buildBackButton(theme),
               const Spacer(),
               Obx(() => _QualityChip(
                   videoHeight: controller.videoHeight.value, isMobile: true)),
@@ -468,40 +460,39 @@ class TopControls extends StatelessWidget {
               ControlButton(
                 icon: Icons.lock_rounded,
                 onPressed: () => controller.isLocked.value = true,
-                tooltip: 'Lock Controls',
+                tooltip: Get.context!.l10n.lockControls,
                 compact: true,
               ),
               const SizedBox(width: 8),
+              if (Platform.isIOS && controller.isNativePlayer)
+                Obx(() => controller.isAirplayAvailable.value
+                    ? Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ControlButton(
+                          icon: Icons.airplay_rounded,
+                          onPressed: () => controller.showAirPlayPicker(),
+                          tooltip: controller.airPlayDeviceName.value ?? 'AirPlay',
+                          isPrimary: controller.isAirplayConnected.value,
+                          compact: true,
+                        ),
+                      )
+                    : const SizedBox.shrink()),
               if (Platform.isAndroid || Platform.isIOS)
                 ControlButton(
                   icon: Icons.picture_in_picture_rounded,
                   onPressed: () => controller.enterPip(),
-                  tooltip: 'Picture in Picture',
+                  tooltip: Get.context!.l10n.pictureInPicture,
                   compact: true,
                 ),
               const SizedBox(width: 8),
               ControlButton(
                 icon: Icons.settings_rounded,
                 onPressed: () {
-                  Get.find<PlayerController>().showSheetWithPause(
-                    () => showModalBottomSheet(
-                      context: Get.context!,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => Container(
-                        height: MediaQuery.sizeOf(context).height,
-                        clipBehavior: Clip.antiAlias,
-                        decoration: const BoxDecoration(
-                          color: Colors.transparent,
-                          borderRadius:
-                              BorderRadius.vertical(top: Radius.circular(28)),
-                        ),
-                        child: const SettingsPlayer(isModal: true),
-                      ),
-                    ),
-                  );
+                  final player = Get.find<PlayerController>();
+                  player.isSettingsPaneOpened.value =
+                      !player.isSettingsPaneOpened.value;
                 },
-                tooltip: 'Settings',
+                tooltip: Get.context!.l10n.settings,
                 compact: true,
               ),
             ],
@@ -553,7 +544,7 @@ class TopControls extends StatelessWidget {
                   ),
                   child: AnymeXText(
                     controller.currentEpisode.value.number == "Offline"
-                        ? "Offline"
+                        ? Get.context!.l10n.offlineLabel
                         : "Episode ${controller.currentEpisode.value.number}",
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: isDark
@@ -687,7 +678,7 @@ class _UnlockButtonState extends State<_UnlockButton> {
               if (_confirm) ...[
                 const SizedBox(width: 8),
                 AnymeXText(
-                  "Are you sure?",
+                  context.l10n.areYouSure,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.primary,
                     fontWeight: FontWeight.w600,

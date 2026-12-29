@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-import 'dart:io';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/services/anilist/anilist_error_handler.dart';
 import 'package:anymex/database/comments/comments_db.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -48,35 +49,55 @@ class AnilistAuth extends GetxController {
 
   RxList<TrackedMedia> currentlyReading = <TrackedMedia>[].obs;
   RxList<TrackedMedia> mangaList = <TrackedMedia>[].obs;
+  final Rx<Map<String, List<TrackedMedia>>> animeCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final Rx<Map<String, List<TrackedMedia>>> mangaCustomLists =
+      Rx<Map<String, List<TrackedMedia>>>({});
+  final RxList<String> profileAnimeCustomLists = <String>[].obs;
+  final RxList<String> profileMangaCustomLists = <String>[].obs;
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
+  final RxBool hasProfileCustomListsLoaded = false.obs;
   DateTime? get _rateLimitUntil => AnilistRateLimiter.instance.rateLimitUntil;
   set _rateLimitUntil(DateTime? val) {}
   AnilistUserSettings? cachedSettings;
   AnilistSettingsMetadata? cachedMetadata;
 
-  String formatScore(double? rawScore) {
+  String formatScore(double? rawScore, {bool isPoint100 = false}) {
     if (rawScore == null || rawScore == 0) return '0.0';
     final format = (isLoggedIn.value ? cachedSettings?.scoreFormat : null) ?? 'POINT_10_DECIMAL';
+    final score100 = isPoint100
+        ? rawScore
+        : (rawScore <= 10.0 ? rawScore * 10.0 : rawScore);
+    final score10 = isPoint100
+        ? rawScore / 10.0
+        : (rawScore > 10.0 ? rawScore / 10.0 : rawScore);
     switch (format) {
       case 'POINT_100':
-        final val = rawScore <= 10.0 ? rawScore * 10.0 : rawScore;
-        return val.round().toString();
+        return score100.round().toString();
       case 'POINT_10_DECIMAL':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
       case 'POINT_10':
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.round().toString();
+        return score10.round().toString();
       case 'POINT_5':
-        final val = rawScore > 10.0 ? rawScore / 20.0 : rawScore / 2.0;
-        return val.round().toString();
+        return (score10 / 2.0).round().toString();
       case 'POINT_3':
-        final val = rawScore > 10.0 ? rawScore : rawScore * 10.0;
-        if (val >= 75) return ':)';
-        if (val >= 35) return ':|';
+        if (score100 >= 75) return ':)';
+        if (score100 >= 35) return ':|';
         return ':(';
       default:
-        final val = rawScore > 10.0 ? rawScore / 10.0 : rawScore;
-        return val.toStringAsFixed(1);
+        return score10.toStringAsFixed(1);
     }
   }
 
@@ -104,7 +125,7 @@ class AnilistAuth extends GetxController {
     final apiMessage = AnilistErrorHandler.extractErrorMessage(response.body);
     final message = apiMessage != null && apiMessage.isNotEmpty
         ? apiMessage
-        : "Forbidden (error 403)";
+        : Get.context!.l10n.forbiddenError403;
 
     throw Exception(message);
   }
@@ -171,8 +192,7 @@ class AnilistAuth extends GetxController {
     final token = AuthKeys.authToken.get<String?>();
     if (token != null) {
       await fetchUserProfile();
-      await fetchUserAnimeList();
-      await fetchUserMangaList();
+      await fetchUserListsBatched();
       prefetchSettings();
 
       try {
@@ -208,24 +228,12 @@ class AnilistAuth extends GetxController {
   }
 
   Future<void> login(BuildContext context) async {
-    final isDesktop =
-        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
-
-    String? selectedMethod;
-    if (isDesktop) {
-      selectedMethod = 'browser_internal';
-    } else {
-      selectedMethod = await AnymeXSheet.custom<String>(
-        loginSheetHelper(
-          context: context,
-          title: 'Login to AniList',
-          serviceName: 'AniList',
-          showTokenOption: true,
-        ),
-        context,
-        showDragHandle: true,
-      );
-    }
+    final selectedMethod = await showLoginMethodSheet(
+      context: context,
+      title: context.l10n.loginToAnilist,
+      serviceName: 'AniList',
+      showTokenOption: true,
+    );
 
     if (selectedMethod == null || !context.mounted) return;
 
@@ -276,7 +284,7 @@ class AnilistAuth extends GetxController {
           borderRadius: BorderRadius.circular(20),
         ),
         title: AnymeXText(
-          'Login with Token',
+          context.l10n.loginWithToken,
           style: TextStyle(
             fontFamily: 'Linotte',
             fontWeight: FontWeight.bold,
@@ -288,7 +296,7 @@ class AnilistAuth extends GetxController {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             AnymeXText(
-              'Please paste the token from the browser',
+              context.l10n.pleasePasteTheTokenFrom,
               style: TextStyle(
                 fontFamily: 'Linotte',
                 color: theme.onSurface.opaque(0.7),
@@ -298,7 +306,7 @@ class AnilistAuth extends GetxController {
             TextField(
               controller: tokenController,
               decoration: InputDecoration(
-                hintText: 'Enter token here',
+                hintText: context.l10n.enterTokenHere,
                 hintStyle: TextStyle(
                   fontFamily: 'Linotte',
                   color: theme.onSurface.opaque(0.5),
@@ -326,7 +334,7 @@ class AnilistAuth extends GetxController {
           TextButton(
             onPressed: () => Navigator.pop(context),
             child: AnymeXText(
-              'Cancel',
+              context.l10n.actionCancel,
               style: TextStyle(
                 fontFamily: 'Linotte',
                 color: theme.onSurface.opaque(0.7),
@@ -364,7 +372,7 @@ class AnilistAuth extends GetxController {
               ),
             ),
             child: AnymeXText(
-              'Login',
+              context.l10n.login,
               style: TextStyle(
                 fontFamily: 'Linotte',
                 fontWeight: FontWeight.bold,
@@ -427,6 +435,8 @@ class AnilistAuth extends GetxController {
         final userProfile = Profile.fromJson(cached);
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
+        cachedSettings = AnilistUserSettings.fromJson(cached);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             cached['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -537,32 +547,70 @@ class AnilistAuth extends GetxController {
           level
         }
       }
+      options {
+        titleLanguage
+        staffNameLanguage
+        activityMergeTime
+        displayAdultContent
+        airingNotifications
+        restrictMessagesToFollowing
+        timezone
+      }
       mediaListOptions {
-        animeList { splitCompletedSectionByFormat sectionOrder }
-        mangaList { splitCompletedSectionByFormat sectionOrder }
+        scoreFormat
+        rowOrder
+        animeList {
+          splitCompletedSectionByFormat
+          sectionOrder
+          theme
+          customLists
+          advancedScoring
+          advancedScoringEnabled
+        }
+        mangaList {
+          splitCompletedSectionByFormat
+          sectionOrder
+          theme
+          customLists
+        }
       }
     }
   }
   ''';
 
     try {
-      final response = await _client.post(
-        Uri.parse('https://graphql.anilist.co'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
+      final viewerData = await AnilistCache.instance.deduplicate(
+        'user_profile',
+        () async {
+          final response = await _client.post(
+            Uri.parse('https://graphql.anilist.co'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: json.encode({'query': query}),
+          );
+
+          if (response.statusCode == 200) {
+            final data = json.decode(response.body);
+            return data['data']['Viewer'] as Map<String, dynamic>?;
+          } else if (response.statusCode == 403) {
+            _handle403(response);
+          } else {
+            Logger.i('Failed to load user profile: ${response.statusCode}');
+            throw Exception('Failed to load user profile');
+          }
+          return null;
         },
-        body: json.encode({'query': query}),
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body);
-        final viewerData = data['data']['Viewer'];
-
+      if (viewerData != null) {
         final userProfile = Profile.fromJson(viewerData);
         userProfile.tokenExpiry = getExpiryFromToken(token);
         profileData.value = userProfile;
+        cachedSettings = AnilistUserSettings.fromJson(viewerData);
+        syncProfileCustomListNames(cachedSettings);
         unreadAnilistCount.value =
             viewerData['unreadNotificationCount'] as int? ?? 0;
         isLoggedIn.value = true;
@@ -581,20 +629,29 @@ class AnilistAuth extends GetxController {
         if (Get.isRegistered<NotificationController>()) {
           Get.find<NotificationController>().loadAnilistNotifications();
         }
-      } else if (response.statusCode == 403) {
-        _handle403(response);
-      } else {
-        Logger.i('Failed to load user profile: ${response.statusCode}');
-        throw Exception('Failed to load user profile');
       }
     } catch (e) {
       Logger.i('Error fetching user profile: $e');
     }
   }
 
+  void syncProfileCustomListNames(AnilistUserSettings? userSettings) {
+    if (userSettings == null) return;
+    profileAnimeCustomLists.assignAll(userSettings.animeCustomLists);
+    profileMangaCustomLists.assignAll(userSettings.mangaCustomLists);
+    hasProfileCustomListsLoaded.value = true;
+  }
+
   void prefetchSettings() {
-    fetchUserSettings().then((s) => cachedSettings = s).catchError((_) => null);
-    fetchSettingsMetadata().then((m) => cachedMetadata = m).catchError((_) => null);
+    if (cachedSettings != null) {
+      syncProfileCustomListNames(cachedSettings);
+    }
+    fetchUserSettings().catchError((_) => null);
+    if (cachedMetadata == null) {
+      fetchSettingsMetadata()
+          .then((m) => cachedMetadata = m)
+          .catchError((_) => null);
+    }
   }
 
   Future<AnilistUserSettings?> fetchUserSettings() async {
@@ -643,11 +700,14 @@ class AnilistAuth extends GetxController {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
-        _throwIfGraphQlErrors(data, 'Failed to fetch settings');
+        _throwIfGraphQlErrors(data, Get.context!.l10n.failedToFetchSettings);
 
         final viewer = data['data']?['Viewer'] as Map<String, dynamic>?;
         if (viewer == null) return null;
-        return AnilistUserSettings.fromJson(viewer);
+        final parsed = AnilistUserSettings.fromJson(viewer);
+        cachedSettings = parsed;
+        syncProfileCustomListNames(parsed);
+        return parsed;
       }
 
       if (response.statusCode == 403) {
@@ -681,27 +741,47 @@ class AnilistAuth extends GetxController {
   ''';
 
     try {
-      final token = _requireAuthToken();
-      final response = await _anilistPost(
-        headers: _anilistAuthHeaders(token),
-        body: {'query': query},
+      final cached = await AnilistCache.instance.get('settings_metadata');
+      if (cached != null) {
+        return AnilistSettingsMetadata.fromJson(cached);
+      }
+
+      final payload = await AnilistCache.instance.deduplicate(
+        'settings_metadata',
+        () async {
+          final token = _requireAuthToken();
+          final response = await _anilistPost(
+            headers: _anilistAuthHeaders(token),
+            body: {'query': query},
+          );
+
+          if (response.statusCode == 200) {
+            final data = json.decode(response.body) as Map<String, dynamic>;
+            _throwIfGraphQlErrors(data, Get.context!.l10n.failedToFetchSettingsMetadata);
+
+            final result = data['data'] as Map<String, dynamic>?;
+            if (result != null && result.isNotEmpty) {
+              AnilistCache.instance.put(
+                'settings_metadata',
+                result,
+                ttl: const Duration(days: 7),
+                persist: true,
+              );
+            }
+            return result;
+          }
+
+          if (response.statusCode == 403) {
+            _handle403(response);
+          }
+
+          throw Exception(
+              'Failed to fetch AniList settings metadata (${response.statusCode})');
+        },
       );
 
-      if (response.statusCode == 200) {
-        final data = json.decode(response.body) as Map<String, dynamic>;
-        _throwIfGraphQlErrors(data, 'Failed to fetch settings metadata');
-
-        final payload = data['data'] as Map<String, dynamic>?;
-        if (payload == null || payload.isEmpty) return null;
-        return AnilistSettingsMetadata.fromJson(payload);
-      }
-
-      if (response.statusCode == 403) {
-        _handle403(response);
-      }
-
-      throw Exception(
-          'Failed to fetch AniList settings metadata (${response.statusCode})');
+      if (payload == null || payload.isEmpty) return null;
+      return AnilistSettingsMetadata.fromJson(payload);
     } catch (e) {
       Logger.e('Error fetching AniList settings metadata: $e');
       return null;
@@ -805,12 +885,14 @@ class AnilistAuth extends GetxController {
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body) as Map<String, dynamic>;
-        _throwIfGraphQlErrors(data, 'Failed to update settings');
+        _throwIfGraphQlErrors(data, Get.context!.l10n.failedToUpdateSettings);
 
         final updated = data['data']?['UpdateUser'] as Map<String, dynamic>?;
         if (updated == null) return null;
         final saved = AnilistUserSettings.fromJson(updated);
         cachedSettings = saved;
+        syncProfileCustomListNames(saved);
+        AnilistCache.instance.invalidate('user_profile');
         return saved;
       }
 
@@ -829,7 +911,7 @@ class AnilistAuth extends GetxController {
   String _requireAuthToken() {
     final token = AuthKeys.authToken.get<String?>();
     if (token == null || token.isEmpty) {
-      throw Exception('Please login to AniList first.');
+      throw Exception(Get.context!.l10n.pleaseLoginToAnilistFirst);
     }
     return token;
   }
@@ -1131,6 +1213,8 @@ class AnilistAuth extends GetxController {
           score(format: POINT_100)
           progress
           updatedAt
+          startedAt { year month day }
+          completedAt { year month day }
           media {
             id
             type
@@ -1418,8 +1502,7 @@ class AnilistAuth extends GetxController {
           media {
             id
             title { userPreferred }
-            coverImage { large }
-            bannerImage
+            coverImage { large color }
           }
           user {
             id
@@ -1863,7 +1946,7 @@ class AnilistAuth extends GetxController {
 
   Future<String?> toggleActivityPin(int id, bool isPinned) async {
     final token = AuthKeys.authToken.get<String?>();
-    if (token == null) return "Not logged in";
+    if (token == null) return Get.context!.l10n.notLoggedIn;
 
     const mutation = r'''
   mutation ToggleActivityPin($id: Int, $pinned: Boolean) {
@@ -1900,9 +1983,9 @@ class AnilistAuth extends GetxController {
         return null; // Success
       } else {
         if (data['errors'] != null && data['errors'].isNotEmpty) {
-          return data['errors'][0]['message'] ?? 'Failed to pin activity';
+          return data['errors'][0]['message'] ?? Get.context!.l10n.failedToPinActivity;
         }
-        return 'Failed to pin activity (Status: ${response.statusCode})';
+        return Get.context!.l10n.failedToPinActivityStatus(response.statusCode);
       }
     } catch (e) {
       Logger.i('Error toggling activity pin: $e');
@@ -1999,11 +2082,42 @@ class AnilistAuth extends GetxController {
     }
   }
 
+  bool _hasCustomListField(Map<String, dynamic>? payload) {
+    final lists = payload?['data']?['MediaListCollection']?['lists'];
+    if (lists is! List) return false;
+    for (final item in lists) {
+      if (item is Map && !item.containsKey('isCustomList')) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Map<String, List<TrackedMedia>> _extractCustomLists(List<dynamic> lists) {
+    final result = <String, List<TrackedMedia>>{};
+    for (final rawList in lists) {
+      if (rawList is! Map) continue;
+      if (rawList['isCustomList'] != true) continue;
+      final name = rawList['name']?.toString().trim() ?? '';
+      if (name.isEmpty) continue;
+      final entries = (rawList['entries'] as List<dynamic>? ?? const [])
+          .map((e) => TrackedMedia.fromJson(e))
+          .toList()
+          .reversed
+          .toList()
+          .removeDupes();
+      result[name] = entries;
+    }
+    return result;
+  }
+
   void _setAnimeListData(Map<String, dynamic> data) {
     if (data['data'] != null &&
         data['data']['MediaListCollection'] != null) {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
+
+      animeCustomLists.value = _extractCustomLists(lists);
 
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
@@ -2028,36 +2142,52 @@ class AnilistAuth extends GetxController {
     }
   }
 
-  Future<void> fetchUserAnimeList({bool force = false}) async {
+  Future<void> fetchUserListsBatched({bool force = false}) async {
     final token = AuthKeys.authToken.get<String?>();
-    if (token == null) {
-      return;
-    }
+    if (token == null) return;
 
-    if (profileData.value.id == null) {
-      Logger.i('User ID is not available. Fetching user profile first.');
-      await fetchUserProfile();
-    }
-
+    _beginUserListsLoad();
+    try {
+      if (profileData.value.id == null) {
+        await fetchUserProfile();
+      }
     final userId = profileData.value.id;
-    if (userId == null) {
-      return;
-    }
+    if (userId == null) return;
 
-    final cacheKey = 'user_anime_list_$userId';
+    final animeCacheKey = 'user_anime_list_$userId';
+    final mangaCacheKey = 'user_manga_list_$userId';
+
     if (!force) {
-      final cached = await AnilistCache.instance.get(cacheKey);
-      if (cached != null) {
-        _setAnimeListData(cached);
+      final cachedAnimeRaw = await AnilistCache.instance.get(animeCacheKey);
+      final cachedMangaRaw = await AnilistCache.instance.get(mangaCacheKey);
+      final cachedAnime =
+          _hasCustomListField(cachedAnimeRaw) ? cachedAnimeRaw : null;
+      final cachedManga =
+          _hasCustomListField(cachedMangaRaw) ? cachedMangaRaw : null;
+
+      if (cachedAnime != null && cachedManga != null) {
+        _setAnimeListData(cachedAnime);
+        _setMangaListData(cachedManga);
+        return;
+      }
+      if (cachedAnime != null) {
+        _setAnimeListData(cachedAnime);
+        await fetchUserMangaList(force: cachedMangaRaw != null);
+        return;
+      }
+      if (cachedManga != null) {
+        _setMangaListData(cachedManga);
+        await fetchUserAnimeList(force: cachedAnimeRaw != null);
         return;
       }
     }
 
     const query = '''
-  query GetUserAnimeList(\$userId: Int) {
-    MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
+  query GetUserLists(\$userId: Int) {
+    animeList: MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
       lists {
         name
+        isCustomList
         entries {
           id
           media {
@@ -2102,6 +2232,195 @@ class AnilistAuth extends GetxController {
           updatedAt
           startedAt { year month day }
           completedAt { year month day }
+          notes
+        }
+      }
+    }
+    mangaList: MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
+      lists {
+        name
+        isCustomList
+        entries {
+          id
+          media {
+            id
+            idMal
+            title {
+              userPreferred
+              romaji
+              english
+              native
+            }
+            mediaListEntry {
+              id
+            }
+            chapters
+            format
+            status
+            type
+            averageScore
+            genres
+            startDate {
+              year
+            }
+            coverImage {
+              large
+            }
+          }
+          progress
+          status
+          score(format: POINT_100)
+          updatedAt
+          startedAt { year month day }
+          completedAt { year month day }
+          notes
+        }
+      }
+    }
+  }
+  ''';
+
+    try {
+      final data = await AnilistCache.instance.deduplicate(
+        'user_lists_$userId',
+        () async {
+          final response = await _client.post(
+            Uri.parse('https://graphql.anilist.co'),
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json',
+              'Accept': 'application/json',
+            },
+            body: json.encode({
+              'query': query,
+              'variables': {'userId': userId},
+            }),
+          );
+          if (response.statusCode == 200) {
+            return json.decode(response.body) as Map<String, dynamic>?;
+          } else if (response.statusCode == 403) {
+            _handle403(response);
+          } else {
+            throw Exception(
+                'Failed to load batched user lists (${response.statusCode})');
+          }
+          return null;
+        },
+      );
+
+      final root = data?['data'] as Map<String, dynamic>?;
+      if (root != null) {
+        if (root['animeList'] != null) {
+          final animePayload = {
+            'data': {'MediaListCollection': root['animeList']}
+          };
+          _setAnimeListData(animePayload);
+          AnilistCache.instance.put(
+            animeCacheKey,
+            animePayload,
+            ttl: const Duration(minutes: 15),
+            persist: true,
+          );
+        }
+        if (root['mangaList'] != null) {
+          final mangaPayload = {
+            'data': {'MediaListCollection': root['mangaList']}
+          };
+          _setMangaListData(mangaPayload);
+          AnilistCache.instance.put(
+            mangaCacheKey,
+            mangaPayload,
+            ttl: const Duration(minutes: 15),
+            persist: true,
+          );
+        }
+      }
+    } catch (e) {
+      Logger.i('Batched user lists failed, falling back: $e');
+      await fetchUserAnimeList(force: force);
+      await fetchUserMangaList(force: force);
+    }
+    } finally {
+      _endUserListsLoad();
+    }
+  }
+
+  Future<void> fetchUserAnimeList({bool force = false}) async {
+    final token = AuthKeys.authToken.get<String?>();
+    if (token == null) {
+      return;
+    }
+
+    if (profileData.value.id == null) {
+      Logger.i('User ID is not available. Fetching user profile first.');
+      await fetchUserProfile();
+    }
+
+    final userId = profileData.value.id;
+    if (userId == null) {
+      return;
+    }
+
+    final cacheKey = 'user_anime_list_$userId';
+    if (!force) {
+      final cached = await AnilistCache.instance.get(cacheKey);
+      if (cached != null && _hasCustomListField(cached)) {
+        _setAnimeListData(cached);
+        return;
+      }
+    }
+
+    const query = '''
+  query GetUserAnimeList(\$userId: Int) {
+    MediaListCollection(userId: \$userId, type: ANIME, sort: UPDATED_TIME) {
+      lists {
+        name
+        isCustomList
+        entries {
+          id
+          media {
+            id
+            idMal
+            title {
+              userPreferred
+              romaji
+              english
+              native
+            }
+            mediaListEntry {
+              id
+            }
+            format
+            episodes
+            nextAiringEpisode {
+              episode
+              airingAt
+              timeUntilAiring
+            }
+            averageScore
+            type
+            genres
+            startDate {
+              year
+              month
+              day
+            }
+            endDate {
+              year
+              month
+              day
+            }
+            coverImage {
+              large
+            }
+          }
+          progress
+          status
+          score(format: POINT_100)
+          updatedAt
+          startedAt { year month day }
+          completedAt { year month day }
+          notes
         }
       }
     }
@@ -2236,7 +2555,7 @@ class AnilistAuth extends GetxController {
 
       if (response.statusCode == 200) {
         snackBar(
-            "${isAnime ? "Anime" : "Manga"} successfully deleted from your list!");
+            Get.context!.l10n.mediaDeletedFromList(isAnime ? 'anime' : 'manga'));
         currentMedia.value = TrackedMedia();
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
@@ -2257,11 +2576,42 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Failed to delete media with list ID $listId (entryId: $entryId)');
-        Logger.i('${response.statusCode}: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to delete media: $e');
     }
+  }
+
+  Future<void> ensureCustomListsExist(
+    Iterable<String> names, {
+    required bool isAnime,
+  }) async {
+    final cleanNames = names
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    if (cleanNames.isEmpty) return;
+
+    cachedSettings ??= await fetchUserSettings();
+    final current = cachedSettings;
+    if (current == null) return;
+
+    final currentList =
+        isAnime ? current.animeCustomLists : current.mangaCustomLists;
+    final updatedList = List<String>.from(currentList);
+    var changed = false;
+    for (final name in cleanNames) {
+      if (!updatedList.contains(name)) {
+        updatedList.add(name);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+
+    final updated = isAnime
+        ? current.copyWith(animeCustomLists: updatedList)
+        : current.copyWith(mangaCustomLists: updatedList);
+    await updateUserSettings(updated);
   }
 
   Future<void> updateListEntry({
@@ -2274,18 +2624,28 @@ class AnilistAuth extends GetxController {
     DateTime? startedAt,
     DateTime? completedAt,
     bool? isPrivate,
+    List<String>? customLists,
+    int? repeat,
+    String? notes,
+    bool crossSync = true,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null || !isLoggedIn.value) {
       return;
     }
 
     const String mutation = '''
-  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean) {
-    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private) {
+  mutation UpdateMediaList(\$id: Int, \$progress: Int, \$score: Float, \$status: MediaListStatus, \$startedAt: FuzzyDateInput, \$completedAt: FuzzyDateInput, \$private: Boolean, \$customLists: [String], \$repeat: Int, \$notes: String) {
+    SaveMediaListEntry(mediaId: \$id, progress: \$progress, score: \$score, status: \$status, startedAt: \$startedAt, completedAt: \$completedAt, private: \$private, customLists: \$customLists, repeat: \$repeat, notes: \$notes) {
       id
       status
       progress
+      repeat
+      notes
       score(format: POINT_100)
       startedAt { year month day }
       completedAt { year month day }
@@ -2317,6 +2677,12 @@ class AnilistAuth extends GetxController {
       if (progress != null) {
         variables['progress'] = progress;
       }
+      if (repeat != null) {
+        variables['repeat'] = repeat;
+      }
+      if (notes != null) {
+        variables['notes'] = notes;
+      }
       if (startedAt != null) {
         variables['startedAt'] = {
           'year': startedAt.year,
@@ -2333,6 +2699,9 @@ class AnilistAuth extends GetxController {
       }
       if (isPrivate != null) {
         variables['private'] = isPrivate;
+      }
+      if (customLists != null) {
+        variables['customLists'] = customLists;
       }
 
       final response = await _client.post(
@@ -2352,33 +2721,48 @@ class AnilistAuth extends GetxController {
       final matched = targetList.firstWhereOrNull((m) => m.id == listId || m.mediaListId == listId);
       final effectiveMalId = malId ?? matched?.idMal;
 
-      if (effectiveMalId != null && effectiveMalId.isNotEmpty && serviceHandler.malService.isLoggedIn.value) {
-        serviceHandler.malService.updateListEntry(UpdateListEntryParams(
-            listId: effectiveMalId,
-            score: score != null ? score / 10.0 : null,
+      if (crossSync &&
+          effectiveMalId != null &&
+          effectiveMalId.isNotEmpty &&
+          serviceHandler.malService.isLoggedIn.value) {
+        try {
+          await serviceHandler.malService.updateListEntry(UpdateListEntryParams(
+              listId: effectiveMalId,
+              score: score,
+              status: status,
+              progress: progress,
+              isAnime: isAnime,
+              startedAt: startedAt,
+              completedAt: completedAt));
+        } catch (e) {
+          Logger.i('MAL cross-sync failed: $e');
+        }
+      }
+
+      if (crossSync &&
+          isAnime &&
+          serviceHandler.simklService.isLoggedIn.value) {
+        try {
+          await serviceHandler.simklService.updateListEntryFromExternalId(
+            anilistId: listId,
+            malId: effectiveMalId,
+            score: score,
             status: status,
             progress: progress,
             isAnime: isAnime,
-            startedAt: startedAt,
-            completedAt: completedAt));
-      }
-
-      if (isAnime && serviceHandler.simklService.isLoggedIn.value) {
-        serviceHandler.simklService.updateListEntryFromExternalId(
-          anilistId: listId,
-          malId: effectiveMalId,
-          score: score != null ? score / 10.0 : null,
-          status: status,
-          progress: progress,
-          isAnime: isAnime,
-        );
+          );
+        } catch (e) {
+          Logger.i('Simkl cross-sync failed: $e');
+        }
       }
 
       if (response.statusCode == 200) {
-        final newMedia = currentMedia.value
-          ..episodeCount = progress.toString()
-          ..watchingStatus = status
-          ..score = score.toString();
+        final newMedia = currentMedia.value;
+        if (progress != null) newMedia.episodeCount = progress.toString();
+        if (status != null) newMedia.watchingStatus = status;
+        if (score != null) newMedia.score = score.toString();
+        if (startedAt != null) newMedia.startedAt = startedAt;
+        if (completedAt != null) newMedia.completedAt = completedAt;
         currentMedia.value = newMedia;
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
@@ -2393,7 +2777,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Update failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to update media: $e');
@@ -2405,6 +2788,8 @@ class AnilistAuth extends GetxController {
         data['data']['MediaListCollection'] != null) {
       final lists =
           data['data']['MediaListCollection']['lists'] as List<dynamic>;
+
+      mangaCustomLists.value = _extractCustomLists(lists);
 
       final animeListt =
           lists.expand((list) => list['entries'] as List<dynamic>).toList();
@@ -2447,7 +2832,7 @@ class AnilistAuth extends GetxController {
     final cacheKey = 'user_manga_list_$userId';
     if (!force) {
       final cached = await AnilistCache.instance.get(cacheKey);
-      if (cached != null) {
+      if (cached != null && _hasCustomListField(cached)) {
         _setMangaListData(cached);
         return;
       }
@@ -2458,6 +2843,7 @@ class AnilistAuth extends GetxController {
       MediaListCollection(userId: \$userId, type: MANGA, sort: UPDATED_TIME) {
         lists {
           name
+          isCustomList
           entries {
             id
             media {
@@ -2489,6 +2875,9 @@ class AnilistAuth extends GetxController {
             status
             score(format: POINT_100)
             updatedAt
+            startedAt { year month day }
+            completedAt { year month day }
+            notes
           }
         }
       }
@@ -2534,7 +2923,6 @@ class AnilistAuth extends GetxController {
         _handle403(response);
       } else {
         Logger.i('Fetch failed with status code: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Failed to load manga list: $e');
@@ -2547,6 +2935,10 @@ class AnilistAuth extends GetxController {
     int? progress,
     double score = 0.0,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) {
       Logger.i('Auth token is not available.');
@@ -2584,14 +2976,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Anime status updated successfully: ${response.body}');
+        Logger.i('Anime status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_anime_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update anime status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating anime status: $e');
@@ -2604,6 +2995,10 @@ class AnilistAuth extends GetxController {
     int? progress,
     double? score,
   }) async {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final token = AuthKeys.authToken.get<String?>();
     if (token == null) {
       Logger.i('Auth token is not available.');
@@ -2641,14 +3036,13 @@ class AnilistAuth extends GetxController {
       );
 
       if (response.statusCode == 200) {
-        Logger.i('Manga status updated successfully: ${response.body}');
+        Logger.i('Manga status updated successfully');
         AnilistCache.instance.invalidatePrefix('user_manga_list');
         AnilistCache.instance.invalidate('user_profile');
       } else if (response.statusCode == 403) {
         _handle403(response);
       } else {
         Logger.i('Failed to update manga status: ${response.statusCode}');
-        Logger.i('Response body: ${response.body}');
       }
     } catch (e) {
       Logger.i('Error while updating manga status: $e');
@@ -2714,6 +3108,58 @@ class AnilistAuth extends GetxController {
         .firstWhere((el) => el.id == id, orElse: () => TrackedMedia());
   }
 
+  Future<({DateTime? startedAt, DateTime? completedAt, String? notes})?>
+      fetchMediaListEntryDates(int mediaId) async {
+    if (mediaId <= 0) return null;
+    final token = AuthKeys.authToken.get<String?>();
+    if (token == null || token.isEmpty) return null;
+    const query = r'''
+      query ($mediaId: Int) {
+        Media(id: $mediaId) {
+          mediaListEntry {
+            startedAt { year month day }
+            completedAt { year month day }
+            notes
+          }
+        }
+      }
+    ''';
+    try {
+      final response = await _client.post(
+        Uri.parse('https://graphql.anilist.co'),
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: json.encode({
+          'query': query,
+          'variables': {'mediaId': mediaId},
+        }),
+      );
+      if (response.statusCode != 200) return null;
+      final decoded = json.decode(response.body);
+      final entry = decoded['data']?['Media']?['mediaListEntry'];
+      if (entry is! Map<String, dynamic>) return null;
+      DateTime? parseFuzzy(dynamic raw) {
+        if (raw is! Map) return null;
+        final year = raw['year'] as int?;
+        if (year == null || year <= 0) return null;
+        final month = (raw['month'] as int?) ?? 1;
+        final day = (raw['day'] as int?) ?? 1;
+        return DateTime(year, month.clamp(1, 12), day.clamp(1, 31));
+      }
+
+      return (
+        startedAt: parseFuzzy(entry['startedAt']),
+        completedAt: parseFuzzy(entry['completedAt']),
+        notes: entry['notes'] as String?,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
   void setCurrentMedia(String id, {bool isManga = false}) async {
     if (isManga) {
       final savedManga = offlineStorage.getMangaById(id);
@@ -2744,6 +3190,11 @@ class AnilistAuth extends GetxController {
     profileData.value = Profile();
     unreadAnilistCount.value = 0;
     isLoggedIn.value = false;
+    animeCustomLists.value = {};
+    mangaCustomLists.value = {};
+    profileAnimeCustomLists.clear();
+    profileMangaCustomLists.clear();
+    hasProfileCustomListsLoaded.value = false;
     if (Get.isRegistered<NotificationController>()) {
       Get.find<NotificationController>().anilistNotifications.clear();
     }

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Media/media.dart';
@@ -43,8 +44,8 @@ class FavoritesSection extends StatelessWidget {
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Favourite Anime',
+            child: SectionHeader(
+              title: context.l10n.favouriteAnime,
               icon: IconlyBold.video,
             ),
           ),
@@ -57,8 +58,8 @@ class FavoritesSection extends StatelessWidget {
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Favourite Manga',
+            child: SectionHeader(
+              title: context.l10n.favouriteManga,
               icon: IconlyBold.document,
             ),
           ),
@@ -71,8 +72,8 @@ class FavoritesSection extends StatelessWidget {
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Favourite Characters',
+            child: SectionHeader(
+              title: context.l10n.favouriteCharacters,
               icon: IconlyBold.profile,
             ),
           ),
@@ -91,8 +92,8 @@ class FavoritesSection extends StatelessWidget {
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Favourite Staff',
+            child: SectionHeader(
+              title: context.l10n.favouriteStaff,
               icon: Icons.people_rounded,
             ),
           ),
@@ -111,8 +112,8 @@ class FavoritesSection extends StatelessWidget {
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Favourite Studios',
+            child: SectionHeader(
+              title: context.l10n.favouriteStudios,
               icon: Icons.business_rounded,
             ),
           ),
@@ -142,7 +143,7 @@ class FavoritesSection extends StatelessWidget {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          color: context.theme.colorScheme.surfaceContainer,
+                          color: context.theme.colorScheme.surfaceContainer.withOpacity(0.35),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
                             color: context.theme.colorScheme.outlineVariant
@@ -194,7 +195,8 @@ class FavoritesSection extends StatelessWidget {
     bool isAnime,
   ) {
     final mediaId = item.id;
-    final mediaTag = item.title ?? 'fav-${item.id}';
+    final mediaTag =
+        'profile_fav_${isAnime ? 'anime' : 'manga'}_${mediaId ?? item.title ?? 'unknown'}';
     final media = mediaId == null
         ? null
         : Media(
@@ -254,7 +256,7 @@ class FavoritesSection extends StatelessWidget {
                         errorWidget: (_, __, ___) => Container(
                           width: 112,
                           height: 150,
-                          color: context.theme.colorScheme.surfaceContainer,
+                          color: context.theme.colorScheme.surfaceContainer.withOpacity(0.35),
                         ),
                       )
                     : Container(
@@ -347,7 +349,7 @@ class FavoritesSection extends StatelessWidget {
                           height: 70,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: context.theme.colorScheme.surfaceContainer,
+                            color: context.theme.colorScheme.surfaceContainer.withOpacity(0.35),
                           ),
                           child: const Icon(Icons.person),
                         ),
@@ -357,7 +359,7 @@ class FavoritesSection extends StatelessWidget {
                         height: 70,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: context.theme.colorScheme.surfaceContainer,
+                          color: context.theme.colorScheme.surfaceContainer.withOpacity(0.35),
                         ),
                         child: const Icon(Icons.person),
                       ),

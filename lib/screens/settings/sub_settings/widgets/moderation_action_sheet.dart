@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -97,14 +98,14 @@ class _AnymeXModerationActionSheetState
   String _customUnit = 'hours'; // 'hours' or 'days'
   bool _isSubmitting = false;
 
-  static const List<ModerationDurationOption> _durationPresets = [
-    ModerationDurationOption('1 Hour', 1),
-    ModerationDurationOption('12 Hours', 12),
-    ModerationDurationOption('1 Day', 24),
-    ModerationDurationOption('3 Days', 72),
-    ModerationDurationOption('1 Week', 168),
-    ModerationDurationOption('1 Month', 720),
-    ModerationDurationOption('Permanent', null),
+  List<ModerationDurationOption> get _durationPresets => [
+    ModerationDurationOption(context.l10n.hoursCount(1), 1),
+    ModerationDurationOption(context.l10n.hoursCount(12), 12),
+    ModerationDurationOption(context.l10n.daysCount(1), 24),
+    ModerationDurationOption(context.l10n.daysCount(3), 72),
+    ModerationDurationOption(context.l10n.weeksCount(1), 168),
+    ModerationDurationOption(context.l10n.oneMonth, 720),
+    ModerationDurationOption(context.l10n.permanentLabel, null),
   ];
 
   static const List<String> _quickReasons = [
@@ -203,7 +204,7 @@ class _AnymeXModerationActionSheetState
     if (!_requiresDuration) return '';
     final hours = _effectiveDurationHours;
     if (hours == null) {
-      return 'Action is Permanent (lasts until manually removed)';
+      return context.l10n.actionIsPermanentDesc;
     }
 
     final expiry = DateTime.now().add(Duration(hours: hours));
@@ -217,7 +218,11 @@ class _AnymeXModerationActionSheetState
       durationText += '$remainingHours hr${remainingHours > 1 ? "s" : ""}';
     }
 
-    return 'Expires in $durationText on ${expiry.day}/${expiry.month}/${expiry.year} at ${_formatTime(expiry)}';
+    return context.l10n.expiresInOnAt(
+      durationText,
+      '${expiry.day}/${expiry.month}/${expiry.year}',
+      _formatTime(expiry),
+    );
   }
 
   String _formatTime(DateTime dt) {
@@ -233,8 +238,8 @@ class _AnymeXModerationActionSheetState
         _currentAction != ModerationActionType.unban &&
         _currentAction != ModerationActionType.unmute) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: AnymeXText('Please provide a reason for this action')),
+        SnackBar(
+            content: AnymeXText(context.l10n.pleaseProvideAReasonForThis)),
       );
       return;
     }
@@ -321,7 +326,7 @@ class _AnymeXModerationActionSheetState
                       ),
                       const SizedBox(height: 2),
                       AnymeXText(
-                        'User ID: #${widget.targetUserId}',
+                        context.l10n.userId(widget.targetUserId),
                         size: 12,
                         color: colorScheme.onSurfaceVariant,
                       ),
@@ -351,7 +356,7 @@ class _AnymeXModerationActionSheetState
           // Duration Selector (for Mute, Ban, Shadow Ban)
           if (_requiresDuration) ...[
             AnymeXText(
-              'Penalty Duration',
+              context.l10n.penaltyDuration,
               variant: TextVariant.bold,
               size: 14,
               color: colorScheme.onSurface,
@@ -384,7 +389,7 @@ class _AnymeXModerationActionSheetState
                   );
                 }),
                 ChoiceChip(
-                  label: const AnymeXText('Custom...'),
+                  label: AnymeXText(context.l10n.customEllipsis),
                   selected: _isCustomDuration,
                   selectedColor: actionColor.withValues(alpha: 0.2),
                   labelStyle: TextStyle(
@@ -414,8 +419,8 @@ class _AnymeXModerationActionSheetState
                       controller: _customHoursController,
                       keyboardType: TextInputType.number,
                       decoration: InputDecoration(
-                        labelText: 'Custom Value',
-                        hintText: 'Enter amount...',
+                        labelText: context.l10n.customValue,
+                        hintText: context.l10n.enterAmount,
                         isDense: true,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
@@ -426,9 +431,9 @@ class _AnymeXModerationActionSheetState
                   ),
                   const SizedBox(width: 10),
                   SegmentedButton<String>(
-                    segments: const [
-                      ButtonSegment(value: 'hours', label: AnymeXText('Hours')),
-                      ButtonSegment(value: 'days', label: AnymeXText('Days')),
+                    segments: [
+                      ButtonSegment(value: 'hours', label: AnymeXText(context.l10n.hours)),
+                      ButtonSegment(value: 'days', label: AnymeXText(context.l10n.days2)),
                     ],
                     selected: {_customUnit},
                     onSelectionChanged: (selection) {
@@ -475,7 +480,7 @@ class _AnymeXModerationActionSheetState
 
           // Quick Reasons
           AnymeXText(
-            'Reason',
+            context.l10n.reason,
             variant: TextVariant.bold,
             size: 14,
             color: colorScheme.onSurface,
@@ -516,7 +521,7 @@ class _AnymeXModerationActionSheetState
             controller: _reasonController,
             maxLines: 2,
             decoration: InputDecoration(
-              hintText: 'Enter reason or details for this action...',
+              hintText: context.l10n.enterReasonOrDetailsForThis,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -547,7 +552,7 @@ class _AnymeXModerationActionSheetState
                       child: ExpressiveLoadingIndicator(),
                     )
                   : AnymeXText(
-                      'Confirm ${_getActionTitle()}',
+                      context.l10n.confirmAction(_getActionTitle()),
                       variant: TextVariant.bold,
                       size: 15,
                     ),

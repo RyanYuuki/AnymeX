@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -106,7 +107,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
         return Column(
           children: [
             NestedHeader(
-              title: 'Active Downloads',
+              title: context.l10n.activeDownloads,
               action: headerAction,
             ),
             Expanded(
@@ -151,14 +152,14 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           Icon(HugeIcons.strokeRoundedDownload04,
               size: 64, color: context.colors.onSurface.opaque(0.15)),
           const SizedBox(height: 16),
-          AnymeXText('No active downloads',
+          AnymeXText(context.l10n.noActiveDownloads,
               size: 16,
               variant: TextVariant.semiBold,
               color: context.colors.onSurface.opaque(0.4)),
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
-            child: AnymeXText('Start a new download from the "New Download" tab',
+            child: AnymeXText(context.l10n.startANewDownloadFromThe,
                 size: 13,
                 color: context.colors.onSurface.opaque(0.3),
                 textAlign: TextAlign.center),
@@ -354,7 +355,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                               ? 'Paused'
                                               : (group.tasks
                                                       .every((t) => t.isQueued)
-                                                  ? 'Queued'
+                                                  ? context.l10n.queuedStatus
                                                   : (group.tasks.every((t) =>
                                                           t.isCompleted)
                                                       ? 'Completed'
@@ -362,7 +363,8 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                                                               t.status ==
                                                               DownloadStatus
                                                                   .fetchingServer)
-                                                          ? 'Fetching Server'
+                                                          ? context.l10n
+                                                              .fetchingServer
                                                           : 'Active')))),
                                       size: 11,
                                       variant: TextVariant.bold,
@@ -471,14 +473,15 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         AnymeXText(
-                          '${(group.averageProgress * 100).toStringAsFixed(0)}% · ${group.completedCount}/${group.tasks.length} completed',
+                          context.l10n.completed(((group.averageProgress * 100).toStringAsFixed(0)).toString(), (group.completedCount).toString(), (group.tasks.length).toString()),
                           size: 11,
                           color: theme.onSurface.opaque(0.55),
                         ),
                         AnymeXText(
                           isExpanded
-                              ? 'Hide items'
-                              : 'Show items (${group.tasks.length})',
+                              ? context.l10n.hideItems
+                              : context.l10n
+                                  .showItemsCount('${group.tasks.length}'),
                           size: 11,
                           variant: TextVariant.semiBold,
                           color: theme.primary,
@@ -522,25 +525,26 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
     final theme = context.colors;
 
     Color statusColor = theme.primary;
-    String statusLabel = 'Queued';
+    String statusLabel = context.l10n.queuedStatus;
     IconData statusIcon = Icons.schedule_rounded;
 
     if (task.status == DownloadStatus.fetchingServer) {
       statusColor = theme.primary;
-      statusLabel = 'Fetching server...';
+      statusLabel = context.l10n.fetchingServerEllipsis;
       statusIcon = Icons.cloud_sync_rounded;
     } else if (task.status == DownloadStatus.awaitingServerSelection) {
       statusColor = theme.tertiary;
-      statusLabel = 'Needs server selection';
+      statusLabel = context.l10n.needsServerSelection;
       statusIcon = Icons.dns_rounded;
     } else if (task.isDownloading) {
       statusLabel = task.isManga
-          ? 'Downloading'
+          ? context.l10n.downloadingStatus
           : '${(task.progress * 100).toStringAsFixed(0)}%';
       statusIcon = Icons.downloading_rounded;
     } else if (task.isPaused) {
       statusColor = theme.tertiary;
-      statusLabel = 'Paused · ${(task.progress * 100).toStringAsFixed(0)}%';
+      statusLabel = context.l10n
+          .pausedPercent((task.progress * 100).toStringAsFixed(0));
       statusIcon = Icons.pause_circle_rounded;
     } else if (task.isCompleted) {
       statusColor = Colors.green.shade400;
@@ -752,7 +756,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                       color: theme.tertiaryContainer,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: AnymeXText('Select Server',
+                    child: AnymeXText(context.l10n.selectServer,
                         size: 10.5,
                         color: theme.onTertiaryContainer,
                         variant: TextVariant.bold),
@@ -773,7 +777,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                       color: theme.primary,
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: AnymeXText('Select Server',
+                    child: AnymeXText(context.l10n.selectServer,
                         size: 10.5,
                         color: theme.onPrimary,
                         variant: TextVariant.bold),
@@ -852,11 +856,11 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
         DownloadController.findMatchingSource(allSources, task.extensionName);
 
     if (source == null) {
-      snackBar('Source "${task.extensionName}" not found.');
+      snackBar(context.l10n.sourceNotFound(task.extensionName.toString()));
       return;
     }
 
-    final deEpisode = DEpisode(
+    final deEpisode = XEpisode(
       episodeNumber: task.episode.number,
       url: task.episode.link,
       sortMap: task.episode.sortMap.isEmpty ? null : task.episode.sortMap,
@@ -954,7 +958,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const AnymeXText('Select Server',
+                AnymeXText(context.l10n.selectServer,
                     variant: TextVariant.bold, size: 18),
                 if (isLoading) ...[
                   const SizedBox(width: 10),
@@ -979,7 +983,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
             SizedBox(
               height: 180,
               child: Center(
-                child: AnymeXText('No servers found.',
+                child: AnymeXText(context.l10n.noServersFound,
                     color: theme.onSurface.opaque(0.5)),
               ),
             )
@@ -992,7 +996,8 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                   final server = servers[index];
                   return ListTile(
                     leading: Icon(Icons.dns_rounded, color: theme.primary),
-                    title: AnymeXText(server.quality ?? 'Unknown Quality',
+                    title: AnymeXText(
+                        server.quality ?? context.l10n.unknownQuality,
                         variant: TextVariant.semiBold),
                     subtitle: AnymeXText(
                       server.originalUrl ?? server.url ?? '',
@@ -1100,8 +1105,8 @@ class _UnifiedTask {
         errorMessage = task.errorMessage,
         isManga = true,
         qualityOrStatus = task.status == MangaDownloadStatus.fetchingPages
-            ? 'Pages'
-            : 'Images',
+            ? Get.context!.l10n.pagesLabel
+            : Get.context!.l10n.imagesLabel,
         status = null,
         media = task.media,
         isDownloading = task.status == MangaDownloadStatus.downloading ||

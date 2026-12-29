@@ -1,5 +1,7 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math';
 
+import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
@@ -15,7 +17,11 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 const _animeStandardOrder = [
   'Watching',
@@ -127,9 +133,35 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   Future<void> _fetchList() async {
-    final anilistAuth = Get.find<AnilistAuth>();
-    final data =
-        await anilistAuth.fetchUserMediaList(widget.userId, widget.type);
+    final handler = Get.find<ServiceHandler>();
+    final serviceType = handler.serviceType.value;
+    Map<String, List<TrackedMedia>> data;
+
+    if (serviceType.isAL) {
+      final anilistAuth = Get.find<AnilistAuth>();
+      data = await anilistAuth.fetchUserMediaList(widget.userId, widget.type);
+    } else {
+      final source = widget.type == 'ANIME'
+          ? handler.onlineService.animeList
+          : handler.onlineService.mangaList;
+      data = <String, List<TrackedMedia>>{};
+      for (final item in source) {
+        final rawStatus = (item.watchingStatus ?? '').toUpperCase();
+        final bucket = switch (rawStatus) {
+          'CURRENT' => widget.type == 'ANIME' ? 'Watching' : 'Reading',
+          'COMPLETED' => 'Completed',
+          'PAUSED' => 'Paused',
+          'DROPPED' => 'Dropped',
+          'PLANNING' => 'Planning',
+          'REPEATING' => widget.type == 'ANIME' ? 'Rewatching' : 'Rereading',
+          _ => 'All',
+        };
+        data.putIfAbsent(bucket, () => []).add(item);
+      }
+      if (source.isNotEmpty) {
+        data['All'] = source.toList();
+      }
+    }
 
     final trackedById = <String, TrackedMedia>{};
     for (final list in data.values) {
@@ -291,99 +323,65 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   void _showSortMenu(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    final colors = context.colors;
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: CircleAvatar(
+        radius: 22,
+        backgroundColor:
+            colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Icon(Icons.sort_rounded, color: colors.primary, size: 22),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16),
-          child: Column(
+      heroTitle: context.l10n.sortBy2,
+      customWidget: StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: colors.onSurfaceVariant.withOpacity(0.3),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Row(
-                  children: [
-                    Icon(Icons.sort_rounded, color: colors.primary, size: 20),
-                    const SizedBox(width: 10),
-                    AnymeXText('Sort By',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontFamily: 'Linotte',
-                          fontWeight: FontWeight.bold,
-                          color: colors.onSurface,
-                        )),
-                    const Spacer(),
-                    TextButton.icon(
-                      onPressed: () {
-                        setState(() => _sortAscending = !_sortAscending);
+              AnymeXTileBuilder<_SortMode>(
+                items: _SortMode.values,
+                selectedItem: _sortMode,
+                getTitle: (mode) => switch (mode) {
+                  _SortMode.lastUpdated => Get.context!.l10n.lastUpdated,
+                  _SortMode.score => 'Score',
+                  _SortMode.title => context.l10n.title,
+                  _SortMode.releaseDate => 'Release Date',
+                },
+                getIcon: (mode) => switch (mode) {
+                  _SortMode.lastUpdated => Icons.update_rounded,
+                  _SortMode.score => Icons.star_rounded,
+                  _SortMode.title => Icons.sort_by_alpha_rounded,
+                  _SortMode.releaseDate => Icons.calendar_today_rounded,
+                },
+                onItemPressed: (mode) {
+                  setState(() => _sortMode = mode);
+                  Navigator.pop(ctx);
+                },
+                footerChildren: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: AnymeXTileBuilder<bool>(
+                      items: const [true, false],
+                      selectedItem: _sortAscending,
+                      getTitle: (asc) => asc
+                          ? context.l10n.ascending
+                          : context.l10n.descending,
+                      getIcon: (asc) => asc
+                          ? Icons.arrow_upward_rounded
+                          : Icons.arrow_downward_rounded,
+                      onItemPressed: (asc) {
+                        setState(() => _sortAscending = asc);
                         Navigator.pop(ctx);
                       },
-                      icon: Icon(
-                        _sortAscending
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        size: 16,
-                      ),
-                      label: AnymeXText(_sortAscending ? 'Ascending' : 'Descending',
-                          style: const TextStyle(fontSize: 12)),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
-              ..._SortMode.values.map((mode) {
-                final selected = _sortMode == mode;
-                final label = {
-                  _SortMode.lastUpdated: 'Last Updated',
-                  _SortMode.score: 'Score',
-                  _SortMode.title: 'Title',
-                  _SortMode.releaseDate: 'Release Date',
-                }[mode]!;
-                final icon = {
-                  _SortMode.lastUpdated: Icons.update_rounded,
-                  _SortMode.score: Icons.star_rounded,
-                  _SortMode.title: Icons.sort_by_alpha_rounded,
-                  _SortMode.releaseDate: Icons.calendar_today_rounded,
-                }[mode]!;
-                return ListTile(
-                  leading: Icon(icon,
-                      color:
-                          selected ? colors.primary : colors.onSurfaceVariant),
-                  title: AnymeXText(label,
-                      style: TextStyle(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? colors.primary : colors.onSurface,
-                      )),
-                  trailing: selected
-                      ? Icon(Icons.check_rounded,
-                          color: colors.primary, size: 20)
-                      : null,
-                  onTap: () {
-                    setState(() => _sortMode = mode);
-                    Navigator.pop(ctx);
-                  },
-                );
-              }),
             ],
-          ),
-        ),
+          );
+        },
       ),
-    );
+    ).show(context);
   }
 
   void _showGenreFilter(BuildContext context) {
@@ -392,131 +390,94 @@ class _UserMediaListPageState extends State<UserMediaListPage>
 
     final tempSelected = Set<String>.from(_selectedGenres);
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: colors.surface,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: CircleAvatar(
+        radius: 22,
+        backgroundColor:
+            colors.surfaceContainer.withValues(alpha: 0.45),
+        child: Icon(Iconsax.filter, color: colors.primary, size: 20),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 12),
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: colors.onSurfaceVariant.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: Row(
-                    children: [
-                      Icon(Iconsax.filter, color: colors.primary, size: 20),
-                      const SizedBox(width: 10),
-                      AnymeXText('Filter by Genre',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontFamily: 'Linotte',
-                            fontWeight: FontWeight.bold,
-                            color: colors.onSurface,
-                          )),
-                      const Spacer(),
-                      if (tempSelected.isNotEmpty)
-                        TextButton(
-                          onPressed: () =>
-                              setSheetState(() => tempSelected.clear()),
-                          child: const AnymeXText('Clear',
-                              style: TextStyle(fontSize: 12)),
+      heroTitle: context.l10n.filterByGenre,
+      customWidget: StatefulBuilder(
+        builder: (ctx, setSheetState) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: sortedGenres.map((genre) {
+                      final isSelected = tempSelected.contains(genre);
+                      return FilterChip(
+                        label: AnymeXText(
+                          genre,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                          color: isSelected
+                              ? colors.onPrimaryContainer
+                              : colors.onSurfaceVariant,
                         ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: sortedGenres.map((genre) {
-                        final isSelected = tempSelected.contains(genre);
-                        return FilterChip(
-                          label: AnymeXText(genre,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isSelected
-                                    ? colors.onPrimaryContainer
-                                    : colors.onSurfaceVariant,
-                              )),
-                          selected: isSelected,
-                          onSelected: (val) {
-                            setSheetState(() {
-                              if (val) {
-                                tempSelected.add(genre);
-                              } else {
-                                tempSelected.remove(genre);
-                              }
-                            });
-                          },
-                          backgroundColor: colors.surfaceContainer,
-                          selectedColor: colors.primaryContainer,
-                          checkmarkColor: colors.onPrimaryContainer,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                            side: BorderSide(
-                              color: isSelected
-                                  ? colors.primary.withOpacity(0.5)
-                                  : colors.outlineVariant.withOpacity(0.3),
-                            ),
+                        selected: isSelected,
+                        onSelected: (val) {
+                          setSheetState(() {
+                            if (val) {
+                              tempSelected.add(genre);
+                            } else {
+                              tempSelected.remove(genre);
+                            }
+                          });
+                        },
+                        backgroundColor: colors.surfaceContainer,
+                        selectedColor: colors.primaryContainer,
+                        checkmarkColor: colors.onPrimaryContainer,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(20),
+                          side: BorderSide(
+                            color: isSelected
+                                ? colors.primary.withValues(alpha: 0.5)
+                                : colors.outlineVariant.withValues(alpha: 0.3),
                           ),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 4, vertical: 2),
-                        );
-                      }).toList(),
-                    ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 4, vertical: 2),
+                      );
+                    }).toList(),
                   ),
                 ),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                  child: SizedBox(
-                    width: double.infinity,
-                    child: FilledButton(
-                      onPressed: () {
-                        setState(
-                            () => _selectedGenres = Set.from(tempSelected));
-                        Navigator.pop(ctx);
-                      },
-                      style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14))),
-                      child: AnymeXText(
-                        tempSelected.isEmpty
-                            ? 'Show All'
-                            : 'Apply (${tempSelected.length})',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    setState(() => _selectedGenres = Set.from(tempSelected));
+                    Navigator.pop(ctx);
+                  },
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
                     ),
                   ),
+                  child: AnymeXText(
+                    tempSelected.isEmpty
+                        ? context.l10n.showAll
+                        : context.l10n.applyCount(tempSelected.length),
+                    variant: TextVariant.semiBold,
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    );
+    ).show(context);
   }
 
   @override
@@ -532,7 +493,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
               icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
             ),
             title: AnymeXText(
-              "${widget.userName}'s $typeLabel List",
+              context.l10n.sList(widget.userName, typeLabel),
               style: TextStyle(fontSize: 16, color: colors.primary),
             ),
           ),
@@ -548,11 +509,11 @@ class _UserMediaListPageState extends State<UserMediaListPage>
               icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
             ),
             title: AnymeXText(
-              "${widget.userName}'s $typeLabel List",
+              context.l10n.sList(widget.userName, typeLabel),
               style: TextStyle(fontSize: 16, color: colors.primary),
             ),
           ),
-  body: const Center(child: AnymeXText('No entries found'))
+  body: Center(child: AnymeXText(context.l10n.noEntriesFound))
 );
     }
 
@@ -571,7 +532,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
             icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
           ),
           title: AnymeXText(
-            "${widget.userName}'s $typeLabel List",
+            context.l10n.sList(widget.userName, typeLabel),
             style: TextStyle(fontSize: 16, color: colors.primary),
           ),
           actions: [
@@ -589,22 +550,23 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                 _searchOpen ? Icons.close_rounded : Iconsax.search_normal,
                 size: 20,
               ),
-              tooltip: _searchOpen ? 'Close search' : 'Search',
+              tooltip:
+                  _searchOpen ? context.l10n.closeSearch : context.l10n.search,
             ),
                         IconButton(
               onPressed: _openRandom,
               icon: const Icon(Iconsax.shuffle, size: 20),
-              tooltip: 'Random',
+              tooltip: context.l10n.random,
             ),
                         IconButton(
               onPressed: () => _showGenreFilter(context),
-              icon: Badge(
-                isLabelVisible: _selectedGenres.isNotEmpty,
-                label: AnymeXText('${_selectedGenres.length}',
-                    style: const TextStyle(fontSize: 9)),
+              icon: AnymeXBadge(
+                visible: _selectedGenres.isNotEmpty,
+                label: '${_selectedGenres.length}',
+                offset: const Offset(-6, -6),
                 child: const Icon(Iconsax.filter, size: 20),
               ),
-              tooltip: 'Filter genres',
+              tooltip: context.l10n.filterGenres,
             ),
                         PopupMenuButton<String>(
               icon: const Icon(Icons.more_vert_rounded, size: 22),
@@ -631,7 +593,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                       Icon(Icons.sort_rounded,
                           size: 20, color: colors.onSurfaceVariant),
                       const SizedBox(width: 12),
-                      const AnymeXText('Sort'),
+                      AnymeXText(context.l10n.sort2),
                     ],
                   ),
                 ),
@@ -642,7 +604,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                       Icon(Iconsax.arrow_swap_horizontal,
                           size: 20, color: colors.onSurfaceVariant),
                       const SizedBox(width: 12),
-                      AnymeXText(_isReversed ? 'Default tab order' : 'Reverse tabs'),
+                      AnymeXText(_isReversed ? context.l10n.defaultTabOrder : context.l10n.reverseTabs),
                     ],
                   ),
                 ),
@@ -677,7 +639,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                             style: TextStyle(
                                 color: colors.onSurface, fontSize: 14),
                             decoration: InputDecoration(
-                              hintText: 'Search ${typeLabel.toLowerCase()}...',
+                              hintText: context.l10n.search2((typeLabel.toLowerCase()).toString()),
                               hintStyle: TextStyle(
                                   color:
                                       colors.onSurfaceVariant.withOpacity(0.4),
@@ -755,8 +717,8 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                     const SizedBox(height: 12),
                     AnymeXText(
                       _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
-                          ? 'No matches found'
-                          : 'No entries in $name',
+                          ? context.l10n.noMatchesFound
+                          : context.l10n.noEntriesInTab(name),
                       style: TextStyle(
                           color: colors.onSurfaceVariant.withOpacity(0.6)),
                     ),

@@ -1,6 +1,6 @@
 // ignore_for_file: invalid_use_of_protected_member
 
-import 'dart:io';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
@@ -10,6 +10,7 @@ import 'package:anymex/controllers/cacher/cold_cache.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -42,6 +43,12 @@ enum SimklSearchCategory { anime, movie, show }
 
 class SimklService extends GetxController
     implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        season: true,
+      );
   http.Client get _client => NetworkManager.instance.compatibleClient;
   final api = SimklApi();
   RxList<Media> trendingMovies = <Media>[].obs;
@@ -114,9 +121,230 @@ class SimklService extends GetxController
     canadaMovies.value = results[3];
   }
 
+  static const _homeScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _movieScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'movies',
+    label: 'Movies',
+  );
+  static const _seriesScope = SectionScope(
+    service: ServicesType.simkl,
+    page: 'series',
+    label: 'Series',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
+    final settings = Get.find<Settings>();
+    registry.registerLegacyLoader(
+      _homeScope,
+      () => [
+        for (final e in settings.homePageCardsSimkl.entries)
+          (id: e.key, enabled: e.value),
+      ],
+    );
+    registry.registerLegacyLoader(
+      _movieScope,
+      () => settings.carouselsFor(CarouselSection.simklMovie).toList(),
+    );
+    registry.registerLegacyLoader(
+      _seriesScope,
+      () => settings.carouselsFor(CarouselSection.simklSeries).toList(),
+    );
+
+    for (final entry in settings.homePageCardsSimkl.entries) {
+      registry.register(
+        scope: _homeScope,
+        id: entry.key,
+        title: entry.key,
+        defaultEnabled: entry.value,
+        builder: () => const SizedBox.shrink(),
+      );
+    }
+    registry.register(
+      scope: _homeScope,
+      id: 'Movies List Button',
+      title: 'Movies List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Series List Button',
+      title: 'Series List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+
+    registry.register(
+      scope: _movieScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingMovies.isNotEmpty
+          ? buildBigCarousel(
+              trendingMovies.take(10).toList(),
+              false,
+              type: CarouselType.simkl,
+            )
+          : null,
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Trending Movies',
+      title: 'Trending Movies',
+      builder: () => ReusableCarousel(
+        data: trendingMovies.take(10).toList(),
+        isLoading: trendingMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.trendingMovies ?? 'Trending Movies',
+      ),
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Korean Movies',
+      title: 'Korean Movies',
+      builder: () => ReusableCarousel(
+        data: koreanMovies.toList(),
+        isLoading: koreanMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.koreanMovies ?? 'Korean Movies',
+      ),
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'US Movies',
+      title: 'US Movies',
+      builder: () => ReusableCarousel(
+        data: usMovies.toList(),
+        isLoading: usMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.usMovies ?? 'US Movies',
+      ),
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'UK Movies',
+      title: 'UK Movies',
+      builder: () => ReusableCarousel(
+        data: ukMovies.toList(),
+        isLoading: ukMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.ukMovies ?? 'UK Movies',
+      ),
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Canadian Movies',
+      title: 'Canadian Movies',
+      builder: () => ReusableCarousel(
+        data: canadaMovies.toList(),
+        isLoading: canadaMovies.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.canadianMovies ?? 'Canadian Movies',
+      ),
+    );
+    registry.register(
+      scope: _movieScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => buildUnderratedSection(
+        'Community Recommendations',
+        communityService.getFilteredCommunityMovies(),
+        onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+              category: 'movies',
+              type: ItemType.anime,
+            )),
+      ),
+    );
+
+    registry.register(
+      scope: _seriesScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => trendingSeries.isNotEmpty
+          ? buildBigCarousel(
+              trendingSeries.take(10).toList(),
+              false,
+              type: CarouselType.simkl,
+            )
+          : null,
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Trending Series',
+      title: 'Trending Series',
+      builder: () => ReusableCarousel(
+        data: trendingSeries.take(10).toList(),
+        isLoading: trendingSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.trendingSeries ?? 'Trending Series',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'K-Dramas',
+      title: 'K-Dramas',
+      builder: () => ReusableCarousel(
+        data: koreanSeries.toList(),
+        isLoading: koreanSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.kDramas ?? 'K-Dramas',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'J-Dramas',
+      title: 'J-Dramas',
+      builder: () => ReusableCarousel(
+        data: japaneseSeries.toList(),
+        isLoading: japaneseSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.jDramas ?? 'J-Dramas',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'US Shows',
+      title: 'US Shows',
+      builder: () => ReusableCarousel(
+        data: usSeries.toList(),
+        isLoading: usSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.usShows ?? 'US Shows',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'UK Shows',
+      title: 'UK Shows',
+      builder: () => ReusableCarousel(
+        data: ukSeries.toList(),
+        isLoading: ukSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.ukShows ?? 'UK Shows',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Canadian Shows',
+      title: 'Canadian Shows',
+      builder: () => ReusableCarousel(
+        data: canadaSeries.toList(),
+        isLoading: canadaSeries.isEmpty && isHomeLoading.value,
+        title: Get.context?.l10n.canadianShows ?? 'Canadian Shows',
+      ),
+    );
+    registry.register(
+      scope: _seriesScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => buildUnderratedSection(
+        'Community Recommendations',
+        communityService.getFilteredCommunityShows(),
+        onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+              category: 'shows',
+              type: ItemType.anime,
+            )),
+      ),
+    );
+  }
+
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     _paintCached();
   }
 
@@ -186,7 +414,10 @@ class SimklService extends GetxController
   }
 
   @override
+  final RxBool isHomeLoading = false.obs;
+
   Future<void> fetchHomePage() async {
+    isHomeLoading.value = true;
     try {
       final results = await Future.wait([
         api.fetchTrendingRaw(true),
@@ -234,6 +465,8 @@ class SimklService extends GetxController
       canadaSeries.value = (results[10]).map((e) => Media.fromSimkl(e, false)).toList();
     } catch (e) {
       Logger.i('Error fetching Simkl home page data: $e');
+    } finally {
+      isHomeLoading.value = false;
     }
   }
 
@@ -307,45 +540,52 @@ class SimklService extends GetxController
           trendingSeries.length;
           animeList.length;
           mangaList.length;
+          final showMovies =
+              SectionRegistry.to.isEnabled(_homeScope, 'Movies List Button');
+          final showSeries =
+              SectionRegistry.to.isEnabled(_homeScope, 'Series List Button');
+          if (!showMovies && !showSeries) return const SizedBox.shrink();
           return LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth > 600;
               final buttonHeight = !isDesktop ? 70.0 : 90.0;
               final itemWidth = isDesktop
-                  ? math.min(300.0, (constraints.maxWidth - 15) / 2)
-                  : (constraints.maxWidth / 2) - 20;
+                  ? math.min(300.0, (constraints.maxWidth - 40 - 15) / 2)
+                  : (constraints.maxWidth - 40 - 15) / 2;
               return Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  ImageButton(
-                    width: itemWidth,
-                    height: buttonHeight,
-                    tagIcon: Icons.movie_filter_outlined,
-                    subText: '${animeList.length} items',
-                    buttonText: "MOVIES LIST",
-                    backgroundImage: trendingMovies
-                            .firstWhere(
-                              (e) => e.cover != null,
-                              orElse: () => Media(
-                                  cover: '', serviceType: ServicesType.simkl),
-                            )
-                            .cover ??
-                        '',
-                    borderRadius: 16.multiplyRadius(),
-                    onPressed: () {
-                      navigate(() => AnimeList(
-                            title: "Movies",
-                            data: animeList.value.removeDupes(),
-                          ));
-                    },
-                  ),
-                  const SizedBox(width: 15),
-                  ImageButton(
+                  if (showMovies)
+                    ImageButton(
+                      width: itemWidth,
+                      height: buttonHeight,
+                      tagIcon: Icons.movie_filter_outlined,
+                      subText: '${animeList.length} items',
+                      buttonText: context.l10n.moviesList,
+                      backgroundImage: trendingMovies
+                              .firstWhere(
+                                (e) => e.cover != null,
+                                orElse: () => Media(
+                                    cover: '', serviceType: ServicesType.simkl),
+                              )
+                              .cover ??
+                          '',
+                      borderRadius: 16.multiplyRadius(),
+                      onPressed: () {
+                        navigate(() => AnimeList(
+                              title: context.l10n.movies,
+                              data: animeList.value.removeDupes(),
+                            ));
+                      },
+                    ),
+                  if (showMovies && showSeries) const SizedBox(width: 15),
+                  if (showSeries)
+                    ImageButton(
                     width: itemWidth,
                     height: buttonHeight,
                     tagIcon: Icons.movie_filter_outlined,
                     subText: '${mangaList.length} items',
-                    buttonText: "SERIES LIST",
+                    buttonText: context.l10n.seriesList,
                     borderRadius: 16.multiplyRadius(),
                     backgroundImage: trendingSeries
                             .firstWhere(
@@ -357,7 +597,7 @@ class SimklService extends GetxController
                         '',
                     onPressed: () {
                       navigate(() => AnimeList(
-                            title: "Shows",
+                            title: context.l10n.shows,
                             data: mangaList.value.removeDupes(),
                           ));
                     },
@@ -380,7 +620,7 @@ class SimklService extends GetxController
               child: ImageButton(
                 width: buttonWidth,
                 height: buttonHeight,
-                buttonText: "CALENDAR",
+                buttonText: context.l10n.calendarUpper,
                 borderRadius: 16.multiplyRadius(),
                 backgroundImage: trendingMovies.isNotEmpty
                     ? trendingMovies[0].cover ?? ''
@@ -397,14 +637,16 @@ class SimklService extends GetxController
       const SizedBox(height: 25),
       if (isLoggedIn.value)
         Obx(() {
-          settings.uiSettings.value;
-          final acceptedLists = settings.homePageCardsSimkl.entries
-              .where((entry) => entry.value)
-              .map<String>((entry) => entry.key)
+          final acceptedLists = SectionRegistry.to
+              .entriesFor(_homeScope)
+              .where(
+                  (entry) => entry.enabled && isFilterableListLabel(entry.id))
+              .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           mangaList.length;
           animeList.length;
+          final loading = isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
               final isShowsList = e.contains("Shows") || e.contains("Series");
@@ -414,116 +656,44 @@ class SimklService extends GetxController
                 data: filtered,
                 title: e,
                 variant: DataVariant.anilist,
+                isLoading: filtered.isEmpty && loading,
                 type: ItemType.anime,
               );
             }).toList(),
           );
         }),
-      Obx(() => trendingMovies.value.isNotEmpty
+      Obx(() => settings.isCarouselEnabled(
+              CarouselSection.simklMovie, 'Trending Movies')
           ? ReusableCarousel(
               data: trendingMovies.value
                   .sublist(0, math.min(10, trendingMovies.length)),
-              title: "Trending Movies")
+              isLoading: trendingMovies.isEmpty && isHomeLoading.value,
+              title: context.l10n.trendingMovies)
           : const SizedBox.shrink()),
-      Obx(() => trendingSeries.value.isNotEmpty
+      Obx(() => settings.isCarouselEnabled(
+              CarouselSection.simklSeries, 'Trending Series')
           ? ReusableCarousel(
               data: trendingSeries.value
                   .sublist(0, math.min(10, trendingSeries.length)),
-              title: "Trending Series")
+              isLoading: trendingSeries.isEmpty && isHomeLoading.value,
+              title: context.l10n.trendingSeries)
           : const SizedBox.shrink()),
     ].obs;
   }
 
   @override
-  RxList<Widget> animeWidgets(BuildContext context) => [
-        if (trendingMovies.isEmpty)
-          const Center(
-            child: AnymeXProgressIndicator(),
-          )
-        else ...[
-          // TappableSearchBar(
-          //   onSubmitted: () {
-          //     // navigate(() => const SearchPage(
-          //     //       searchTerm: "",
-          //     //       isManga: false,
-          //     //     ));
-          //     searchTypeSheet(context, "");
-          //   },
-          //   chipLabel: ("MOVIES"),
-          //   hintText: "Search Movie...",
-          // ),
-          buildBigCarousel(trendingMovies.value.sublist(0, 10), false,
-              type: CarouselType.simkl),
-          if (trendingMovies.value.isNotEmpty)
-            ReusableCarousel(
-                data: trendingMovies.value.sublist(0, 10),
-                title: "Trending Movies"),
-          if (koreanMovies.value.isNotEmpty)
-            ReusableCarousel(data: koreanMovies.value, title: "Korean Movies"),
-          if (usMovies.value.isNotEmpty)
-            ReusableCarousel(data: usMovies.value, title: "US Movies"),
-          if (ukMovies.value.isNotEmpty)
-            ReusableCarousel(data: ukMovies.value, title: "UK Movies"),
-          if (canadaMovies.value.isNotEmpty)
-            ReusableCarousel(
-                data: canadaMovies.value, title: "Canadian Movies"),
-          Obx(() {
-            final list = communityService.getFilteredCommunityMovies();
-            return buildUnderratedSection('Community Recommendations', list,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'movies',
-                          type: ItemType.anime,
-                        )));
-          }),
-        ],
-      ].obs;
+  RxList<Widget> animeWidgets(BuildContext context) {
+    return [
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_movieScope))),
+    ].obs;
+  }
 
   @override
-  RxList<Widget> mangaWidgets(BuildContext context) => [
-        if (trendingSeries.isEmpty)
-          const Center(
-            child: AnymeXProgressIndicator(),
-          )
-        else ...[
-          // CustomSearchBar(
-          //   onSubmitted: (val) {
-          //     navigate(() => SearchPage(
-          //           searchTerm: val,
-          //           isManga: false,
-          //         ));
-          //   },
-          //   suffixIconWidget: buildChip("SERIES"),
-          //   disableIcons: true,
-          //   hintText: "Search Series...",
-          // ),
-          buildBigCarousel(trendingSeries.value.sublist(0, 10), false,
-              type: CarouselType.simkl),
-          if (trendingSeries.value.isNotEmpty)
-            ReusableCarousel(
-                data: trendingSeries.value.sublist(0, 10),
-                title: "Trending Series"),
-          if (koreanSeries.value.isNotEmpty)
-            ReusableCarousel(data: koreanSeries.value, title: "K-Dramas"),
-          if (japaneseSeries.value.isNotEmpty)
-            ReusableCarousel(data: japaneseSeries.value, title: "J-Dramas"),
-          if (usSeries.value.isNotEmpty)
-            ReusableCarousel(data: usSeries.value, title: "US Shows"),
-          if (ukSeries.value.isNotEmpty)
-            ReusableCarousel(data: ukSeries.value, title: "UK Shows"),
-          if (canadaSeries.value.isNotEmpty)
-            ReusableCarousel(data: canadaSeries.value, title: "Canadian Shows"),
-          Obx(() {
-            final list = communityService.getFilteredCommunityShows();
-            return buildUnderratedSection('Community Recommendations', list,
-                onSeeAll: () =>
-                    navigate(() => const CommunityRecommendationsPage(
-                          category: 'shows',
-                          type: ItemType.anime,
-                        )));
-          }),
-        ],
-      ].obs;
+  RxList<Widget> mangaWidgets(BuildContext context) {
+    return [
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_seriesScope))),
+    ].obs;
+  }
 
   @override
   RxList<Widget> novelWidgets(BuildContext context) {
@@ -621,6 +791,10 @@ class SimklService extends GetxController
     if (!isLoggedIn.value) {
       return;
     }
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
+      return;
+    }
     final String listId = params.listId;
     final double? score = params.score;
     final String? status = params.status;
@@ -672,7 +846,10 @@ class SimklService extends GetxController
           },
           body: jsonEncode(body),
         );
-        Logger.i(response.body);
+            if (response.statusCode < 200 || response.statusCode >= 300) {
+          throw Exception(
+              'Simkl add-to-list failed (${response.statusCode})');
+        }
       }
 
       if (progress != null && progress > 0 && status != 'PLANNING') {
@@ -697,23 +874,29 @@ class SimklService extends GetxController
               };
 
         if (historyBody != null) {
-          await _client.post(historyUrl,
+          final historyResponse = await _client.post(historyUrl,
               headers: {
                 'Content-Type': 'application/json',
                 'Authorization': 'Bearer $token',
                 'simkl-api-key': apiKey,
               },
               body: jsonEncode(historyBody));
+          if (historyResponse.statusCode < 200 ||
+              historyResponse.statusCode >= 300) {
+            throw Exception(
+                'Simkl history update failed (${historyResponse.statusCode})');
+          }
         }
       }
 
       if (score != null && score > 0) {
         final ratingsUrl = Uri.parse('https://api.simkl.com/sync/ratings');
+        final rating = (score / 10.0).round().clamp(1, 10);
         final ratingsBody = isMovie
             ? {
                 'movies': [
                   {
-                    'rating': score.toInt(),
+                    'rating': rating,
                     'ids': {'simkl': id},
                   }
                 ]
@@ -721,12 +904,12 @@ class SimklService extends GetxController
             : {
                 'shows': [
                   {
-                    'rating': score.toInt(),
+                    'rating': rating,
                     'ids': {'simkl': id},
                   }
                 ]
               };
-        await _client.post(
+        final ratingsResponse = await _client.post(
           ratingsUrl,
           headers: {
             'Content-Type': 'application/json',
@@ -735,6 +918,11 @@ class SimklService extends GetxController
           },
           body: jsonEncode(ratingsBody),
         );
+        if (ratingsResponse.statusCode < 200 ||
+            ratingsResponse.statusCode >= 300) {
+          throw Exception(
+              'Simkl rating update failed (${ratingsResponse.statusCode})');
+        }
       }
 
       if (progress != null) {
@@ -743,6 +931,7 @@ class SimklService extends GetxController
       isMovie ? fetchUserMovieList() : fetchUserSeriesList();
     } catch (e, stack) {
       Logger.i('Exception: $e\n$stack');
+      rethrow;
     }
   }
 
@@ -798,7 +987,7 @@ class SimklService extends GetxController
               }
             ]
           };
-          await _client.post(
+          final response = await _client.post(
             url,
             headers: {
               'Content-Type': 'application/json',
@@ -807,6 +996,10 @@ class SimklService extends GetxController
             },
             body: jsonEncode(body),
           );
+          if (response.statusCode < 200 || response.statusCode >= 300) {
+            throw Exception(
+                'Simkl add-to-list failed (${response.statusCode})');
+          }
         }
 
         if (progress != null && progress > 0 && status != 'PLANNING') {
@@ -827,7 +1020,7 @@ class SimklService extends GetxController
               }
             ]
           };
-          await _client.post(
+          final historyResponse = await _client.post(
             historyUrl,
             headers: {
               'Content-Type': 'application/json',
@@ -836,19 +1029,25 @@ class SimklService extends GetxController
             },
             body: jsonEncode(historyBody),
           );
+          if (historyResponse.statusCode < 200 ||
+              historyResponse.statusCode >= 300) {
+            throw Exception(
+                'Simkl history update failed (${historyResponse.statusCode})');
+          }
         }
 
         if (score != null && score > 0) {
           final ratingsUrl = Uri.parse('https://api.simkl.com/sync/ratings');
+          final rating = (score / 10.0).round().clamp(1, 10);
           final ratingsBody = {
             'shows': [
               {
-                'rating': score.toInt(),
+                'rating': rating,
                 'ids': ids,
               }
             ]
           };
-          await _client.post(
+          final ratingsResponse = await _client.post(
             ratingsUrl,
             headers: {
               'Content-Type': 'application/json',
@@ -857,11 +1056,17 @@ class SimklService extends GetxController
             },
             body: jsonEncode(ratingsBody),
           );
+          if (ratingsResponse.statusCode < 200 ||
+              ratingsResponse.statusCode >= 300) {
+            throw Exception(
+                'Simkl rating update failed (${ratingsResponse.statusCode})');
+          }
         }
         fetchUserSeriesList();
       }
     } catch (e, stack) {
       Logger.i('Exception in updateListEntryFromExternalId: $e\n$stack');
+      rethrow;
     }
   }
 
@@ -893,9 +1098,8 @@ class SimklService extends GetxController
                   }
                 ]
               }));
-    Logger.i(response.body);
 
-    snackBar('${isMovie ? "Movie" : "Series"} Deleted Successfully');
+    snackBar(Get.context!.l10n.deletedSuccessfully((isMovie ? "Movie" : "Series").toString()));
     currentMedia.value = TrackedMedia();
     fetchUserMovieList();
     fetchUserSeriesList();
@@ -915,7 +1119,6 @@ class SimklService extends GetxController
           mangaList.firstWhere((e) => e.id == id, orElse: () => TrackedMedia());
     } else {
       currentMedia.value = animeList.firstWhere((e) {
-        Logger.i('Searching: $id ${e.id}');
         return e.id == id;
       }, orElse: () => TrackedMedia());
     }
@@ -927,31 +1130,36 @@ class SimklService extends GetxController
 
   @override
   Future<void> login(BuildContext context) async {
-    final isDesktop =
-        Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+    final selectedMethod = await showLoginMethodSheet(
+      context: context,
+      title: context.l10n.loginToSimkl,
+      serviceName: 'Simkl',
+      showTokenOption: true,
+    );
 
-    bool forceWebAuth = false;
-    if (!isDesktop) {
-      final selectedMethod = await AnymeXSheet.custom<String>(
-        loginSheetHelper(
-          context: context,
-          title: 'Login to Simkl',
-          serviceName: 'Simkl',
-          showTokenOption: false,
-        ),
-        context,
-        showDragHandle: true,
-      );
-
-      if (selectedMethod == null || !context.mounted) return;
-      forceWebAuth = selectedMethod == 'browser_external';
-    }
+    if (selectedMethod == null || !context.mounted) return;
+    final forceWebAuth = selectedMethod == 'browser_external';
+    final useWebRedirect = selectedMethod == 'token';
+    final activeRedirectUri =
+        useWebRedirect ? OauthHelper.webRedirectUri : 'anymex://callback';
 
     final clientId = dotenv.env['SIMKL_CLIENT_ID'];
 
     final url =
-        'https://simkl.com/oauth/authorize?response_type=code&client_id=$clientId&redirect_uri=anymex://callback';
+        'https://simkl.com/oauth/authorize?response_type=code&client_id=$clientId&redirect_uri=$activeRedirectUri';
     try {
+      if (useWebRedirect) {
+        final code = await OauthHelper.promptForAuthCode(
+          context: context,
+          url: url,
+          serviceName: 'Simkl',
+        );
+        if (code != null && code.isNotEmpty) {
+          await _exchangeCodeForToken(code, redirectUri: activeRedirectUri);
+        }
+        return;
+      }
+
       final result = await OauthHelper.authenticate(
         context: context,
         url: url,
@@ -994,7 +1202,10 @@ class SimklService extends GetxController
     }
   }
 
-  Future<void> _exchangeCodeForToken(String code) async {
+  Future<void> _exchangeCodeForToken(
+    String code, {
+    String redirectUri = 'anymex://callback',
+  }) async {
     final clientId = dotenv.env['SIMKL_CLIENT_ID'];
     final clientSecret = dotenv.env['SIMKL_CLIENT_SECRET'];
 
@@ -1008,7 +1219,7 @@ class SimklService extends GetxController
         "code": code,
         "client_id": clientId,
         "client_secret": clientSecret,
-        "redirect_uri": "anymex://callback",
+        "redirect_uri": redirectUri,
         "grant_type": "authorization_code"
       }),
     );
@@ -1019,10 +1230,10 @@ class SimklService extends GetxController
       AuthKeys.simklAuthToken.set(token);
       isLoggedIn.value = true;
       await fetchUserInfo();
-      snackBar("Simkl Logined Successfully!");
+      snackBar(Get.context!.l10n.simklLoginedSuccessfully);
     } else {
       Logger.i('${req.statusCode}: ${req.body}');
-      snackBar("Yep, Failed");
+      snackBar(Get.context!.l10n.yepFailed);
     }
   }
 
@@ -1046,15 +1257,27 @@ class SimklService extends GetxController
             'simkl-api-key': apiKey
           });
       final stats = jsonDecode(req.body);
+      final accountId = data['account']['id']?.toString() ?? 'Guest';
+      final moviesCompleted = (stats['movies']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final tvCompleted = (stats['tv']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final animeCompleted = (stats['anime']?['completed']?['count'] as num?)?.toInt() ?? 0;
+      final totalMins = ((stats['total_mins'] as num?)?.toInt() ?? 0);
+      final totalEps = ((stats['tv']?['completed']?['watched_episodes_count'] as num?)?.toInt() ?? 0) +
+          ((stats['anime']?['completed']?['watched_episodes_count'] as num?)?.toInt() ?? 0);
       isLoggedIn.value = true;
       profileData.value = Profile(
-          id: data['account']['id']?.toString() ?? 'Guest',
+          id: accountId,
           name: data['user']['name'] ?? 'Guest',
           avatar: data['user']['avatar'],
+          cover: accountId != 'Guest'
+              ? 'https://api.simkl.com/users/recently-watched-background/$accountId'
+              : null,
+          about: data['user']?['bio']?.toString(),
           stats: ProfileStatistics(
               animeStats: AnimeStats(
-                animeCount:
-                    stats['movies']?['completed']?['count']?.toString() ?? '??',
+                animeCount: (moviesCompleted + tvCompleted + animeCompleted).toString(),
+                episodesWatched: totalEps > 0 ? totalEps.toString() : null,
+                minutesWatched: totalMins > 0 ? totalMins.toString() : null,
               ),
               mangaStats: MangaStats(
                   mangaCount:
@@ -1062,50 +1285,69 @@ class SimklService extends GetxController
       fetchUserMovieList();
       fetchUserSeriesList();
     } else {
-      snackBar("User Info Fetching Failed!");
+      snackBar(Get.context!.l10n.userInfoFetchingFailed);
     }
   }
 
+  final RxBool isUserListsLoading = false.obs;
+  int _userListsLoadDepth = 0;
+
+  void _beginUserListsLoad() {
+    _userListsLoadDepth++;
+    isUserListsLoading.value = true;
+  }
+
+  void _endUserListsLoad() {
+    if (_userListsLoadDepth > 0) _userListsLoadDepth--;
+    isUserListsLoading.value = _userListsLoadDepth > 0;
+  }
+
   Future<void> fetchUserMovieList() async {
-    final token = AuthKeys.simklAuthToken.get<String?>();
-    final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
-    final url = Uri.parse('https://api.simkl.com/sync/all-items/movies');
-    final response = await _client.get(url, headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-      'simkl-api-key': apiKey!
-    });
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      animeList.value = (data['movies'] as List<dynamic>)
-          .map((e) => TrackedMedia.fromSimklMovie(e))
-          .toList();
-      continueWatchingMovies.value = animeList.value
-          .where((e) => e.watchingStatus != "COMPLETED")
-          .toList();
-    } else {
-      Logger.i(response.body);
+    _beginUserListsLoad();
+    try {
+      final token = AuthKeys.simklAuthToken.get<String?>();
+      final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
+      final url = Uri.parse('https://api.simkl.com/sync/all-items/movies');
+      final response = await _client.get(url, headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'simkl-api-key': apiKey!
+      });
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        animeList.value = (data['movies'] as List<dynamic>)
+            .map((e) => TrackedMedia.fromSimklMovie(e))
+            .toList();
+        continueWatchingMovies.value = animeList.value
+            .where((e) => e.watchingStatus != "COMPLETED")
+            .toList();
+      }
+    } finally {
+      _endUserListsLoad();
     }
   }
 
   Future<void> fetchUserSeriesList() async {
-    final token = AuthKeys.simklAuthToken.get<String?>();
-    final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
-    final url = Uri.parse('https://api.simkl.com/sync/all-items/shows');
-    final response = await _client.get(url, headers: {
-      'Content-Type': 'application/json',
-      'Authorization': 'Bearer $token',
-      'simkl-api-key': apiKey!
-    });
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      mangaList.value = (data['shows'] as List<dynamic>)
-          .map((e) => TrackedMedia.fromSimklShow(e))
-          .toList();
-      continueWatchingSeries.value =
-          mangaList.where((e) => e.watchingStatus == "CURRENT").toList();
-    } else {
-      Logger.i(response.body);
+    _beginUserListsLoad();
+    try {
+      final token = AuthKeys.simklAuthToken.get<String?>();
+      final apiKey = dotenv.env['SIMKL_CLIENT_ID'];
+      final url = Uri.parse('https://api.simkl.com/sync/all-items/shows');
+      final response = await _client.get(url, headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+        'simkl-api-key': apiKey!
+      });
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        mangaList.value = (data['shows'] as List<dynamic>)
+            .map((e) => TrackedMedia.fromSimklShow(e))
+            .toList();
+        continueWatchingSeries.value =
+            mangaList.where((e) => e.watchingStatus == "CURRENT").toList();
+      }
+    } finally {
+      _endUserListsLoad();
     }
   }
 

@@ -55,6 +55,11 @@ extension StringExtensions on String {
     return substring(leftIndex, rightIndex);
   }
 
+  String capitalize() {
+    if (isEmpty) return this;
+    return '${this[0].toUpperCase()}${substring(1)}';
+  }
+
   String replaceForbiddenCharacters(String source) {
     return replaceAll(
         RegExp(
@@ -78,5 +83,16 @@ extension StringExtensions on String {
       "mkv",
       "mov"
     ].any((extension) => toLowerCase().endsWith(extension));
+  }
+}
+
+extension SafeStringDisplay on String? {
+  String orPlaceholder([String placeholder = '-']) {
+    if (this == null) return placeholder;
+    final trimmed = this!.trim();
+    if (trimmed.isEmpty || trimmed.toLowerCase() == 'null' || trimmed == '??') {
+      return placeholder;
+    }
+    return trimmed;
   }
 }

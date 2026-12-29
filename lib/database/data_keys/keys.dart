@@ -4,6 +4,8 @@ export 'watchium_keys.dart';
 
 enum General {
   shouldAskForTrack,
+  autoSwitchToComplete,
+  promptToRateOnCompletion,
   hideAdultContent,
   searchIsAdult,
   uiScaler,
@@ -34,11 +36,23 @@ enum General {
   unifiedLibrary,
   joinDialogShowCount,
   wrongTitleIsCardView,
+  hiddenCustomLists,
+  skipRepoRemovalConfirm,
   showHomeContinueWatching,
+  hideWatchedContinueWatching,
+  homeCustomLists,
+  anilistHomeCustomLists,
+  malHomeTagLists,
+  showExtensionRepoBadge,
   incognitoMode,
   dontShowDonationDialog,
   hasShownHomeDonationDialog,
   watchedAdsCount,
+  appLanguageCode,
+  appCountryCode,
+  titleLanguageOverride,
+  malIncludeNsfw,
+  malListSortOrder,
 }
 
 enum ThemeKeys {
@@ -54,7 +68,13 @@ enum ThemeKeys {
   selectedCustomLogoId,
 }
 
-enum PlayerKeys { useLibass, useMediaKit, useExternalPlayer, audioChannelLayout }
+enum PlayerKeys {
+  useLibass,
+  useMediaKit,
+  useExternalPlayer,
+  audioChannelLayout,
+  ambientMode,
+}
 
 enum PlayerUiKeys {
   playerExperimentalEnabled,
@@ -63,6 +83,7 @@ enum PlayerUiKeys {
   playerControlThemesJson,
   mediaIndicatorTheme,
   episodeStyle,
+  entryTileMode,
   mpvCoreSettings,
   betterPlayerCoreSettings,
   mpvVisualSettings,
@@ -74,6 +95,10 @@ enum PlayerUiKeys {
   shadersEnabled,
   cacheDays,
   useMpvConf,
+  brightnessGestureWidth,
+  volumeGestureWidth,
+  progressSliderStyle,
+  overrideSliderTheme,
 }
 
 enum ReaderKeys {
@@ -87,6 +112,7 @@ enum ReaderKeys {
   overscrollToChapter,
   preloadPages,
   showPageIndicator,
+  showCommentsButton,
   cropImages,
   volumeKeysEnabled,
   invertVolumeKeys,
@@ -98,6 +124,8 @@ enum ReaderKeys {
   colorFilterEnabled,
   colorFilterValue,
   colorFilterMode,
+  enhanceColorsEnabled,
+  enhanceColorsProfile,
   grayscaleEnabled,
   invertColorsEnabled,
   readerTheme,
@@ -114,6 +142,12 @@ enum ReaderKeys {
   navigateByNumber,
   skipReadChapters,
   skipDuplicateChapters,
+  upscalingEnabled,
+  upscalerShader,
+  upscalerProfile,
+  upscalerSharpness,
+  upscalerDenoise,
+  customGlslShaders,
 }
 
 enum NovelReaderKeys {
@@ -131,6 +165,7 @@ enum NovelReaderKeys {
   autoScroll,
   autoScrollSpeed,
   volumeScrolling,
+  showCommentsButton,
   tapToScroll,
   keepScreenOn,
   verticalSeekbar,
@@ -142,8 +177,45 @@ enum NovelReaderKeys {
   ttsPitch,
   ttsVoice,
   ttsAutoAdvance,
+  autoHideControls,
   ttsEnabled,
   overscrollToChapter,
+  cleanText,
+  replacementRules,
+  customFonts,
+}
+
+/// Namespaces novel reader preferences so they cannot collide with manga
+/// reader keys or other settings that share the same enum value name.
+extension NovelReaderKeyStorage on NovelReaderKeys {
+  String get storageKey => 'novel_$name';
+
+  T get<T>([T? defaultValue]) =>
+      KvHelper.get<T>(storageKey, defaultVal: defaultValue);
+
+  void set<T>(T value) => KvHelper.set(storageKey, value);
+
+  Future<void> setAsync<T>(T value) => KvHelper.setAsync(storageKey, value);
+
+  void delete() => KvHelper.remove(storageKey);
+
+  Future<void> deleteAsync() => KvHelper.removeAsync(storageKey);
+}
+
+/// Moves novel reader preferences from the legacy unprefixed keys to the
+/// novel-prefixed keys. Legacy values are only copied while the prefixed key
+/// is still absent, so user changes made after the upgrade are preserved.
+Future<void> migrateNovelReaderKeys() async {
+  for (final key in NovelReaderKeys.values) {
+    // Novel theme mode has always used its own prefixed key.
+    if (key == NovelReaderKeys.themeMode) continue;
+    if (KvHelper.containsKey(key.storageKey)) continue;
+    if (!KvHelper.containsKey(key.name)) continue;
+
+    final value = KvHelper.get<dynamic>(key.name);
+    if (value == null) continue;
+    await KvHelper.setAsync<dynamic>(key.storageKey, value);
+  }
 }
 
 enum LocalSourceKeys {
@@ -219,6 +291,7 @@ enum DynamicKeys {
   offlineVideoProgress,
   stickySource,
   stickyServer,
+  legacyVideoFetcher,
   trackBindings;
 
   T get<T>(dynamic id, [T? defaultValue]) {
@@ -255,6 +328,7 @@ enum PlayerSettingsKeys {
   autoSkipED,
   autoSkipOnce,
   autoSkipRecap,
+  enableAniSkip,
   enableSwipeControls,
   markAsCompleted,
   transitionSubtitle,
@@ -273,6 +347,10 @@ enum PlayerSettingsKeys {
   enableHoldToSeek,
   enableSlideToSeek,
   useMediaSession,
+  subtitleBackgroundOpacity,
+  relativeHoldSpeed,
+  pauseOnPaneOpen,
+  autoPlayNextEpisode,
 }
 
 enum UISettingsKeys {
@@ -301,15 +379,26 @@ enum UISettingsKeys {
   usePosterColor,
   enablePosterKenBurns,
   carouselStyle,
+  useArtworkFetcher,
+  artworkCacheJson,
   showContinueWatchingCard,
   useLegacyHeader,
   useGrainTexture,
   grainIntensity,
   enableImmersiveMode,
   navBarStyle,
+  navBarCollapseAnimation,
+  seasonalEffect,
+  tileStyle,
+  tileIconShape,
+  nestedHeaderBackOutside,
   appFontFamily,
+  appFontScale,
   bottomNavBarMargin,
   useLegacyNavbar,
+  defaultHomeTab,
+  defaultDetailsTab,
+  detailsTabsConfig,
   useComputedBlur,
   fullScreenBlur,
   tintBlur,
@@ -319,7 +408,24 @@ enum UISettingsKeys {
   detailsFadeAdjuster,
   detailsBlurStyle,
   detailsBlurScope,
+  detailsOledMode,
+  dialogBlurEnabled,
+  dialogBlurAmount,
+  sheetBlurEnabled,
+  sheetBlurAmount,
+  immediateBlur,
   customCardStyleJson,
+  episodeMetaOrder,
+  episodeMetaDisabled,
+  selectedEpisodeMetaSource,
+  enableSeekPreview,
+  seekPreviewFirstBootDetected,
+  anilistAnimeCarousels,
+  anilistMangaCarousels,
+  malAnimeCarousels,
+  malMangaCarousels,
+  simklMovieCarousels,
+  simklSeriesCarousels,
 }
 
 enum DownloadKeys {
@@ -330,6 +436,7 @@ enum DownloadKeys {
   hlsParallelSegments,
   enableJxlCompression,
   hasSeenDownloadGuide,
+  hideAnimeFromGallery,
 }
 
 enum DiscordRpcKeys {
@@ -351,11 +458,43 @@ enum CommentKeys {
   renderBanners,
 }
 
+enum CloudSyncKeys {
+  provider,
+  webdavUrl,
+  webdavUsername,
+  webdavPassword,
+  autoSyncOnLaunch,
+  autoSyncOnExit,
+  lastSyncTime,
+  lastSyncSuccess,
+  lastSyncError,
+  lastPayloadHash,
+  lastRemoteVersion,
+  clearedHistoryIds,
+  syncLibrary,
+  syncHistory,
+  syncSettings,
+  syncStats,
+}
+
 enum NetworkKeys {
+  enableDoh,
   customDnsUrl,
   proxyUrl,
   verifyTls,
   customUserAgent,
   fetchedUserAgent,
+}
+
+enum LocalLibraryKeys {
+  customAnimeFolders,
+  customMangaFolders,
+  customNovelFolders,
+  hideAnimeFromGallery,
+  hideMangaFromGallery,
+  hideNovelFromGallery,
+  folderScanMode,
+  streamHistory,
+  cachedScanSnapshot,
 }
 

@@ -1,6 +1,8 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/database/comments/model/comment.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:anymex/screens/anime/widgets/comments/mention_autocomplete.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/episode_picker_sheet.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -134,10 +136,8 @@ class _CommentInputBarState extends State<CommentInputBar> {
       final replyingTo = controller.activeReplyComment.value;
       final editingComment = controller.activeEditComment.value;
       final isAnime = controller.media.mediaType == ItemType.anime;
-      final tagText = controller.tag.value.isNotEmpty
-          ? controller.tag.value
-          : CommentSectionController.getAutoProgressTag(
-              controller.media, controller.initialProgress);
+      final tagText = CommentSectionController.getAutoProgressTag(
+          controller.media, controller.selectedEpisode.value);
 
       final localUsers = _getLocalUsers(controller.comments);
 
@@ -165,9 +165,9 @@ class _CommentInputBarState extends State<CommentInputBar> {
                   ? 'Edit your comment...'
                   : (replyingTo != null
                       ? (replyingTo.deleted
-                          ? 'Reply to thread...'
-                          : 'Reply to @${replyingTo.username}...')
-                      : 'Add a comment...'),
+                          ? context.l10n.replyToThreadHint
+                          : context.l10n.replyToUserHint(replyingTo.username))
+                      : context.l10n.addCommentHint),
               submitIcon:
                   editingComment != null ? Icons.check_rounded : null,
               leadingWidget: Padding(
@@ -209,7 +209,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AnymeXText(
-                              'Editing comment',
+                              context.l10n.editingComment,
                               size: 12,
                               variant: TextVariant.bold,
                               color: colorScheme.primary,
@@ -323,12 +323,28 @@ class _CommentInputBarState extends State<CommentInputBar> {
     });
   }
 
+  Future<void> _pickEpisode(
+    BuildContext context,
+    CommentSectionController controller,
+    bool isAnime,
+  ) async {
+    final total = controller.knownEpisodeTotal;
+    final result = await EpisodePickerSheet.show(
+      context,
+      isAnime: isAnime,
+      initial: controller.selectedEpisode.value,
+      max: total > 0 ? total : null,
+      latest: controller.initialProgress > 0 ? controller.initialProgress : null,
+    );
+    if (result != null) controller.setEpisode(result);
+  }
+
   Widget _buildTagsAndProgressRow(ColorScheme colorScheme,
       CommentSectionController controller, bool isAnime, String tagText) {
     const quickTags = ['General', 'Spoiler', 'Theory', 'Review'];
 
     return Obx(() {
-      final selectedTag = controller.tag.value;
+      final selectedTag = controller.quickTag.value;
 
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
@@ -341,27 +357,18 @@ class _CommentInputBarState extends State<CommentInputBar> {
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: InkWell(
-                    onTap: () {
-                      final isSelected = selectedTag == tagText;
-                      controller.tag.value = isSelected ? '' : tagText;
-                      controller.tagController.value.text =
-                          isSelected ? '' : tagText;
-                    },
+                    onTap: () => _pickEpisode(context, controller, isAnime),
+                    onLongPress: () =>
+                        _pickEpisode(context, controller, isAnime),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: selectedTag == tagText
-                            ? colorScheme.primary.opaque(0.18, iReallyMeanIt: true)
-                            : colorScheme.surfaceContainerLow
-                                .opaque(0.4, iReallyMeanIt: true),
+                        color: colorScheme.primary.opaque(0.18, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: selectedTag == tagText
-                              ? colorScheme.primary.opaque(0.4, iReallyMeanIt: true)
-                              : colorScheme.onSurface
-                                  .opaque(0.08, iReallyMeanIt: true),
+                          color: colorScheme.primary.opaque(0.4, iReallyMeanIt: true),
                           width: 1,
                         ),
                       ),
@@ -373,18 +380,14 @@ class _CommentInputBarState extends State<CommentInputBar> {
                                 ? Icons.play_circle_outline_rounded
                                 : Icons.menu_book_rounded,
                             size: 13,
-                            color: selectedTag == tagText
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
+                            color: colorScheme.primary,
                           ),
                           const SizedBox(width: 4),
                           AnymeXText(
                             tagText,
                             size: 11,
                             variant: TextVariant.bold,
-                            color: selectedTag == tagText
-                                ? colorScheme.primary
-                                : colorScheme.onSurfaceVariant,
+                            color: colorScheme.primary,
                           ),
                         ],
                       ),
@@ -396,10 +399,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: InkWell(
-                    onTap: () {
-                      controller.tag.value = isSelected ? '' : t;
-                      controller.tagController.value.text = isSelected ? '' : t;
-                    },
+                    onTap: () => controller.setQuickTag(t),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(

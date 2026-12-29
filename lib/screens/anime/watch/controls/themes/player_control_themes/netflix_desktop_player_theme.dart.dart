@@ -4,6 +4,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/player_control_themes/netflix_shared.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/decoder_quick_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
 import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:flutter/material.dart';
@@ -144,14 +145,18 @@ class NetflixDesktopPlayerControlTheme extends PlayerControlTheme {
                           },
                         ),
                         const SizedBox(width: 24),
-                        Obx(() => AnymeXText(
-                              '${controller.formattedCurrentPosition} / ${controller.formattedEpisodeDuration}',
-                              style: const TextStyle(
-                                color: NFColors.white,
-                                fontSize: 16,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            )),
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: controller.toggleTimestampMode,
+                          child: Obx(() => AnymeXText(
+                                '${controller.formattedPlaybackTime} / ${controller.formattedEpisodeDuration}',
+                                style: const TextStyle(
+                                  color: NFColors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              )),
+                        ),
                         const Spacer(),
                         Obx(() => NFDesktopButton(
                               icon: Icons.skip_next_rounded,
@@ -173,21 +178,16 @@ class NetflixDesktopPlayerControlTheme extends PlayerControlTheme {
                           onTap: () => controller.isEpisodePaneOpened.value =
                               !controller.isEpisodePaneOpened.value,
                         ),
-                        Obx(() {
-                          if (!controller.isTorrentStream.value) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(left: 20),
-                            child: NFDesktopButton(
-                              icon: Icons.folder_zip_rounded,
-                              size: 32,
-                              onTap: () => controller
-                                      .isTorrentFilesPaneOpened.value =
-                                  !controller.isTorrentFilesPaneOpened.value,
-                            ),
-                          );
-                        }),
+                        if (isPlayerControlButtonEnabled(
+                            'comments', controller)) ...[
+                          const SizedBox(width: 20),
+                          NFDesktopButton(
+                            icon: Icons.forum_rounded,
+                            size: 30,
+                            onTap: () => controller.isCommentsPaneOpened.value =
+                                !controller.isCommentsPaneOpened.value,
+                          ),
+                        ],
                         const SizedBox(width: 20),
                         NFDesktopButton(
                           icon: Icons.cast_rounded,

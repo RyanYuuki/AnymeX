@@ -35,6 +35,15 @@ class Episode {
 
   String? source;
 
+  @ignore
+  double? rating;
+
+  @ignore
+  int? runtimeMinutes;
+
+  @ignore
+  bool? isRecap;
+
   Episode({
     this.number = "1",
     this.link,
@@ -51,6 +60,9 @@ class Episode {
     this.currentTrack,
     this.videoTracks,
     this.source,
+    this.rating,
+    this.runtimeMinutes,
+    this.isRecap,
   });
 
   Map<String, dynamic> toJson() {
@@ -117,6 +129,9 @@ class Episode {
       currentTrack: currentTrack,
       videoTracks: videoTracks != null ? List<Video>.from(videoTracks!) : null,
       source: source,
+      rating: rating,
+      runtimeMinutes: runtimeMinutes,
+      isRecap: isRecap,
     );
   }
 }

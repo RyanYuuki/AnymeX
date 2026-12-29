@@ -1,8 +1,10 @@
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -116,7 +118,8 @@ class AnimeCard extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(8),
               width: double.infinity,
-              child: AnymeXText(data.name ?? '??',
+              child: AnymeXText(
+                data.name.orPlaceholder(context.l10n.unknownMedia),
                 size: 13,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

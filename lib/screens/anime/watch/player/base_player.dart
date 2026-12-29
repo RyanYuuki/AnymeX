@@ -1,3 +1,5 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:get/get.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -24,6 +26,8 @@ abstract class BasePlayer {
   Stream<int?> get heightStream;
 
   Stream<bool> get completedStream;
+
+  Stream<List<dynamic>> get chaptersStream => const Stream.empty();
 
   PlayerState get state;
 
@@ -158,11 +162,11 @@ class AudioTrack {
   }
 
   factory AudioTrack.no() {
-    return AudioTrack(id: 'no', title: 'No Audio');
+    return AudioTrack(id: 'no', title: Get.context!.l10n.noAudio);
   }
 
   factory AudioTrack.auto() {
-    return AudioTrack(id: 'auto', title: 'Auto');
+    return AudioTrack(id: 'auto', title: Get.context!.l10n.auto);
   }
 }
 
@@ -212,11 +216,11 @@ class SubtitleTrack {
   }
 
   factory SubtitleTrack.no() {
-    return SubtitleTrack(id: 'no', title: 'No Subtitle');
+    return SubtitleTrack(id: 'no', title: Get.context!.l10n.noSubtitle);
   }
 
   factory SubtitleTrack.auto() {
-    return SubtitleTrack(id: 'auto', title: 'Auto');
+    return SubtitleTrack(id: 'auto', title: Get.context!.l10n.auto);
   }
 }
 
@@ -236,17 +240,18 @@ class VideoTrack {
   });
 
   factory VideoTrack.no() {
-    return VideoTrack(id: 'no', title: 'No Video');
+    return VideoTrack(id: 'no', title: Get.context!.l10n.noVideo);
   }
 
   factory VideoTrack.auto() {
-    return VideoTrack(id: 'auto', title: 'Auto');
+    return VideoTrack(id: 'auto', title: Get.context!.l10n.auto);
   }
 }
 
 enum PlayerType {
   mediaKit,
   betterPlayer,
+  nativePlayer,
 }
 
 class PlayerConfiguration {

@@ -7,6 +7,7 @@ enum WatchiumKeys {
   followHost,
   reactionOverlay,
   overlayPosition,
+  guestUsername,
 }
 
 /// Where on-screen chat/reaction overlays appear.

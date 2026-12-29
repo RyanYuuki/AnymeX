@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/utils/extensions.dart';
@@ -55,7 +56,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
 
   String? _validateUrl(String text) {
     if (text.trim().isEmpty) {
-      return 'Please enter at least one GitHub repository URL';
+      return context.l10n.enterAtLeastOneGithubRepoUrl;
     }
     return null;
   }
@@ -81,7 +82,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
             .toList();
 
         if (widget.managerId.toLowerCase().contains('kotatsu')) {
-          snackBar("Adding Kotatsu repository. This will take at least 1-2 minutes, please wait...");
+          snackBar(context.l10n.addingKotatsuRepositoryThisWillTake);
         }
 
         await Extensions().addRepos(widget.type, urls, widget.managerId);
@@ -91,7 +92,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
         }
       } catch (e) {
         setState(() {
-          _errorMessage = 'Failed to add repositories: $e';
+          _errorMessage = context.l10n.failedToAddRepositories(e.toString());
           _isLoading = false;
         });
       }
@@ -154,7 +155,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AnymeXText(
-                          'Add ${widget.type.name.toUpperCase()} Repository',
+                          context.l10n.addTypeRepository(widget.type.name.toUpperCase()),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                             color: colorScheme.onSurface,
@@ -162,7 +163,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                         ),
                         const SizedBox(height: 2),
                         AnymeXText(
-                          'Enter GitHub repository URL',
+                          context.l10n.enterGithubRepositoryUrl,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -181,7 +182,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnymeXText(
-                    'Repository URL',
+                    context.l10n.repositoryUrl,
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w500,
                       color: colorScheme.onSurface,
@@ -275,7 +276,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                         const SizedBox(width: 8),
                         Expanded(
                           child: AnymeXText(
-                            'Note: Adding Kotatsu repository will take at least 1-2 minutes because it needs to download and convert the extension plugin on first load.',
+                            context.l10n.noteAddingKotatsuRepositoryWillTake,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.primary,
                               fontWeight: FontWeight.w500,
@@ -302,7 +303,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                             ),
                           ),
                           child: AnymeXText(
-                            'Cancel',
+                            context.l10n.cancel,
                             style: theme.textTheme.labelLarge?.copyWith(
                               color: colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w500,
@@ -332,7 +333,7 @@ class _GitHubRepoDialogState extends State<GitHubRepoDialog> {
                                   ),
                                 )
                               : AnymeXText(
-                                  'Add Repository',
+                                  context.l10n.addRepository,
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: colorScheme.onPrimary,

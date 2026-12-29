@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -26,25 +27,33 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
   int _dayKey(DateTime d) => d.year * 10000 + d.month * 100 + d.day;
 
   String _dayName(int weekday) {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    final names = [
+      context.l10n.monShort,
+      context.l10n.tueShort,
+      context.l10n.wedShort,
+      context.l10n.thuShort,
+      context.l10n.friShort,
+      context.l10n.satShort,
+      context.l10n.sunShort,
+    ];
     return names[(weekday - 1) % 7];
   }
 
   String _monthLabel(int month) {
-    const labels = [
+    final labels = [
       '',
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
+      context.l10n.janShort,
+      context.l10n.febShort,
+      context.l10n.marShort,
+      context.l10n.aprShort,
+      context.l10n.mayShort,
+      context.l10n.junShort,
+      context.l10n.julShort,
+      context.l10n.augShort,
+      context.l10n.sepShort,
+      context.l10n.octShort,
+      context.l10n.novShort,
+      context.l10n.decShort,
     ];
     return labels[month];
   }
@@ -145,7 +154,7 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: context.theme.colorScheme.surfaceContainerLow,
+        color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: context.theme.colorScheme.outlineVariant.withOpacity(0.3),
@@ -159,7 +168,6 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
           mainAxisSize: MainAxisSize.max,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // days
             SizedBox(
               width: dayLabelWidth,
               child: Column(
@@ -233,7 +241,7 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                                 }
 
                                 final tooltipText =
-                                    '${_dayName(date.weekday)}, ${date.day} ${_monthLabel(date.month)} | $amount activities';
+                                    '${_dayName(date.weekday)}, ${date.day} ${_monthLabel(date.month)} | ${context.l10n.activitiesCount(amount)}';
 
                                 return SizedBox(
                                   width: cellStep,

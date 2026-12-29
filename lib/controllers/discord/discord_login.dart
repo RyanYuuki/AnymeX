@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -35,7 +36,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
         if (token.indexOf('Bearer ') === 0) {
           token = token.substring(7).trim();
         }
-        if (token.length < 25 || token === 'null' || token === 'undefined') return;
+        if (!/^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$/.test(token)) return;
         window.__discordToken = token;
         try {
           if (window.onTokenFound && window.onTokenFound.postMessage) {
@@ -293,7 +294,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
     if (token.startsWith('Bearer ')) {
       token = token.substring(7).trim();
     }
-    if (token.isEmpty || token == 'null' || token == 'undefined' || token.length < 25) return;
+    if (!RegExp(r'^[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}$').hasMatch(token)) return;
     _tokenExtracted = true;
     _pollingTimer?.cancel();
     widget.onTokenExtracted(token);
@@ -355,7 +356,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                   IconButton(
                     icon: const Icon(Icons.close, color: Color(0xFFB5BAC1)),
                     onPressed: () => Navigator.of(context).pop(),
-                    tooltip: 'Close',
+                    tooltip: context.l10n.close,
                   ),
                   const SizedBox(width: 8),
                   Container(
@@ -371,21 +372,21 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  const Expanded(
+                  Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         AnymeXText(
-                          'Login to Discord',
-                          style: TextStyle(
+                          context.l10n.loginToDiscord,
+                          style: const TextStyle(
                             color: Colors.white,
                             fontSize: 16,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         AnymeXText(
-                          'Sign in to continue',
-                          style: TextStyle(
+                          context.l10n.signInToContinue,
+                          style: const TextStyle(
                             color: Color(0xFFB5BAC1),
                             fontSize: 12,
                           ),
@@ -413,7 +414,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                         color: Color(0xFFB5BAC1),
                       ),
                       onPressed: _resetSession,
-                      tooltip: 'Reset & re-login',
+                      tooltip: context.l10n.resetReLogin,
                     ),
                 ],
               ),

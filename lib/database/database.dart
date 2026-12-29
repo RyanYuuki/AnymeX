@@ -1,10 +1,14 @@
+import 'dart:async';
 import 'dart:io';
+
+import 'package:flutter/widgets.dart';
 
 import 'package:anymex/database/isar_models/custom_list.dart';
 import 'package:anymex/database/isar_models/key_value.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/database/isar_models/daily_activity.dart';
 import 'package:anymex/database/isar_models/media_stats.dart';
+import 'package:anymex/services/crash_detector.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     hide isar;
@@ -18,16 +22,13 @@ import 'package:permission_handler/permission_handler.dart';
 
 import '../widgets/non_widgets/snackbar.dart';
 import '../main.dart';
+import 'package:anymex/utils/app_directories.dart';
 
 class Database {
   Isar _openIsar(Directory dir) {
     return Isar.openSync(
       [
-        // BS START
         ...AnymeXExtensionBridge.isarSchema,
-        // BS END
-
-        // ANYMEX STUFFS
         KeyValueSchema,
         OfflineMediaSchema,
         CustomListSchema,
@@ -62,7 +63,8 @@ class Database {
           isar = _openIsar(dir);
         }
       } catch (e2) {
-        Logger.e('Lock recovery failed: $e2. Creating backup before recovery...');
+        Logger.e(
+            'Lock recovery failed: $e2. Creating backup before recovery...');
         try {
           dir = await getDatabaseDirectory();
           final dbFile = File(path.join(dir!.path, 'AnymeX.isar'));
@@ -72,15 +74,20 @@ class Database {
               'AnymeX.isar.corrupted_bak_${DateTime.now().millisecondsSinceEpoch}',
             );
             try {
-              // Move rather than copy. Copying leaves the unreadable database
-              // exactly where it was, so the _openIsar below fails for the same
-              // reason and this branch can never actually recover -- while a
-              // full-size backup piles up on every single launch.
               await dbFile.rename(backupPath);
-            } catch (_) {}
+              Logger.e('Backed up unreadable Isar DB to: $backupPath');
+            } catch (renameErr) {
+              Logger.e('Failed to back up Isar DB: $renameErr');
+            }
           }
           await _deleteLockFiles(dir);
           isar = _openIsar(dir);
+          Logger.e('Database recovered by creating a fresh Isar instance.');
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            errorSnackBar(
+              'Database recovery ran after an open error. A backup was saved.',
+            );
+          });
         } catch (e3) {
           rethrow;
         }
@@ -88,29 +95,49 @@ class Database {
     }
 
     try {
+      final isBridgeBlocked = await CrashDetector.checkBridgeBlocked();
+      if (isBridgeBlocked) {
+        await CrashDetector.quarantineRuntimeHostApkIfBlocked();
+        Logger.w(
+          'Skipped Runtime Host auto-initialization because the previous session crashed during bridge loading.',
+          'BRIDGE_GUARD',
+        );
+        await Logger.flush();
+      } else {
+        await CrashDetector.markBridgeLoadStart();
+        Logger.i('Initializing AnymeXExtensionBridge...', 'BRIDGE_INIT');
+        await Logger.flush();
+      }
       final networkManager = Get.put(NetworkManager());
-      await AnymeXExtensionBridge.init(
-        isarInstance: isar,
-        http: networkManager.compatibleClient,
-        getDirectory: ({
-          String? subPath,
-          bool useCustomPath = false,
-          bool useSystemPath = false,
-        }) async {
-          final d = Directory(path.join(dir!.path, subPath ?? ''));
+      try {
+        await AnymeXExtensionBridge.init(
+          isarInstance: isar,
+          http: networkManager.compatibleClient,
+          getDirectory: ({
+            String? subPath,
+            bool useCustomPath = false,
+            bool useSystemPath = false,
+          }) async {
+            final d = Directory(path.join(dir!.path, subPath ?? ''));
 
-          if (!await d.exists()) {
-            await d.create(recursive: true);
-          }
+            if (!await d.exists()) {
+              await d.create(recursive: true);
+            }
 
-          return d;
-        },
-      );
+            return d;
+          },
+        );
+      } finally {
+        if (!isBridgeBlocked) {
+          await CrashDetector.markBridgeLoadComplete();
+        }
+      }
+      await networkManager.syncBridgeDns();
       AnymeXExtensionBridge.onLog = (log, show) {
         if (show) {
           snackBar(log);
-          print(log);
         }
+        print(log);
       };
       AnymeXRuntimeBridge.onSolveCloudflare = (url) async {
         if (Get.context == null) return false;
@@ -121,14 +148,12 @@ class Database {
         return solved ?? false;
       };
     } catch (e) {
-      Logger.e(e.toString());
+      await CrashDetector.markBridgeLoadComplete();
+      Logger.e(e.toString(), loggerName: 'BRIDGE_INIT');
+      await Logger.flush();
     }
   }
 
-  /// Removes whichever lock file the bundled Isar build left behind. Isar 3
-  /// writes `<name>.isar.lock`; the libmdbx backend used by isar_community
-  /// writes `<name>.isar-lck`. Clearing only one of them leaves a stale lock
-  /// that keeps the retry failing.
   Future<void> _deleteLockFiles(Directory dir) async {
     for (final name in const ['AnymeX.isar.lock', 'AnymeX.isar-lck']) {
       final lockFile = File(path.join(dir.path, name));
@@ -166,7 +191,7 @@ class Database {
     // database stays reachable through the Files app.
     final dir = Platform.isMacOS
         ? await getApplicationSupportDirectory()
-        : await getApplicationDocumentsDirectory();
+        : await getAppDocumentsDirectory();
 
     if (Platform.isMacOS) {
       await _migrateLegacyMacosDatabase(dir);
@@ -188,7 +213,7 @@ class Database {
   /// migration is safe to retry on the next launch.
   Future<void> _migrateLegacyMacosDatabase(Directory newDir) async {
     try {
-      final legacyDir = await getApplicationDocumentsDirectory();
+      final legacyDir = await getAppDocumentsDirectory();
       if (legacyDir.path == newDir.path) return;
 
       for (final name in const [
@@ -207,8 +232,9 @@ class Database {
       if (await legacySupport.exists() && !await newSupport.exists()) {
         // Collect the listing up front: _moveAcross deletes as it goes, and
         // mutating the tree while the walk is still streaming skips entries.
-        final entities =
-            await legacySupport.list(recursive: true, followLinks: false).toList();
+        final entities = await legacySupport
+            .list(recursive: true, followLinks: false)
+            .toList();
         for (final entity in entities) {
           if (entity is! File) continue;
           final relative = path.relative(entity.path, from: legacySupport.path);

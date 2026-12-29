@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/comments/model/comment.dart';
+import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/discord_badge.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/database/comments/model/leaderboard_entry.dart';
@@ -72,6 +74,7 @@ class CommentumService extends GetxController {
   final RxString currentUserNameplateTheme = ''.obs;
   final RxString currentUserProfileEffect = ''.obs;
   final RxList<String> unlockedCustomizations = <String>[].obs;
+  final RxList<String> wishlistCustomizations = <String>[].obs;
   final Rxn<UserPoints> currentUserPoints = Rxn<UserPoints>();
   final Rx<Map<String, dynamic>> currentUserLinkedAccounts =
       Rx<Map<String, dynamic>>({});
@@ -121,12 +124,10 @@ class CommentumService extends GetxController {
   void _loadLocalRenderPrefs() {
     renderAvatarDecorations.value =
         CommentKeys.renderAvatarDecorations.get<bool>(true);
-    renderNameplates.value =
-        CommentKeys.renderNameplates.get<bool>(true);
+    renderNameplates.value = CommentKeys.renderNameplates.get<bool>(true);
     renderProfileEffects.value =
         CommentKeys.renderProfileEffects.get<bool>(true);
-    renderBanners.value =
-        CommentKeys.renderBanners.get<bool>(true);
+    renderBanners.value = CommentKeys.renderBanners.get<bool>(true);
   }
 
   void saveRenderPref(CommentKeys key, bool value) {
@@ -166,12 +167,21 @@ class CommentumService extends GetxController {
 
   Future<String?> get _authToken async {
     final service = serviceHandler.serviceType.value;
-    if (service.isSimkl) {
-      return AuthKeys.simklAuthToken.get<String?>();
-    } else if (service.isMal) {
-      return AuthKeys.malAuthToken.get<String?>();
-    } else {
-      return AuthKeys.authToken.get<String?>();
+    switch (service) {
+      case ServicesType.simkl:
+        return AuthKeys.simklAuthToken.get<String?>();
+      case ServicesType.mal:
+        return AuthKeys.malAuthToken.get<String?>();
+      case ServicesType.trakt:
+        return serviceHandler.traktService.auth.accessToken;
+      case ServicesType.mangabaka:
+        return serviceHandler.mangabakaService.auth.accessToken;
+      case ServicesType.mangaupdates:
+        return serviceHandler.mangaupdatesService.auth.sessionToken;
+      case ServicesType.kitsu:
+        return serviceHandler.kitsuService.auth.accessToken;
+      default:
+        return AuthKeys.authToken.get<String?>();
     }
   }
 
@@ -185,6 +195,14 @@ class CommentumService extends GetxController {
       return AuthKeys.malAuthToken.get<String?>();
     } else if (lower == 'simkl') {
       return AuthKeys.simklAuthToken.get<String?>();
+    } else if (lower == 'trakt') {
+      return serviceHandler.traktService.auth.accessToken;
+    } else if (lower == 'mangabaka') {
+      return serviceHandler.mangabakaService.auth.accessToken;
+    } else if (lower == 'mangaupdates') {
+      return serviceHandler.mangaupdatesService.auth.sessionToken;
+    } else if (lower == 'kitsu') {
+      return serviceHandler.kitsuService.auth.accessToken;
     }
     return null;
   }
@@ -192,11 +210,13 @@ class CommentumService extends GetxController {
   String get _clientType => serviceHandler.serviceType.value.name;
 
   Future<CommentsPageResult> fetchCommentsPage(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
+      {int page = 1, int limit = 50, String sort = 'newest', String? tag}) async {
     try {
+      final tagParam =
+          tag != null && tag.isNotEmpty ? '&tag=${Uri.encodeQueryComponent(tag)}' : '';
       final response = await http.get(
         Uri.parse(
-            '$_baseUrl/media?media_id=$mediaId&client_type=$_clientType&page=$page&limit=$limit&sort=$sort'),
+            '$_baseUrl/media?media_id=$mediaId&client_type=$_clientType&page=$page&limit=$limit&sort=$sort$tagParam'),
         headers: {
           'Content-Type': 'application/json',
         },
@@ -234,9 +254,9 @@ class CommentumService extends GetxController {
   }
 
   Future<List<Comment>> fetchComments(String mediaId,
-      {int page = 1, int limit = 50, String sort = 'newest'}) async {
-    final pageResult =
-        await fetchCommentsPage(mediaId, page: page, limit: limit, sort: sort);
+      {int page = 1, int limit = 50, String sort = 'newest', String? tag}) async {
+    final pageResult = await fetchCommentsPage(mediaId,
+        page: page, limit: limit, sort: sort, tag: tag);
     return pageResult.comments;
   }
 
@@ -312,11 +332,9 @@ class CommentumService extends GetxController {
       );
 
       Logger.i('Comment creation response status: ${response.statusCode}');
-      Logger.i('Comment creation response status: ${response.body}');
 
       if (response.statusCode == 201) {
         final data = json.decode(response.body);
-        Logger.i('Comment creation response data: ${json.encode(data)}');
         final commentData = data['comment'];
         return _mapCommentumToAnymeXComment(commentData);
       } else {
@@ -1394,8 +1412,6 @@ class CommentumService extends GetxController {
         }),
       );
 
-      Logger.i('getUserRole response: ${response.statusCode} ${response.body}');
-
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final role = data['role'] ?? data['moderator']?['role'];
@@ -1445,6 +1461,10 @@ class CommentumService extends GetxController {
           if (user['unlocked_customizations'] is List) {
             unlockedCustomizations.value =
                 List<String>.from(user['unlocked_customizations']);
+          }
+          if (user['wishlist_customizations'] is List) {
+            wishlistCustomizations.value =
+                List<String>.from(user['wishlist_customizations']);
           }
           if (user['linked_accounts'] is Map) {
             currentUserLinkedAccounts.value =
@@ -1520,7 +1540,9 @@ class CommentumService extends GetxController {
       if (bannerUrl != null) body['banner_url'] = bannerUrl;
       if (bannerTheme != null) body['banner_theme'] = bannerTheme;
       if (nameplateTheme != null) body['nameplate_theme'] = nameplateTheme;
-      if (profileEffectUrl != null) body['profile_effect_url'] = profileEffectUrl;
+      if (profileEffectUrl != null) {
+        body['profile_effect_url'] = profileEffectUrl;
+      }
 
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
@@ -1549,8 +1571,11 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<Map<String, dynamic>> unlockCustomization(String customizationId) async {
-    if (currentUserId == null) return {'success': false, 'error': 'Not logged in'};
+  Future<Map<String, dynamic>> unlockCustomization(
+      String customizationId) async {
+    if (currentUserId == null) {
+      return {'success': false, 'error': 'Not logged in'};
+    }
     try {
       final token = await _authToken;
       if (token == null) return {'success': false, 'error': 'No auth token'};
@@ -1582,6 +1607,44 @@ class CommentumService extends GetxController {
     }
   }
 
+  Future<bool> toggleCustomizationInWishlist(String customizationId) async {
+    if (currentUserId == null) return false;
+    try {
+      final token = await _authToken;
+      if (token == null) return false;
+
+      final response = await http.post(
+        Uri.parse('$_baseUrl/users'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({
+          'action': 'toggle_wishlist',
+          'client_type': _clientType,
+          'access_token': token,
+          'customization_id': customizationId,
+        }),
+      );
+
+      if (response.statusCode == 200) {
+        final data = json.decode(response.body);
+        if (data['success'] == true) {
+          if (data['is_wishlisted'] == true) {
+            if (!wishlistCustomizations.contains(customizationId)) {
+              wishlistCustomizations.add(customizationId);
+            }
+          } else {
+            wishlistCustomizations.remove(customizationId);
+          }
+          return true;
+        }
+        return false;
+      }
+      return false;
+    } catch (e) {
+      Logger.i('Error toggling wishlist customization: $e');
+      return false;
+    }
+  }
+
   Future<Map<String, dynamic>?> linkAccount({
     required String targetClientType,
     required String targetAccessToken,
@@ -1591,16 +1654,31 @@ class CommentumService extends GetxController {
       final token = await _authToken;
       if (token == null) return null;
 
+      final body = <String, dynamic>{
+        'action': 'link_account',
+        'client_type': _clientType,
+        'access_token': token,
+        'target_client_type': targetClientType,
+        'target_access_token': targetAccessToken,
+      };
+      if (targetClientType == 'discord') {
+        final profileJson = DiscordKeys.profile.get<String?>(null);
+        if (profileJson != null) {
+          try {
+            final profile = json.decode(profileJson) as Map<String, dynamic>;
+            final discordId = profile['id']?.toString();
+            if (discordId != null && discordId.isNotEmpty) {
+              body['target_discord_id'] = discordId;
+              body['target_discord_username'] = profile['username']?.toString();
+            }
+          } catch (_) {}
+        }
+      }
+
       final response = await http.post(
         Uri.parse('$_baseUrl/users'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
-          'action': 'link_account',
-          'client_type': _clientType,
-          'access_token': token,
-          'target_client_type': targetClientType,
-          'target_access_token': targetAccessToken,
-        }),
+        body: json.encode(body),
       );
 
       if (response.statusCode == 200) {
@@ -1652,25 +1730,13 @@ class CommentumService extends GetxController {
     }
   }
 
-  Future<bool> isModerator() async {
-    final role = await getUserRole();
-    return ['moderator', 'admin', 'super_admin', 'owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isModerator() async => isModeratorRole(await getUserRole());
 
-  Future<bool> isAdmin() async {
-    final role = await getUserRole();
-    return ['admin', 'super_admin', 'owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isAdmin() async => isAdminRole(await getUserRole());
 
-  Future<bool> isSuperAdmin() async {
-    final role = await getUserRole();
-    return ['super_admin', 'owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isSuperAdmin() async => isSuperAdminRole(await getUserRole());
 
-  Future<bool> isOwner() async {
-    final role = await getUserRole();
-    return ['owner', 'app_owner'].contains(role);
-  }
+  Future<bool> isOwner() async => isOwnerRole(await getUserRole());
 
   Future<List<Map<String, dynamic>>> getModerationQueue() async {
     if (currentUserId == null) {

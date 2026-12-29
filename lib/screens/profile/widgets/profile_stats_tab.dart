@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:math';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -11,6 +12,8 @@ import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -38,10 +41,17 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
   Widget build(BuildContext context) {
     final colorScheme = context.colors;
     final bottomSpace = MediaQuery.sizeOf(context).width > 900 ? 32.0 : 120.0;
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final showAnime = serviceType.supportsAnime;
+    final showManga = serviceType.supportsManga;
+    if (showAnime && !showManga) {
+      _isAnime = true;
+    } else if (!showAnime && showManga) {
+      _isAnime = false;
+    }
     final anime = widget.user.stats?.animeStats;
     final manga = widget.user.stats?.mangaStats;
 
-    // Voice Actors & Studios (Anime only)
     final visibleTabs = _StatsSubTab.values.where((t) {
       if (t == _StatsSubTab.voiceActors && !_isAnime) return false;
       if (t == _StatsSubTab.studios && !_isAnime) return false;
@@ -60,75 +70,49 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          Container(
-            height: 50,
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(25),
-              border: Border.all(
-                color: Theme.of(context).dividerColor.withOpacity(0.05),
-              ),
-            ),
-            child: Row(
-              children: [
-                _segmentBtn('Anime', _isAnime, () {
-                  setState(() => _isAnime = true);
-                }),
-                _segmentBtn('Manga', !_isAnime, () {
-                  setState(() => _isAnime = false);
-                }),
+          if (showAnime && showManga) ...[
+            AnymeXSelectableGrid<bool>(
+              columns: 2,
+              itemHeight: 46,
+              selectedValue: _isAnime,
+              onSelected: (value) => setState(() => _isAnime = value),
+              items: [
+                AnymeXGridItem(value: true, label: context.l10n.anime),
+                AnymeXGridItem(value: false, label: context.l10n.manga),
               ],
             ),
+            const SizedBox(height: 20),
+          ],
+          AnymeXSelectableGrid<_StatsSubTab>(
+            scrollable: true,
+            itemHeight: 38,
+            spacing: 6,
+            labelSize: 13,
+            selectedValue: _subTab,
+            onSelected: (tab) => setState(() => _subTab = tab),
+            items: [
+              for (final tab in visibleTabs)
+                AnymeXGridItem(value: tab, label: _tabLabel(tab)),
+            ],
           ),
-          const SizedBox(height: 20),
-          SizedBox(
-            height: 38,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: visibleTabs.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (context, i) {
-                final tab = visibleTabs[i];
-                final selected = _subTab == tab;
-                return GestureDetector(
-                  onTap: () => setState(() => _subTab = tab),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? colorScheme.primary.withOpacity(0.15)
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: selected
-                            ? colorScheme.primary.withOpacity(0.3)
-                            : colorScheme.outlineVariant.withOpacity(0.3),
-                      ),
-                    ),
-                    alignment: Alignment.center,
-                    child: AnymeXText(_tabLabel(tab),
-                      size: 13,
-                      variant:
-                          selected ? TextVariant.semiBold : TextVariant.regular,
-                      color: selected
-                          ? colorScheme.primary
-                          : colorScheme.onSurface.withOpacity(0.6),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              _metricPill('Count', _StatMetric.count),
-              const SizedBox(width: 6),
-              _metricPill('Time', _StatMetric.time),
-              const SizedBox(width: 6),
-              _metricPill('Score', _StatMetric.meanScore),
+          const SizedBox(height: 14),
+          AnymeXSelectableGrid<_StatMetric>(
+            scrollable: true,
+            itemHeight: 36,
+            spacing: 6,
+            labelSize: 12.5,
+            selectedValue: _metric,
+            onSelected: (m) => setState(() => _metric = m),
+            items: [
+              const AnymeXGridItem(value: _StatMetric.count, label: 'Count'),
+              AnymeXGridItem(
+                value: _StatMetric.time,
+                label: context.l10n.timeLabel,
+              ),
+              const AnymeXGridItem(
+                value: _StatMetric.meanScore,
+                label: 'Score',
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -140,7 +124,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
             Padding(
               padding: const EdgeInsets.all(40),
               child: Center(
-                child: AnymeXText('No stats available',
+                child: AnymeXText(context.l10n.noStatsAvailable,
                   color: colorScheme.onSurface.opaque(0.5),
                 ),
               ),
@@ -185,14 +169,14 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
       // Summary card
       _sectionContainer(
         icon: IconlyLight.chart,
-        title: 'Summary',
+        title: context.l10n.summary,
         child: _overviewSummaryGrid(anime, manga),
       ),
       if (scores.isNotEmpty) ...[
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.bar_chart_rounded,
-          title: 'Score Distribution',
+          title: context.l10n.scoreDistribution,
           child: _verticalStatsBar(scores),
         ),
       ],
@@ -200,7 +184,9 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.query_builder_rounded,
-          title: isAnime ? 'Episode Count' : 'Chapter Count',
+          title: isAnime
+              ? context.l10n.episodeCountLabel
+              : context.l10n.chapterCountLabel,
           child: _verticalStatsBar(lengths),
         ),
       ],
@@ -208,7 +194,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.radio_button_checked,
-          title: 'Status Distribution',
+          title: context.l10n.statusDistribution,
           child: _horizontalStatsBar(statuses),
         ),
       ],
@@ -216,7 +202,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.style_outlined,
-          title: 'Format Distribution',
+          title: context.l10n.formatDistribution,
           child: _horizontalStatsBar(formats),
         ),
       ],
@@ -224,7 +210,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.public,
-          title: 'Country Distribution',
+          title: context.l10n.countryDistribution,
           child: _horizontalStatsBar(countries),
         ),
       ],
@@ -232,7 +218,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.event,
-          title: 'Release Year',
+          title: context.l10n.releaseYear,
           child: _verticalStatsBar(releaseYears),
         ),
       ],
@@ -240,7 +226,9 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         const SizedBox(height: 16),
         _sectionContainer(
           icon: Icons.calendar_month,
-          title: isAnime ? 'Watch Year' : 'Read Year',
+          title: isAnime
+              ? context.l10n.watchYearLabel
+              : context.l10n.readYearLabel,
           child: _verticalStatsBar(startYears),
         ),
       ],
@@ -252,11 +240,11 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
     final items = (anime?.genres ?? manga?.genres ?? [])
         .map((g) => _RankedItem(g.genre, g.count, g.meanScore, g.amount))
         .toList();
-    if (items.isEmpty) return [_emptyState('No genre data')];
+    if (items.isEmpty) return [_emptyState(context.l10n.noGenreData)];
     return [
       _sectionContainer(
         icon: Icons.category_rounded,
-        title: 'Genres',
+        title: context.l10n.genres,
         child: _rankedList(items,
             onTap: (label, {id, image}) => _searchFor(label, isGenre: true)),
       ),
@@ -269,11 +257,11 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
     final items = (anime?.tags ?? manga?.tags ?? [])
         .map((t) => _RankedItem(t.tag, t.count, t.meanScore, t.amount))
         .toList();
-    if (items.isEmpty) return [_emptyState('No tag data')];
+    if (items.isEmpty) return [_emptyState(context.l10n.noTagData)];
     return [
       _sectionContainer(
         icon: Icons.tag,
-        title: 'Tags',
+        title: context.l10n.tags2,
         child: _rankedList(items,
             onTap: (label, {id, image}) => _searchFor(label, isTag: true)),
       ),
@@ -286,11 +274,11 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         .map((s) => _RankedItem(s.name, s.count, s.meanScore, s.amount,
             image: s.image, id: s.id))
         .toList();
-    if (items.isEmpty) return [_emptyState('No staff data')];
+    if (items.isEmpty) return [_emptyState(context.l10n.noStaffData)];
     return [
       _sectionContainer(
         icon: IconlyLight.user2,
-        title: 'Staff',
+        title: context.l10n.staff,
         child:
             _rankedList(items, showAvatar: true, onTap: (label, {id, image}) {
           if (id != null) _openSheet(id: id, name: label, image: image);
@@ -305,11 +293,11 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         .map((v) => _RankedItem(v.name, v.count, v.meanScore, v.amount,
             image: v.image, id: v.id))
         .toList();
-    if (items.isEmpty) return [_emptyState('No voice actor data')];
+    if (items.isEmpty) return [_emptyState(context.l10n.noVoiceActorData)];
     return [
       _sectionContainer(
         icon: Icons.record_voice_over,
-        title: 'Voice Actors',
+        title: context.l10n.voiceActors,
         child:
             _rankedList(items, showAvatar: true, onTap: (label, {id, image}) {
           if (id != null) _openSheet(id: id, name: label, image: image);
@@ -324,11 +312,11 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
         .map((s) =>
             _RankedItem(s.name, s.count, s.meanScore, s.amount, id: s.id))
         .toList();
-    if (items.isEmpty) return [_emptyState('No studio data')];
+    if (items.isEmpty) return [_emptyState(context.l10n.noStudioData)];
     return [
       _sectionContainer(
         icon: Icons.business_outlined,
-        title: 'Studios',
+        title: context.l10n.studios,
         child: _rankedList(items, onTap: (label, {id, image}) {
           final studioId = int.tryParse(id ?? '') ?? 0;
           if (studioId > 0) {
@@ -486,7 +474,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                   isAnime
                       ? (anime.animeCount ?? '0')
                       : (manga?.mangaCount ?? '0'),
-                  'Total'),
+                  context.l10n.totalLabel),
               _textSubtitleVertical(
                   isAnime
                       ? (anime.episodesWatched ?? '0')
@@ -508,7 +496,9 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                       ? _minToDays(_plannedAmount(anime.statuses)?.toString())
                       : (_plannedCount(manga?.statuses ?? [])?.toString() ??
                           '0'),
-                  isAnime ? 'Days Planned' : 'Chapters Planned'),
+                  isAnime
+                      ? context.l10n.daysPlannedLabel
+                      : context.l10n.chaptersPlannedLabel),
               _textSubtitleVertical(
                   isAnime
                       ? '${anime.meanScore ?? '0'}%'
@@ -518,7 +508,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                   isAnime
                       ? (anime.standardDeviation?.toStringAsFixed(1) ?? '0.0')
                       : (manga?.standardDeviation?.toStringAsFixed(1) ?? '0.0'),
-                  'Standard Deviation'),
+                  context.l10n.standardDeviationLabel),
             ],
           ),
         ],
@@ -640,7 +630,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
           ),
         ),
         const SizedBox(height: 14),
-        AnymeXText('Total entries: $total',
+        AnymeXText(context.l10n.totalEntries(total.toString()),
           size: 13,
           color: c.onSurfaceVariant,
         ),
@@ -776,17 +766,12 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                // Avatar (staff / VA)
                 if (showAvatar && item.image != null) ...[
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(20),
-                    child: Image.network(item.image!,
-                        width: 36,
-                        height: 36,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => CircleAvatar(
-                            radius: 18,
-                            backgroundColor: c.surfaceContainerHigh)),
+                  AnymeXImage(
+                    imageUrl: item.image!,
+                    width: 36,
+                    height: 36,
+                    radius: 18,
                   ),
                   const SizedBox(width: 10),
                 ],

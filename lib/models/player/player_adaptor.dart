@@ -16,11 +16,12 @@ class PlayerSettings {
   bool defaultPortraitMode;
   String defaultOrientation;
   int playerStyle;
-  int subtitleOutlineWidth;
+  double subtitleOutlineWidth;
   bool autoSkipOP;
   bool autoSkipED;
   bool autoSkipOnce;
   bool autoSkipRecap;
+  bool enableAniSkip;
   bool enableSwipeControls;
   int markAsCompleted;
   bool transitionSubtitle;
@@ -28,6 +29,7 @@ class PlayerSettings {
   String translateTo;
   bool autoSkipFiller;
   double subtitleOpacity;
+  double subtitleBackgroundOpacity;
   double subtitleBottomMargin;
   String subtitleOutlineType;
   bool enableScreenshot;
@@ -39,6 +41,9 @@ class PlayerSettings {
   bool enableHoldToSeek;
   bool enableSlideToSeek;
   bool useMediaSession;
+  bool relativeHoldSpeed;
+  bool pauseOnPaneOpen;
+  bool autoPlayNextEpisode;
 
   PlayerSettings({
     this.speed = 1.0,
@@ -56,17 +61,19 @@ class PlayerSettings {
     this.transculentControls = false,
     this.defaultPortraitMode = false,
     this.defaultOrientation = 'landscape',
-    this.subtitleOutlineWidth = 1,
+    this.subtitleOutlineWidth = 1.0,
     this.autoSkipED = false,
     this.autoSkipOP = false,
     this.autoSkipOnce = false,
     this.autoSkipRecap = false,
+    this.enableAniSkip = true,
     this.enableSwipeControls = true,
     this.markAsCompleted = 90,
     this.autoTranslate = false,
     this.translateTo = 'en',
     this.transitionSubtitle = false,
     this.subtitleOpacity = 1.0,
+    this.subtitleBackgroundOpacity = 1.0,
     this.subtitleBottomMargin = 10.0,
     this.subtitleOutlineType = "Outline",
     this.autoSkipFiller = false,
@@ -79,6 +86,9 @@ class PlayerSettings {
     this.enableHoldToSeek = true,
     this.enableSlideToSeek = true,
     this.useMediaSession = false,
+    this.relativeHoldSpeed = false,
+    this.pauseOnPaneOpen = true,
+    this.autoPlayNextEpisode = true,
   });
 
   factory PlayerSettings.fromDB() {
@@ -121,7 +131,8 @@ class PlayerSettings {
       playerStyle:
           PlayerSettingsKeys.playerStyle.get<int>(defaults.playerStyle),
       subtitleOutlineWidth: PlayerSettingsKeys.subtitleOutlineWidth
-          .get<int>(defaults.subtitleOutlineWidth),
+          .get<num>(defaults.subtitleOutlineWidth)
+          .toDouble(),
       autoSkipOP: PlayerSettingsKeys.autoSkipOP.get<bool>(defaults.autoSkipOP),
       autoSkipED: PlayerSettingsKeys.autoSkipED.get<bool>(defaults.autoSkipED),
       autoSkipOnce:
@@ -140,12 +151,16 @@ class PlayerSettings {
           PlayerSettingsKeys.translateTo.get<String>(defaults.translateTo),
       subtitleOpacity: PlayerSettingsKeys.subtitleOpacity
           .get<double>(defaults.subtitleOpacity),
+      subtitleBackgroundOpacity: PlayerSettingsKeys.subtitleBackgroundOpacity
+          .get<double>(defaults.subtitleBackgroundOpacity),
       subtitleBottomMargin: PlayerSettingsKeys.subtitleBottomMargin
           .get<double>(defaults.subtitleBottomMargin),
       subtitleOutlineType: PlayerSettingsKeys.subtitleOutlineType
           .get<String>(defaults.subtitleOutlineType),
       autoSkipFiller:
           PlayerSettingsKeys.autoSkipFiller.get<bool>(defaults.autoSkipFiller),
+      enableAniSkip:
+          PlayerSettingsKeys.enableAniSkip.get<bool>(defaults.enableAniSkip),
       enableScreenshot: PlayerSettingsKeys.enableScreenshot
           .get<bool>(defaults.enableScreenshot),
       playerMenuAnimation: PlayerSettingsKeys.playerMenuAnimation
@@ -163,6 +178,12 @@ class PlayerSettings {
           .get<bool>(defaults.enableSlideToSeek),
       useMediaSession: PlayerSettingsKeys.useMediaSession
           .get<bool>(defaults.useMediaSession),
+      relativeHoldSpeed: PlayerSettingsKeys.relativeHoldSpeed
+          .get<bool>(defaults.relativeHoldSpeed),
+      pauseOnPaneOpen: PlayerSettingsKeys.pauseOnPaneOpen
+          .get<bool>(defaults.pauseOnPaneOpen),
+      autoPlayNextEpisode: PlayerSettingsKeys.autoPlayNextEpisode
+          .get<bool>(defaults.autoPlayNextEpisode),
     );
   }
 }

@@ -1,3 +1,6 @@
+import 'package:anymex/services/background/anilist_background_sync.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/services/image_upload_service.dart';
 import 'dart:convert';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
@@ -14,40 +17,21 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/services/anilist_notification_service.dart';
 import 'package:flutter/material.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
-const _titleLanguageLabels = <String, String>{
-  'ROMAJI': 'Romaji (Shingeki no Kyojin)',
-  'ENGLISH': 'English (Attack on Titan)',
-  'NATIVE': 'Native (進撃の巨人)',
-};
-const _staffNameLanguageLabels = <String, String>{
-  'ROMAJI_WESTERN': 'Romaji, Western Order (Killua Zoldyck)',
-  'ROMAJI': 'Romaji (Zoldyck Killua)',
-  'NATIVE': 'Native (キルア=ゾルディック)',
-};
-const _scoreFormatLabels = <String, String>{
-  'POINT_100': '100 Point (55/100)',
-  'POINT_10_DECIMAL': '10 Point Decimal (5.5/10)',
-  'POINT_10': '10 Point (5/10)',
-  'POINT_5': '5 Star (3/5)',
-  'POINT_3': '3 Point Smiley :)',
-};
-const _rowOrderLabels = <String, String>{
-  'score': 'Score', 'title': 'Title',
-  'updatedAt': 'Last Updated', 'id': 'Last Added',
-};
-const _activityMergeLabels = <int, String>{
-  360: '6 Hours', 720: '12 Hours', 1440: '1 Day', 2880: '2 Days',
-  4320: '3 Days', 10080: '1 Week', 20160: '2 Weeks', 29160: 'Always',
-};
-
-final _fallbackTitleLanguageValues = _titleLanguageLabels.keys.toList();
-final _fallbackStaffNameLanguageValues = _staffNameLanguageLabels.keys.toList();
-final _fallbackScoreFormatValues = _scoreFormatLabels.keys.toList();
-final _rowOrderValues = _rowOrderLabels.keys.toList();
-final _activityMergeTimeValues = _activityMergeLabels.keys.toList();
+const _fallbackTitleLanguageValues = ['ROMAJI', 'ENGLISH', 'NATIVE'];
+const _fallbackStaffNameLanguageValues = ['ROMAJI_WESTERN', 'ROMAJI', 'NATIVE'];
+const _fallbackScoreFormatValues = [
+  'POINT_100',
+  'POINT_10_DECIMAL',
+  'POINT_10',
+  'POINT_5',
+  'POINT_3',
+];
+const _rowOrderValues = ['score', 'title', 'updatedAt', 'id'];
+const _activityMergeTimeValues = [360, 720, 1440, 2880, 4320, 10080, 20160, 29160];
 
 String _pretty(String raw) => raw
     .split('_')
@@ -55,11 +39,63 @@ String _pretty(String raw) => raw
     .map((p) => p[0].toUpperCase() + p.substring(1).toLowerCase())
     .join(' ');
 
-String _activityMergeLabel(int m) => _activityMergeLabels[m] ?? '$m minutes';
-String _titleLanguageLabel(String v) => _titleLanguageLabels[v] ?? _pretty(v);
-String _staffNameLanguageLabel(String v) => _staffNameLanguageLabels[v] ?? _pretty(v);
-String _scoreFormatLabel(String v) => _scoreFormatLabels[v] ?? _pretty(v);
-String _rowOrderLabel(String v) => _rowOrderLabels[v] ?? _pretty(v);
+String _activityMergeLabel(int m) {
+  final l = Get.context!.l10n;
+  return switch (m) {
+    360 => l.hoursCount(6),
+    720 => l.hoursCount(12),
+    1440 => l.daysCount(1),
+    2880 => l.daysCount(2),
+    4320 => l.daysCount(3),
+    10080 => l.weeksCount(1),
+    20160 => l.weeksCount(2),
+    29160 => l.alwaysLabel,
+    _ => '$m minutes',
+  };
+}
+
+String _titleLanguageLabel(String v) {
+  final l = Get.context!.l10n;
+  return switch (v) {
+    'ROMAJI' => l.romajiExample,
+    'ENGLISH' => l.englishExample,
+    'NATIVE' => l.nativeExample,
+    _ => _pretty(v),
+  };
+}
+
+String _staffNameLanguageLabel(String v) {
+  final l = Get.context!.l10n;
+  return switch (v) {
+    'ROMAJI_WESTERN' => l.romajiWesternExample,
+    'ROMAJI' => l.romajiStaffExample,
+    'NATIVE' => l.nativeStaffExample,
+    _ => _pretty(v),
+  };
+}
+
+String _scoreFormatLabel(String v) {
+  final l = Get.context!.l10n;
+  return switch (v) {
+    'POINT_100' => l.scoreFormat100,
+    'POINT_10_DECIMAL' => l.scoreFormat10Decimal,
+    'POINT_10' => l.scoreFormat10,
+    'POINT_5' => l.scoreFormat5,
+    'POINT_3' => l.scoreFormat3,
+    _ => _pretty(v),
+  };
+}
+
+String _rowOrderLabel(String v) {
+  final l = Get.context!.l10n;
+  return switch (v) {
+    'score' => 'Score',
+    'title' => 'Title',
+    'updatedAt' => l.lastUpdated,
+    'id' => l.lastAdded,
+    _ => _pretty(v),
+  };
+}
 
 const _animeBaseSectionOrder = ['Watching', 'Planning', 'Completed', 'Dropped', 'Paused', 'Rewatching'];
 const _mangaBaseSectionOrder = ['Reading', 'Planning', 'Completed', 'Dropped', 'Paused', 'Rereading'];
@@ -186,7 +222,9 @@ List<String> _normalizeSectionOrder(List<String> source, List<String> allowedVal
 
 
 class SettingsAnilistApi extends StatefulWidget {
-  const SettingsAnilistApi({super.key});
+  final bool embedded;
+
+  const SettingsAnilistApi({super.key, this.embedded = false});
 
   @override
   State<SettingsAnilistApi> createState() => _SettingsAnilistApiState();
@@ -201,6 +239,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
   bool _aboutPreview = false;
   bool _aboutEditorExpanded = false;
   bool _aboutPreviewExpanded = true;
+  bool _isUploadingAboutImage = false;
   String? _error;
   String? _initialSnapshot;
   AnilistUserSettings? _settings;
@@ -236,12 +275,13 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       final fetched = await _auth.fetchUserSettings();
       final metadata = await _auth.fetchSettingsMetadata();
       if (fetched == null && cached == null) {
-        setState(() { _error = 'Unable to load AniList settings.'; _loading = false; });
+        setState(() { _error = context.l10n.unableToLoadAnilistSettings; _loading = false; });
         return;
       }
       if (fetched != null) {
         _auth.cachedSettings = fetched;
         _auth.cachedMetadata = metadata;
+        _auth.syncProfileCustomListNames(fetched);
         _applySettings(fetched, metadata);
       }
     } catch (e) {
@@ -314,9 +354,9 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       final anilistData = Get.find<AnilistData>();
       anilistData.fetchAnilistHomepage();
       anilistData.fetchAnilistMangaPage();
-      _auth.fetchUserAnimeList();
-      _auth.fetchUserMangaList();
-      snackBar('Settings saved successfully.', snackPosition: SnackPosition.BOTTOM);
+      _auth.fetchUserAnimeList(force: true);
+      _auth.fetchUserMangaList(force: true);
+      snackBar(Get.context!.l10n.settingsSavedSuccessfully, snackPosition: SnackPosition.BOTTOM);
     } catch (e) {
       if (mounted) {
         setState(() { _saving = false; _error = e.toString().replaceFirst('Exception: ', ''); });
@@ -324,7 +364,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         _saving = false;
         _error = e.toString().replaceFirst('Exception: ', '');
       }
-      snackBar(_error ?? 'Failed to save.', snackPosition: SnackPosition.BOTTOM);
+      snackBar(_error ?? context.l10n.failedToSave, snackPosition: SnackPosition.BOTTOM);
     }
   }
 
@@ -332,10 +372,36 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     final s = _settings;
     if (s == null) return;
     updater(s);
+    _auth.cachedSettings = s;
+    _auth.syncProfileCustomListNames(s);
     setState(() {});
   }
 
   // About
+
+  Future<void> _attachAboutImage() async {
+    if (_isUploadingAboutImage) return;
+    final l10n = context.l10n;
+    setState(() => _isUploadingAboutImage = true);
+    try {
+      final outcome = await ImageAttachmentHelper.pickAndUpload(
+        onPicked: () => snackBar(l10n.uploadingImage),
+      );
+      if (outcome != null && mounted) {
+        ImageAttachmentHelper.insertInto(
+          _aboutController,
+          outcome.url,
+          ImageEmbedFlavor.anilist,
+          mimeType: outcome.mimeType,
+        );
+        setState(() {});
+      }
+    } catch (e) {
+      snackBar(ImageAttachmentHelper.message(e, l10n));
+    } finally {
+      if (mounted) setState(() => _isUploadingAboutImage = false);
+    }
+  }
 
   void _insertAboutText(String text) {
     final sel = _aboutController.selection;
@@ -455,11 +521,11 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
-                Expanded(child: AnymeXText('$title Section Order', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
-                TextButton(onPressed: () { onApply(order); Navigator.pop(context); }, child: const AnymeXText('Done')),
+                Expanded(child: AnymeXText(context.l10n.sectionOrder(title.toString()), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+                TextButton(onPressed: () { onApply(order); Navigator.pop(context); }, child: AnymeXText(context.l10n.done2)),
               ]),
               const SizedBox(height: 8),
-              AnymeXText('Drag to reorder status sections',
+              AnymeXText(context.l10n.dragToReorderStatusSections,
                 style: TextStyle(fontSize: 13, color: context.colors.onSurface.opaque(0.65))),
               const SizedBox(height: 12),
               SizedBox(
@@ -516,14 +582,14 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                   decoration: BoxDecoration(color: context.colors.outline.opaque(0.45), borderRadius: BorderRadius.circular(999))),
                 Row(children: [
                   Expanded(child: AnymeXText(title, style: TextStyle(color: context.colors.onSurface, fontSize: 18, fontWeight: FontWeight.w700))),
-                  TextButton(onPressed: () { onApply(local); Navigator.pop(sheetContext); }, child: const AnymeXText('Done')),
+                  TextButton(onPressed: () { onApply(local); Navigator.pop(sheetContext); }, child: AnymeXText(context.l10n.done2)),
                 ]),
                 const SizedBox(height: 10),
                 Row(children: [
                   Expanded(child: TextField(
                     controller: inputController, onSubmitted: (_) => addItem(),
                     decoration: InputDecoration(
-                      hintText: 'New custom list name', filled: true,
+                      hintText: context.l10n.newCustomListName, filled: true,
                       fillColor: context.colors.surfaceContainer.opaque(0.72),
                       enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14),
                         borderSide: BorderSide(color: context.colors.outline.opaque(0.25))),
@@ -543,7 +609,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                   child: local.isEmpty
                       ? Container(width: double.infinity, padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(color: context.colors.surfaceContainer.opaque(0.6), borderRadius: BorderRadius.circular(14)),
-                          child: AnymeXText('No custom lists yet.', style: TextStyle(color: context.colors.onSurface.opaque(0.65))))
+                          child: AnymeXText(context.l10n.noCustomListsYet2, style: TextStyle(color: context.colors.onSurface.opaque(0.65))))
                       : ListView.separated(
                           shrinkWrap: true, itemCount: local.length,
                           separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -569,9 +635,31 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) {
+      if (_loading) {
+        return const Padding(
+          padding: EdgeInsets.symmetric(vertical: 32),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      if (_error != null && _settings == null) {
+        return _buildError();
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_error != null) _buildInlineError(),
+          _buildGeneralSection(),
+          _buildNotificationSection(),
+          _buildListSection(),
+          _buildOtherSection(),
+        ],
+      );
+    }
+
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'Anilist Settings',
+      headerTitle: context.l10n.anilistSettings2,
       body: Builder(
         builder: (ctx) => _loading
                     ? const Center(child: CircularProgressIndicator())
@@ -608,52 +696,91 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     mergeValues.sort();
 
     return AnymeXSectionBuilder(
-      title: 'Anime & Manga',
+      title: context.l10n.animeManga,
       children: [
         AnymeXTile(
             icon: Icons.title_rounded,
-            title: 'Title Language',
+            title: context.l10n.titleLanguage,
             subtitle: _titleLanguageLabel(s.titleLanguage),
             onTap: () => _showOptionPicker<String>(
-                title: 'Title Language',
+                title: context.l10n.titleLanguage,
                 items: titleValues,
                 value: s.titleLanguage,
                 itemLabel: _titleLanguageLabel,
                 onChanged: (v) => _update((s) => s.titleLanguage = v))),
         AnymeXTile(
             icon: Icons.record_voice_over_rounded,
-            title: 'Staff & Character Name Language',
+            title: context.l10n.staffCharacterNameLanguage,
             subtitle: _staffNameLanguageLabel(s.staffNameLanguage),
             onTap: () => _showOptionPicker<String>(
-                title: 'Staff & Character Name Language',
+                title: context.l10n.staffCharacterNameLanguage,
                 items: staffValues,
                 value: s.staffNameLanguage,
                 itemLabel: _staffNameLanguageLabel,
                 onChanged: (v) => _update((s) => s.staffNameLanguage = v))),
         AnymeXTile(
             icon: Icons.schedule_rounded,
-            title: 'Activity Merge Time',
+            title: context.l10n.activityMergeTime,
             subtitle: _activityMergeLabel(s.activityMergeTime),
             onTap: () => _showOptionPicker<int>(
-                title: 'Activity Merge Time',
+                title: context.l10n.activityMergeTime,
                 items: mergeValues,
                 value: s.activityMergeTime,
                 itemLabel: _activityMergeLabel,
                 onChanged: (v) => _update((s) => s.activityMergeTime = v))),
         AnymeXTile.toggle(
             icon: Icons.notifications_active_rounded,
-            title: 'Airing Anime Notifications',
-            subtitle: 'Enable notifications for upcoming airing episodes.',
+            title: context.l10n.airingAnimeNotifications,
+            subtitle: context.l10n.enableNotificationsForUpcomingAiringEpisodes,
             value: s.airingNotifications,
             onChanged: (v) => _update((s) => s.airingNotifications = v)),
         AnymeXTile.toggle(
             icon: Icons.warning_amber_rounded,
-            title: '18+ Content',
-            subtitle: 'Enable NSFW/adult entries in AniList content.',
+            title: context.l10n.n18Content,
+            subtitle: context.l10n.enableNsfwAdultEntriesInAnilist,
             value: s.displayAdultContent,
             onChanged: (v) => _update((s) => s.displayAdultContent = v)),
       ],
     );
+  }
+
+  Future<void> _toggleAlarmManager(bool value) async {
+    if (!value) {
+      KvHelper.set(kUseAlarmKey, false);
+      await AnilistBackgroundSync.syncSettings();
+      AnilistNotificationService.instance.restartPolling();
+      setState(() {});
+      return;
+    }
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.l10n.useAlarmManager),
+        content: Text(ctx.l10n.alarmManagerWarning),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(ctx.l10n.cancel)),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: Text(ctx.l10n.useAction)),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    var status = await Permission.scheduleExactAlarm.status;
+    if (!status.isGranted) {
+      status = await Permission.scheduleExactAlarm.request();
+    }
+    if (!status.isGranted) {
+      if (mounted) snackBar(context.l10n.alarmManagerPermissionRequired);
+      return;
+    }
+    KvHelper.set(kUseAlarmKey, true);
+    await AnilistBackgroundSync.syncSettings();
+    AnilistNotificationService.instance.restartPolling();
+    if (mounted) setState(() {});
   }
 
   Widget _buildNotificationSection() {
@@ -669,19 +796,29 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         KvHelper.get<int>('anilist_polling_interval_minutes', defaultVal: 30);
 
     final intervalLabels = {
-      15: '15 Minutes',
-      30: '30 Minutes',
-      60: '1 Hour',
-      180: '3 Hours',
+      15: context.l10n.minutesCount(15),
+      30: context.l10n.minutesCount(30),
+      60: context.l10n.hoursCount(1),
+      180: context.l10n.hoursCount(3),
+    };
+
+    final useAlarm = AnilistBackgroundSync.useAlarm;
+    final alarmInterval = AnilistBackgroundSync.alarmInterval;
+    final alarmLabels = {
+      1: context.l10n.minutesCount(1),
+      5: context.l10n.minutesCount(5),
+      10: context.l10n.minutesCount(10),
+      15: context.l10n.minutesCount(15),
+      30: context.l10n.minutesCount(30),
     };
 
     return AnymeXSectionBuilder(
-      title: 'Notifications & Sync',
+      title: context.l10n.notificationsSync,
       children: [
         AnymeXTile.toggle(
           icon: Icons.notifications_active_rounded,
-          title: 'Enable Notifications',
-          subtitle: 'Sync AniList notifications with device notifications',
+          title: context.l10n.enableNotifications,
+          subtitle: context.l10n.syncAnilistNotificationsWithDeviceNotifications,
           value: enabled,
           onChanged: (v) {
             KvHelper.set('anilist_notifications_enabled', v);
@@ -692,52 +829,95 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         if (enabled) ...[
           AnymeXTile.toggle(
             icon: Icons.play_circle_outline_rounded,
-            title: 'Airing Alerts',
+            title: context.l10n.airingAlerts,
             subtitle:
-                'Notify when anime on your watch list airs new episodes',
+                context.l10n.notifyWhenAnimeOnYour,
             value: airing,
             onChanged: (v) {
               KvHelper.set('anilist_notif_airing', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
           AnymeXTile.toggle(
             icon: Icons.people_outline_rounded,
-            title: 'Social Alerts',
-            subtitle: 'Notify on new followers',
+            title: context.l10n.socialAlerts,
+            subtitle: context.l10n.notifyOnNewFollowers,
             value: social,
             onChanged: (v) {
               KvHelper.set('anilist_notif_social', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
           AnymeXTile.toggle(
             icon: Icons.favorite_border_rounded,
-            title: 'Activity Alerts',
+            title: context.l10n.activityAlerts,
             subtitle:
-                'Notify when someone likes or replies to your activity',
+                context.l10n.notifyWhenSomeoneLikesOr,
             value: activity,
             onChanged: (v) {
               KvHelper.set('anilist_notif_activity', v);
+              AnilistBackgroundSync.syncSettings();
               setState(() {});
             },
           ),
-          AnymeXTile(
-            icon: Icons.timer_outlined,
-            title: 'Sync Interval',
-            subtitle: intervalLabels[interval] ?? '$interval Minutes',
-            onTap: () => _showOptionPicker<int>(
-              title: 'Sync Interval',
-              items: intervalLabels.keys.toList(),
-              value: interval,
-              itemLabel: (v) => intervalLabels[v] ?? '$v Minutes',
-              onChanged: (v) {
-                KvHelper.set('anilist_polling_interval_minutes', v);
-                AnilistNotificationService.instance.restartPolling();
-                setState(() {});
-              },
-            ),
+          AnymeXTile.toggle(
+            icon: Icons.notifications_none_rounded,
+            title: context.l10n.showSeparateNotifications,
+            subtitle: context.l10n.separateNotificationsSubtitle,
+            value: AnilistBackgroundSync.separateNotifications,
+            onChanged: (v) {
+              KvHelper.set(kSeparateNotificationsKey, v);
+              AnilistBackgroundSync.syncSettings();
+              setState(() {});
+            },
           ),
+          if (AnilistBackgroundSync.supported)
+            AnymeXTile.toggle(
+              icon: Icons.alarm_rounded,
+              title: context.l10n.useAlarmManager,
+              subtitle: context.l10n.alarmManagerSubtitle,
+              value: useAlarm,
+              onChanged: (v) => _toggleAlarmManager(v),
+            ),
+          if (useAlarm)
+            AnymeXTile(
+              icon: Icons.alarm_on_rounded,
+              title: context.l10n.alarmInterval,
+              subtitle: alarmLabels[alarmInterval] ??
+                  context.l10n.minutesCount(alarmInterval),
+              onTap: () => _showOptionPicker<int>(
+                title: context.l10n.alarmInterval,
+                items: alarmLabels.keys.toList(),
+                value: alarmInterval,
+                itemLabel: (v) =>
+                    alarmLabels[v] ?? context.l10n.minutesCount(v),
+                onChanged: (v) {
+                  KvHelper.set(kAlarmIntervalKey, v);
+                  AnilistBackgroundSync.syncSettings();
+                  AnilistNotificationService.instance.restartPolling();
+                  setState(() {});
+                },
+              ),
+            )
+          else
+            AnymeXTile(
+              icon: Icons.timer_outlined,
+              title: context.l10n.syncInterval,
+              subtitle: intervalLabels[interval] ?? '$interval Minutes',
+              onTap: () => _showOptionPicker<int>(
+                title: context.l10n.syncInterval,
+                items: intervalLabels.keys.toList(),
+                value: interval,
+                itemLabel: (v) => intervalLabels[v] ?? '$v Minutes',
+                onChanged: (v) {
+                  KvHelper.set('anilist_polling_interval_minutes', v);
+                  AnilistNotificationService.instance.restartPolling();
+                  setState(() {});
+                },
+              ),
+            ),
         ],
       ],
     );
@@ -761,33 +941,33 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         splitCompleted: s.splitCompletedManga);
 
     return AnymeXSectionBuilder(
-      title: 'List Options',
+      title: context.l10n.listOptions,
       children: [
         AnymeXTile(
             icon: Icons.scoreboard_rounded,
-            title: 'Scoring System',
+            title: context.l10n.scoringSystem,
             subtitle: _scoreFormatLabel(s.scoreFormat),
             onTap: () => _showOptionPicker<String>(
-                title: 'Scoring System',
+                title: context.l10n.scoringSystem,
                 items: scoreValues,
                 value: s.scoreFormat,
                 itemLabel: _scoreFormatLabel,
                 onChanged: (v) => _update((s) => s.scoreFormat = v))),
         AnymeXTile(
             icon: Icons.sort_rounded,
-            title: 'Default List Order',
+            title: context.l10n.defaultListOrder,
             subtitle: _rowOrderLabel(s.rowOrder),
             onTap: () => _showOptionPicker<String>(
-                title: 'Default List Order',
+                title: context.l10n.defaultListOrder,
                 items: rowValues,
                 value: s.rowOrder,
                 itemLabel: _rowOrderLabel,
                 onChanged: (v) => _update((s) => s.rowOrder = v))),
         AnymeXTile.toggle(
             icon: Icons.view_stream_rounded,
-            title: 'Split Completed Anime List',
+            title: context.l10n.splitCompletedAnimeList,
             subtitle:
-                'Separate completed anime list into sections by format.',
+                context.l10n.separateCompletedAnimeListIntoSections,
             value: s.splitCompletedAnime,
             onChanged: (v) => _update((s) {
                   s.splitCompletedAnime = v;
@@ -801,9 +981,9 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                 })),
         AnymeXTile.toggle(
             icon: Icons.view_stream_rounded,
-            title: 'Split Completed Manga List',
+            title: context.l10n.splitCompletedMangaList,
             subtitle:
-                'Separate completed manga list into sections by format.',
+                context.l10n.separateCompletedMangaListIntoSections,
             value: s.splitCompletedManga,
             onChanged: (v) => _update((s) {
                   s.splitCompletedManga = v;
@@ -817,41 +997,47 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                 })),
         AnymeXTile(
             icon: Icons.list_alt_rounded,
-            title: 'Anime Custom Lists',
+            title: context.l10n.animeCustomLists,
             subtitle: s.animeCustomLists.isEmpty
-                ? 'No lists added'
+                ? context.l10n.noListsAdded
                 : s.animeCustomLists.join(', '),
             onTap: () => _editCustomLists(
-                title: 'Anime Custom Lists',
+                title: context.l10n.animeCustomLists,
                 current: s.animeCustomLists,
-                onApply: (v) => _update((s) => s.animeCustomLists = v))),
+                onApply: (v) {
+                  _update((s) => s.animeCustomLists = v);
+                  _saveSettings();
+                })),
         AnymeXTile(
             icon: Icons.menu_book_rounded,
-            title: 'Manga Custom Lists',
+            title: context.l10n.mangaCustomLists,
             subtitle: s.mangaCustomLists.isEmpty
-                ? 'No lists added'
+                ? context.l10n.noListsAdded
                 : s.mangaCustomLists.join(', '),
             onTap: () => _editCustomLists(
-                title: 'Manga Custom Lists',
+                title: context.l10n.mangaCustomLists,
                 current: s.mangaCustomLists,
-                onApply: (v) => _update((s) => s.mangaCustomLists = v))),
+                onApply: (v) {
+                  _update((s) => s.mangaCustomLists = v);
+                  _saveSettings();
+                })),
         AnymeXTile(
             icon: Icons.reorder_rounded,
-            title: 'Anime Section Order',
+            title: context.l10n.animeSectionOrder,
             subtitle:
-                'Drag to reorder · ${_normalizeSectionOrder(s.animeSectionOrder, animeSections).length} items',
+                context.l10n.dragToReorderItems(_normalizeSectionOrder(s.animeSectionOrder, animeSections).length.toString()),
             onTap: () => _editSectionOrder(
-                title: 'Anime',
+                title: context.l10n.anime,
                 current: s.animeSectionOrder,
                 allowedValues: animeSections,
                 onApply: (v) => _update((s) => s.animeSectionOrder = v))),
         AnymeXTile(
             icon: Icons.reorder_rounded,
-            title: 'Manga Section Order',
+            title: context.l10n.mangaSectionOrder,
             subtitle:
-                'Drag to reorder · ${_normalizeSectionOrder(s.mangaSectionOrder, mangaSections).length} items',
+                context.l10n.dragToReorderItems((_normalizeSectionOrder(s.mangaSectionOrder, mangaSections).length).toString()),
             onTap: () => _editSectionOrder(
-                title: 'Manga',
+                title: context.l10n.manga,
                 current: s.mangaSectionOrder,
                 allowedValues: mangaSections,
                 onApply: (v) => _update((s) => s.mangaSectionOrder = v))),
@@ -865,20 +1051,44 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     final tzValue = _normalizeTimezoneValue(s.timezone);
     if (!tzValues.contains(tzValue)) tzValues.add(tzValue);
 
-    return AnymeXSectionBuilder(
-      title: 'Other',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AnymeXTile.toggle(icon: Icons.lock_rounded, title: 'Restrict Messages To Following',
-          subtitle: 'Allow only users I follow to message me.',
-          value: s.restrictMessagesToFollowing,
-          onChanged: (v) => _update((s) => s.restrictMessagesToFollowing = v)),
-        AnymeXTile(icon: Icons.public_rounded, title: 'Select Timezone',
-          subtitle: _timezoneLabel(tzValue),
-          onTap: () => _showOptionPicker<String>(title: 'Select Timezone', items: tzValues,
-            value: tzValue, itemLabel: _timezoneLabel,
-            onChanged: (v) => _update((s) => s.timezone = v))),
-
-        _buildAboutEditor(),
+        AnymeXSectionBuilder(
+          title: context.l10n.privacySafety,
+          children: [
+            AnymeXTile.toggle(
+              icon: Icons.lock_rounded,
+              title: context.l10n.restrictMessagesToFollowing,
+              subtitle: context.l10n.allowOnlyUsersIFollowTo,
+              value: s.restrictMessagesToFollowing,
+              onChanged: (v) => _update((s) => s.restrictMessagesToFollowing = v),
+            ),
+          ],
+        ),
+        AnymeXSectionBuilder(
+          title: context.l10n.regionTimezone,
+          children: [
+            AnymeXTile(
+              icon: Icons.public_rounded,
+              title: context.l10n.selectTimezone,
+              subtitle: _timezoneLabel(tzValue),
+              onTap: () => _showOptionPicker<String>(
+                title: context.l10n.selectTimezone,
+                items: tzValues,
+                value: tzValue,
+                itemLabel: _timezoneLabel,
+                onChanged: (v) => _update((s) => s.timezone = v),
+              ),
+            ),
+          ],
+        ),
+        AnymeXSectionBuilder(
+          title: context.l10n.profileBio,
+          children: [
+            _buildAboutEditor(),
+          ],
+        ),
       ],
     );
   }
@@ -891,6 +1101,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       (Icons.visibility_off_rounded, () => _wrapAboutSelection(prefix: '~!', suffix: '!~', placeholder: 'spoiler')),
       (Icons.link_rounded, () => _insertAboutText('[title](https://example.com)')),
       (Icons.image_rounded, () => _insertAboutText('![alt](https://image.url)')),
+      (Icons.add_photo_alternate_rounded, () => _attachAboutImage()),
       (Icons.ondemand_video_rounded, () => _insertAboutText('[Video](https://youtube.com/watch?v=)')),
       (Icons.format_list_numbered_rounded, () => _insertAboutText('1. Item\n2. Item\n')),
       (Icons.format_list_bulleted_rounded, () => _insertAboutText('- Item\n- Item\n')),
@@ -906,11 +1117,11 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         const SizedBox(width: 20),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Expanded(child: AnymeXText('About', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.colors.onSurface))),
+            Expanded(child: AnymeXText(context.l10n.about, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.colors.onSurface))),
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: AnymeXText('Edit')),
-                ButtonSegment(value: true, label: AnymeXText('Preview')),
+              segments: [
+                ButtonSegment(value: false, label: AnymeXText(context.l10n.edit)),
+                ButtonSegment(value: true, label: AnymeXText(context.l10n.preview)),
               ],
               selected: {_aboutPreview}, showSelectedIcon: false,
               onSelectionChanged: (v) => setState(() => _aboutPreview = v.first),
@@ -922,7 +1133,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
             ),
             if (!_aboutPreview)
               IconButton(
-                tooltip: _aboutEditorExpanded ? 'Collapse editor' : 'Expand editor',
+                tooltip: _aboutEditorExpanded ? context.l10n.collapseEditor : context.l10n.expandEditor,
                 onPressed: () => setState(() => _aboutEditorExpanded = !_aboutEditorExpanded),
                 icon: Icon(_aboutEditorExpanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded, size: 20),
                 visualDensity: VisualDensity.compact,
@@ -954,7 +1165,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
               maxLines: _aboutEditorExpanded ? 24 : 12,
               style: TextStyle(fontSize: 15, color: context.colors.onSurface, height: 1.35),
               decoration: InputDecoration(
-                hintText: 'Write your AniList bio...',
+                hintText: context.l10n.writeYourAnilistBio,
                 filled: true, fillColor: context.colors.surfaceContainer.opaque(0.72),
                 enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16),
                   borderSide: BorderSide(color: context.colors.outline.opaque(0.25))),
@@ -977,7 +1188,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                 Row(children: [
                   const Spacer(),
                   IconButton(
-                    tooltip: _aboutPreviewExpanded ? 'Collapse preview' : 'Expand preview',
+                    tooltip: _aboutPreviewExpanded ? context.l10n.collapsePreview : context.l10n.expandPreview,
                     onPressed: () => setState(() => _aboutPreviewExpanded = !_aboutPreviewExpanded),
                     icon: Icon(_aboutPreviewExpanded ? Icons.keyboard_arrow_up_rounded : Icons.keyboard_arrow_down_rounded, size: 22),
                     visualDensity: VisualDensity.compact,
@@ -986,7 +1197,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                 ]),
                 if (_aboutPreviewExpanded)
                   _aboutController.text.trim().isEmpty
-                      ? AnymeXText('Nothing to preview yet.',
+                      ? AnymeXText(context.l10n.nothingToPreviewYet,
                           style: TextStyle(color: context.colors.onSurface.opaque(0.6), fontSize: 14))
                       : AnilistAboutMe(about: _previewAbout(_aboutController.text)),
               ]),
@@ -1002,7 +1213,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       AnymeXText(_error!, textAlign: TextAlign.center, style: TextStyle(color: context.colors.error)),
       const SizedBox(height: 12),
       ElevatedButton.icon(onPressed: _loadSettings,
-        icon: const Icon(Icons.refresh_rounded), label: const AnymeXText('Retry')),
+        icon: const Icon(Icons.refresh_rounded), label: AnymeXText(context.l10n.retry)),
     ]),
   ));
 

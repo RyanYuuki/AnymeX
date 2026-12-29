@@ -9,6 +9,7 @@ import 'package:anymex/screens/anime/widgets/comments/media_comments_page.dart';
 import 'package:anymex/screens/downloads/download_screen.dart';
 import 'package:anymex/screens/notifications/announcement_sheet.dart';
 import 'package:anymex/screens/notifications/notification_screen.dart';
+import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/deeplink.dart';
 import 'package:anymex/utils/function.dart';
@@ -19,13 +20,15 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
 
   final data = message.data;
-  final title = data['title'] as String? ?? 'Notification';
+  final title =
+      data['title'] as String? ?? Get.context?.l10n.notificationLabel ?? 'Notification';
   final body = data['body'] as String? ?? '';
   final actorAvatar = data['actor_avatar'] as String?;
   final channelId = data['channel_id'] as String? ?? 'comments';
@@ -95,15 +98,15 @@ String _getChannelName(String channelId) {
     case 'moderation':
       return 'Moderation';
     case 'reports':
-      return 'Reports';
+      return Get.context?.l10n.reportsLabel ?? 'Reports';
     case 'announcements':
       return 'Announcements';
     case 'mentions':
       return 'Mentions';
     case 'anilist_airing':
-      return 'Airing Anime';
+      return Get.context?.l10n.airingAnime ?? 'Airing Anime';
     case 'anilist_social':
-      return 'Social & Activity';
+      return Get.context?.l10n.socialAndActivity ?? 'Social & Activity';
     case 'downloads':
       return 'Downloads';
     default:
@@ -143,6 +146,9 @@ class NotificationService extends GetxController {
 
   Future<void> _init() async {
     try {
+      if (!Platform.isAndroid && !Platform.isIOS && !Platform.isMacOS) {
+        return;
+      }
       if (Firebase.apps.isEmpty) {
         Logger.i('NotificationService: Firebase not initialized, skipping');
         return;
@@ -179,72 +185,87 @@ class NotificationService extends GetxController {
       onDidReceiveNotificationResponse: _onNotificationTapped,
     );
 
+    final launchDetails = await local.getNotificationAppLaunchDetails();
+    if (launchDetails?.didNotificationLaunchApp == true &&
+        launchDetails?.notificationResponse != null) {
+      _onNotificationTapped(launchDetails!.notificationResponse!);
+    }
+
     if (Platform.isAndroid) {
       final androidPlugin = local.resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin>();
       if (androidPlugin == null) return;
 
+      final l10n = Get.context?.l10n;
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'comments',
         'Comments',
-        description: 'New comments, replies, and edits',
+        description: l10n?.newCommentsRepliesAndEdits ??
+            'New comments, replies, and edits',
         importance: Importance.high,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'votes',
         'Votes',
-        description: 'Upvotes and downvotes on your comments',
+        description: l10n?.upvotesAndDownvotesOnYourComments ??
+            'Upvotes and downvotes on your comments',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'moderation',
         'Moderation',
-        description: 'Warnings, mutes, bans, and moderation actions',
+        description: l10n?.warningsMutesBansAndModerationActions ??
+            'Warnings, mutes, bans, and moderation actions',
         importance: Importance.high,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'reports',
-        'Reports',
-        description: 'Report filed, resolved, dismissed',
+        l10n?.reportsLabel ?? 'Reports',
+        description: l10n?.reportFiledResolvedDismissed ??
+            'Report filed, resolved, or dismissed',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'announcements',
         'Announcements',
-        description: 'Official announcements',
+        description: l10n?.officialAnnouncements ?? 'Official announcements',
         importance: Importance.high,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'mentions',
         'Mentions',
-        description: 'When someone @mentions you in a comment',
+        description: l10n?.whenSomeoneMentionsYouInA ??
+            'When someone mentions you in a comment',
         importance: Importance.high,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'anilist_airing',
-        'Airing Anime',
-        description: 'Notifications for new anime episode releases',
+        l10n?.airingAnime ?? 'Airing Anime',
+        description: l10n?.notificationsForNewAnimeEpisodeReleases ??
+            'Notifications for new anime episode releases',
         importance: Importance.high,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'anilist_social',
-        'Social & Activity',
-        description: 'Notifications for follows, mentions, and likes',
+        l10n?.socialAndActivity ?? 'Social & Activity',
+        description: l10n?.notificationsForFollowsMentionsAndLikes ??
+            'Notifications for follows, mentions, and likes',
         importance: Importance.defaultImportance,
       ));
       await androidPlugin
-          .createNotificationChannel(const AndroidNotificationChannel(
+          .createNotificationChannel(AndroidNotificationChannel(
         'downloads',
         'Downloads',
-        description: 'Notifications for completed episode and chapter downloads',
+        description: l10n?.notificationsForCompletedEpisodeAndChapter ??
+            'Notifications for completed episode and chapter downloads',
         importance: Importance.defaultImportance,
       ));
     }
@@ -337,9 +358,35 @@ class NotificationService extends GetxController {
         return ServicesType.mal;
       case 'simkl':
         return ServicesType.simkl;
+      case 'trakt':
+        return ServicesType.trakt;
+      case 'mangabaka':
+        return ServicesType.mangabaka;
+      case 'mangaupdates':
+        return ServicesType.mangaupdates;
+      case 'kitsu':
+        return ServicesType.kitsu;
+      case 'extensions':
+        return ServicesType.extensions;
+      case 'offline':
+        return ServicesType.offline;
       default:
         return null;
     }
+  }
+
+  bool _ensureNavReadyOrRetry(Map<String, dynamic> data, int attempts) {
+    if (Get.isRegistered<ServiceHandler>() && Get.context != null) {
+      return true;
+    }
+    if (attempts >= 300) {
+      Logger.i('Notification nav timed out after 60s');
+      return false;
+    }
+    Future.delayed(const Duration(milliseconds: 200), () {
+      _navigateFromNotification(data, attempts: attempts + 1);
+    });
+    return false;
   }
 
   void _navigateFromNotification(Map<String, dynamic> data,
@@ -363,6 +410,8 @@ class NotificationService extends GetxController {
     }
 
     if (data['source'] == 'anilist') {
+      if (!_ensureNavReadyOrRetry(data, attempts)) return;
+
       final mediaId = data['media_id']?.toString();
       final isManga = data['is_manga'] == true ||
           data['media_type']?.toString().toLowerCase() == 'manga';
@@ -376,6 +425,14 @@ class NotificationService extends GetxController {
               media: media,
               tag: 'notification_$mediaId',
             ));
+        return;
+      }
+      final rawUserId = data['user_id'];
+      final parsedUserId = rawUserId is int
+          ? rawUserId
+          : int.tryParse(rawUserId?.toString() ?? '');
+      if (parsedUserId != null) {
+        navigate(() => UserProfilePage(userId: parsedUserId));
         return;
       }
       navigate(() => const NotificationScreen());
@@ -413,16 +470,7 @@ class NotificationService extends GetxController {
       return;
     }
 
-    if (!Get.isRegistered<ServiceHandler>() || Get.context == null) {
-      if (attempts >= 300) {
-        Logger.i('Notification nav timed out after 60s');
-        return;
-      }
-      Future.delayed(const Duration(milliseconds: 200), () {
-        _navigateFromNotification(data, attempts: attempts + 1);
-      });
-      return;
-    }
+    if (!_ensureNavReadyOrRetry(data, attempts)) return;
 
     final type = mediaType.toLowerCase();
     final isManga = type == 'manga' || type == 'novel';

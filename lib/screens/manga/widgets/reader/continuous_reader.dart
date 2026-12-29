@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
+import 'package:anymex/services/upscale/page_upscale_service.dart';
 import 'package:anymex/widgets/subsampling_scale_image_view/subsampling_image_provider.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/utils/extension_utils.dart';
@@ -12,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
 class ContinuousReaderView extends StatefulWidget {
   final ReaderController controller;
@@ -399,29 +401,49 @@ class _ContinuousReaderViewState extends State<ContinuousReaderView>
         if (isDesktop) {
           calculatedWidth = math.min(screenWidth, 700.0) * multiplier;
         } else {
-          calculatedWidth = multiplier != 1.0 ? screenWidth * multiplier : null;
+          calculatedWidth = screenWidth * multiplier;
         }
       }
       final fitMode = isFitToScreen ? BoxFit.fitWidth : BoxFit.contain;
+
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final targetWidth = (calculatedWidth * dpr).round();
+
+      final upscaleFuture = ctrl.upscalingEnabled.value
+          ? PageUpscaleService.instance.upscaled(
+              page,
+              ctrl.currentUpscaleConfig,
+              targetWidthPx: targetWidth,
+              priority: 0,
+            )
+          : null;
 
       return Padding(
         padding: EdgeInsets.symmetric(
             vertical: ctrl.spacedPages.value ? 8.0 : 0),
         child: Center(
-          child: SubsamplingImageProvider(
-            page: PageUrl(
-              page.url,
-              headers: getPageImageHeaders(page.headers),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: ctrl.spacedPages.value
+                  ? null
+                  : Border.all(color: Colors.transparent, width: 0),
             ),
-            width: calculatedWidth,
-            fit: fitMode,
-            alignment: Alignment.center,
-            cropBorders: ctrl.cropImages.value,
-            isContinuousMode: true,
-            onImageLoaded: (w, h) {
-              ctrl.updatePageAspectRatio(page.url, w, h);
-            },
-            placeholder: _buildPlaceholder(context, relativePageNum, page.url),
+            child: SubsamplingImageProvider(
+              page: PageUrl(
+                page.url,
+                headers: getPageImageHeaders(page.headers),
+              ),
+              upscaledFileFuture: upscaleFuture,
+              width: calculatedWidth,
+              fit: fitMode,
+              alignment: Alignment.center,
+              cropBorders: ctrl.cropImages.value,
+              isContinuousMode: true,
+              onImageLoaded: (w, h) {
+                ctrl.updatePageAspectRatio(page.url, w, h);
+              },
+              placeholder: _buildPlaceholder(context, relativePageNum, page.url),
+            ),
           ),
         ),
       );
@@ -442,7 +464,7 @@ class _ContinuousReaderViewState extends State<ContinuousReaderView>
           children: [
             AnymeXProgressIndicator(value: progress),
             const SizedBox(height: 8),
-            AnymeXText('Loading page $pageNumber$progressText...'),
+            AnymeXText(context.l10n.loadingPage(pageNumber.toString(), progressText.toString())),
           ],
         ),
       ),

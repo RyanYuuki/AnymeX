@@ -3,12 +3,14 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 
-enum PillStyle { connective, standalone }
+enum PillStyle { connective, standalone, expressive, expressiveAlt }
 
 class PillItem {
   final String label;
 
   final String? iconUrl;
+
+  final String? badgeIconUrl;
 
   final IconData? icon;
 
@@ -25,6 +27,7 @@ class PillItem {
   const PillItem({
     this.label = '',
     this.iconUrl,
+    this.badgeIconUrl,
     this.icon,
     required this.isSelected,
     required this.onTap,
@@ -48,7 +51,7 @@ class AnymeXPills extends StatelessWidget {
   final bool scrollable;
 
   final EdgeInsetsGeometry scrollPadding;
-  
+
   final double selectedOuterRadius;
 
   final bool expandEqually;
@@ -70,11 +73,19 @@ class AnymeXPills extends StatelessWidget {
   });
 
   double get _effectiveGap =>
-      gap ?? (style == PillStyle.connective ? 3.0 : 8.0);
+      gap ??
+      switch (style) {
+        PillStyle.connective => 3.0,
+        PillStyle.expressive || PillStyle.expressiveAlt => 6.0,
+        PillStyle.standalone => 8.0,
+      };
 
   BorderRadius _borderFor(int index) {
     if (style == PillStyle.standalone) {
       return BorderRadius.circular(outerRadius);
+    }
+    if (style == PillStyle.expressive || style == PillStyle.expressiveAlt) {
+      return BorderRadius.circular(outerRadius == 16.0 ? 12.0 : outerRadius);
     }
 
     final isFirst = index == 0;
@@ -103,7 +114,6 @@ class AnymeXPills extends StatelessWidget {
     return BorderRadius.circular(innerRadius);
   }
 
-  
   BorderRadius _selectedBorderFor(int index) {
     return BorderRadius.circular(selectedOuterRadius);
   }
@@ -120,7 +130,8 @@ class AnymeXPills extends StatelessWidget {
           runSpacing: 8.0,
           children: [
             for (int i = 0; i < items.length; i++)
-              _PillCell(
+              _buildPillCell(
+                context: context,
                 item: items[i],
                 borderRadius: _borderFor(i),
                 selectedBorderRadius: _selectedBorderFor(i),
@@ -137,7 +148,8 @@ class AnymeXPills extends StatelessWidget {
           if (i > 0) SizedBox(width: _effectiveGap),
           if (expandEqually)
             Expanded(
-              child: _PillCell(
+              child: _buildPillCell(
+                context: context,
                 item: items[i],
                 borderRadius: _borderFor(i),
                 selectedBorderRadius: _selectedBorderFor(i),
@@ -145,7 +157,8 @@ class AnymeXPills extends StatelessWidget {
               ),
             )
           else
-            _PillCell(
+            _buildPillCell(
+              context: context,
               item: items[i],
               borderRadius: _borderFor(i),
               selectedBorderRadius: _selectedBorderFor(i),
@@ -164,61 +177,75 @@ class AnymeXPills extends StatelessWidget {
       child: row,
     );
   }
-}
 
-class _PillCell extends StatelessWidget {
-  final PillItem item;
-  final BorderRadius borderRadius;
-  final BorderRadius selectedBorderRadius;
-  final bool isExpanded;
-
-  const _PillCell({
-    required this.item,
-    required this.borderRadius,
-    required this.selectedBorderRadius,
-    this.isExpanded = false,
-  });
-
-  BorderRadius get _activeRadius =>
-      item.isSelected ? selectedBorderRadius : borderRadius;
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPillCell({
+    required BuildContext context,
+    required PillItem item,
+    required BorderRadius borderRadius,
+    required BorderRadius selectedBorderRadius,
+    bool isExpanded = false,
+  }) {
     final colors = Theme.of(context).colorScheme;
+    final activeRadius = item.isSelected ? selectedBorderRadius : borderRadius;
+    const springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
+    bool isPressed = false;
 
-    return GestureDetector(
-      onTap: item.onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        alignment: isExpanded ? Alignment.center : null,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-        decoration: BoxDecoration(
-          color: item.isSelected
-              ? colors.primary.opaque(0.15, iReallyMeanIt: true)
-              : colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
-          borderRadius: _activeRadius,
-          border: Border.all(
-            color: item.isSelected
-                ? colors.primary.opaque(0.4, iReallyMeanIt: true)
-                : colors.onSurface.opaque(0.08, iReallyMeanIt: true),
-            width: 0.5,
+    return StatefulBuilder(
+      builder: (context, setPillState) {
+        final targetRadius = isPressed
+            ? BorderRadius.circular(item.isSelected ? 18.0 : 8.0)
+            : activeRadius;
+        final duration = Duration(milliseconds: isPressed ? 110 : 420);
+        final curve = isPressed ? Curves.easeOutCubic : springCurve;
+
+        return GestureDetector(
+          onTapDown: (_) => setPillState(() => isPressed = true),
+          onTapUp: (_) => setPillState(() => isPressed = false),
+          onTapCancel: () => setPillState(() => isPressed = false),
+          onTap: item.onTap,
+          child: AnimatedScale(
+            scale: isPressed ? 0.94 : 1.0,
+            duration: duration,
+            curve: curve,
+            child: AnimatedContainer(
+              duration: duration,
+              curve: curve,
+              alignment: isExpanded ? Alignment.center : null,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: item.isSelected
+                    ? colors.primary
+                    : colors.surfaceContainerHighest
+                        .opaque(0.3, iReallyMeanIt: true),
+                borderRadius: targetRadius,
+                border: Border.all(
+                  color: item.isSelected
+                      ? colors.primary
+                      : colors.onSurface.opaque(0.08, iReallyMeanIt: true),
+                  width: 0.5,
+                ),
+              ),
+              child: item.child ?? _buildDefaultPillContent(item, colors),
+            ),
           ),
-        ),
-        child: item.child ?? _DefaultPillContent(item: item, colors: colors),
-      ),
+        );
+      },
     );
   }
-}
 
-class _DefaultPillContent extends StatelessWidget {
-  final PillItem item;
-  final ColorScheme colors;
+  Widget _buildDefaultPillContent(PillItem item, ColorScheme colors) {
+    final foregroundColor =
+        item.isSelected ? colors.onPrimary : colors.onSurface;
+    final iconColor = item.isSelected
+        ? colors.onPrimary
+        : colors.onSurface.opaque(0.75, iReallyMeanIt: true);
+    final countBgColor = item.isSelected
+        ? colors.onPrimary.opaque(0.2, iReallyMeanIt: true)
+        : colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true);
+    final countTextColor = item.isSelected
+        ? colors.onPrimary
+        : colors.onSurface.opaque(0.75, iReallyMeanIt: true);
 
-  const _DefaultPillContent({required this.item, required this.colors});
-
-  @override
-  Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -226,42 +253,63 @@ class _DefaultPillContent extends StatelessWidget {
           Icon(
             item.icon,
             size: 14,
-            color:
-                item.isSelected ? colors.primary : colors.onSurface.opaque(0.7),
+            color: iconColor,
           ),
           const SizedBox(width: 4),
         ] else if (item.iconUrl != null && item.iconUrl!.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: AnymeXImage(
-              width: 16,
-              height: 16,
-              imageUrl: item.iconUrl!,
-            ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: AnymeXImage(
+                  width: 17,
+                  height: 17,
+                  imageUrl: item.iconUrl!,
+                ),
+              ),
+              if (item.badgeIconUrl != null && item.badgeIconUrl!.isNotEmpty)
+                Positioned(
+                  bottom: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(1),
+                    decoration: BoxDecoration(
+                      color: item.isSelected ? colors.primary : colors.surface,
+                      shape: BoxShape.circle,
+                    ),
+                    child: ClipOval(
+                      child: AnymeXImage(
+                        width: 8,
+                        height: 8,
+                        radius: 4,
+                        imageUrl: item.badgeIconUrl!,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 6),
         ],
-        AnymeXText.semiBold(item.label,
+        AnymeXText.semiBold(
+          item.label,
           size: 12,
-          color: item.isSelected ? colors.primary : colors.onSurface,
+          color: foregroundColor,
         ),
         if (item.countText != null || item.count != null) ...[
           const SizedBox(width: 6),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             decoration: BoxDecoration(
-              color: item.isSelected
-                  ? colors.primary.opaque(0.2, iReallyMeanIt: true)
-                  : colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
+              color: countBgColor,
               borderRadius: BorderRadius.circular(10),
             ),
             child: AnymeXText(
               item.countText ?? item.count.toString(),
               size: 10,
               variant: TextVariant.bold,
-              color: item.isSelected
-                  ? colors.primary
-                  : colors.onSurface.opaque(0.7),
+              color: countTextColor,
             ),
           ),
         ],

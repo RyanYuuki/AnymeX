@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:math' show min;
 
@@ -12,6 +13,7 @@ import 'package:anymex/controllers/services/anilist/kitsu.dart';
 import 'package:anymex/controllers/services/widgets/widgets_builders.dart';
 import 'package:anymex/screens/community/community_recommendations_page.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -33,6 +35,7 @@ import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/widgets/common/installed_extensions_gridview.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/screens/other_features.dart';
+import 'package:anymex/screens/anime/widgets/stories/stories_row.dart';
 import 'package:anymex/utils/fallback/fallback_anime.dart' as fb;
 import 'package:anymex/utils/fallback/fallback_manga.dart' as fbm;
 import 'package:anymex/utils/function.dart';
@@ -52,6 +55,16 @@ Map<String, dynamic> _parseJson(String body) {
 }
 
 class AnilistData extends GetxController implements BaseService, OnlineService {
+  @override
+  ListCapabilities get listCapabilities => const ListCapabilities(
+        progress: true,
+        score: true,
+        dates: true,
+        isPrivate: true,
+        customLists: true,
+        repeat: true,
+        notes: true,
+      );
   Client get _client => NetworkManager.instance.compatibleClient;
   final api = AnilistApi();
   final anilistAuth = Get.find<AnilistAuth>();
@@ -75,7 +88,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   RxList<Media> trendingMangas = <Media>[].obs;
 
   // Novel Data
-  RxList<DMedia> novelData = <DMedia>[].obs;
+  RxList<XMedia> novelData = <XMedia>[].obs;
 
   Media? _firstMediaWithCover(Iterable<Media> mediaList) {
     for (final media in mediaList) {
@@ -116,8 +129,20 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   RxList<Widget> homeWidgets(BuildContext context) {
     final settings = Get.find<Settings>();
     return [
+      Obx(() => SectionRegistry.to.isEnabled(_homeScope, 'Stories')
+          ? const StoriesRow()
+          : const SizedBox.shrink()),
       if (anilistAuth.isLoggedIn.value) ...[
         Obx(() {
+          final showAnimeBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Anime List Button');
+          final showMangaBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Manga List Button');
+          final showNovelBtn =
+              SectionRegistry.to.isEnabled(_homeScope, 'Novel List Button');
+          if (!showAnimeBtn && !showMangaBtn && !showNovelBtn) {
+            return const SizedBox.shrink();
+          }
           anilistAuth.animeList.value.length;
           anilistAuth.mangaList.value.length;
           return LayoutBuilder(
@@ -125,117 +150,176 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
               final isDesktop = constraints.maxWidth > 600;
               final buttonHeight = !isDesktop ? 70.0 : 90.0;
               final animeButtonMedia = _firstMediaWithCover(trendingAnimes);
-            final mangaButtonMedia = _firstMediaWithCover(trendingMangas);
-            final otherButtonMedia = _lastMediaWithCover([
-              ...popularAnimes,
-              ...popularMangas,
-              ...trendingMangas,
-              ...trendingAnimes,
-            ]);
+              final mangaButtonMedia = _firstMediaWithCover(trendingMangas);
+              final otherButtonMedia = _lastMediaWithCover([
+                ...popularAnimes,
+                ...popularMangas,
+                ...trendingMangas,
+                ...trendingAnimes,
+              ]);
 
-            final double itemWidth = isDesktop ? 300.0 : constraints.maxWidth;
+              final mangaItems = anilistAuth.mangaList
+                  .removeDupes()
+                  .where((e) => (e.type ?? '').toUpperCase() != 'NOVEL')
+                  .toList();
+              final novelItems = anilistAuth.mangaList
+                  .removeDupes()
+                  .where((e) => (e.type ?? '').toUpperCase() == 'NOVEL')
+                  .toList();
+              final novelButtonMedia = _firstMediaWithCover(
+                      trendingMangas.where((e) => e.format == 'NOVEL').toList()) ??
+                  mangaButtonMedia;
 
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 30),
-              child: Wrap(
-                alignment: WrapAlignment.center,
-                spacing: 20,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: itemWidth * 2 + 15,
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: ImageButton(
-                            height: buttonHeight,
-                            tagIcon: Icons.movie_filter_outlined,
-                            subText: '${anilistAuth.animeList.length} items',
-                            buttonText: "ANIME LIST",
-                            backgroundImage: animeButtonMedia?.cover ?? '',
-                            borderRadius: 16.multiplyRadius(),
-                            onPressed: () => navigate(() => AnimeList(data: anilistAuth.animeList.removeDupes())),
-                            onLongPress: animeButtonMedia == null
-                                ? null
-                                : () => _openHomeButtonMedia(animeButtonMedia),
-                          ),
-                        ),
-                        const SizedBox(width: 15),
-                        Expanded(
-                          child: ImageButton(
-                            height: buttonHeight,
-                            tagIcon: Icons.book_outlined,
-                            subText: '${anilistAuth.mangaList.length} items',
-                            buttonText: "MANGA LIST",
-                            backgroundImage: mangaButtonMedia?.cover ?? '',
-                            borderRadius: 16.multiplyRadius(),
-                            onPressed: () =>
-                                navigate(() => AnilistMangaList(data: anilistAuth.mangaList.removeDupes())),
-                            onLongPress: mangaButtonMedia == null
-                                ? null
-                                : () => _openHomeButtonMedia(mangaButtonMedia),
-                          ),
-                        ),
-                      ],
-                    ),
+              final buttons = <Widget>[
+                if (showAnimeBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.movie_filter_outlined,
+                    subText: '${anilistAuth.animeList.length} items',
+                    buttonText: context.l10n.animeList,
+                    backgroundImage: animeButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () => navigate(
+                        () => AnimeList(data: anilistAuth.animeList.removeDupes())),
+                    onLongPress: animeButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(animeButtonMedia),
                   ),
-                  SizedBox(
-                    width: constraints.maxWidth > (itemWidth * 3)
-                        ? itemWidth
-                        : itemWidth * 2 + 15,
-                    child: ImageButton(
-                      height: buttonHeight,
-                      subText: 'Calendar, AI Picks and more',
-                      buttonText: "OTHER",
-                      borderRadius: 16.multiplyRadius(),
-                      backgroundImage: otherButtonMedia?.cover ?? '',
-                      onPressed: () =>
-                          navigate(() => const OtherFeaturesPage()),
-                      onLongPress: otherButtonMedia == null
-                          ? null
-                          : () => _openHomeButtonMedia(otherButtonMedia),
-                      imageProportion: 0.5,
-                    ),
+                if (showMangaBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.book_outlined,
+                    subText: '${mangaItems.length} items',
+                    buttonText: context.l10n.mangaList,
+                    backgroundImage: mangaButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () =>
+                        navigate(() => AnilistMangaList(data: mangaItems)),
+                    onLongPress: mangaButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(mangaButtonMedia),
                   ),
-                ],
-              ),
-            );
-          }
+                if (showNovelBtn)
+                  ImageButton(
+                    height: buttonHeight,
+                    tagIcon: Icons.auto_stories_outlined,
+                    subText: '${novelItems.length} items',
+                    buttonText: 'NOVEL LIST',
+                    backgroundImage: novelButtonMedia?.cover ?? '',
+                    borderRadius: 16.multiplyRadius(),
+                    onPressed: () => navigate(() => AnilistMangaList(
+                          title: context.l10n.novel,
+                          data: novelItems,
+                        )),
+                    onLongPress: novelButtonMedia == null
+                        ? null
+                        : () => _openHomeButtonMedia(novelButtonMedia),
+                  ),
+                ImageButton(
+                  height: buttonHeight,
+                  subText: Get.context!.l10n.calendarAiPicksAndMore,
+                  buttonText: context.l10n.otherUpper,
+                  borderRadius: 16.multiplyRadius(),
+                  backgroundImage: otherButtonMedia?.cover ?? '',
+                  onPressed: () => navigate(() => const OtherFeaturesPage()),
+                  onLongPress: otherButtonMedia == null
+                      ? null
+                      : () => _openHomeButtonMedia(otherButtonMedia),
+                  imageProportion: 0.5,
+                ),
+              ];
+
+              final availableWidth =
+                  (constraints.maxWidth - 40).clamp(0.0, double.infinity);
+              const spacing = 15.0;
+              final cols = availableWidth >= 920
+                  ? buttons.length.clamp(1, 4)
+                  : buttons.length.clamp(1, 2);
+              final itemWidth =
+                  ((availableWidth - spacing * (cols - 1)) / cols)
+                      .clamp(120.0, 320.0);
+
+              final fullRowWidth = itemWidth * cols + spacing * (cols - 1);
+              return Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: spacing,
+                  runSpacing: 10,
+                  children: [
+                    for (int i = 0; i < buttons.length; i++)
+                      SizedBox(
+                        width: (cols == 2 &&
+                                buttons.length.isOdd &&
+                                i == buttons.length - 1)
+                            ? fullRowWidth
+                            : itemWidth,
+                        child: buttons[i],
+                      ),
+                  ],
+                ),
+              );
+            },
           );
         }),
         const SizedBox(height: 10),
         Obx(() {
-          settings.uiSettings.value;
-          final acceptedLists = settings.homePageCards.entries
-              .where((entry) => entry.value)
-              .map<String>((entry) => entry.key)
+          final acceptedLists = SectionRegistry.to
+              .entriesFor(_homeScope)
+              .where(
+                  (entry) => entry.enabled && isFilterableListLabel(entry.id))
+              .map<String>((entry) => entry.id)
               .toList();
           if (acceptedLists.isEmpty) return const SizedBox.shrink();
           anilistAuth.animeList.length;
           anilistAuth.mangaList.length;
+          final isListsLoading = anilistAuth.isUserListsLoading.value;
           return Column(
             children: acceptedLists.map((e) {
+              final isMangaOrReading =
+                  e.contains("Manga") || e.contains("Reading");
+              final listData = filterListByLabel(
+                  isMangaOrReading
+                      ? anilistAuth.mangaList.removeDupes()
+                      : anilistAuth.animeList.removeDupes(),
+                  e);
               return ReusableCarousel(
-                data: filterListByLabel(
-                    e.contains("Manga") || e.contains("Reading")
-                        ? anilistAuth.mangaList.removeDupes()
-                        : anilistAuth.animeList.removeDupes(),
-                    e),
+                data: listData,
                 title: e,
                 variant: DataVariant.anilist,
-                type: e.contains("Manga") || e.contains("Reading")
-                    ? ItemType.manga
-                    : ItemType.anime,
+                isLoading: listData.isEmpty && isListsLoading,
+                type: isMangaOrReading ? ItemType.manga : ItemType.anime,
               );
             }).toList(),
+          );
+        }),
+        Obx(() {
+          if (!anilistAuth.isLoggedIn.value) return const SizedBox.shrink();
+          final animeCustom = anilistAuth.animeCustomLists.value;
+          final mangaCustom = anilistAuth.mangaCustomLists.value;
+          final hasProfileLists = anilistAuth.hasProfileCustomListsLoaded.value;
+          final resolved = settings.resolveAnilistCustomListsMap(
+            animeCustom,
+            mangaCustom,
+            extraAnimeNames: anilistAuth.profileAnimeCustomLists.toList(),
+            extraMangaNames: anilistAuth.profileMangaCustomLists.toList(),
+            preferExtraNamesOnly: hasProfileLists,
+          );
+          return buildScopedHomeListCarousels(
+            context,
+            resolvedMap: resolved,
+            animeLists: animeCustom,
+            mangaLists: mangaCustom,
+            variant: DataVariant.anilist,
           );
         }),
       ],
       Obx(() {
         settings.uiSettings.value;
-        final acceptedLists = settings.homePageCards.entries
-            .where((entry) => entry.value)
-            .map<String>((entry) => entry.key)
+        final acceptedLists = SectionRegistry.to
+            .entriesFor(_homeScope)
+            .where((entry) => entry.enabled)
+            .map<String>((entry) => entry.id)
             .toList();
         return Column(
           children: [
@@ -248,7 +332,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
                     ? recAnimes.where((e) => !ids.contains(e.id)).toList()
                     : recAnimes;
                 return ReusableCarousel(
-                  title: "Recommended Anime",
+                  title: context.l10n.recommendedAnime,
                   data: data,
                   type: ItemType.anime,
                 );
@@ -262,7 +346,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
                     ? recMangas.where((e) => !ids.contains(e.id)).toList()
                     : recMangas;
                 return ReusableCarousel(
-                  title: "Recommended Manga",
+                  title: context.l10n.recommendedManga,
                   data: data,
                   type: ItemType.manga,
                 );
@@ -273,51 +357,193 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
     ].obs;
   }
 
+  static const _homeScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'home',
+    label: 'Home',
+  );
+  static const _animeScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'anime',
+    label: 'Anime',
+  );
+  static const _mangaScope = SectionScope(
+    service: ServicesType.anilist,
+    page: 'manga',
+    label: 'Manga',
+  );
+
+  void _registerSections() {
+    final registry = SectionRegistry.to;
+    final settings = Get.find<Settings>();
+    registry.registerLegacyLoader(
+      _homeScope,
+      () => [
+        for (final e in settings.homePageCards.entries)
+          (id: e.key, enabled: e.value),
+      ],
+    );
+    registry.registerLegacyLoader(
+      _animeScope,
+      () => settings.carouselsFor(CarouselSection.anilistAnime).toList(),
+    );
+    registry.registerLegacyLoader(
+      _mangaScope,
+      () => settings.carouselsFor(CarouselSection.anilistManga).toList(),
+    );
+
+    registry.register(
+      scope: _homeScope,
+      id: 'Stories',
+      title: 'Stories',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Anime List Button',
+      title: 'Anime List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Manga List Button',
+      title: 'Manga List Button',
+      builder: () => const SizedBox.shrink(),
+    );
+    registry.register(
+      scope: _homeScope,
+      id: 'Novel List Button',
+      title: 'Novel List Button',
+      defaultEnabled: false,
+      builder: () => const SizedBox.shrink(),
+    );
+    for (final entry in settings.homePageCards.entries) {
+      registry.register(
+        scope: _homeScope,
+        id: entry.key,
+        title: entry.key,
+        defaultEnabled: entry.value,
+        builder: () => const SizedBox.shrink(),
+      );
+    }
+
+    registry.register(
+      scope: _animeScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingAnimes, false),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Recently Updated',
+      title: 'Recently Updated',
+      builder: () => buildSection('Recently Updated', recentlyUpdatedAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Trending Anime',
+      title: 'Trending Anime',
+      builder: () => buildSection('Trending Anime', trendingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Popular Anime',
+      title: 'Popular Anime',
+      builder: () => buildSection('Popular Anime', popularAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Recently Completed',
+      title: 'Recently Completed',
+      builder: () => buildSection('Recently Completed', latestAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Upcoming Anime',
+      title: 'Upcoming Anime',
+      builder: () => buildSection('Upcoming Anime', upcomingAnimes),
+    );
+    registry.register(
+      scope: _animeScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityAnimes();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'anime',
+                type: ItemType.anime,
+              )),
+        );
+      }),
+    );
+
+    registry.register(
+      scope: _mangaScope,
+      id: 'Big Carousel',
+      title: 'Big Carousel',
+      builder: () => buildBigCarousel(trendingMangas, true),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Trending Manga',
+      title: 'Trending Manga',
+      builder: () => buildMangaSection('Trending Manga', trendingMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Latest Manga',
+      title: 'Latest Manga',
+      builder: () => buildMangaSection('Latest Manga', latestMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Popular Manga',
+      title: 'Popular Manga',
+      builder: () => buildMangaSection('Popular Manga', popularMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'More Popular Manga',
+      title: 'More Popular Manga',
+      builder: () => buildMangaSection('More Popular Manga', morePopularMangas),
+    );
+    registry.register(
+      scope: _mangaScope,
+      id: 'Community Recommendations',
+      title: 'Community Recommendations',
+      builder: () => Obx(() {
+        final filteredList = communityService.getFilteredCommunityMangas();
+        if (filteredList.isEmpty) return const SizedBox.shrink();
+        return buildUnderratedMangaSection(
+          'Community Recommendations',
+          filteredList,
+          onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
+                category: 'manga',
+                type: ItemType.manga,
+              )),
+        );
+      }),
+    );
+  }
+
   @override
   RxList<Widget> animeWidgets(BuildContext context) {
     return [
-      buildBigCarousel(trendingAnimes, false),
-      buildSection('Recently Updated', recentlyUpdatedAnimes),
-      buildSection('Trending Anime', trendingAnimes),
-      buildSection('Popular Anime', popularAnimes),
-      buildSection('Recently Completed', latestAnimes),
-      buildSection('Upcoming Anime', upcomingAnimes),
-      // Underrated Anime section at the bottom (filtered for logged-in users)
-      Obx(() {
-        final filteredList = communityService.getFilteredCommunityAnimes();
-        if (filteredList.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        return buildUnderratedSection('Community Recommendations', filteredList,
-            onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
-                  category: 'anime',
-                  type: ItemType.anime,
-                )));
-      }),
+      Obx(() => Column(children: SectionRegistry.to.buildScope(_animeScope))),
     ].obs;
   }
 
   @override
   RxList<Widget> mangaWidgets(BuildContext context) {
     return [
-      buildBigCarousel(trendingMangas, true),
-      buildMangaSection('Trending Manga', trendingMangas),
-      buildMangaSection('Latest Manga', latestMangas),
-      buildMangaSection('Popular Manga', popularMangas),
-      buildMangaSection('More Popular Manga', morePopularMangas),
-      ...sourceController.novelSections,
-      Obx(() {
-        final filteredList = communityService.getFilteredCommunityMangas();
-        if (filteredList.isEmpty) {
-          return const SizedBox.shrink();
-        }
-        return buildUnderratedMangaSection(
-            'Community Recommendations', filteredList,
-            onSeeAll: () => navigate(() => const CommunityRecommendationsPage(
-                  category: 'manga',
-                  type: ItemType.manga,
-                )));
-      }),
+      Obx(() => Column(children: [
+            ...SectionRegistry.to.buildScope(_mangaScope),
+            ...sourceController.novelSections,
+          ])),
     ].obs;
   }
 
@@ -360,6 +586,7 @@ class AnilistData extends GetxController implements BaseService, OnlineService {
   @override
   void onInit() {
     super.onInit();
+    _registerSections();
     _initFallback();
     _paintCached();
   }
@@ -1037,14 +1264,11 @@ averageScore
 
   static Future<List<Episode>> fetchEpisodesFromAnify(
       String animeId, List<Episode> episodeList) async {
-    Logger.i("Fetching Anify metadata for animeId: $animeId");
-
     try {
       final resp = await NetworkManager.instance.compatibleClient.get(Uri.parse(
           "https://api.ani.zip/mappings?${serviceHandler.serviceType.value == ServicesType.anilist ? 'anilist_id' : 'mal_id'}=$animeId"));
 
       if (resp.statusCode != 200 || resp.body.isEmpty) {
-        Logger.i("Failed to fetch Anify data, trying Kitsu...");
         return await Kitsu.fetchKitsuEpisodes(animeId, episodeList)
             .catchError((_) => episodeList);
       }
@@ -1052,26 +1276,28 @@ averageScore
       final Map<String, dynamic> data = await compute(_parseJson, resp.body);
 
       if (data['episodes'].isEmpty) {
-        Logger.i("No valid data found.");
         return episodeList;
       }
 
       final Map<String, dynamic> episodesData = data['episodes'];
 
       if (episodesData.isEmpty) {
-        Logger.i("No episodes found for animeId: $animeId");
         return episodeList;
       }
 
-      for (int i = 0; i < min(episodeList.length, episodesData.length); i++) {
-        final episodeData = episodesData.entries.toList()[i];
-        episodeList[i]
-          ..title = episodeData.value?['title']['en']?.toString() ??
-              episodeList[i].title
-          ..thumbnail = episodeData.value?['image']?.toString() ??
-              episodeList[i].thumbnail
-          ..desc =
-              episodeData.value?['overview']?.toString() ?? episodeList[i].desc;
+      final entries = episodesData.entries.toList();
+      for (int i = 0; i < min(episodeList.length, entries.length); i++) {
+        final episodeData = entries[i];
+        final ep = episodeList[i];
+        if (ep.title?.trim().isEmpty ?? true) {
+          ep.title = episodeData.value?['title']?['en']?.toString() ?? ep.title;
+        }
+        if (ep.thumbnail?.trim().isEmpty ?? true) {
+          ep.thumbnail = episodeData.value?['image']?.toString() ?? ep.thumbnail;
+        }
+        if (ep.desc?.trim().isEmpty ?? true) {
+          ep.desc = episodeData.value?['overview']?.toString() ?? ep.desc;
+        }
       }
 
       return episodeList;
@@ -1320,8 +1546,6 @@ averageScore
           ttl: const Duration(hours: 12),
           persist: true,
         );
-        Logger.i('Primary Data Loaded for id: ${params.id}');
-        print('Fetched details for id: ${params.id}, media: $media');
         return Media.fromJson(media);
       } else {
         AnilistErrorHandler.handleResponse(response);
@@ -1336,6 +1560,16 @@ averageScore
   }
 
   Future<void> fetchSecondaryDetails(String id, Media media) async {
+    final cachedData = await AnilistCache.instance.get('media_details_$id');
+    if (cachedData is Map<String, dynamic> &&
+        cachedData['relations'] != null &&
+        cachedData['recommendations'] != null &&
+        cachedData.containsKey('trailer')) {
+      media.mergeSecondaryData(cachedData, pageJson: cachedData['page']);
+      cacheController.addCache(cachedData, ServicesType.anilist);
+      return;
+    }
+
     const String url = 'https://graphql.anilist.co/';
     final Map<String, dynamic> variables = {
       'id': int.parse(id),
@@ -1366,7 +1600,29 @@ averageScore
         final mediaJson = data['data']['Media'];
         final page = data['data']['Page'];
         media.mergeSecondaryData(mediaJson, pageJson: page);
-        Logger.i('Secondary Data Loaded for id: $id');
+        final cached = await AnilistCache.instance.get('media_details_$id');
+        if (cached is Map<String, dynamic>) {
+          if (mediaJson['relations'] != null) {
+            cached['relations'] = mediaJson['relations'];
+          }
+          if (mediaJson['recommendations'] != null) {
+            cached['recommendations'] = mediaJson['recommendations'];
+          }
+          if (mediaJson['staffPreview'] != null) {
+            cached['staffPreview'] = mediaJson['staffPreview'];
+          }
+          cached['trailer'] = mediaJson['trailer'];
+          if (page != null) {
+            cached['page'] = page;
+          }
+          AnilistCache.instance.put(
+            'media_details_$id',
+            cached,
+            ttl: const Duration(hours: 12),
+            persist: true,
+          );
+          cacheController.addCache(cached, ServicesType.anilist);
+        }
       } else {
         AnilistErrorHandler.handleResponse(response);
         Logger.i('Secondary fetch failed: ${response.statusCode}');
@@ -1388,11 +1644,69 @@ averageScore
   static Map<String, dynamic>? _cachedAnimeFilterData;
   static Map<String, dynamic>? _cachedMangaFilterData;
 
+  static Future<Map<String, dynamic>>? _pendingAnimeFilterData;
+  static Future<Map<String, dynamic>>? _pendingMangaFilterData;
+
   static Future<Map<String, dynamic>> fetchFilterData({
     bool isManga = false,
-  }) async {
+  }) {
     final cached = isManga ? _cachedMangaFilterData : _cachedAnimeFilterData;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+
+    final pending =
+        isManga ? _pendingMangaFilterData : _pendingAnimeFilterData;
+    if (pending != null) return pending;
+
+    final future = _fetchFilterDataInternal(isManga: isManga).whenComplete(() {
+      if (isManga) {
+        _pendingMangaFilterData = null;
+      } else {
+        _pendingAnimeFilterData = null;
+      }
+    });
+
+    if (isManga) {
+      _pendingMangaFilterData = future;
+    } else {
+      _pendingAnimeFilterData = future;
+    }
+    return future;
+  }
+
+  static Future<Map<String, dynamic>> _fetchFilterDataInternal({
+    bool isManga = false,
+  }) async {
+    final cacheKey = 'filter_meta_anilist_${isManga ? 'manga' : 'anime'}';
+    final diskCached = await AnilistCache.instance.get(cacheKey);
+    if (diskCached != null) {
+      final normalized = <String, dynamic>{
+        'genres': List<String>.from(diskCached['genres'] as List? ?? const []),
+        'tags': List<String>.from(diskCached['tags'] as List? ?? const []),
+        'streamingServices': (diskCached['streamingServices'] as List? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList(),
+        'formats': List<String>.from(diskCached['formats'] as List? ?? const []),
+        'statuses':
+            List<String>.from(diskCached['statuses'] as List? ?? const []),
+        'sources': List<String>.from(diskCached['sources'] as List? ?? const []),
+        'seasons': List<String>.from(diskCached['seasons'] as List? ?? const []),
+        'sortOptions':
+            List<String>.from(diskCached['sortOptions'] as List? ?? const []),
+        'countries':
+            List<String>.from(diskCached['countries'] as List? ?? const []),
+        'minYear': (diskCached['minYear'] as num?)?.toInt() ?? 1940,
+        'maxEpisodes': (diskCached['maxEpisodes'] as num?)?.toDouble() ?? 150.0,
+        'maxDuration': (diskCached['maxDuration'] as num?)?.toDouble() ?? 170.0,
+        'maxChapters': (diskCached['maxChapters'] as num?)?.toDouble() ?? 500.0,
+        'maxVolumes': (diskCached['maxVolumes'] as num?)?.toDouble() ?? 50.0,
+      };
+      if (isManga) {
+        _cachedMangaFilterData = normalized;
+      } else {
+        _cachedAnimeFilterData = normalized;
+      }
+      return normalized;
+    }
 
     const url = 'https://graphql.anilist.co/';
     final headers = {
@@ -1647,6 +1961,12 @@ averageScore
       } else {
         _cachedAnimeFilterData = result;
       }
+      await AnilistCache.instance.put(
+        cacheKey,
+        result,
+        ttl: const Duration(hours: 24),
+        persist: true,
+      );
     }
     return result;
   }
@@ -1659,13 +1979,53 @@ averageScore
 
   static Map<String, dynamic>? _cachedMalAnimeFilterData;
   static Map<String, dynamic>? _cachedMalMangaFilterData;
+  static Future<Map<String, dynamic>>? _pendingMalAnimeFilterData;
+  static Future<Map<String, dynamic>>? _pendingMalMangaFilterData;
 
   static Future<Map<String, dynamic>> fetchMalFilterData({
     bool isManga = false,
-  }) async {
+  }) {
     final cached =
         isManga ? _cachedMalMangaFilterData : _cachedMalAnimeFilterData;
-    if (cached != null) return cached;
+    if (cached != null) return Future.value(cached);
+
+    final pending =
+        isManga ? _pendingMalMangaFilterData : _pendingMalAnimeFilterData;
+    if (pending != null) return pending;
+
+    final future =
+        _fetchMalFilterDataInternal(isManga: isManga).whenComplete(() {
+      if (isManga) {
+        _pendingMalMangaFilterData = null;
+      } else {
+        _pendingMalAnimeFilterData = null;
+      }
+    });
+
+    if (isManga) {
+      _pendingMalMangaFilterData = future;
+    } else {
+      _pendingMalAnimeFilterData = future;
+    }
+    return future;
+  }
+
+  static Future<Map<String, dynamic>> _fetchMalFilterDataInternal({
+    bool isManga = false,
+  }) async {
+    final cacheKey = 'filter_meta_mal_${isManga ? 'manga' : 'anime'}';
+    final diskCached = await AnilistCache.instance.get(cacheKey);
+    if (diskCached != null) {
+      final normalized = <String, dynamic>{
+        'genres': List<String>.from(diskCached['genres'] as List? ?? const []),
+      };
+      if (isManga) {
+        _cachedMalMangaFilterData = normalized;
+      } else {
+        _cachedMalAnimeFilterData = normalized;
+      }
+      return normalized;
+    }
 
     List<String> genres = [];
 
@@ -1690,10 +2050,18 @@ averageScore
 
     final result = {'genres': genres};
 
-    if (isManga) {
-      _cachedMalMangaFilterData = result;
-    } else {
-      _cachedMalAnimeFilterData = result;
+    if (genres.isNotEmpty) {
+      if (isManga) {
+        _cachedMalMangaFilterData = result;
+      } else {
+        _cachedMalAnimeFilterData = result;
+      }
+      await AnilistCache.instance.put(
+        cacheKey,
+        result,
+        ttl: const Duration(hours: 24),
+        persist: true,
+      );
     }
     return result;
   }
@@ -1723,7 +2091,11 @@ averageScore
           isAnime: params.isAnime,
           startedAt: params.startedAt,
           completedAt: params.completedAt,
-          isPrivate: params.isPrivate);
+          isPrivate: params.isPrivate,
+          customLists: params.customLists,
+          repeat: params.repeat,
+          notes: params.notes,
+          crossSync: params.crossSync);
 
   @override
   Future<void> deleteListEntry(String listId, {bool isAnime = true}) async =>
@@ -1759,6 +2131,8 @@ averageScore
     AnilistCache.instance.invalidate('anilist_anime_home');
     AnilistCache.instance.invalidate('anilist_manga_home');
     await Future.wait([
+      anilistAuth.fetchUserProfile(force: true),
+      anilistAuth.fetchUserSettings(),
       anilistAuth.fetchUserAnimeList(force: true),
       anilistAuth.fetchUserMangaList(force: true),
       fetchAnilistHomepage(force: true),

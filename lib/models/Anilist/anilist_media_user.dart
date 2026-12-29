@@ -26,11 +26,13 @@ class TrackedMedia {
   DateTime? startedAt;
   DateTime? completedAt;
   bool? isPrivate;
+  String? notes;
   String? userAvatar;
   int? userProgress;
   double? userScore;
   List<String> genres;
   List<String> tags;
+  List<String> listTags;
   int? startYear;
   int? updatedAt;
   NextAiringEpisode? nextAiringEpisode;
@@ -38,14 +40,37 @@ class TrackedMedia {
   DateTime? endDate;
 
   String? romajiTitle;
+  String? englishTitle;
+  String? nativeTitle;
 
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      if (romajiTitle != null &&
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' &&
+          romajiTitle != null &&
           romajiTitle!.trim().isNotEmpty &&
           romajiTitle != '?') {
         return romajiTitle!;
+      } else if (overrideLang == 'NATIVE' &&
+          nativeTitle != null &&
+          nativeTitle!.trim().isNotEmpty &&
+          nativeTitle != '?') {
+        return nativeTitle!;
+      } else if (overrideLang == 'ENGLISH') {
+        if (englishTitle != null &&
+            englishTitle!.trim().isNotEmpty &&
+            englishTitle != '?') {
+          return englishTitle!;
+        }
+        return title ?? '?';
+      }
+      if (settings.useAlternateTitle.value) {
+        if (romajiTitle != null &&
+            romajiTitle!.trim().isNotEmpty &&
+            romajiTitle != '?') {
+          return romajiTitle!;
+        }
       }
     }
     return title ?? '?';
@@ -189,6 +214,8 @@ class TrackedMedia {
     this.idMal,
     this.title,
     this.romajiTitle,
+    this.englishTitle,
+    this.nativeTitle,
     this.poster,
     this.episodeCount,
     this.chapterCount,
@@ -209,11 +236,13 @@ class TrackedMedia {
     this.userScore,
     this.genres = const [],
     this.tags = const [],
+    this.listTags = const [],
     this.startYear,
     this.updatedAt,
     this.startedAt,
     this.completedAt,
     this.isPrivate,
+    this.notes,
     this.nextAiringEpisode,
     this.startDate,
     this.endDate,
@@ -272,6 +301,7 @@ class TrackedMedia {
       startDate: _parseFuzzyDate(json['media']?['startDate']),
       endDate: _parseFuzzyDate(json['media']?['endDate']),
       isPrivate: json['private'] as bool?,
+      notes: json['notes'] as String?,
     );
   }
 
@@ -296,12 +326,13 @@ class TrackedMedia {
         ? (DateTime.tryParse(rawDate.toString())?.millisecondsSinceEpoch ?? 0)
         : 0;
     final year = int.tryParse(show['year']?.toString() ?? '') ?? 0;
-    final rawScore = json['user_rating'] ?? show['ratings']?['simkl']?['rating'];
-    final scoreStr = rawScore != null
-        ? (double.tryParse(rawScore.toString()) != null
-            ? (double.parse(rawScore.toString()) * 10).toString()
-            : null)
+    final rawUserScore = json['user_rating'];
+    final parsedUserScore = rawUserScore != null
+        ? double.tryParse(rawUserScore.toString())
         : null;
+    final scoreStr =
+        parsedUserScore != null ? (parsedUserScore * 10).toString() : null;
+    final avgRating = show['ratings']?['simkl']?['rating']?.toString();
 
     return TrackedMedia(
       id: '${ids['simkl']}*SERIES',
@@ -320,7 +351,7 @@ class TrackedMedia {
       servicesType: ServicesType.simkl,
       mediaStatus:
           json['not_aired_episodes_count'] == 0 ? "completed" : "airing",
-      rating: null,
+      rating: avgRating,
       score: scoreStr,
       format: null,
       mediaListId: '${ids['simkl']}*SERIES',
@@ -337,12 +368,13 @@ class TrackedMedia {
         ? (DateTime.tryParse(rawDate.toString())?.millisecondsSinceEpoch ?? 0)
         : 0;
     final year = int.tryParse(show['year']?.toString() ?? '') ?? 0;
-    final rawScore = json['user_rating'] ?? show['ratings']?['simkl']?['rating'];
-    final scoreStr = rawScore != null
-        ? (double.tryParse(rawScore.toString()) != null
-            ? (double.parse(rawScore.toString()) * 10).toString()
-            : null)
+    final rawUserScore = json['user_rating'];
+    final parsedUserScore = rawUserScore != null
+        ? double.tryParse(rawUserScore.toString())
         : null;
+    final scoreStr =
+        parsedUserScore != null ? (parsedUserScore * 10).toString() : null;
+    final avgRating = show['ratings']?['simkl']?['rating']?.toString();
 
     return TrackedMedia(
       id: '${ids['simkl']}*MOVIE',
@@ -358,7 +390,7 @@ class TrackedMedia {
       type: "movie",
       mediaStatus:
           json['not_aired_episodes_count'] == 0 ? "COMPLETED" : "AIRING",
-      rating: null,
+      rating: avgRating,
       score: scoreStr,
       format: null,
       mediaListId: '${ids['simkl']}*MOVIE',
@@ -368,30 +400,48 @@ class TrackedMedia {
   }
 
   factory TrackedMedia.fromMAL(Map<String, dynamic> json) {
-    final isMangaResolved = json['node']?['num_chapters'] != null || json['list_status']?['num_chapters_read'] != null;
+    final node = json['node'] as Map<String, dynamic>? ?? {};
+    final listStatus = json['list_status'] as Map<String, dynamic>? ?? {};
+    final altTitles = node['alternative_titles'] as Map<String, dynamic>?;
+    final rawTitle = node['title']?.toString();
+    final enTitle = altTitles?['en']?.toString();
+    final jaTitle = altTitles?['ja']?.toString();
+    final isMangaResolved = node['num_chapters'] != null ||
+        listStatus['num_chapters_read'] != null;
     return TrackedMedia(
-      id: json['node']['id']?.toString(),
-      idMal: json['node']['id']?.toString(),
-      title: json['node']['title'],
+      id: node['id']?.toString(),
+      idMal: node['id']?.toString(),
+      title: rawTitle,
+      romajiTitle: rawTitle,
+      englishTitle: (enTitle != null && enTitle.trim().isNotEmpty)
+          ? enTitle
+          : null,
+      nativeTitle: (jaTitle != null && jaTitle.trim().isNotEmpty)
+          ? jaTitle
+          : null,
       servicesType: ServicesType.mal,
-      poster: json['node']['main_picture']?['large'] ?? json['node']['main_picture']?['medium'] ?? '',
+      poster: node['main_picture']?['large'] ??
+          node['main_picture']?['medium'] ??
+          '',
       chapterCount:
-          json['node']?['list_status']?['num_chapters_read']?.toString() ?? '?',
-      episodeCount: json['list_status']?['num_chapters_read']?.toString() ??
-          json['list_status']?['num_episodes_watched']?.toString() ??
+          node['list_status']?['num_chapters_read']?.toString() ?? '?',
+      episodeCount: listStatus['num_chapters_read']?.toString() ??
+          listStatus['num_episodes_watched']?.toString() ??
           '?',
-      totalEpisodes: json['node']?['num_episodes']?.toString() ??
-          json['node']?['num_chapters']?.toString() ??
+      totalEpisodes: node['num_episodes']?.toString() ??
+          node['num_chapters']?.toString() ??
           '?',
-      rating: json['node']?['mean']?.toString() ?? '?',
-      watchingStatus: returnConvertedStatus(json['list_status']['status']),
-      score: json['list_status']['score'] != null
-          ? (json['list_status']['score'] * 10).toString()
+      rating: node['mean']?.toString() ?? '?',
+      watchingStatus: returnConvertedStatus(listStatus['status']),
+      score: listStatus['score'] != null
+          ? (listStatus['score'] * 10).toString()
           : null,
       type: isMangaResolved ? 'MANGA' : 'ANIME',
-      mediaListId: json['node']['id']?.toString(),
-      startedAt: _parseMalDate(json['list_status']?['start_date']),
-      completedAt: _parseMalDate(json['list_status']?['finish_date']),
+      mediaListId: node['id']?.toString(),
+      startedAt: _parseMalDate(listStatus['start_date']),
+      completedAt: _parseMalDate(listStatus['finish_date']),
+      listTags: _parseMalListTags(listStatus['tags']),
+      notes: listStatus['comments']?.toString(),
     );
   }
 }
@@ -408,6 +458,23 @@ DateTime? _parseFuzzyDate(Map<String, dynamic>? date) {
 DateTime? _parseMalDate(String? dateStr) {
   if (dateStr == null || dateStr.isEmpty) return null;
   try { return DateTime.parse(dateStr); } catch (_) { return null; }
+}
+
+List<String> _parseMalListTags(dynamic rawTags) {
+  if (rawTags is List) {
+    return rawTags
+        .map((e) => e.toString().trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  if (rawTags is String && rawTags.trim().isNotEmpty) {
+    return rawTags
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+  return const [];
 }
 
 class Simkl {

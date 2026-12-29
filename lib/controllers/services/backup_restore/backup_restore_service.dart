@@ -1,5 +1,7 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
@@ -34,6 +36,7 @@ import 'backup_format_detector.dart';
 import 'parsers/kotatsu_backup_parser.dart';
 import 'parsers/tachiyomi_backup_parser.dart';
 import '../../../main.dart';
+import 'package:anymex/utils/app_directories.dart';
 
 enum SettingCategory {
   appearance,
@@ -53,6 +56,9 @@ SettingCategory categorizeSettingKey(String key) {
       lower.contains('auth') ||
       lower.contains('session')) {
     return SettingCategory.authTokens;
+  }
+  if (key.startsWith('novel_')) {
+    return SettingCategory.reader;
   }
   if (ThemeKeys.values.any((e) => e.name == key) ||
       UISettingsKeys.values.any((e) => e.name == key) ||
@@ -105,6 +111,36 @@ SettingCategory categorizeSettingKey(String key) {
     return SettingCategory.downloads;
   }
   return SettingCategory.general;
+}
+
+/// Expands a setting key from an older backup into the keys it should restore.
+///
+/// Novel reader settings used to be stored under their unprefixed enum name,
+/// sharing [ReaderKeys.keepScreenOn], [ReaderKeys.overscrollToChapter] and
+/// [ReaderKeys.autoScrollSpeed] with manga. The same legacy value therefore
+/// has to be written to both readers. If a backup already contains the
+/// prefixed novel key, the unprefixed value is treated as manga-only.
+List<String> _restoredSettingKeys(String key, Set<String> prefixedNovelKeys) {
+  if (key.startsWith('novel_')) return [key];
+
+  NovelReaderKeys? novelKey;
+  for (final candidate in NovelReaderKeys.values) {
+    if (candidate == NovelReaderKeys.themeMode) continue;
+    if (candidate.name == key) {
+      novelKey = candidate;
+      break;
+    }
+  }
+  if (novelKey == null) return [key];
+
+  final keys = <String>[];
+  if (!prefixedNovelKeys.contains(novelKey.storageKey)) {
+    keys.add(novelKey.storageKey);
+  }
+  if (ReaderKeys.values.any((candidate) => candidate.name == key)) {
+    keys.add(key);
+  }
+  return keys;
 }
 
 class SettingsOptions {
@@ -747,46 +783,22 @@ class BackupRestoreService extends GetxController {
       }
 
       if (settingsList.isNotEmpty) {
+        final prefixedNovelKeys = settingsList
+            .map((setting) => setting['key'])
+            .whereType<String>()
+            .where((key) => key.startsWith('novel_'))
+            .toSet();
+
         await isar.writeTxn(() async {
           for (var setting in settingsList) {
-            final key = setting['key'] as String?;
-            if (key == null) continue;
+            final settingKey = setting['key'] as String?;
+            if (settingKey == null) continue;
+
+            final targetKeys =
+                _restoredSettingKeys(settingKey, prefixedNovelKeys);
+            if (targetKeys.isEmpty) continue;
 
             final categoryName = setting['category'] as String?;
-            final category = categoryName != null
-                ? SettingCategory.values.firstWhere(
-                    (c) => c.name == categoryName,
-                    orElse: () => categorizeSettingKey(key),
-                  )
-                : categorizeSettingKey(key);
-
-            bool shouldRestore = false;
-            switch (category) {
-              case SettingCategory.appearance:
-                shouldRestore = options.settings.appearance;
-                break;
-              case SettingCategory.player:
-                shouldRestore = options.settings.player;
-                break;
-              case SettingCategory.reader:
-                shouldRestore = options.settings.reader;
-                break;
-              case SettingCategory.extensions:
-                shouldRestore = options.settings.extensions;
-                break;
-              case SettingCategory.downloads:
-                shouldRestore = options.settings.downloads;
-                break;
-              case SettingCategory.general:
-                shouldRestore = options.settings.general;
-                break;
-              case SettingCategory.authTokens:
-                shouldRestore = options.settings.authTokens;
-                break;
-            }
-
-            if (!shouldRestore) continue;
-
             final rawVal = setting['value'];
             final String? storedVal;
             if (rawVal == null) {
@@ -796,13 +808,53 @@ class BackupRestoreService extends GetxController {
             } else {
               storedVal = jsonEncode({'val': rawVal});
             }
-            final kv = KeyValue()
-              ..key = key
-              ..value = storedVal;
-            await isar.collection<KeyValue>().put(kv);
+
+            for (final key in targetKeys) {
+              final category = key.startsWith('novel_')
+                  ? SettingCategory.reader
+                  : categoryName != null
+                      ? SettingCategory.values.firstWhere(
+                          (c) => c.name == categoryName,
+                          orElse: () => categorizeSettingKey(key),
+                        )
+                      : categorizeSettingKey(key);
+
+              bool shouldRestore = false;
+              switch (category) {
+                case SettingCategory.appearance:
+                  shouldRestore = options.settings.appearance;
+                  break;
+                case SettingCategory.player:
+                  shouldRestore = options.settings.player;
+                  break;
+                case SettingCategory.reader:
+                  shouldRestore = options.settings.reader;
+                  break;
+                case SettingCategory.extensions:
+                  shouldRestore = options.settings.extensions;
+                  break;
+                case SettingCategory.downloads:
+                  shouldRestore = options.settings.downloads;
+                  break;
+                case SettingCategory.general:
+                  shouldRestore = options.settings.general;
+                  break;
+                case SettingCategory.authTokens:
+                  shouldRestore = options.settings.authTokens;
+                  break;
+              }
+
+              if (!shouldRestore) continue;
+
+              final kv = KeyValue()
+                ..key = key
+                ..value = storedVal;
+              await isar.collection<KeyValue>().put(kv);
+            }
           }
         });
       }
+      KvHelper.clearCache();
     }
 
     final hasStatsInData =
@@ -832,19 +884,36 @@ class BackupRestoreService extends GetxController {
 
     if (options.extensionsData && data['kvEntries'] != null) {
       final kvEntriesData = data['kvEntries'] as List;
-      final entries = kvEntriesData.map((e) {
+      final deduped = <String, KvEntry>{};
+      for (final e in kvEntriesData) {
         final map = Map<String, dynamic>.from(e as Map);
-        final entry = KvEntry();
-        entry.key = (map['key'] ?? '').toString();
-        entry.value = (map['value'] ?? '').toString();
-        return entry;
-      }).toList();
+        final k = (map['key'] ?? '').toString();
+        if (k.isEmpty) continue;
+        final entry = KvEntry()
+          ..key = k
+          ..value = (map['value'] ?? '').toString();
+        deduped[k] = entry;
+      }
+      final entries = deduped.values.toList();
 
       await isar.writeTxn(() async {
         if (!merge) {
           await isar.kvEntrys.clear();
+          await isar.kvEntrys.putAll(entries);
+        } else {
+          for (final entry in entries) {
+            final existing = await isar.kvEntrys
+                .filter()
+                .keyEqualTo(entry.key)
+                .findFirst();
+            if (existing != null) {
+              existing.value = entry.value;
+              await isar.kvEntrys.put(existing);
+            } else {
+              await isar.kvEntrys.put(entry);
+            }
+          }
         }
-        await isar.kvEntrys.putAll(entries);
       });
     }
 
@@ -925,6 +994,7 @@ class BackupRestoreService extends GetxController {
     String? password,
     bool requestPath = true,
     required BackupOptions options,
+    Directory? targetDir,
   }) async {
     try {
       if (Platform.isAndroid && requestPath) {
@@ -943,9 +1013,7 @@ class BackupRestoreService extends GetxController {
           ? _encryptData(data, password)
           : jsonEncode(data);
 
-      final archive = Archive();
       final dataBytes = utf8.encode(jsonString);
-      archive.addFile(ArchiveFile('backup.json', dataBytes.length, dataBytes));
 
       final manifest = {
         'version': 2,
@@ -957,27 +1025,29 @@ class BackupRestoreService extends GetxController {
         'hasExtensionsData': options.extensionsData,
       };
       final manifestBytes = utf8.encode(jsonEncode(manifest));
-      archive.addFile(
-          ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+
+      final diskFiles = <({String archivePath, String filePath})>[];
 
       if (options.runtimeHost) {
         final hostInfo = await getRuntimeHostInfo();
         if (hostInfo.isInstalled) {
           final hostFile = File(hostInfo.filePath);
           if (await hostFile.exists()) {
-            final hostBytes = await hostFile.readAsBytes();
             final fileName = Platform.isAndroid
                 ? 'anymex_runtime_host.apk'
                 : 'anymex_desktop_runtime.jar';
-            archive.addFile(
-                ArchiveFile('runtime/$fileName', hostBytes.length, hostBytes));
+            diskFiles.add((
+              archivePath: 'runtime/$fileName',
+              filePath: hostFile.path,
+            ));
 
             final toolsDir = await RuntimePaths().toolsDir;
             final metaFile = File(p.join(toolsDir.path, 'metadata.json'));
             if (await metaFile.exists()) {
-              final metaBytes = await metaFile.readAsBytes();
-              archive.addFile(ArchiveFile(
-                  'runtime/metadata.json', metaBytes.length, metaBytes));
+              diskFiles.add((
+                archivePath: 'runtime/metadata.json',
+                filePath: metaFile.path,
+              ));
             }
           }
         }
@@ -990,15 +1060,29 @@ class BackupRestoreService extends GetxController {
               in extDir.list(recursive: true, followLinks: false)) {
             if (entity is File) {
               final relPath = p.relative(entity.path, from: extDir.path);
-              final fileBytes = await entity.readAsBytes();
-              archive.addFile(ArchiveFile(
-                  'extensions/$relPath', fileBytes.length, fileBytes));
+              diskFiles.add((
+                archivePath: 'extensions/$relPath',
+                filePath: entity.path,
+              ));
             }
           }
         }
       }
 
-      final zipBytes = ZipEncoder().encode(archive);
+      final zipBytes = await Isolate.run(() async {
+        final archive = Archive()
+          ..addFile(ArchiveFile('backup.json', dataBytes.length, dataBytes))
+          ..addFile(
+              ArchiveFile('manifest.json', manifestBytes.length, manifestBytes));
+
+        for (final entry in diskFiles) {
+          final fileBytes = await File(entry.filePath).readAsBytes();
+          archive.addFile(
+              ArchiveFile(entry.archivePath, fileBytes.length, fileBytes));
+        }
+
+        return Uint8List.fromList(ZipEncoder().encode(archive));
+      });
       if (zipBytes.isEmpty) {
         throw Exception('Failed to create backup archive');
       }
@@ -1011,7 +1095,7 @@ class BackupRestoreService extends GetxController {
       if (requestPath) {
         if (Platform.isIOS || Platform.isAndroid) {
           outputPath = await FilePicker.platform.saveFile(
-            dialogTitle: 'Save Backup File',
+            dialogTitle: Get.context!.l10n.saveBackupFile,
             fileName: fileName,
             bytes: Uint8List.fromList(zipBytes),
             type: FileType.custom,
@@ -1019,7 +1103,7 @@ class BackupRestoreService extends GetxController {
           );
         } else {
           outputPath = await FilePicker.platform.saveFile(
-            dialogTitle: 'Save Backup File',
+            dialogTitle: Get.context!.l10n.saveBackupFile,
             fileName: fileName,
             type: FileType.custom,
             allowedExtensions: ['anymex'],
@@ -1044,9 +1128,19 @@ class BackupRestoreService extends GetxController {
           return null;
         }
       } else {
-        if (Platform.isIOS) {
+        if (targetDir != null) {
+          if (!await targetDir.exists()) {
+            await targetDir.create(recursive: true);
+          }
+          final fallbackPath = p.join(targetDir.path, fileName);
+          final fallbackFile = File(fallbackPath);
+          await fallbackFile.writeAsBytes(zipBytes, flush: true);
+          Logger.i('Backup saved to: $fallbackPath');
+          lastBackupPath.value = fallbackPath;
+          return fallbackPath;
+        } else if (Platform.isIOS) {
           try {
-            final directory = await getApplicationDocumentsDirectory();
+            final directory = await getAppDocumentsDirectory();
             final fallbackPath = '${directory.path}/$fileName';
             final fallbackFile = File(fallbackPath);
             await fallbackFile.writeAsBytes(zipBytes, flush: true);
@@ -1060,7 +1154,7 @@ class BackupRestoreService extends GetxController {
         } else {
           final directory = Platform.isAndroid
               ? Directory('/storage/emulated/0/Download')
-              : await getApplicationDocumentsDirectory();
+              : await getAppDocumentsDirectory();
 
           final fallbackPath = '${directory.path}/$fileName';
           final fallbackFile = File(fallbackPath);
@@ -1121,7 +1215,7 @@ class BackupRestoreService extends GetxController {
           await AnymeXRuntimeBridge.useLocalApk(targetPath);
           return true;
         }
-      } else {
+      } else if (!Platform.isIOS) {
         ArchiveFile? jarFile;
         for (final file in archive) {
           if (file.isFile && file.name.toLowerCase().endsWith('.jar')) {
@@ -1264,7 +1358,7 @@ class BackupRestoreService extends GetxController {
 
       final result = await FilePicker.platform.pickFiles(
         type: FileType.any,
-        dialogTitle: 'Select Anymex Backup File',
+        dialogTitle: Get.context!.l10n.selectAnymexBackupFile,
         allowMultiple: false,
       );
 
@@ -1282,7 +1376,7 @@ class BackupRestoreService extends GetxController {
               fileName.endsWith('.zip');
           if (!isSupported) {
             snackBar(
-                'Unsupported format. Please select an AnymeX, Aniyomi, Mihon, or Kotatsu backup');
+                Get.context!.l10n.unsupportedFormatPleaseSelectAn);
             return "";
           }
 
@@ -1296,7 +1390,7 @@ class BackupRestoreService extends GetxController {
       } else {
         if (Platform.isIOS) {
           try {
-            final directory = await getApplicationDocumentsDirectory();
+            final directory = await getAppDocumentsDirectory();
             final sandboxFiles = directory
                 .listSync()
                 .where((f) {

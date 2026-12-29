@@ -1,9 +1,11 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/screens/downloads/model/download_models.dart';
+import 'package:anymex/screens/downloads/services/novel_downloader.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -14,6 +16,7 @@ import 'package:anymex/screens/downloads/widgets/download_server_selector.dart';
 import 'package:anymex/screens/downloads/widgets/downloaded_media_view.dart';
 import 'package:anymex/screens/downloads/widgets/manga_chapter_download_confirm.dart';
 import 'package:anymex/screens/other_features.dart';
+import 'package:anymex/screens/search/widgets/search_view_kit.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -22,7 +25,12 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/source_selector.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:file_picker/file_picker.dart';
@@ -32,6 +40,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:window_manager/window_manager.dart';
 import 'package:anymex/database/database.dart';
 import 'dart:io';
 
@@ -42,111 +51,23 @@ Widget _buildDynamicTabBar({
   required ValueChanged<int> onChanged,
   double height = 54.0,
 }) {
-  final total = tabs.length;
-  final alignX = total > 1 ? -1.0 + (2.0 * currentTab / (total - 1)) : 0.0;
+  final selectedIdx = tabs.indexWhere((t) => t.type == currentTab);
+  final safeIndex = selectedIdx >= 0 ? selectedIdx : 0;
 
-  return LayoutBuilder(builder: (context, constraints) {
-    const minTabWidth = 100.0;
-    final naturalTabWidth = constraints.maxWidth / total;
-    final tabWidth =
-        naturalTabWidth < minTabWidth ? minTabWidth : naturalTabWidth;
-    final totalWidth = tabWidth * total;
-
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: SizedBox(
-        width: totalWidth,
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withOpacity(0.4),
-            borderRadius: BorderRadius.circular(height == 54 ? 20 : 16),
-            border: Border.all(color: colors.outline.withOpacity(0.1)),
-          ),
-          child: Stack(children: [
-            AnimatedAlign(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutQuint,
-              alignment: Alignment(alignX, 0),
-              child: FractionallySizedBox(
-                widthFactor: 1 / total,
-                heightFactor: 1,
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: colors.primary,
-                    borderRadius: BorderRadius.circular(height == 54 ? 16 : 12),
-                    boxShadow: [
-                      BoxShadow(
-                          color: colors.primary.withOpacity(0.3),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2))
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            Row(
-              children: tabs.map((t) {
-                final selected = currentTab == t.type;
-                return Expanded(
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () {
-                      if (!selected) {
-                        HapticFeedback.lightImpact();
-                        onChanged(t.type);
-                      }
-                    },
-                    child: AnimatedScale(
-                      scale: selected ? 1.05 : 1.0,
-                      duration: const Duration(milliseconds: 250),
-                      curve: Curves.easeInOut,
-                      child: AnimatedOpacity(
-                        opacity: selected ? 1.0 : 0.7,
-                        duration: const Duration(milliseconds: 200),
-                        child: SizedBox.expand(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(t.icon,
-                                  size: height == 54 ? 16 : 14,
-                                  color: selected
-                                      ? colors.onPrimary
-                                      : colors.onSurfaceVariant),
-                              const SizedBox(width: 6),
-                              Flexible(
-                                child: AnimatedDefaultTextStyle(
-                                  duration: const Duration(milliseconds: 200),
-                                  style: TextStyle(
-                                    fontSize: height == 54 ? 13 : 12,
-                                    fontFamily: 'Linotte',
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
-                                    color: selected
-                                        ? colors.onPrimary
-                                        : colors.onSurfaceVariant,
-                                  ),
-                                  child: AnymeXText(t.label,
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ]),
-        ),
-      ),
-    );
-  });
+  return AnymeXTabBar(
+    selectTabs: tabs.map((t) => t.label).toList(),
+    icons: tabs.map((t) => t.icon).toList(),
+    selectedIndex: safeIndex,
+    onTabSelected: (index) {
+      if (index >= 0 && index < tabs.length) {
+        final nextType = tabs[index].type;
+        if (nextType != currentTab) {
+          HapticFeedback.lightImpact();
+          onChanged(nextType);
+        }
+      }
+    },
+  );
 }
 
 class DownloadScreen extends StatefulWidget {
@@ -226,6 +147,10 @@ class _DownloadScreenState extends State<DownloadScreen> {
 
   Future<void> _pickDownloadDirectory() async {
     final result = await FilePicker.platform.getDirectoryPath();
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      await windowManager.show();
+      await windowManager.focus();
+    }
     if (result != null && mounted) {
       _settings.saveDownloadPath(result);
       setState(() => _hasDownloadDir = true);
@@ -239,18 +164,13 @@ class _DownloadScreenState extends State<DownloadScreen> {
         body: Column(
       children: [
         NestedHeader(
-          title: 'Downloads',
-          action: Container(
-            decoration: BoxDecoration(
-              color: theme.primaryContainer.opaque(0.3),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: IconButton(
-              onPressed: () => navigate(() => const ActiveDownloads()),
-              icon: Icon(
-                HugeIcons.strokeRoundedDownload04,
-                color: theme.primary,
-              ),
+          title: context.l10n.downloads,
+          action: IconButton(
+            onPressed: () => navigate(() => const ActiveDownloads()),
+            icon: Icon(
+              HugeIcons.strokeRoundedDownload04,
+              color: theme.primary,
+              size: 20,
             ),
           ),
         ),
@@ -268,14 +188,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: _buildDynamicTabBar(
               colors: theme,
-              tabs: const [
+              tabs: [
                 (
-                  label: 'Downloaded Media',
+                  label: context.l10n.downloadedMedia,
                   icon: HugeIcons.strokeRoundedFolderLibrary,
                   type: 0
                 ),
                 (
-                  label: 'New Download',
+                  label: context.l10n.newDownload,
                   icon: HugeIcons.strokeRoundedAdd01,
                   type: 1
                 ),
@@ -309,14 +229,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
             Icon(HugeIcons.strokeRoundedFolder01,
                 size: 64, color: theme.primary),
             const SizedBox(height: 24),
-            const AnymeXText(
-              'Choose Download Folder',
+            AnymeXText(
+              context.l10n.chooseDownloadFolder,
               variant: TextVariant.bold,
               size: 20,
             ),
             const SizedBox(height: 12),
             AnymeXText(
-              'Select a folder where AnymeX will save your downloaded anime episodes and manga chapters.',
+              context.l10n.selectAFolderWhereAnymexWill,
               textAlign: TextAlign.center,
               color: theme.onSurface.opaque(0.7),
             ),
@@ -334,8 +254,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                 ),
                 onPressed: _pickDownloadDirectory,
                 icon: const Icon(Icons.folder_open_rounded),
-                label: const AnymeXText(
-                  'Select Folder',
+                label: AnymeXText(
+                  context.l10n.selectFolder,
                   variant: TextVariant.semiBold,
                 ),
               ),
@@ -356,14 +276,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
             Icon(HugeIcons.strokeRoundedSecurityLock,
                 size: 64, color: theme.primary),
             const SizedBox(height: 24),
-            const AnymeXText(
-              'Permissions Required',
+            AnymeXText(
+              context.l10n.permissionsRequired,
               variant: TextVariant.bold,
               size: 20,
             ),
             const SizedBox(height: 12),
             AnymeXText(
-              'Manage device storage and notifications to download and manage your media offline.',
+              context.l10n.manageDeviceStorageAndNotificationsTo,
               textAlign: TextAlign.center,
               color: theme.onSurface.opaque(0.7),
             ),
@@ -379,13 +299,106 @@ class _DownloadScreenState extends State<DownloadScreen> {
                       borderRadius: BorderRadius.circular(12)),
                 ),
                 onPressed: _checkPermissions,
-                child: const AnymeXText('Grant Permissions',
+                child: AnymeXText(context.l10n.grantPermissions,
                     variant: TextVariant.semiBold),
               ),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildDownloadedNovelsView(ColorScheme theme) {
+    return FutureBuilder(
+      future: NovelDownloader.listDownloadedNovels(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final novels = snapshot.data ?? const [];
+        if (novels.isEmpty) {
+          return _buildEmptyState(
+            theme: theme,
+            icon: Icons.auto_stories_outlined,
+            message: 'No downloaded novels',
+            subtitle: 'Downloaded novel chapters appear here',
+          );
+        }
+        final screenWidth = MediaQuery.of(context).size.width;
+        final crossCount = getResponsiveCrossAxisVal(
+          screenWidth,
+          itemWidth: screenWidth > 600 ? 200 : 150,
+        );
+        return GridView.builder(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 80),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: crossCount,
+            childAspectRatio: 0.68,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+          ),
+          itemCount: novels.length,
+          itemBuilder: (context, index) {
+            final item = novels[index];
+            return Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: theme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: theme.outlineVariant.opaque(0.2, iReallyMeanIt: true),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: (item.poster?.isNotEmpty ?? false)
+                        ? AnymeXImage(
+                            imageUrl: item.poster!,
+                            fit: BoxFit.cover,
+                            radius: 0,
+                          )
+                        : ColoredBox(
+                            color: theme.surfaceContainerHighest,
+                            child: Icon(
+                              Icons.auto_stories_rounded,
+                              size: 36,
+                              color: theme.onSurfaceVariant,
+                            ),
+                          ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AnymeXText(
+                          item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          variant: TextVariant.semiBold,
+                          size: 12.5,
+                        ),
+                        const SizedBox(height: 2),
+                        AnymeXText(
+                          '${item.chapterCount} ch · ${item.extensionName}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          color: theme.onSurfaceVariant,
+                          size: 11,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -405,9 +418,22 @@ class _DownloadScreenState extends State<DownloadScreen> {
             child: _buildDynamicTabBar(
               colors: theme,
               height: 46,
-              tabs: const [
-                (label: 'Anime', icon: Icons.movie_creation_outlined, type: 0),
-                (label: 'Manga', icon: Icons.menu_book_outlined, type: 1),
+              tabs: [
+                (
+                  label: context.l10n.anime,
+                  icon: Icons.movie_creation_outlined,
+                  type: 0
+                ),
+                (
+                  label: context.l10n.manga,
+                  icon: Icons.menu_book_outlined,
+                  type: 1
+                ),
+                (
+                  label: 'Novel',
+                  icon: Icons.auto_stories_outlined,
+                  type: 2
+                ),
               ],
               currentTab: _mediaTypeFilter,
               onChanged: (v) => setState(() => _mediaTypeFilter = v),
@@ -415,17 +441,20 @@ class _DownloadScreenState extends State<DownloadScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: media.isEmpty
+            child: _mediaTypeFilter == 2
+                ? _buildDownloadedNovelsView(theme)
+                : media.isEmpty
                 ? _buildEmptyState(
                     theme: theme,
                     icon: _mediaTypeFilter == 0
                         ? HugeIcons.strokeRoundedFolderLibrary
                         : HugeIcons.strokeRoundedBookOpen01,
-                    message:
-                        'No downloaded ${_mediaTypeFilter == 0 ? 'anime' : 'manga'}',
+                    message: _mediaTypeFilter == 0
+                        ? context.l10n.noDownloadedAnime
+                        : context.l10n.noDownloadedManga,
                     subtitle: _mediaTypeFilter == 0
-                        ? 'Downloaded episodes will appear here'
-                        : 'Downloaded chapters will appear here',
+                        ? context.l10n.downloadedEpisodesAppearHere
+                        : context.l10n.downloadedChaptersAppearHere,
                   )
                 : Builder(builder: (ctx) {
                     final screenWidth = MediaQuery.of(ctx).size.width;
@@ -542,7 +571,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                 meta.extensionName, meta.folderName),
                             builder: (context, snapshot) {
                               final count = snapshot.data?.chapters.length ?? 0;
-                              return AnymeXText('$count ch',
+                              return AnymeXText(context.l10n.ch(count.toString()),
                                   size: 11,
                                   color: theme.primary,
                                   variant: TextVariant.semiBold);
@@ -553,7 +582,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                 meta.extensionName, meta.folderName),
                             builder: (context, snapshot) {
                               final count = snapshot.data?.episodes.length ?? 0;
-                              return AnymeXText('$count eps',
+                              return AnymeXText(context.l10n.eps(count.toString()),
                                   size: 11,
                                   color: theme.primary,
                                   variant: TextVariant.semiBold);
@@ -619,9 +648,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
             child: _buildDynamicTabBar(
               colors: theme,
               height: 46,
-              tabs: const [
-                (label: 'Anime', icon: Icons.movie_creation_outlined, type: 0),
-                (label: 'Manga', icon: Icons.menu_book_outlined, type: 1),
+              tabs: [
+                (label: context.l10n.anime, icon: Icons.movie_creation_outlined, type: 0),
+                (label: context.l10n.manga, icon: Icons.menu_book_outlined, type: 1),
               ],
               currentTab: controller.mediaType.value,
               onChanged: (v) {
@@ -633,70 +662,48 @@ class _DownloadScreenState extends State<DownloadScreen> {
           const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: controller.searchController,
-                    onSubmitted: controller.search,
-                    style: TextStyle(fontSize: 15, color: theme.onSurface),
-                    decoration: InputDecoration(
-                      hintText: 'Search across extensions...',
-                      hintStyle: TextStyle(
-                          color: theme.onSurface.opaque(0.4), fontSize: 14),
-                      filled: true,
-                      fillColor: theme.surfaceContainer.opaque(0.3),
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(14),
-                        borderSide: BorderSide.none,
-                      ),
-                      prefixIcon: Icon(Icons.search_rounded,
-                          color: theme.primary, size: 20),
-                      suffixIcon: controller.isSearching.value
-                          ? const Padding(
-                              padding: EdgeInsets.all(12),
-                              child: SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: AnymeXProgressIndicator()),
-                            )
-                          : const SizedBox.shrink(),
+            child: AnymeXSearchBar(
+              controller: controller.searchController,
+              hintText: context.l10n.searchAcrossExtensions,
+              onSubmitted: controller.search,
+              onClear: () => controller.searchResults.clear(),
+              trailing: [
+                if (controller.isSearching.value)
+                  const Padding(
+                    padding: EdgeInsets.only(right: 4),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: AnymeXProgressIndicator(),
                     ),
                   ),
-                ),
-                const SizedBox(width: 8),
-                AnymexOnTap(
-                  onTap: () => _showExtensionSelector(context, controller),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: theme.surfaceContainer.opaque(0.3),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(HugeIcons.strokeRoundedFilter,
-                            color: theme.primary, size: 20),
-                        if (controller.disabledSourceIds.isNotEmpty)
-                          Positioned(
-                            right: -2,
-                            top: -2,
-                            child: Container(
-                              width: 8,
-                              height: 8,
-                              decoration: BoxDecoration(
-                                color: theme.error,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                    color: theme.surface, width: 1.5),
-                              ),
+                IconButton(
+                  onPressed: () => _showExtensionSelector(context, controller),
+                  visualDensity: VisualDensity.compact,
+                  icon: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Icon(
+                        HugeIcons.strokeRoundedFilter,
+                        size: 19,
+                        color: controller.disabledSourceIds.isNotEmpty
+                            ? theme.primary
+                            : theme.onSurface.opaque(0.7, iReallyMeanIt: true),
+                      ),
+                      if (controller.disabledSourceIds.isNotEmpty)
+                        Positioned(
+                          top: -2,
+                          right: -3,
+                          child: Container(
+                            width: 7,
+                            height: 7,
+                            decoration: BoxDecoration(
+                              color: theme.primary,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
                 ),
               ],
@@ -740,6 +747,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
     );
   }
 
+  static final Future<List<dynamic>> _pendingSearchFuture =
+      Completer<List<dynamic>>().future;
+
   Widget _buildSearchResults(
       BuildContext context, DownloadSearchController controller) {
     final theme = context.colors;
@@ -752,116 +762,35 @@ class _DownloadScreenState extends State<DownloadScreen> {
       return _buildEmptyState(
         theme: theme,
         icon: Icons.search_off_rounded,
-        message: 'Search for anime',
-        subtitle: 'Results will appear grouped by extension',
+        message: context.l10n.searchForAnime,
+        subtitle: context.l10n.resultsWillAppearGroupedByExtension,
       );
     }
 
+    final itemType =
+        controller.mediaType.value == 1 ? ItemType.manga : ItemType.anime;
+
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 80),
+      physics: const BouncingScrollPhysics(),
       itemCount: sources.length,
       itemBuilder: (context, index) {
         final source = sources[index];
-        final medias = controller.searchResults[source] ?? [];
+        final medias = controller.searchResults[source] ?? const [];
         final isLoading = controller.loadingSources.contains(source);
-        final langStr = (source.lang ?? '').isNotEmpty
-            ? completeLanguageName(source.lang!)
-            : '';
-        final sourceDisplayName = langStr.isNotEmpty
-            ? "${source.name ?? 'Unknown'} ($langStr)"
-            : (source.name ?? 'Unknown');
-
-        if (isLoading && medias.isEmpty) {
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            child: Row(
-              children: [
-                Icon(Icons.extension_rounded, size: 16, color: theme.primary),
-                const SizedBox(width: 8),
-                AnymeXText(sourceDisplayName,
-                    variant: TextVariant.bold, size: 15),
-                const SizedBox(width: 12),
-                const SizedBox(
-                    width: 14, height: 14, child: AnymeXProgressIndicator()),
-              ],
-            ),
-          );
-        }
 
         if (medias.isEmpty && !isLoading) {
           return const SizedBox.shrink();
         }
 
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: Row(
-                children: [
-                  Icon(Icons.extension_rounded, size: 16, color: theme.primary),
-                  const SizedBox(width: 8),
-                  Expanded(
-                      child: AnymeXText(
-                    sourceDisplayName,
-                    variant: TextVariant.bold,
-                  )),
-                  if (isLoading)
-                    const SizedBox(
-                        width: 14,
-                        height: 14,
-                        child: AnymeXProgressIndicator()),
-                ],
-              ),
-            ),
-            SizedBox(
-              height: 180,
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                scrollDirection: Axis.horizontal,
-                itemCount: medias.length,
-                itemBuilder: (context, mIndex) {
-                  final media = medias[mIndex];
-                  return AnymexOnTap(
-                    onTap: () => controller.fetchDetail(media, source),
-                    child: Container(
-                      width: 120,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      decoration: BoxDecoration(
-                        color: theme.surfaceContainer.opaque(0.3),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: theme.outline.opaque(0.15)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: ClipRRect(
-                              borderRadius: const BorderRadius.vertical(
-                                  top: Radius.circular(12)),
-                              child: AnymeXImage(
-                                imageUrl: media.cover ?? '',
-                                width: double.infinity,
-                                fit: BoxFit.cover,
-                                radius: 0,
-                              ),
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: AnymeXText(media.title ?? 'Unknown',
-                                variant: TextVariant.semiBold,
-                                size: 12,
-                                maxLines: 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
+        return SourceSearchCarousel(
+          key: ValueKey(source.id ?? source.name ?? index),
+          source: source,
+          type: itemType,
+          future: isLoading ? _pendingSearchFuture : Future.value(medias),
+          isInitiallyResolved: !isLoading,
+          initialData: isLoading ? null : medias,
+          onItemTap: (item) => controller.fetchDetail(item, source),
         );
       },
     );
@@ -904,7 +833,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
           ),
         ),
         Expanded(
-          child: Obx(() {
+          child: Stack(
+            children: [
+              Obx(() {
             if (controller.isFetchingDetail.value) {
               return const Center(child: AnymeXProgressIndicator());
             }
@@ -912,8 +843,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
               return _buildEmptyState(
                 theme: theme,
                 icon: HugeIcons.strokeRoundedPlay,
-                message: 'No episodes found',
-                subtitle: 'Could not fetch episodes for this title',
+                message: context.l10n.noEpisodesFound,
+                subtitle: context.l10n.couldNotFetchEpisodesForThis,
               );
             }
 
@@ -934,7 +865,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                 : <Episode>[];
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 92),
               children: [
                 if (sortSections.isNotEmpty)
                   ...sortSections.map((section) {
@@ -982,7 +913,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const AnymeXText("Range",
+                        AnymeXText(context.l10n.range,
                             variant: TextVariant.bold, size: 14),
                         EpisodeChunkSelector(
                           chunks: chunkedEpisodes,
@@ -1002,7 +933,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           size: 14, color: theme.primary),
                       const SizedBox(width: 6),
                       AnymeXText(
-                        '${filteredList.length} episodes available',
+                        context.l10n.episodesCount(filteredList.length),
                         size: 12,
                         color: theme.primary,
                       ),
@@ -1042,182 +973,137 @@ class _DownloadScreenState extends State<DownloadScreen> {
                     ],
                   ),
                 ),
-                ...currentBatch.map((ep) {
-                  final key = ep.link ?? ep.number;
-                  final isSelected = controller.selectedEpisodes.contains(key);
-                  final validEntries = ep.sortMap.entries.where((e) =>
-                      e.key.trim().isNotEmpty && e.value.trim().isNotEmpty);
-                  final sortLabel = validEntries.isNotEmpty
-                      ? validEntries
-                          .map((e) => '${e.key}: ${e.value}')
-                          .join(' · ')
-                      : null;
-
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 6),
-                    child: AnymexOnTap(
-                      onTap: () {
-                        if (isSelected) {
-                          controller.selectedEpisodes.remove(key);
-                        } else {
-                          controller.selectedEpisodes.add(key);
-                        }
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 150),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: isSelected
-                              ? theme.primaryContainer.opaque(0.3)
-                              : theme.surfaceContainer.opaque(0.25),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? theme.primary.opaque(0.5)
-                                : theme.outline.opaque(0.12),
-                          ),
+                AnymeXTileBuilder<Episode>(
+                  items: currentBatch,
+                  isSelection: true,
+                  isRadio: false,
+                  lazy: true,
+                  isSelected: (ep) =>
+                      controller.selectedEpisodes.contains(ep.link ?? ep.number),
+                  getLeading: (ep) {
+                    if (ep.thumbnail != null && ep.thumbnail!.isNotEmpty) {
+                      return ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: AnymeXImage(
+                          imageUrl: ep.thumbnail!,
+                          width: 60,
+                          height: 38,
+                          fit: BoxFit.cover,
+                          radius: 8,
                         ),
-                        child: Row(
-                          children: [
-                            if (ep.thumbnail != null &&
-                                ep.thumbnail!.isNotEmpty)
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: AnymeXImage(
-                                  imageUrl: ep.thumbnail!,
-                                  width: 60,
-                                  height: 38,
-                                  fit: BoxFit.cover,
-                                  radius: 8,
-                                ),
-                              )
-                            else
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: theme.primaryContainer.opaque(0.3),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Center(
-                                  child: AnymeXText(ep.number,
-                                      size: 12,
-                                      variant: TextVariant.semiBold,
-                                      color: theme.primary),
-                                ),
-                              ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AnymeXText(
-                                    ep.title?.isNotEmpty == true
-                                        ? ep.title!
-                                        : 'Episode ${ep.number}',
-                                    size: 13,
-                                    maxLines: 1,
-                                    variant: isSelected
-                                        ? TextVariant.semiBold
-                                        : TextVariant.regular,
-                                  ),
-                                  if (sortLabel != null)
-                                    AnymeXText(sortLabel,
-                                        size: 10,
-                                        color: theme.primary.opaque(0.7)),
-                                ],
-                              ),
-                            ),
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 150),
-                              width: 20,
-                              height: 20,
-                              decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: isSelected
-                                      ? theme.primary
-                                      : Colors.transparent,
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? theme.primary
-                                        : theme.outline.opaque(0.4),
-                                    width: 2,
-                                  )),
-                              child: isSelected
-                                  ? Icon(Icons.check_rounded,
-                                      size: 14, color: theme.onPrimary)
-                                  : null,
-                            ),
-                          ],
+                      );
+                    }
+                    return Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: theme.primaryContainer.opaque(0.35),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(
+                        child: AnymeXText(
+                          ep.number,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                          color: theme.primary,
                         ),
                       ),
-                    ),
-                  );
-                }),
+                    );
+                  },
+                  getTitle: (ep) => ep.title?.isNotEmpty == true
+                      ? ep.title!
+                      : 'Episode ${ep.number}',
+                  getSubtitle: (ep) {
+                    final validEntries = ep.sortMap.entries.where((e) =>
+                        e.key.trim().isNotEmpty && e.value.trim().isNotEmpty);
+                    if (validEntries.isEmpty) return '';
+                    return validEntries
+                        .map((e) => '${e.key}: ${e.value}')
+                        .join(' · ');
+                  },
+                  onItemPressed: (ep) {
+                    final key = ep.link ?? ep.number;
+                    if (controller.selectedEpisodes.contains(key)) {
+                      controller.selectedEpisodes.remove(key);
+                    } else {
+                      controller.selectedEpisodes.add(key);
+                    }
+                  },
+                ),
               ],
             );
           }),
-        ),
-        Obx(() => controller.selectedEpisodes.isEmpty ||
-                controller.isFetchingDetail.value
-            ? const SizedBox.shrink()
-            : SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: AnymexOnTap(
-                    onTap: () async {
-                      final episodes = controller.selectedEpisodesList;
-                      final source = controller.selectedSource.value!;
-                      final media = controller.selectedMedia.value;
-                      final offlineMedia = OfflineMedia(
-                        name: media?.title,
-                        poster: media?.cover,
-                        cover: media?.cover,
-                      );
+              Positioned(
+                left: 16,
+                right: 16,
+                bottom: 12,
+                child: Obx(() => controller.selectedEpisodes.isEmpty ||
+                        controller.isFetchingDetail.value
+                    ? const SizedBox.shrink()
+                    : SafeArea(
+                        top: false,
+                        child: Material(
+                          color: theme.primary,
+                          borderRadius: BorderRadius.circular(16),
+                          elevation: 6,
+                          shadowColor: Colors.black.withValues(alpha: 0.35),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () async {
+                              final episodes = controller.selectedEpisodesList;
+                              final source = controller.selectedSource.value!;
+                              final media = controller.selectedMedia.value;
+                              final offlineMedia = OfflineMedia(
+                                name: media?.title,
+                                poster: media?.cover,
+                                cover: media?.cover,
+                              );
 
-                      final started = await DownloadServerSelector.show(context,
-                          episodes: episodes,
-                          source: source,
-                          media: offlineMedia,
-                          isFromMetadataPage: false);
+                              final started = await DownloadServerSelector.show(
+                                context,
+                                episodes: episodes,
+                                source: source,
+                                media: offlineMedia,
+                                isFromMetadataPage: false,
+                              );
 
-                      if (started) {
-                        controller.selectedEpisodes.clear();
-                        controller.resetDetail();
-                      }
-                    },
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      decoration: BoxDecoration(
-                        color: theme.primary,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(HugeIcons.strokeRoundedDownload04,
-                              size: 20, color: theme.onPrimary),
-                          const SizedBox(width: 8),
-                          AnymeXText(
-                            'Download ${controller.selectedEpisodes.length} Episode${controller.selectedEpisodes.length > 1 ? 's' : ''}',
-                            size: 15,
-                            variant: TextVariant.semiBold,
-                            color: theme.onPrimary,
+                              if (started) {
+                                controller.selectedEpisodes.clear();
+                                controller.resetDetail();
+                              }
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(HugeIcons.strokeRoundedDownload04,
+                                      size: 20, color: theme.onPrimary),
+                                  const SizedBox(width: 8),
+                                  AnymeXText(
+                                    context.l10n.downloadEpisodesCount(
+                                      controller.selectedEpisodes.length,
+                                    ),
+                                    size: 15,
+                                    variant: TextVariant.semiBold,
+                                    color: theme.onPrimary,
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              )),
+                        ),
+                      )),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 
   Widget _buildChapterStep(BuildContext context,
-      DownloadSearchController controller, ColorScheme theme, DMedia? media) {
+      DownloadSearchController controller, ColorScheme theme, XMedia? media) {
     return Column(
       children: [
         Padding(
@@ -1253,8 +1139,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
               return _buildEmptyState(
                 theme: theme,
                 icon: HugeIcons.strokeRoundedBookOpen01,
-                message: 'No chapters found',
-                subtitle: 'Could not fetch chapters for this title',
+                message: context.l10n.noChaptersFound2,
+                subtitle: context.l10n.couldNotFetchChaptersForThis,
               );
             }
 
@@ -1269,7 +1155,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           size: 14, color: theme.primary),
                       const SizedBox(width: 6),
                       AnymeXText(
-                        '${controller.filteredChapters.length} chapters available',
+                        context.l10n.chaptersAvailableCount(
+                            controller.filteredChapters.length),
                         size: 12,
                         color: theme.primary,
                       ),
@@ -1316,17 +1203,17 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   scrollDirection: Axis.horizontal,
                   child: Row(
                     children: [
-                      _buildQuickSelectBtn(
-                          'Next 10', () => controller.selectNextChapters(10)),
+                      _buildQuickSelectBtn(context.l10n.next10,
+                          () => controller.selectNextChapters(10)),
                       const SizedBox(width: 8),
-                      _buildQuickSelectBtn(
-                          'Next 20', () => controller.selectNextChapters(20)),
+                      _buildQuickSelectBtn(context.l10n.next20,
+                          () => controller.selectNextChapters(20)),
                       const SizedBox(width: 8),
-                      _buildQuickSelectBtn(
-                          'Next 100', () => controller.selectNextChapters(100)),
+                      _buildQuickSelectBtn(context.l10n.next100,
+                          () => controller.selectNextChapters(100)),
                       const SizedBox(width: 8),
-                      _buildQuickSelectBtn(
-                          'Custom Range', () => _showRangeDialog(controller)),
+                      _buildQuickSelectBtn(context.l10n.customRange,
+                          () => _showRangeDialog(controller)),
                     ],
                   ),
                 ),
@@ -1475,7 +1362,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                               size: 20, color: theme.onPrimary),
                           const SizedBox(width: 8),
                           AnymeXText(
-                            'Download ${controller.selectedChapters.length} Chapter${controller.selectedChapters.length > 1 ? 's' : ''}',
+                            context.l10n.downloadChaptersCount(
+                                controller.selectedChapters.length),
                             size: 15,
                             variant: TextVariant.semiBold,
                             color: theme.onPrimary,
@@ -1507,6 +1395,19 @@ class _DownloadScreenState extends State<DownloadScreen> {
             .toLowerCase()
             .compareTo(completeLanguageName(b.lang ?? '').toLowerCase());
       });
+    final managerNames = <String>[
+      'All',
+      ...{for (final s in allSources) sourceTypeName(s)}.toList()..sort(),
+    ];
+    final selectedManager = 'All'.obs;
+
+    List<Source> filteredSourcesFor(String manager) {
+      if (manager == 'All') return allSources;
+      return allSources
+          .where((s) => sourceTypeName(s) == manager)
+          .toList();
+    }
+
     AnymeXSheet.custom(
       Column(
         mainAxisSize: MainAxisSize.min,
@@ -1518,119 +1419,114 @@ class _DownloadScreenState extends State<DownloadScreen> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const AnymeXText(
-                    'Search Extensions',
+                  AnymeXText(
+                    context.l10n.searchExtensions,
                     variant: TextVariant.bold,
                     size: 20,
                   ),
-                  AnymeXText(
-                    '${allSources.length} available',
-                    size: 13,
-                    color: theme.onSurface.opaque(0.6),
-                  ),
+                  Obx(() {
+                    final visible = filteredSourcesFor(selectedManager.value);
+                    return AnymeXText(
+                      context.l10n.available(visible.length),
+                      size: 13,
+                      color: theme.onSurface.opaque(0.6),
+                    );
+                  }),
                 ],
               ),
               TextButton(
                 onPressed: () {
-                  if (controller.disabledSourceIds.isEmpty) {
-                    controller.disabledSourceIds
-                        .addAll(allSources.map((s) => s.id ?? ''));
+                  final visible = filteredSourcesFor(selectedManager.value);
+                  final visibleIds = visible.map((s) => s.id ?? '').toSet();
+                  final allEnabled = visibleIds
+                      .every((id) => !controller.disabledSourceIds.contains(id));
+                  if (allEnabled) {
+                    controller.disabledSourceIds.addAll(visibleIds);
                   } else {
-                    controller.disabledSourceIds.clear();
+                    controller.disabledSourceIds.removeAll(visibleIds);
                   }
                 },
-                child: Obx(() => AnymeXText(
-                      controller.disabledSourceIds.isEmpty
-                          ? 'Disable All'
-                          : 'Enable All',
-                      color: theme.primary,
-                      variant: TextVariant.semiBold,
-                    )),
+                child: Obx(() {
+                  final visible = filteredSourcesFor(selectedManager.value);
+                  final allEnabled = visible.every(
+                    (s) => !controller.disabledSourceIds.contains(s.id ?? ''),
+                  );
+                  return AnymeXText(
+                    allEnabled
+                        ? context.l10n.disableAll
+                        : context.l10n.enableAll,
+                    color: theme.primary,
+                    variant: TextVariant.semiBold,
+                  );
+                }),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          if (managerNames.length > 2) ...[
+            const SizedBox(height: 12),
+            Obx(() {
+              final current = selectedManager.value;
+              return AnymeXPills(
+                items: managerNames.map((name) {
+                  return PillItem(
+                    label: name,
+                    count: filteredSourcesFor(name).length,
+                    isSelected: current == name,
+                    onTap: () => selectedManager.value = name,
+                  );
+                }).toList(),
+              );
+            }),
+          ],
+          const SizedBox(height: 16),
           ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.6,
+              maxHeight: MediaQuery.sizeOf(context).height * 0.55,
             ),
-            child: ListView.builder(
-              shrinkWrap: true,
-              itemCount: allSources.length,
-              itemBuilder: (context, index) {
-                final source = allSources[index];
-                final sourceId = source.id ?? '';
-                final langName = (source.lang ?? '').isNotEmpty
-                    ? completeLanguageName(source.lang!)
-                    : '';
-                return Obx(() {
-                  final isEnabled =
-                      !controller.disabledSourceIds.contains(sourceId);
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    decoration: BoxDecoration(
-                      color: isEnabled
-                          ? theme.primaryContainer.opaque(0.15)
-                          : theme.surfaceContainer.opaque(0.3),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: isEnabled
-                            ? theme.primary.opaque(0.3)
-                            : theme.outline.opaque(0.1),
+            child: Obx(() {
+              final disabledSnapshot = controller.disabledSourceIds.toSet();
+              final visibleSources = filteredSourcesFor(selectedManager.value);
+              return AnymeXTileBuilder<Source>(
+                items: visibleSources,
+                isSelection: true,
+                isRadio: false,
+                lazy: true,
+                isSelected: (source) =>
+                    !disabledSnapshot.contains(source.id ?? ''),
+                getLeading: (source) {
+                  final iconUrl = source.iconUrl?.trim() ?? '';
+                  if (iconUrl.isNotEmpty) {
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: AnymeXImage(
+                        imageUrl: iconUrl,
+                        width: 34,
+                        height: 34,
+                        radius: 10,
                       ),
-                    ),
-                    child: ListTile(
-                      onTap: () => controller.toggleSource(sourceId),
-                      leading: Icon(
-                        Icons.extension_rounded,
-                        color: isEnabled
-                            ? theme.primary
-                            : theme.onSurface.opaque(0.4),
-                      ),
-                      title: Row(
-                        children: [
-                          Expanded(
-                            child: AnymeXText(
-                              source.name ?? 'Unknown',
-                              variant: TextVariant.semiBold,
-                              color: isEnabled
-                                  ? theme.onSurface
-                                  : theme.onSurface.opaque(0.5),
-                            ),
-                          ),
-                          if (langName.isNotEmpty) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 8, vertical: 2.5),
-                              decoration: BoxDecoration(
-                                color: isEnabled
-                                    ? theme.primary.opaque(0.15)
-                                    : theme.surfaceContainerHighest.opaque(0.3),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: AnymeXText(
-                                langName,
-                                size: 11,
-                                variant: TextVariant.semiBold,
-                                color: isEnabled
-                                    ? theme.primary
-                                    : theme.onSurface.opaque(0.5),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      trailing: Switch(
-                        value: isEnabled,
-                        activeColor: theme.primary,
-                        onChanged: (_) => controller.toggleSource(sourceId),
-                      ),
-                    ),
+                    );
+                  }
+                  return Icon(
+                    Icons.extension_rounded,
+                    size: 24,
+                    color: disabledSnapshot.contains(source.id ?? '')
+                        ? theme.onSurface.opaque(0.4)
+                        : theme.primary,
                   );
-                });
-              },
-            ),
+                },
+                getTitle: (source) => source.name ?? 'Unknown',
+                getSubtitle: (source) {
+                  final parts = <String>[
+                    sourceTypeName(source),
+                    if ((source.lang ?? '').isNotEmpty)
+                      completeLanguageName(source.lang!),
+                  ];
+                  return parts.join(' · ');
+                },
+                onItemPressed: (source) =>
+                    controller.toggleSource(source.id ?? ''),
+              );
+            }),
           ),
           const SizedBox(height: 16),
           SizedBox(
@@ -1646,8 +1542,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                 ),
                 elevation: 0,
               ),
-              child: const AnymeXText(
-                'Done',
+              child: AnymeXText(
+                context.l10n.done2,
                 variant: TextVariant.bold,
               ),
             ),
@@ -1684,14 +1580,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
     double end = 10;
 
     AnymeXDialog(
-      title: 'Select Range',
+      title: context.l10n.selectRange,
       contentWidget: Obx(() => Column(
             children: [
               Row(
                 children: [
                   Expanded(
                     child: _buildSelectionTypeBtn(
-                      label: 'Chapter Number',
+                      label: context.l10n.chapterNumber,
                       isSelected: !controller.selectByIndex.value,
                       onTap: () => controller.selectByIndex.value = false,
                     ),
@@ -1699,7 +1595,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: _buildSelectionTypeBtn(
-                      label: 'By Index',
+                      label: context.l10n.byIndex,
                       isSelected: controller.selectByIndex.value,
                       onTap: () => controller.selectByIndex.value = true,
                     ),
@@ -1709,7 +1605,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
               const SizedBox(height: 20),
               _buildRoundedInput(
                 label: controller.selectByIndex.value
-                    ? 'Start Index'
+                    ? context.l10n.startIndex
                     : 'Start Chapter',
                 onChanged: (val) {
                   start = double.tryParse(val) ?? start;
@@ -1718,7 +1614,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
               const SizedBox(height: 12),
               _buildRoundedInput(
                 label: controller.selectByIndex.value
-                    ? 'End Index'
+                    ? context.l10n.endIndex
                     : 'End Chapter',
                 onChanged: (val) {
                   end = double.tryParse(val) ?? end;

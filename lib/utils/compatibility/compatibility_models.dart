@@ -1,3 +1,5 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:get/get.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Anilist/social_user.dart';
 
@@ -129,12 +131,12 @@ class MangaFormatSplit {
 
   String get displayLabel {
     final parts = <String>[];
-    if (mangaPercent > 5) parts.add('Manga ${mangaPercent.toStringAsFixed(0)}%');
+    if (mangaPercent > 5) parts.add(Get.context!.l10n.mangaPercent(mangaPercent.toStringAsFixed(0)));
     if (lightNovelPercent > 5) {
-      parts.add('LN ${lightNovelPercent.toStringAsFixed(0)}%');
+      parts.add(Get.context!.l10n.lightNovelPercent(lightNovelPercent.toStringAsFixed(0)));
     }
-    if (novelPercent > 5) parts.add('Novel ${novelPercent.toStringAsFixed(0)}%');
-    return parts.isEmpty ? 'No data' : parts.join(' · ');
+    if (novelPercent > 5) parts.add(Get.context!.l10n.novelPercent(novelPercent.toStringAsFixed(0)));
+    return parts.isEmpty ? Get.context!.l10n.noDataLabel : parts.join(' · ');
   }
 }
 
@@ -207,70 +209,70 @@ class RankInfo {
   }
 }
 
-const kRanks = <RankInfo>[
+List<RankInfo> get kRanks => <RankInfo>[
   RankInfo(
     name: 'SSS',
     min: 85,
     max: 100.01,
-    description: 'You are basically the same person.',
+    description: Get.context!.l10n.youAreBasicallyTheSamePerson,
     colorHex: '#FBBF24',
-    template: 'Absolute soulmates in taste with {{RANGE}} overlap.',
+    template: Get.context!.l10n.compatTplSSS('{{RANGE}}'),
   ),
   RankInfo(
     name: 'SS',
     min: 75,
     max: 85,
-    description: 'Practically made for each other.',
+    description: Get.context!.l10n.practicallyMadeForEachOther,
     colorHex: '#F59E0B',
-    template: 'Practically made for each other with {{RANGE}} overlap.',
+    template: Get.context!.l10n.compatTplSS('{{RANGE}}'),
   ),
   RankInfo(
     name: 'S',
     min: 65,
     max: 75,
-    description: 'You both have very similar taste.',
+    description: Get.context!.l10n.youBothHaveVerySimilarTaste,
     colorHex: '#EAB308',
-    template: 'You both have very similar taste—about {{RANGE}} agreement.',
+    template: Get.context!.l10n.compatTplS('{{RANGE}}'),
   ),
   RankInfo(
     name: 'A',
     min: 55,
     max: 65,
-    description: 'Good chemistry and shared taste.',
+    description: Get.context!.l10n.goodChemistryAndSharedTaste,
     colorHex: '#8B5CF6',
-    template: 'Good chemistry and shared taste with around {{RANGE}} overlap.',
+    template: Get.context!.l10n.compatTplA('{{RANGE}}'),
   ),
   RankInfo(
     name: 'B',
     min: 40,
     max: 55,
-    description: 'Above-average similarity.',
+    description: Get.context!.l10n.aboveAverageSimilarity,
     colorHex: '#10B981',
-    template: 'Above-average similarity at roughly {{RANGE}} overlap.',
+    template: Get.context!.l10n.compatTplB('{{RANGE}}'),
   ),
   RankInfo(
     name: 'C',
     min: 20,
     max: 40,
-    description: 'Average overlap.',
+    description: Get.context!.l10n.averageOverlap,
     colorHex: '#22C55E',
-    template: 'Average overlap with around {{RANGE}} shared taste.',
+    template: Get.context!.l10n.compatTplC('{{RANGE}}'),
   ),
   RankInfo(
     name: 'D',
     min: 10,
     max: 20,
-    description: 'There’s a small spark of agreement.',
+    description: Get.context!.l10n.theresASmallSparkOfAgreement,
     colorHex: '#F97316',
-    template: 'There’s a small spark of agreement: about {{RANGE}} overlap.',
+    template: Get.context!.l10n.compatTplD('{{RANGE}}'),
   ),
   RankInfo(
     name: 'F',
     min: 0,
     max: 10,
-    description: 'Not very compatible at all.',
+    description: Get.context!.l10n.notVeryCompatibleAtAll,
     colorHex: '#EF4444',
-    template: 'Not very compatible at all. Only {{RANGE}} of your taste overlaps.',
+    template: Get.context!.l10n.compatTplF('{{RANGE}}'),
   ),
 ];
 

@@ -1,14 +1,50 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class CenterControls extends StatelessWidget {
-  const CenterControls({super.key});
+  final bool useCloverStyle;
+
+  const CenterControls({
+    super.key,
+    this.useCloverStyle = false,
+  });
+
+  Widget _buildPlayPauseButton(
+    ThemeData theme,
+    PlayerController controller, {
+    required double containerSize,
+    required double iconSize,
+    Color? fallbackColor,
+  }) {
+    final icon = Icon(
+      controller.isPlaying.value
+          ? Icons.pause_rounded
+          : Icons.play_arrow_rounded,
+      key: ValueKey(controller.isPlaying.value),
+      size: iconSize,
+      color: useCloverStyle ? theme.colorScheme.onPrimaryContainer : fallbackColor,
+    );
+    if (!useCloverStyle) return icon;
+    return M3EShapeContainer(
+      key: ValueKey('clover_${controller.isPlaying.value}'),
+      kind: getAppAccentShapeKind(),
+      width: containerSize,
+      height: containerSize,
+      color: theme.colorScheme.primaryContainer
+          .opaque(0.92, iReallyMeanIt: true),
+      child: Center(child: icon),
+    );
+  }
 
   bool _isFollowMode() {
     try {
@@ -61,7 +97,7 @@ class CenterControls extends StatelessWidget {
         ControlButton(
           icon: Icons.skip_previous_rounded,
           onPressed: () => controller.navigator(false),
-          tooltip: 'Previous Episode',
+          tooltip: Get.context!.l10n.previousEpisode,
         ),
         const SizedBox(width: 32),
         Obx(() {
@@ -85,12 +121,11 @@ class CenterControls extends StatelessWidget {
                   },
                   child: controller.isBuffering.value
                       ? const ExpressiveLoadingIndicator()
-                      : Icon(
-                          controller.isPlaying.value
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                          key: ValueKey(controller.isPlaying.value),
-                          size: 42,
+                      : _buildPlayPauseButton(
+                          theme,
+                          controller,
+                          containerSize: 68,
+                          iconSize: 38,
                         ),
                 ),
               ),
@@ -101,7 +136,7 @@ class CenterControls extends StatelessWidget {
         ControlButton(
           icon: Icons.skip_next_rounded,
           onPressed: () => controller.navigator(true),
-          tooltip: 'Next Episode',
+          tooltip: Get.context!.l10n.nextEpisode,
         ),
       ],
     );
@@ -119,7 +154,7 @@ class CenterControls extends StatelessWidget {
           child: ControlButton(
             icon: Icons.skip_previous_rounded,
             onPressed: () => controller.navigator(false),
-            tooltip: 'Previous Episode',
+            tooltip: Get.context!.l10n.previousEpisode,
           ),
         ),
         const SizedBox(width: 28),
@@ -132,7 +167,7 @@ class CenterControls extends StatelessWidget {
                   final newPos = currentPos - const Duration(seconds: 30);
                   controller.seekTo(newPos.isNegative ? Duration.zero : newPos);
                 },
-          tooltip: 'Replay 30s',
+          tooltip: Get.context!.l10n.replay30s,
         ),
         const SizedBox(width: 32),
         Obx(() {
@@ -161,13 +196,12 @@ class CenterControls extends StatelessWidget {
                     },
                     child: controller.isBuffering.value
                         ? const ExpressiveLoadingIndicator()
-                        : Icon(
-                            controller.isPlaying.value
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                            key: ValueKey(controller.isPlaying.value),
-                            size: 42,
-                            color: Colors.white,
+                        : _buildPlayPauseButton(
+                            theme,
+                            controller,
+                            containerSize: 76,
+                            iconSize: 40,
+                            fallbackColor: Colors.white,
                           ),
                   ),
                 ),
@@ -186,7 +220,7 @@ class CenterControls extends StatelessWidget {
                   final newPos = currentPos + const Duration(seconds: 30);
                   controller.seekTo(newPos > duration ? duration : newPos);
                 },
-          tooltip: 'Forward 30s',
+          tooltip: Get.context!.l10n.forward30s,
         ),
         const SizedBox(width: 28),
         Opacity(
@@ -194,7 +228,7 @@ class CenterControls extends StatelessWidget {
           child: ControlButton(
             icon: Icons.skip_next_rounded,
             onPressed: () => controller.navigator(true),
-            tooltip: 'Next Episode',
+            tooltip: Get.context!.l10n.nextEpisode,
           ),
         ),
       ],

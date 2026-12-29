@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/models/Media/character.dart';
 import 'package:anymex/models/Media/staff.dart';
@@ -9,6 +10,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/l10n/ui_labels.dart';
 
 class CharactersCarousel extends StatelessWidget {
   final List<Character> characters;
@@ -29,7 +31,7 @@ class CharactersCarousel extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 20.0),
-          child: AnymeXText("Characters",
+          child: AnymeXText(context.l10n.characters,
               style: TextStyle(
                   fontFamily: 'Linotte',
                   fontSize: isDesktop ? 20 : 17,
@@ -143,7 +145,7 @@ class CharactersCarousel extends StatelessWidget {
         if (!isManga) ...[
           Padding(
             padding: const EdgeInsets.only(left: 20.0),
-            child: AnymeXText("Voice Actors",
+            child: AnymeXText(context.l10n.voiceActors,
                 style: TextStyle(
                     fontFamily: 'Linotte',
                     fontSize: 18,
@@ -260,7 +262,8 @@ class CharactersCarousel extends StatelessWidget {
                         const SizedBox(height: 10),
                         SizedBox(
                           width: double.infinity,
-                          child: AnymeXText(itemData?.name ?? 'No Voice Actor',
+                          child: AnymeXText(
+                            itemData?.name ?? context.l10n.noVoiceActor,
                             maxLines: 1,
                             size: isDesktop ? 14 : 12,
                             variant: TextVariant.semiBold,
@@ -295,7 +298,7 @@ class StaffCarousel extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(left: 20.0),
-          child: AnymeXText("Staff",
+          child: AnymeXText(context.l10n.staff,
               style: TextStyle(
                   fontFamily: 'Linotte',
                   fontSize: 18,
@@ -364,7 +367,7 @@ class StaffCarousel extends StatelessWidget {
                                   child: SizedBox(
                                     width: isDesktop ? 110 : 74,
                                     child: MarqueeText(
-                                      itemData.role!,
+                                      uiLabel(context.l10n, itemData.role!),
                                       style: TextStyle(
                                           fontSize: 10,
                                           fontFamily: 'Linotte',

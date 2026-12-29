@@ -5,6 +5,8 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:get/get.dart';
 
 class MediaShare {
   static Future<void> showOptions({
@@ -30,11 +32,11 @@ class MediaShare {
                   leading: const Icon(Icons.public_rounded),
                   title: AnymeXText(
                     resolvedService == null
-                        ? 'Share tracking link'
-                        : 'Share ${_serviceLabel(resolvedService)} link',
+                        ? Get.context!.l10n.shareTrackingLink
+                        : Get.context!.l10n.shareServiceLink(_serviceLabel(resolvedService)),
                   ),
                   subtitle:
-                      const AnymeXText('Share with your selected tracking service'),
+                      AnymeXText(Get.context!.l10n.shareWithYourSelectedTrackingService),
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
                     final link = _buildTrackingShareLink(
@@ -46,15 +48,15 @@ class MediaShare {
                     await _shareLink(
                       link: link,
                       fallbackMessage:
-                          'Tracking link unavailable for this media.',
+                          Get.context!.l10n.trackingLinkUnavailable,
                       title: hydratedMedia?.title ?? baseMedia.title,
                     );
                   },
                 ),
                 ListTile(
                   leading: const Icon(Icons.share_rounded),
-                  title: const AnymeXText('Share AnymeX link'),
-                  subtitle: const AnymeXText('Opens directly in AnymeX'),
+                  title: AnymeXText(Get.context!.l10n.shareAnymexLink),
+                  subtitle: AnymeXText(Get.context!.l10n.opensDirectlyInAnymex),
                   onTap: () async {
                     Navigator.of(sheetContext).pop();
                     final link = _buildAnymexShareLink(
@@ -66,7 +68,7 @@ class MediaShare {
                     await _shareLink(
                       link: link,
                       fallbackMessage:
-                          'AnymeX link unavailable for this media.',
+                          Get.context!.l10n.anymexLinkUnavailable,
                       title: hydratedMedia?.title ?? baseMedia.title,
                     );
                   },
@@ -114,8 +116,17 @@ class MediaShare {
         return 'MyAnimeList';
       case ServicesType.simkl:
         return 'Simkl';
+      case ServicesType.trakt:
+        return 'Trakt';
+      case ServicesType.mangabaka:
+        return 'MangaBaka';
+      case ServicesType.mangaupdates:
+        return 'MangaUpdates';
+      case ServicesType.kitsu:
+        return 'Kitsu';
       case ServicesType.extensions:
-        return 'Tracking';
+      case ServicesType.offline:
+        return Get.context!.l10n.trackingLabel;
     }
   }
 
@@ -149,7 +160,26 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'https://simkl.com/$path/$id';
+      case ServicesType.trakt:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = baseMedia.type == 'SERIES' ? 'shows' : 'movies';
+        return 'https://trakt.tv/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'https://mangabaka.org/manga/$id';
+      case ServicesType.mangaupdates:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'https://www.mangaupdates.com/series.html?id=$id';
+      case ServicesType.kitsu:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = isManga ? 'manga' : 'anime';
+        return 'https://kitsu.io/$path/$id';
       case ServicesType.extensions:
+      case ServicesType.offline:
         return null;
     }
   }
@@ -184,7 +214,26 @@ class MediaShare {
                 ? 'movie'
                 : 'anime';
         return 'anymex://simkl/$path/$id';
+      case ServicesType.trakt:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = baseMedia.type == 'SERIES' ? 'shows' : 'movies';
+        return 'anymex://trakt/$path/$id';
+      case ServicesType.mangabaka:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'anymex://mangabaka/manga/$id';
+      case ServicesType.mangaupdates:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        return 'anymex://mangaupdates/manga/$id';
+      case ServicesType.kitsu:
+        final id = _extractNumericId(baseMedia.id);
+        if (id == null) return null;
+        final path = isManga ? 'manga' : 'anime';
+        return 'anymex://kitsu/$path/$id';
       case ServicesType.extensions:
+      case ServicesType.offline:
         return null;
     }
   }

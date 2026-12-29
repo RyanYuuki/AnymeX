@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/watchium/watchium_models.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
@@ -239,7 +240,7 @@ class _WatchTogetherPopupContentState
         const SizedBox(height: 20),
         Padding(
           padding: const EdgeInsets.only(left: 12, bottom: 8),
-          child: AnymeXText('ROOM CODE',
+          child: AnymeXText(context.l10n.roomCode2,
             size: 11.5,
             variant: TextVariant.bold,
             color: cs.onSurface.opaque(0.45),
@@ -273,8 +274,8 @@ class _WatchTogetherPopupContentState
           child: OutlinedButton.icon(
             onPressed: () {
               Clipboard.setData(ClipboardData(text: code));
-              successSnackBar('Room code copied to clipboard',
-                  title: 'Copied');
+              successSnackBar(context.l10n.roomCodeCopiedToClipboard,
+                  title: context.l10n.copied);
             },
             style: OutlinedButton.styleFrom(
               foregroundColor: cs.primary,
@@ -295,12 +296,12 @@ class _WatchTogetherPopupContentState
         const SizedBox(height: 20),
         AnymeXSectionBuilder(
           margin: EdgeInsets.zero,
-          title: 'Invite Link',
+          title: context.l10n.inviteLink,
           children: [
             AnymeXTile(
               icon: Icons.link_rounded,
               iconColor: Colors.purple,
-              title: 'Invite Link',
+              title: context.l10n.inviteLink,
               subtitleWidget: AnymeXText(
                 shareUrl,
                 size: 12,
@@ -311,7 +312,7 @@ class _WatchTogetherPopupContentState
               trailing: GestureDetector(
                 onTap: () {
                   Clipboard.setData(ClipboardData(text: shareUrl));
-                  successSnackBar('Invite link copied!', title: 'Copied');
+                  successSnackBar(context.l10n.inviteLinkCopied, title: context.l10n.copied);
                 },
                 child: Container(
                   padding: const EdgeInsets.all(8),
@@ -328,7 +329,7 @@ class _WatchTogetherPopupContentState
               ),
               onTap: () {
                 Clipboard.setData(ClipboardData(text: shareUrl));
-                successSnackBar('Invite link copied!', title: 'Copied');
+                successSnackBar(context.l10n.inviteLinkCopied, title: context.l10n.copied);
               },
               showChevron: false,
             ),
@@ -413,8 +414,8 @@ class _WatchTogetherPopupContentState
                       const SizedBox(height: 4),
                       AnymeXText(
                         'This extension routes video through an internal device proxy or IP-locked stream that cannot be shared with friends.\n\n'
-                        'Please switch to a different extension to host a Watch Together room. If you need help or recommendations for working extensions, feel free to ask in our Discord or Telegram support channels.\n\n'
-                        'We are working on a solution to support all extensions in an upcoming update.',
+                        '${context.l10n.watchTogetherUnsupportedExtensionBody}'
+                        '${context.l10n.watchTogetherUpcomingSupportNote}',
                         size: 11,
                         color: cs.onSurface.opaque(0.75),
                       ),
@@ -427,12 +428,12 @@ class _WatchTogetherPopupContentState
         ],
         AnymeXSectionBuilder(
           margin: EdgeInsets.zero,
-          title: 'Room Settings',
+          title: context.l10n.roomSettings,
           children: [
             AnymeXTile.slider(
               icon: Icons.people_alt_rounded,
-              title: 'Max Members',
-              subtitle: 'How many friends can join',
+              title: context.l10n.maxMembers,
+              subtitle: context.l10n.howManyFriendsCanJoin,
               value: _maxMembers,
               min: 2,
               max: 50,
@@ -442,8 +443,8 @@ class _WatchTogetherPopupContentState
             ),
             AnymeXTile.toggle(
               icon: Icons.lock_outline_rounded,
-              title: 'Private Room',
-              subtitle: 'Friends need a password to join',
+              title: context.l10n.privateRoom,
+              subtitle: context.l10n.friendsNeedAPasswordToJoin,
               value: _isPrivate,
               onChanged: (v) => setState(() {
                 _isPrivate = v;
@@ -451,8 +452,8 @@ class _WatchTogetherPopupContentState
               }),
               child: _buildField(
                 cs,
-                label: 'Room Password',
-                hint: 'Set a password for your room',
+                label: context.l10n.roomPassword,
+                hint: context.l10n.setAPasswordForYourRoom,
                 prefixIcon: Icons.password_rounded,
                 obscureText: _obscurePassword,
                 suffixIcon: _buildVisibilityToggle(cs),
@@ -491,8 +492,10 @@ class _WatchTogetherPopupContentState
                   ),
             label: AnymeXText(
               _isCreating
-                  ? 'Creating...'
-                  : (isLocalProxy ? 'Extension Unsupported' : 'Create Room'),
+                  ? context.l10n.creatingEllipsis
+                  : (isLocalProxy
+                      ? context.l10n.extensionUnsupported
+                      : context.l10n.createRoom),
               variant: TextVariant.semiBold,
               size: 14,
               color: isLocalProxy ? cs.onSurface.opaque(0.4) : cs.onPrimary,
@@ -608,8 +611,8 @@ class _WatchTogetherPopupContentState
   Future<void> _createRoom() async {
     if (_hasLocalProxyStreams()) {
       warningSnackBar(
-        'This extension is not supported for rooms yet. Please switch to a different extension.',
-        title: 'Unsupported Extension',
+        context.l10n.extensionNotSupportedForRoomsYet,
+        title: context.l10n.unsupportedExtension,
       );
       return;
     }
@@ -660,6 +663,16 @@ class _WatchTogetherPopupContentState
 
       if (code != null) {
         Logger.i('Room created: $code', 'WATCHIUM_UI');
+        final selected = widget.controller.selectedVideo.value;
+        final selectedIdx = selected == null
+            ? -1
+            : episodeTracks.indexWhere((t) =>
+                t.url == selected.url ||
+                (selected.originalUrl != null &&
+                    t.originalUrl == selected.originalUrl));
+        if (selectedIdx >= 0) {
+          watchium.selectServer(selectedIdx.toString());
+        }
         final shareUrl = '${watchium.serverUrl}/join/$code?anymex';
         if (mounted) {
           setState(() => _error = null);

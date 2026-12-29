@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -7,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:rhttp/rhttp.dart';
 import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
 import 'package:anymex_extension_runtime_bridge/ExtensionBridge.dart';
+import 'package:anymex_extension_runtime_bridge/Runtime/Bridge/BridgeDispatcher.dart';
 
 import 'package:anymex/database/data_keys/keys.dart';
 
@@ -21,11 +23,18 @@ class DelegatingHttpClient extends http.BaseClient {
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    try {
-      return await _manager._compatibleClient.send(request);
-    } on RhttpClientDisposedException {
-      return await _manager._compatibleClient.send(request);
+    Future<http.StreamedResponse> execute() async {
+      try {
+        return await _manager._compatibleClient.send(request);
+      } on RhttpClientDisposedException {
+        return await _manager._compatibleClient.send(request);
+      }
     }
+
+    if (kDebugMode && request.url.host.contains('anilist.co')) {
+      return AnilistDebugLogger.trace(request, execute);
+    }
+    return execute();
   }
 
   @override
@@ -54,6 +63,8 @@ class NetworkManager extends GetxController {
     return fetched.isNotEmpty ? fetched : _buildUserAgent();
   }
 
+  bool get enableDoh => NetworkKeys.enableDoh.get<bool>(false);
+
   String get dnsUrl {
     final custom = NetworkKeys.customDnsUrl.get<String>('');
     return custom.isNotEmpty ? custom : DohProvider.cloudflare.url;
@@ -81,7 +92,11 @@ class NetworkManager extends GetxController {
         NetworkKeys.fetchedUserAgent.set(ua);
         reinitialize();
         try {
-          await AnymeXRuntimeBridge.setUserAgent('', ua);
+          if (Platform.isAndroid ||
+              Platform.isIOS ||
+              BridgeDispatcher().isInitialized) {
+            await AnymeXRuntimeBridge.setUserAgent('', ua);
+          }
         } catch (_) {}
       }
     } catch (e) {
@@ -99,6 +114,40 @@ class NetworkManager extends GetxController {
     _initClient();
     try {
       AnymeXExtensionBridge.updateHttpClient(_delegatingClient);
+    } catch (_) {}
+    unawaited(syncBridgeDns());
+  }
+
+  Future<void> syncBridgeDns() async {
+    try {
+      if (!Platform.isAndroid &&
+          !Platform.isIOS &&
+          !BridgeDispatcher().isInitialized) {
+        return;
+      }
+      if (!enableDoh) {
+        await AnymeXExtensionBridge.setDns(mode: 'system');
+        return;
+      }
+
+      final dns = dnsUrl.trim();
+      if (InternetAddress.tryParse(dns) != null) {
+        await AnymeXExtensionBridge.setDns(mode: 'ip', ip: dns);
+        return;
+      }
+
+      switch (DohProvider.forUrl(dns)) {
+        case DohProvider.cloudflare:
+          await AnymeXExtensionBridge.setDns(mode: 'cloudflare');
+        case DohProvider.google:
+          await AnymeXExtensionBridge.setDns(mode: 'google');
+        case DohProvider.adguard:
+          await AnymeXExtensionBridge.setDns(mode: 'adguard');
+        case DohProvider.quad9:
+          await AnymeXExtensionBridge.setDns(mode: 'quad9');
+        default:
+          await AnymeXExtensionBridge.setDns(mode: 'custom', url: dns);
+      }
     } catch (_) {}
   }
 
@@ -123,28 +172,31 @@ class NetworkManager extends GetxController {
           connectTimeout: Duration(seconds: 15),
           timeout: Duration(seconds: 30),
         ),
-        dnsSettings: DnsSettings.dynamic(
-          resolver: (host) async {
-            try {
-              return await DnsManager.resolveWithDoh(
-                host,
-                dns,
-                bootstrapIps: DohProvider.forUrl(dns)?.bootstrapIps ?? const [],
-              );
-            } catch (e) {
-              debugPrint('DoH failed for $host → fallback');
+        dnsSettings: (enableDoh && InternetAddress.tryParse(dns) == null)
+            ? DnsSettings.dynamic(
+                resolver: (host) async {
+                  try {
+                    return await DnsManager.resolveWithDoh(
+                      host,
+                      dns,
+                      bootstrapIps:
+                          DohProvider.forUrl(dns)?.bootstrapIps ?? const [],
+                    );
+                  } catch (e) {
+                    debugPrint('DoH failed for $host → fallback');
 
-              try {
-                final res = await InternetAddress.lookup(host);
+                    try {
+                      final res = await InternetAddress.lookup(host);
 
-                return res.map((e) => e.address).toList();
-              } catch (e) {
-                debugPrint('Fallback DNS failed for $host');
-                return [];
-              }
-            }
-          },
-        ),
+                      return res.map((e) => e.address).toList();
+                    } catch (e) {
+                      debugPrint('Fallback DNS failed for $host');
+                      return [];
+                    }
+                  }
+                },
+              )
+            : null,
         proxySettings: currentProxy == null ? null : _buildProxySettings(currentProxy),
       );
 

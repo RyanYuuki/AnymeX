@@ -191,6 +191,7 @@ class WatchiumMember {
   final String role;
   final bool online;
   final String? selectedServerId;
+  final bool? ready;
 
   WatchiumMember({
     required this.userId,
@@ -199,6 +200,7 @@ class WatchiumMember {
     required this.role,
     required this.online,
     this.selectedServerId,
+    this.ready,
   });
 
   factory WatchiumMember.fromJson(Map<String, dynamic> json) => WatchiumMember(
@@ -208,6 +210,7 @@ class WatchiumMember {
         role: json['role'] as String,
         online: json['online'] as bool,
         selectedServerId: json['selectedServerId'] as String?,
+        ready: json['ready'] as bool?,
       );
 }
 
@@ -260,6 +263,34 @@ class WatchiumRoomState {
       maxMembers: json['maxMembers'] as int? ?? 10,
       createdAt: json['createdAt'] as int? ?? 0,
       hasPassword: json['hasPassword'] as bool? ?? false,
+    );
+  }
+
+  WatchiumRoomState copyWith({
+    String? code,
+    String? hostUserId,
+    List<WatchiumMember>? members,
+    WatchiumAnimeContent? content,
+    WatchiumPlayback? playback,
+    bool? onlyHostControls,
+    bool? chatDisabled,
+    bool? announcementMode,
+    int? maxMembers,
+    int? createdAt,
+    bool? hasPassword,
+  }) {
+    return WatchiumRoomState(
+      code: code ?? this.code,
+      hostUserId: hostUserId ?? this.hostUserId,
+      members: members ?? this.members,
+      content: content ?? this.content,
+      playback: playback ?? this.playback,
+      onlyHostControls: onlyHostControls ?? this.onlyHostControls,
+      chatDisabled: chatDisabled ?? this.chatDisabled,
+      announcementMode: announcementMode ?? this.announcementMode,
+      maxMembers: maxMembers ?? this.maxMembers,
+      createdAt: createdAt ?? this.createdAt,
+      hasPassword: hasPassword ?? this.hasPassword,
     );
   }
 }

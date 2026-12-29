@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -12,6 +13,7 @@ import 'package:anymex/screens/anime/widgets/wrongtitle_modal.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/source_selector.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -223,7 +225,78 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 
   void sortToggle() {
+    isDescending.value = !isDescending.value;
     filteredChapters.value = filteredChapters.reversed.toList();
+  }
+
+  final RxBool isDescending = false.obs;
+
+  Widget _buildOrderPill(BuildContext context) {
+    final colors = context.colors;
+    return Obx(() {
+      final desc = isDescending.value;
+      final containerBg = Color.lerp(
+              colors.surfaceContainerHighest, colors.primaryContainer, 0.1)!
+          .opaque(0.3, iReallyMeanIt: true);
+      return AnymeXPopupMenuButton<bool>(
+        title: 'Order',
+        theme: Theme.of(context),
+        items: [
+          AnymeXMenuItem<bool>(
+            title: 'Ascending',
+            value: false,
+            leadingIcon: Icons.arrow_upward_rounded,
+            trailing: !desc
+                ? Icon(Icons.check_rounded, size: 16, color: colors.primary)
+                : null,
+            color: !desc ? colors.primary : null,
+            onTap: () {
+              if (isDescending.value) sortToggle();
+            },
+          ),
+          AnymeXMenuItem<bool>(
+            title: 'Descending',
+            value: true,
+            leadingIcon: Icons.arrow_downward_rounded,
+            trailing: desc
+                ? Icon(Icons.check_rounded, size: 16, color: colors.primary)
+                : null,
+            color: desc ? colors.primary : null,
+            onTap: () {
+              if (!isDescending.value) sortToggle();
+            },
+          ),
+        ],
+        child: Container(
+          height: 36,
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: containerBg,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: colors.outline.opaque(0.12, iReallyMeanIt: true),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXText(
+                desc ? 'Descending' : 'Ascending',
+                size: 12.5,
+                variant: TextVariant.semiBold,
+                color: colors.onSurface,
+              ),
+              const SizedBox(width: 4),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 18,
+                color: colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+        ),
+      );
+    });
   }
 
   @override
@@ -272,11 +345,11 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                         ),
                       )
                     else if (chunkedChapters.isEmpty)
-                      const SliverToBoxAdapter(
+                      SliverToBoxAdapter(
                         child: SizedBox(
                           height: 240,
                           child: Center(
-                            child: AnymeXText("No Chapters Found"),
+                            child: AnymeXText(context.l10n.noChaptersFound),
                           ),
                         ),
                       )
@@ -307,7 +380,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
             activeSource: controller.activeSource.value,
             installedSources: _sourceController.installedNovelExtensions,
             isManga: false,
-            label: 'Select Novel Source',
+            label: context.l10n.selectNovelSource,
             onSourceSelected: (source) {
               controller.switchSource(source);
             },
@@ -347,7 +420,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                       controller.initialMedia.title,
                       (selected) async {
                         final media =
-                            Media.froDMedia(selected, ItemType.novel);
+                            Media.froXMedia(selected, ItemType.novel);
                         await controller.getDetailsFromSource(media);
                         final key =
                             '${controller.activeSource.value?.id}-${controller.initialMedia.id}';
@@ -374,7 +447,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                             .opaque(0.3),
                       ),
                     ),
-                    child: AnymeXText('Wrong Title?',
+                    child: AnymeXText(context.l10n.wrongTitle,
                       size: 12,
                       variant: TextVariant.semiBold,
                       color: Theme.of(context).colorScheme.primary,
@@ -387,7 +460,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
           const SizedBox(height: 10),
           Row(
             children: [
-              const AnymeXText('Chapters',
+              AnymeXText(context.l10n.chapters,
                 variant: TextVariant.bold,
                 size: 18,
               ),
@@ -404,7 +477,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                       )
                     : IconButton(
                         onPressed: controller.syncDetails,
-                        tooltip: 'Sync Details',
+                        tooltip: context.l10n.syncDetails,
                         icon: const Icon(Icons.sync_rounded),
                       )),
               IconButton(
@@ -419,10 +492,18 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 
   Widget _buildChapterRanges() {
-    return ChapterRanges(
-      selectedChunkIndex: selectedChunkIndex,
-      onChunkSelected: (v) => selectedChunkIndex.value = v,
-      chunks: chunkedChapters.toList(growable: false),
+    return Row(
+      children: [
+        Flexible(
+          child: ChapterRanges(
+            selectedChunkIndex: selectedChunkIndex,
+            onChunkSelected: (v) => selectedChunkIndex.value = v,
+            chunks: chunkedChapters.toList(growable: false),
+          ),
+        ),
+        const SizedBox(width: 8),
+        _buildOrderPill(context),
+      ],
     );
   }
 
@@ -479,9 +560,10 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
   }
 }
 
-extension ChapterMapper on DEpisode {
+extension ChapterMapper on XEpisode {
   Chapter toChapter() {
-    final chapterNumber = double.tryParse(episodeNumber) ?? 0;
+    final chapterNumber =
+        double.tryParse(episodeNumber) ?? double.tryParse(number ?? '') ?? 0;
 
     return Chapter(
       title: name,
@@ -491,6 +573,15 @@ extension ChapterMapper on DEpisode {
           ? calcTime(dateUpload!)
           : "",
       scanlator: scanlator,
+      thumbnail: thumbnail,
+      scanlators: scanlators,
+      volume: volume,
+      language: language,
+      contentAccess: contentAccess,
+      unlockAt: unlockAt,
+      note: note,
+      hasMusic: hasMusic,
+      stats: stats,
     );
   }
 }

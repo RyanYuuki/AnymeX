@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -95,8 +96,8 @@ class _GistSyncCard extends StatelessWidget {
                         colors: colors,
                       ),
                       const SizedBox(width: 14),
-                      const Expanded(
-                        child: AnymeXText('GitHub Gist Sync',
+                      Expanded(
+                        child: AnymeXText(Get.context!.l10n.githubGistSync,
                           variant: TextVariant.semiBold,
                           size: 16,
                         ),
@@ -178,29 +179,29 @@ class _GistSyncCard extends StatelessWidget {
                                       _showManageSheet(context, ctrl);
                                     },
                               icon: const Icon(Icons.tune_rounded),
-                              label: const AnymeXText('Manage'),
+                              label: AnymeXText(Get.context!.l10n.manage),
                             ),
                           ),
                         ],
                       ),
                       if (hasCloudGist == true) ...[
                         AnymeXSectionBuilder(
-                          title: 'Sync Preferences',
+                          title: context.l10n.syncPreferences,
                           margin: const EdgeInsets.only(top: 14),
                           children: [
                             AnymeXTile.toggle(
                               icon: Icons.sync_rounded,
-                              title: 'Auto-sync progress',
+                              title: context.l10n.autoSyncProgress,
                               subtitle:
-                                  'While watching episodes or reading chapters',
+                                  context.l10n.whileWatchingEpisodesOrReadingChapters,
                               value: syncEnabled,
                               onChanged: (v) => ctrl.syncEnabled.value = v,
                             ),
                             AnymeXTile.toggle(
                               icon: Icons.auto_delete_rounded,
-                              title: 'Auto-delete completed entries',
+                              title: context.l10n.autoDeleteCompletedEntries,
                               subtitle:
-                                  'Removes finished media from cloud gist',
+                                  context.l10n.removesFinishedMediaFromCloudGist,
                               value: autoDeleteCompletedOnExit,
                               onChanged: (v) {
                                 unawaited(ctrl.setAutoDeleteCompletedOnExit(v));
@@ -208,9 +209,9 @@ class _GistSyncCard extends StatelessWidget {
                             ),
                             AnymeXTile.toggle(
                               icon: Icons.notifications_active_outlined,
-                              title: 'Exit sync notifications',
+                              title: context.l10n.exitSyncNotifications,
                               subtitle:
-                                  'Show sync result when player or reader closes',
+                                  context.l10n.showSyncResultWhenPlayerOr,
                               value: showExitSyncNotifications,
                               onChanged: (v) {
                                 unawaited(ctrl.setExitSyncNotifications(v));
@@ -245,8 +246,8 @@ class _GistSyncCard extends StatelessWidget {
                               const SizedBox(width: 8),
                               Expanded(
                                 child: AnymeXText(hasCloudGist == null
-                                      ? 'Checking cloud gist status. Sync now to create one if needed.'
-                                      : 'Create your cloud gist first to unlock sync preferences.',
+                                      ? Get.context!.l10n.checkingCloudGistStatus
+                                      : Get.context!.l10n.createCloudGistFirst,
                                   size: 12,
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -272,12 +273,12 @@ class _GistSyncCard extends StatelessWidget {
     required bool? hasCloudGist,
     required bool? lastSyncSuccessful,
   }) {
-    if (!isLogged) return isAuthenticating ? 'Connecting' : 'Disconnected';
-    if (isAuthenticating) return 'Connecting';
-    if (isSyncing) return 'Syncing';
-    if (hasCloudGist == false) return 'Needs Setup';
-    if (lastSyncSuccessful == false) return 'Attention';
-    return 'Ready';
+    if (!isLogged) return isAuthenticating ? Get.context!.l10n.syncConnecting : Get.context!.l10n.statusDisconnected;
+    if (isAuthenticating) return Get.context!.l10n.syncConnecting;
+    if (isSyncing) return Get.context!.l10n.syncSyncing;
+    if (hasCloudGist == false) return Get.context!.l10n.syncNeedsSetup;
+    if (lastSyncSuccessful == false) return Get.context!.l10n.syncAttention;
+    return Get.context!.l10n.syncReady;
   }
 
   String _primaryActionLabel({
@@ -287,13 +288,13 @@ class _GistSyncCard extends StatelessWidget {
     required bool needsInitialize,
   }) {
     if (!isLogged) {
-      return isAuthenticating ? 'Connecting...' : 'Connect GitHub';
+      return isAuthenticating ? Get.context!.l10n.connectingEllipsis : Get.context!.l10n.connectGithub;
     }
-    if (isAuthenticating) return 'Connecting...';
+    if (isAuthenticating) return Get.context!.l10n.connectingEllipsis;
     if (isSyncing) {
-      return needsInitialize ? 'Initializing...' : 'Syncing...';
+      return needsInitialize ? Get.context!.l10n.initializingEllipsis : Get.context!.l10n.syncingEllipsis;
     }
-    return needsInitialize ? 'Initialize' : 'Sync Now';
+    return needsInitialize ? Get.context!.l10n.initializeAction : Get.context!.l10n.syncNow;
   }
 
   Color _statusColor(
@@ -319,42 +320,42 @@ class _GistSyncCard extends StatelessWidget {
     required int? lastSyncDurationMs,
     required String? lastSyncError,
   }) {
-    if (!isLogged) return 'Status: Not connected';
+    if (!isLogged) return Get.context!.l10n.statusNotConnected;
     if (hasCloudGist == null) {
-      if (isSyncing) return 'Status: Checking cloud gist...';
-      return 'Status: Connected · checking cloud gist';
+      if (isSyncing) return Get.context!.l10n.statusCheckingCloudGist;
+      return Get.context!.l10n.statusConnectedCheckingGist;
     }
     if (hasCloudGist == false) {
-      if (isSyncing) return 'Status: Initializing cloud gist...';
-      return 'Status: Connected · gist not initialized';
+      if (isSyncing) return Get.context!.l10n.statusInitializingCloudGist;
+      return Get.context!.l10n.statusConnectedGistNotInitialized;
     }
-    if (isSyncing) return 'Status: Sync in progress...';
-    if (lastSync == null) return 'Status: Connected';
+    if (isSyncing) return Get.context!.l10n.statusSyncInProgress;
+    if (lastSync == null) return Get.context!.l10n.statusConnected2;
     final base = _formatLastSync(lastSync, durationMs: lastSyncDurationMs);
     if (lastSyncSuccessful == false) {
       if (lastSyncError != null && lastSyncError.isNotEmpty) {
-        return 'Status: Last sync failed · $base';
+        return Get.context!.l10n.statusLastSyncFailedDetail(base);
       }
-      return 'Status: Last sync failed';
+      return Get.context!.l10n.statusLastSyncFailed;
     }
-    return 'Status: Connected · $base';
+    return Get.context!.l10n.statusConnectedDetail(base);
   }
 
   String _formatLastSync(DateTime lastSync, {int? durationMs}) {
     final diff = DateTime.now().difference(lastSync);
     final durationPart =
         durationMs != null ? ' in ${_formatDuration(durationMs)}' : '';
-    if (diff.inSeconds < 60) return 'synced just now$durationPart';
+    if (diff.inSeconds < 60) return Get.context!.l10n.syncedJustNow(durationPart);
     if (diff.inMinutes < 60) {
-      return 'synced ${diff.inMinutes}m ago$durationPart';
+      return Get.context!.l10n.syncedMinutesAgo(diff.inMinutes, durationPart);
     }
     if (diff.inHours < 24) {
-      return 'synced ${diff.inHours}h ago$durationPart';
+      return Get.context!.l10n.syncedHoursAgo(diff.inHours, durationPart);
     }
     if (diff.inDays < 7) {
-      return 'synced ${diff.inDays}d ago$durationPart';
+      return Get.context!.l10n.syncedDaysAgo(diff.inDays, durationPart);
     }
-    return 'synced on ${lastSync.month}/${lastSync.day}$durationPart';
+    return Get.context!.l10n.syncedOnDate(lastSync.month, lastSync.day, durationPart);
   }
 
   String _formatDuration(int ms) {
@@ -432,7 +433,7 @@ class _GistSyncCard extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const AnymeXText('Manage GitHub Gist Sync',
+                  AnymeXText(Get.context!.l10n.manageGithubGistSync,
                     variant: TextVariant.bold,
                     size: 18,
                   ),
@@ -557,37 +558,37 @@ class _GistSyncCard extends StatelessWidget {
                     ),
                   ),
                   AnymeXSectionBuilder(
-                    title: 'Cloud Tools',
+                    title: context.l10n.cloudTools,
                     margin: const EdgeInsets.only(top: 16),
                     children: [
                       AnymeXTile(
                         icon: Icons.open_in_new_rounded,
-                        title: 'View Cloud Gist',
-                        subtitle: 'Open your AnymeX sync gist on GitHub',
+                        title: context.l10n.viewCloudGist,
+                        subtitle: context.l10n.openYourAnymexSyncGistOn,
                         enabled: !ctrl.isSyncing.value &&
                             ctrl.hasCloudGist.value != false,
                         onTap: () => _openGistInBrowser(ctx, ctrl),
                       ),
                       AnymeXTile(
                         icon: Icons.download_rounded,
-                        title: 'Export Gist JSON',
-                        subtitle: 'Save your current cloud progress to a file',
+                        title: context.l10n.exportGistJson,
+                        subtitle: context.l10n.saveYourCurrentCloudProgressTo,
                         enabled: !ctrl.isSyncing.value &&
                             ctrl.hasCloudGist.value != false,
                         onTap: () => _exportGistJson(ctx, ctrl),
                       ),
                       AnymeXTile(
                         icon: Icons.upload_file_rounded,
-                        title: 'Import Gist JSON',
+                        title: context.l10n.importGistJson,
                         subtitle:
-                            'Merge uploaded entries or replace cloud data',
+                            context.l10n.mergeUploadedEntriesOrReplaceCloud,
                         enabled: !ctrl.isSyncing.value,
                         onTap: () => _importGistJson(ctx, ctrl),
                       ),
                       AnymeXTile(
                         icon: Icons.delete_forever_rounded,
-                        title: 'Delete Cloud Gist',
-                        subtitle: 'Permanently remove AnymeX sync data',
+                        title: context.l10n.deleteCloudGist,
+                        subtitle: context.l10n.permanentlyRemoveAnymexSyncData,
                         iconColor: ctx.colors.error,
                         enabled: !ctrl.isSyncing.value &&
                             ctrl.hasCloudGist.value != false,
@@ -598,13 +599,13 @@ class _GistSyncCard extends StatelessWidget {
                     ],
                   ),
                   AnymeXSectionBuilder(
-                    title: 'Account',
+                    title: context.l10n.account,
                     margin: const EdgeInsets.only(top: 16),
                     children: [
                       AnymeXTile(
                         icon: IconlyLight.logout,
-                        title: 'Log Out',
-                        subtitle: 'Disconnect this GitHub account from AnymeX',
+                        title: context.l10n.logOut,
+                        subtitle: context.l10n.disconnectThisGithubAccountFromAnymex,
                         onTap: () {
                           ctrl.logout();
                           Navigator.pop(ctx);
@@ -648,7 +649,7 @@ class _GistSyncCard extends StatelessWidget {
       String? outputPath;
       if (Platform.isAndroid || Platform.isIOS) {
         outputPath = await FilePicker.platform.saveFile(
-          dialogTitle: 'Export GitHub Gist JSON',
+          dialogTitle: context.l10n.exportGithubGistJson,
           fileName: fileName,
           bytes: utf8.encode(formattedJson),
           type: FileType.custom,
@@ -656,7 +657,7 @@ class _GistSyncCard extends StatelessWidget {
         );
       } else {
         outputPath = await FilePicker.platform.saveFile(
-          dialogTitle: 'Export GitHub Gist JSON',
+          dialogTitle: context.l10n.exportGithubGistJson,
           fileName: fileName,
           type: FileType.custom,
           allowedExtensions: ['json'],
@@ -667,10 +668,10 @@ class _GistSyncCard extends StatelessWidget {
       }
 
       if (outputPath == null) return;
-      successSnackBar('Exported gist JSON.');
+      successSnackBar(Get.context!.l10n.exportedGistJson);
     } catch (e) {
       Logger.i('[GistSync] _exportGistJson: $e');
-      errorSnackBar('Failed to export gist JSON.');
+      errorSnackBar(Get.context!.l10n.failedToExportGistJson);
     }
   }
 
@@ -683,13 +684,13 @@ class _GistSyncCard extends StatelessWidget {
 
     final uri = Uri.tryParse(url);
     if (uri == null) {
-      errorSnackBar('Invalid gist URL.');
+      errorSnackBar(Get.context!.l10n.invalidGistUrl);
       return;
     }
 
     try {
       if (!await canLaunchUrl(uri)) {
-        errorSnackBar('Could not open gist in browser.');
+        errorSnackBar(Get.context!.l10n.couldNotOpenGistInBrowser);
         return;
       }
       final opened = await launchUrl(
@@ -697,11 +698,11 @@ class _GistSyncCard extends StatelessWidget {
         mode: LaunchMode.externalApplication,
       );
       if (!opened) {
-        errorSnackBar('Could not open gist in browser.');
+        errorSnackBar(Get.context!.l10n.couldNotOpenGistInBrowser);
       }
     } catch (e) {
       Logger.i('[GistSync] _openGistInBrowser: $e');
-      errorSnackBar('Failed to open gist in browser.');
+      errorSnackBar(Get.context!.l10n.failedToOpenGistInBrowser);
     }
   }
 
@@ -721,13 +722,13 @@ class _GistSyncCard extends StatelessWidget {
       final bytes = file.bytes ??
           (file.path != null ? await File(file.path!).readAsBytes() : null);
       if (bytes == null || bytes.isEmpty) {
-        errorSnackBar('Unable to read selected JSON file.');
+        errorSnackBar(Get.context!.l10n.unableToReadSelectedJsonFile);
         return;
       }
 
       final decoded = json.decode(utf8.decode(bytes));
       if (decoded is! Map) {
-        errorSnackBar('Selected file must contain a JSON object.');
+        errorSnackBar(Get.context!.l10n.selectedFileMustContainAJson);
         return;
       }
 
@@ -747,16 +748,16 @@ class _GistSyncCard extends StatelessWidget {
 
       if (result.merged) {
         successSnackBar(
-          'Merged ${result.importedEntries} imported entries with ${result.cloudEntriesBefore} cloud entries.',
+          Get.context!.l10n.mergedImportedEntries(result.importedEntries, result.cloudEntriesBefore),
         );
       } else {
         successSnackBar(
-          'Replaced cloud gist with ${result.totalEntries} imported entries.',
+          Get.context!.l10n.replacedCloudGistWithEntries(result.totalEntries),
         );
       }
     } catch (e) {
       Logger.i('[GistSync] _importGistJson: $e');
-      errorSnackBar('Failed to import gist JSON.');
+      errorSnackBar(Get.context!.l10n.failedToImportGistJson);
     }
   }
 
@@ -765,10 +766,10 @@ class _GistSyncCard extends StatelessWidget {
     return showDialog<_GistImportMode>(
       context: context,
       builder: (ctx) => Obx(() => AnymeXDialog(
-            title: 'Import Gist JSON',
+            title: context.l10n.importGistJson,
             message:
-                'Choose how to apply the selected JSON file to your AnymeX cloud gist.',
-            confirmText: 'Import',
+                context.l10n.chooseHowToApplyTheSelected,
+            confirmText: Get.context!.l10n.importLabel2,
             onConfirm: () {},
             confirmResultGetter: () => selectedMode.value,
             contentWidget: Column(
@@ -776,17 +777,17 @@ class _GistSyncCard extends StatelessWidget {
               children: [
                 AnymeXTile.radio(
                   selected: selectedMode.value == _GistImportMode.merge,
-                  title: 'Merge With Cloud',
+                  title: context.l10n.mergeWithCloud,
                   subtitle:
-                      'Keep both uploaded and cloud entries. If the same entry exists in both places, the newer one is kept. (Recommended)',
+                      context.l10n.keepBothUploadedAndCloudEntries,
                   onTap: () => selectedMode.value = _GistImportMode.merge,
                 ),
                 const SizedBox(height: 8),
                 AnymeXTile.radio(
                   selected: selectedMode.value == _GistImportMode.replace,
-                  title: 'Replace Cloud Gist',
+                  title: context.l10n.replaceCloudGist,
                   subtitle:
-                      'Remove current cloud entries and replace them with the uploaded file.',
+                      context.l10n.removeCurrentCloudEntriesAndReplace,
                   onTap: () => selectedMode.value = _GistImportMode.replace,
                 ),
               ],
@@ -898,12 +899,12 @@ class _DeleteGistConfirmDialogState extends State<_DeleteGistConfirmDialog> {
   @override
   Widget build(BuildContext context) {
     return AnymeXDialog(
-      title: 'Delete AnymeX Sync Gist?',
+      title: context.l10n.deleteAnymexSyncGist,
       message:
-          'This permanently deletes your AnymeX cloud progress gist from GitHub and cannot be undone.',
+          context.l10n.thisPermanentlyDeletesYourAnymexCloud,
       confirmText: _secondsLeft == 0
-          ? 'I Understand, Delete'
-          : 'I Understand ($_secondsLeft)',
+          ? Get.context!.l10n.iUnderstandDelete
+          : Get.context!.l10n.iUnderstandCountdown(_secondsLeft),
       isConfirmEnabled: _secondsLeft == 0,
       onConfirm: () {},
       confirmResultGetter: () => true,

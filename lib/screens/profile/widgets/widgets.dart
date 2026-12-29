@@ -1,6 +1,5 @@
 export 'about_section.dart';
 export 'activity_heatmap.dart';
-export 'decoration_closet_sheet.dart';
 export 'favorites_section.dart';
 export 'hover_action_button.dart';
 export 'list_status_card.dart';
@@ -12,3 +11,6 @@ export 'stats_overview_cards.dart';
 export 'user_media_list_page.dart';
 export 'user_profile_app_bar.dart';
 export 'user_profile_header.dart';
+export 'service_activity_tab.dart';
+export 'service_social_tab.dart';
+export 'service_favorites_section.dart';

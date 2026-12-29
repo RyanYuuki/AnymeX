@@ -3,7 +3,7 @@ import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
-extension ExtensionCarousel on Future<List<DMedia>> {}
+extension ExtensionCarousel on Future<List<XMedia>> {}
 
 extension ItemTypeExts on ItemType {
   bool get isManga => this == ItemType.manga;

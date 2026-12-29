@@ -1,28 +1,78 @@
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/screens/anime/details/controller/media_details_controller.dart';
 import 'package:anymex/screens/anime/widgets/custom_list_dialog.dart';
 import 'package:anymex/screens/anime/widgets/list_editor.dart';
+import 'package:anymex/screens/downloads/widgets/track_sheet.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 
 Widget buildMediaQuickActions(
-    BuildContext context, MediaDetailsController controller) {
-  final isOnlineService =
-      controller.media.value.serviceType != ServicesType.extensions;
-
-  final isLoggedIn = isOnlineService &&
-      controller.media.value.serviceType.onlineService.isLoggedIn.value;
-
+  BuildContext context,
+  MediaDetailsController controller, {
+  EdgeInsetsGeometry? padding,
+  double height = 42,
+}) {
   return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+    padding: padding ?? const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
     child: Obx(() {
-      controller.media.value;
+      final currentMedia = controller.media.value;
+      final isLocal = LocalLibraryPaths.isLocalMediaId(currentMedia.id);
+      final isOnlineService =
+          !isLocal && currentMedia.serviceType != ServicesType.extensions;
+      final isLoggedIn = isOnlineService &&
+          currentMedia.serviceType.onlineService.isLoggedIn.value;
+      final useTrackSheet = (!isOnlineService || controller.isLibraryEntry) &&
+          Get.isRegistered<TrackBindingController>();
+
       return Row(
         children: [
-          if (isLoggedIn) ...[
+          if (useTrackSheet) ...[
+            Expanded(
+              child: Obx(() {
+                final trackCtrl = Get.find<TrackBindingController>();
+                trackCtrl.bindingsVersion.value;
+                final total = trackCtrl.loggedInTrackers().length;
+                final bindingKey =
+                    TrackBindingController.bindingKeyForMedia(currentMedia);
+                final bound = trackCtrl.bindingCount(bindingKey);
+                final isListed =
+                    isOnlineService && controller.isListedMedia.value;
+                final baseLabel = isListed &&
+                        controller.mediaStatus.value.isNotEmpty
+                    ? controller.mediaStatus.value
+                    : context.l10n.track;
+                final label =
+                    total > 0 ? '$baseLabel ($bound/$total)' : baseLabel;
+
+                return _buildQuickActionButton(
+                  context: context,
+                  icon: isListed
+                      ? Icons.check_circle_rounded
+                      : Icons.track_changes_rounded,
+                  label: label,
+                  isPrimary: bound > 0 || isListed,
+                  radius: BorderRadius.circular(16),
+                  height: height,
+                  onTap: () => showTrackSheetForMedia(
+                    context,
+                    mediaId: bindingKey,
+                    title: currentMedia.title,
+                    poster: currentMedia.poster,
+                    isManga: !controller.isAnime,
+                    originMedia: isOnlineService ? currentMedia : null,
+                  ),
+                );
+              }),
+            ),
+            const SizedBox(width: 8),
+          ] else if (isLoggedIn) ...[
             Expanded(
               child: Obx(() {
                 final isListed = controller.isListedMedia.value;
@@ -34,14 +84,12 @@ Widget buildMediaQuickActions(
 
                 return _buildQuickActionButton(
                   context: context,
-                  radius: const BorderRadius.horizontal(
-                    right: Radius.circular(5),
-                    left: Radius.circular(16),
-                  ),
+                  radius: BorderRadius.circular(16),
                   icon:
                       isListed ? Icons.check_circle_rounded : Icons.add_rounded,
                   label: statusText,
                   isPrimary: true,
+                  height: height,
                   onTap: () {
                     AnymeXSheet.custom(
                         ListEditorModal(
@@ -72,20 +120,20 @@ Widget buildMediaQuickActions(
                 );
               }),
             ),
+            const SizedBox(width: 8),
           ],
-          const SizedBox(width: 4),
           Expanded(
             child: Obx(() {
               final inList = controller.isInCustomList.value;
               return _buildQuickActionButton(
                 context: context,
-                icon: inList ? Icons.bookmark_added_rounded : Icons.bookmark_add_outlined,
-                label: inList ? 'In Custom List' : 'Custom List',
+                icon: inList
+                    ? Icons.bookmark_added_rounded
+                    : Icons.bookmark_add_outlined,
+                label: uiLabel(context.l10n, inList ? 'In Custom List' : 'Custom List'),
                 isPrimary: inList,
-                radius: BorderRadius.horizontal(
-                  left: Radius.circular(isLoggedIn ? 5 : 16),
-                  right: const Radius.circular(16),
-                ),
+                radius: BorderRadius.circular(16),
+                height: height,
                 onTap: () async {
                   await showDialog(
                     context: context,
@@ -111,6 +159,7 @@ Widget _buildQuickActionButton({
   required VoidCallback onTap,
   required BorderRadius radius,
   bool isPrimary = false,
+  double height = 42,
 }) {
   final colors = context.colors;
   final borderClr = isPrimary
@@ -118,7 +167,7 @@ Widget _buildQuickActionButton({
       : colors.onSurface.opaque(0.08, iReallyMeanIt: true);
   final bgClr = isPrimary
       ? colors.primary.opaque(0.12, iReallyMeanIt: true)
-      : colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true);
+      : colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true);
   final textClr = isPrimary ? colors.primary : colors.onSurface;
 
   return Material(
@@ -128,31 +177,31 @@ Widget _buildQuickActionButton({
       borderRadius: radius,
       onTap: onTap,
       child: Container(
-        height: 50,
+        height: height,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           borderRadius: radius,
-          border: Border.all(color: borderClr, width: 1.2),
+          border: Border.all(color: borderClr, width: 1.0),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              size: 18,
+              size: 16,
               color: textClr,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             Flexible(
               child: AnymeXText(
-                label.toUpperCase(),
+                label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   color: textClr,
                   fontWeight: FontWeight.bold,
-                  fontSize: 12.5,
-                  letterSpacing: 0.6,
+                  fontSize: 12,
+                  letterSpacing: 0.3,
                 ),
               ),
             ),

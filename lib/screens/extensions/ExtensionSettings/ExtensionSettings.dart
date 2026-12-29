@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/network/network_manager.dart';
 import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/screens/other_features.dart';
@@ -50,7 +51,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
     final entry = _listPreferenceSelectedEntry(pref);
     if (entry != null && entry.isNotEmpty) return entry;
     if (pref.summary != null && pref.summary!.isNotEmpty) return pref.summary!;
-    return 'Select option';
+    return context.l10n.selectOptionLower;
   }
 
   String? _listPreferenceSelectedEntry(ListPreference pref) {
@@ -95,7 +96,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
     final selectedEntries = _multiSelectPreferenceSelectedEntries(pref);
     if (selectedEntries.isNotEmpty) return selectedEntries.join(', ');
     if (pref.summary != null && pref.summary!.isNotEmpty) return pref.summary!;
-    return 'Select multiple';
+    return context.l10n.selectMultiple;
   }
 
   List<String> _multiSelectPreferenceSelectedEntries(
@@ -188,65 +189,65 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
 
   void _confirmClearCacheAndCookies(BuildContext context) {
     AnymeXDialog(
-      title: 'Clear Cache & Cookies',
+      title: context.l10n.clearCacheCookies,
       message:
-          'Are you sure you want to delete cache and cookies for ${widget.source.name}?',
-      confirmText: 'Clear',
+          context.l10n.confirmDeleteCacheCookies(widget.source.name ?? ''),
+      confirmText: context.l10n.clear,
       onConfirm: () async {
         await _clearCookiesForSource();
         await _clearCacheForSource();
-        snackBar('Cache and cookies cleared for ${widget.source.name}');
+        snackBar(Get.context!.l10n.cacheAndCookiesClearedFor(widget.source.name.toString()));
       },
     ).show(context);
   }
 
   void _confirmClearCookies(BuildContext context) {
     AnymeXDialog(
-      title: 'Clear Cookies',
+      title: context.l10n.clearCookies2,
       message:
-          'Are you sure you want to delete saved cookies and Cloudflare tokens for ${widget.source.name}?',
-      confirmText: 'Clear',
+          context.l10n.confirmDeleteCookiesCloudflare(widget.source.name ?? ''),
+      confirmText: context.l10n.clear,
       onConfirm: () async {
         await _clearCookiesForSource();
-        snackBar('Cookies cleared for ${widget.source.name}');
+        snackBar(Get.context!.l10n.cookiesClearedFor(widget.source.name.toString()));
       },
     ).show(context);
   }
 
   void _confirmClearCache(BuildContext context) {
     AnymeXDialog(
-      title: 'Clear Cache',
+      title: context.l10n.clearCache,
       message:
-          'Are you sure you want to delete temporary cache for ${widget.source.name}?',
-      confirmText: 'Clear',
+          context.l10n.confirmDeleteTempCache(widget.source.name ?? ''),
+      confirmText: context.l10n.clear,
       onConfirm: () async {
         await _clearCacheForSource();
-        snackBar('Cache cleared for ${widget.source.name}');
+        snackBar(Get.context!.l10n.cacheClearedFor(widget.source.name.toString()));
       },
     ).show(context);
   }
 
   Widget _buildDataAndCacheSection(BuildContext context) {
     return AnymeXSectionBuilder(
-      title: 'Data & Cache',
+      title: context.l10n.dataCache,
       margin: EdgeInsets.zero,
       children: [
         AnymeXTile(
           leading: const Icon(Icons.cleaning_services_rounded),
-          title: 'Clear Cache & Cookies',
-          subtitle: 'Delete saved cookies, Cloudflare tokens, and temporary cache',
+          title: context.l10n.clearCacheCookies,
+          subtitle: context.l10n.deleteSavedCookiesCloudflareTokensAnd,
           onTap: () => _confirmClearCacheAndCookies(context),
         ),
         AnymeXTile(
           leading: const Icon(Icons.cookie_outlined),
-          title: 'Clear Cookies',
-          subtitle: 'Delete saved cookies and Cloudflare tokens',
+          title: context.l10n.clearCookies2,
+          subtitle: context.l10n.deleteSavedCookiesAndCloudflareTokens,
           onTap: () => _confirmClearCookies(context),
         ),
         AnymeXTile(
           leading: const Icon(Icons.cached_rounded),
-          title: 'Clear Cache',
-          subtitle: 'Delete temporary network and image cache',
+          title: context.l10n.clearCache,
+          subtitle: context.l10n.deleteTemporaryNetworkAndImageCache,
           onTap: () => _confirmClearCache(context),
         ),
       ],
@@ -263,7 +264,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
         final p = pref.checkBoxPreference!;
         return AnymeXTile.toggle(
           title: p.title ?? '',
-          subtitle: p.summary ?? 'Toggle setting',
+          subtitle: p.summary ?? context.l10n.toggleSetting,
           value: p.value ?? false,
           onChanged: (v) {
             p.value = v;
@@ -274,7 +275,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
         final p = pref.switchPreferenceCompat!;
         return AnymeXTile.toggle(
           title: p.title ?? '',
-          subtitle: p.summary ?? 'Toggle setting',
+          subtitle: p.summary ?? context.l10n.toggleSetting,
           value: p.value ?? false,
           onChanged: (v) {
             p.value = v;
@@ -292,7 +293,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
               context: context,
               builder: (context) => StatefulBuilder(
                 builder: (context, setDialogState) => AnymeXDialog(
-                  title: p.title ?? 'Select Option',
+                  title: p.title ?? context.l10n.selectOptionTitle,
                   onConfirm: () {
                     p.valueIndex = tempIndex;
                     final newValue = _listPreferenceValueAt(p, tempIndex);
@@ -333,7 +334,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
               context: context,
               builder: (context) => StatefulBuilder(
                 builder: (context, setDialogState) => AnymeXDialog(
-                  title: p.title ?? 'Select Options',
+                  title: p.title ?? context.l10n.selectOptionsTitle,
                   onConfirm: () {
                     p.values = tempSelectedValues.toList();
                     _savePreference(pref, p.values);
@@ -374,13 +375,13 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
         final p = pref.editTextPreference!;
         return AnymeXTile(
           title: p.title ?? '',
-          subtitle: p.value ?? p.text ?? 'Edit text',
+          subtitle: p.value ?? p.text ?? context.l10n.editTextLower,
           onTap: () {
             String tempValue = p.value ?? p.text ?? '';
             showDialog(
               context: context,
               builder: (context) => AnymeXDialog(
-                title: p.dialogTitle ?? p.title ?? 'Edit Text',
+                title: p.dialogTitle ?? p.title ?? context.l10n.editTextTitle,
                 onConfirm: () {
                   p.value = tempValue;
                   p.text = tempValue;
@@ -428,8 +429,8 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
 
       default:
         return AnymeXTile(
-          title: pref.key ?? 'Unknown Preference',
-          subtitle: 'Unsupported type ${pref.type}',
+          title: pref.key ?? context.l10n.unknownPreference,
+          subtitle: context.l10n.unsupportedType(pref.type.toString()),
           showChevron: false,
           onTap: () {},
         );
@@ -443,7 +444,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
       body: Column(
         children: [
           NestedHeader(
-            title: "${widget.source.name} Settings",
+            title: context.l10n.settings2(widget.source.name.toString()),
           ),
           Expanded(
             child: Obx(
@@ -460,7 +461,7 @@ class _SourcePreferenceScreenState extends State<SourcePreferenceScreen> {
                     children: [
                       if (preference.value!.isNotEmpty) ...[
                         AnymeXSectionBuilder(
-                          title: 'Source Preferences',
+                          title: context.l10n.sourcePreferences,
                           margin: EdgeInsets.zero,
                           children: preference.value!
                               .map((pref) => _buildPreferenceTile(

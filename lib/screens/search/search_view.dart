@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -9,7 +13,12 @@ import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
 import 'package:anymex/screens/search/widgets/extension_filter_sheet.dart';
 import 'package:anymex/screens/search/widgets/inline_search_history.dart';
+import 'package:anymex/screens/search/widgets/search_filter_kit.dart';
+import 'package:anymex/screens/search/widgets/search_view_kit.dart';
 import 'package:anymex/screens/search/widgets/search_widgets.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/screens/settings/misc/sauce_finder_view.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/function.dart';
@@ -18,13 +27,11 @@ import 'package:anymex/widgets/common/cloudflare_webview.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/common/future_reusable_carousel.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/media_items/media_item.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -46,12 +53,18 @@ class ExtensionSearchItem {
   final Future<List<dynamic>> future;
   int status;
   String errorMessage;
+  bool isResolved;
+  List<dynamic>? cachedData;
+  Object? cachedError;
 
   ExtensionSearchItem({
     required this.source,
     required this.future,
     this.status = 1,
     this.errorMessage = '',
+    this.isResolved = false,
+    this.cachedData,
+    this.cachedError,
   });
 }
 
@@ -61,6 +74,7 @@ class SearchPage extends StatefulWidget {
   final bool isManga;
   final ItemType? type;
   final Map<String, dynamic>? initialFilters;
+  final bool autoFocus;
 
   const SearchPage({
     super.key,
@@ -69,6 +83,7 @@ class SearchPage extends StatefulWidget {
     this.type,
     this.source,
     this.initialFilters,
+    this.autoFocus = false,
   });
 
   @override
@@ -91,6 +106,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   String? _errorMessage;
   Map<String, dynamic> _activeFilters = {};
   bool isAdult = false;
+  bool _isFilterPaneOpen = false;
+  bool _isExtensionFilterPane = false;
+  bool _isBestMatch = false;
+  final ValueNotifier<bool> _showScrollToTop = ValueNotifier<bool>(false);
+  ItemType? _selectedTypeOverride;
+  late ServicesType _searchServiceType;
+  ServicesType? _previousNonNovelService;
   int _currentPage = 1;
   bool _isLoadingMore = false;
   bool _hasMoreResults = false;
@@ -103,34 +125,82 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   bool _extensionFiltersLoaded = false;
 
   final FocusNode _searchFocusNode = FocusNode();
+  final FocusNode _shortcutFocusNode = FocusNode(debugLabel: 'SearchShortcuts');
+  VoidCallback? _unregisterShortcuts;
 
   final Map<String, List<ExtensionSearchItem>> _allSourcesCache = {};
   final Map<String, List<Media>> _singleSourceCache = {};
+  final Map<String, ({List<Media> results, bool hasMore, int page})>
+      _serviceSearchCache = {};
 
   ItemType get effectiveType {
-    if (_serviceHandler.serviceType.value == ServicesType.simkl) {
+    if (_searchServiceType == ServicesType.simkl ||
+        _searchServiceType == ServicesType.trakt) {
       return ItemType.anime;
     }
-    return widget.type ?? (widget.isManga ? ItemType.manga : ItemType.anime);
+    final resolved = _selectedTypeOverride ??
+        widget.type ??
+        (widget.isManga ? ItemType.manga : ItemType.anime);
+    if (!_searchServiceType.supportsAnime && resolved == ItemType.anime) {
+      return ItemType.manga;
+    }
+    return resolved;
   }
 
-  bool get isManga =>
-      _serviceHandler.serviceType.value == ServicesType.simkl
-          ? false
-          : effectiveType == ItemType.manga;
+  bool get isManga => _searchServiceType == ServicesType.simkl
+      ? false
+      : (effectiveType == ItemType.manga ||
+          (effectiveType == ItemType.novel && !isExtensionMode));
 
   bool get isExtensionMode =>
-      _serviceHandler.serviceType.value == ServicesType.extensions ||
+      _searchServiceType == ServicesType.extensions ||
       _selectedSource != null ||
-      effectiveType == ItemType.novel;
+      (effectiveType == ItemType.novel &&
+          _searchServiceType != ServicesType.mangabaka &&
+          _searchServiceType != ServicesType.mangaupdates &&
+          _searchServiceType != ServicesType.anilist &&
+          _searchServiceType != ServicesType.kitsu);
+
+  bool get _canOpenServiceFilters =>
+      !isExtensionMode &&
+      (_searchServiceType == ServicesType.anilist ||
+          _searchServiceType == ServicesType.mal);
 
   @override
   void initState() {
     super.initState();
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'search.cycleMediaType': _cycleSearchMediaType,
+      'search.cycleService': _cycleSearchService,
+      'search.openFilters': _openSearchFilters,
+    });
     isAdult = General.hideAdultContent.get(true)
         ? false
         : General.searchIsAdult.get(false);
     _selectedSource = widget.source is Source ? widget.source as Source : null;
+    final initialType =
+        widget.type ?? (widget.isManga ? ItemType.manga : ItemType.anime);
+    if (_selectedSource != null || initialType == ItemType.novel) {
+      final activeService = _serviceHandler.serviceType.value;
+      if (_selectedSource == null &&
+          (activeService == ServicesType.mangabaka ||
+              activeService == ServicesType.mangaupdates ||
+              activeService == ServicesType.anilist ||
+              activeService == ServicesType.kitsu)) {
+        _searchServiceType = activeService;
+      } else {
+        if (activeService != ServicesType.extensions) {
+          _previousNonNovelService = activeService;
+        }
+        _searchServiceType = ServicesType.extensions;
+      }
+    } else {
+      _searchServiceType = _serviceHandler.serviceType.value;
+      if (!_searchServiceType.supportsAnime &&
+          initialType == ItemType.anime) {
+        _selectedTypeOverride = ItemType.manga;
+      }
+    }
     _initializeAnimations();
     _initializeData();
 
@@ -146,16 +216,9 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void _initializeData() {
     _searchController.text = widget.searchTerm;
     _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
-      '${effectiveType.name}_${serviceHandler.serviceType.value.name}',
+      '${effectiveType.name}_${_searchServiceType.name}',
       <String>[],
     );
-
-    if (!isExtensionMode) {
-      prefetchFilterMeta(
-        mediaType: isManga ? 'manga' : 'anime',
-        config: _resolvedFilterConfig(),
-      );
-    }
 
     if (widget.initialFilters != null) {
       _activeFilters = Map<String, dynamic>.from(widget.initialFilters!);
@@ -175,29 +238,42 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _performSearch();
       });
+    } else if (widget.autoFocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          _searchFocusNode.requestFocus();
+        }
+      });
     }
   }
 
   FilterConfig _resolvedFilterConfig() {
-    if (_serviceHandler.serviceType.value == ServicesType.mal) {
+    if (_searchServiceType == ServicesType.mal) {
       return isManga ? FilterConfig.malManga : FilterConfig.malAnime;
     }
     return isManga ? FilterConfig.anilistManga : FilterConfig.anilistAnime;
   }
 
   void _saveHistory() {
-    if (Get.isRegistered<Settings>() && Get.find<Settings>().isIncognito.value) {
+    if (Get.isRegistered<Settings>() &&
+        Get.find<Settings>().isIncognito.value) {
       return;
     }
     DynamicKeys.searchHistory.set(
-      '${effectiveType.name}_${serviceHandler.serviceType.value.name}',
+      '${effectiveType.name}_${_searchServiceType.name}',
       _searchedTerms.toList(),
     );
   }
 
   void _onResultsScroll() {
-    if (!_resultsScrollController.hasClients ||
-        _searchState != SearchState.success ||
+    if (!_resultsScrollController.hasClients) return;
+
+    final shouldShowTop = _resultsScrollController.offset > 220;
+    if (shouldShowTop != _showScrollToTop.value) {
+      _showScrollToTop.value = shouldShowTop;
+    }
+
+    if (_searchState != SearchState.success ||
         _searchResults == null ||
         _searchResults!.isEmpty ||
         _isLoadingMore ||
@@ -211,9 +287,74 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     }
   }
 
+  List<Media> get _displayedSearchResults {
+    final results = _searchResults;
+    if (results == null || results.isEmpty) return const [];
+    final query = (_lastSearchQuery.isNotEmpty
+            ? _lastSearchQuery
+            : _searchController.text)
+        .trim()
+        .toLowerCase();
+    if (!_isBestMatch || query.isEmpty) return results;
+
+    final indexed = results.asMap().entries.toList();
+    indexed.sort((a, b) {
+      final scoreCmp = _bestMatchScore(b.value, query)
+          .compareTo(_bestMatchScore(a.value, query));
+      return scoreCmp != 0 ? scoreCmp : a.key.compareTo(b.key);
+    });
+    return indexed.map((e) => e.value).toList();
+  }
+
+  int _bestMatchScore(Media media, String query) {
+    final candidates = [
+      media.title,
+      media.romajiTitle,
+      media.englishTitle ?? '',
+      media.nativeTitle ?? '',
+    ].map((t) => t.trim().toLowerCase()).where((t) => t.isNotEmpty && t != '?');
+
+    final tokens =
+        query.split(RegExp(r'\s+')).where((t) => t.isNotEmpty).toList();
+    int best = 0;
+
+    for (final title in candidates) {
+      int score = 0;
+      if (title == query) {
+        score = 10000;
+      } else if (title.startsWith(query)) {
+        score = 7500 - (title.length - query.length).clamp(0, 500);
+      } else if (title.contains(query)) {
+        final idx = title.indexOf(query);
+        score = 5000 - idx * 10 - (title.length - query.length).clamp(0, 300);
+      } else if (tokens.isNotEmpty) {
+        int matched = 0;
+        for (final token in tokens) {
+          if (title.contains(token)) matched++;
+        }
+        if (matched > 0) {
+          score = (matched * 1000 ~/ tokens.length) -
+              (title.length - query.length).abs().clamp(0, 200);
+        }
+      }
+      if (score > best) best = score;
+    }
+    return best;
+  }
+
   String _mediaKey(Media media) {
     final rawId = media.id.toString();
     return '${media.serviceType.name}|$rawId';
+  }
+
+  String _buildSearchCacheKey(
+    String query,
+    Map<String, dynamic> apiFilters,
+  ) {
+    final sortedFilters = Map.fromEntries(
+      apiFilters.entries.toList()..sort((a, b) => a.key.compareTo(b.key)),
+    );
+    return '${_searchServiceType.name}|${effectiveType.name}|${query.trim().toLowerCase()}|$isAdult|${jsonEncode(sortedFilters)}';
   }
 
   Map<String, dynamic> _buildApiFilters(String searchQuery) {
@@ -303,15 +444,46 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       return;
     }
 
+    final apiFilters = _buildApiFilters(searchQuery);
+    final cacheKey = _buildSearchCacheKey(searchQuery, apiFilters);
+    final cached = _serviceSearchCache[cacheKey];
+    if (cached != null) {
+      setState(() {
+        _searchResults = List<Media>.from(cached.results);
+        _currentPage = cached.page;
+        _hasMoreResults = cached.hasMore;
+        _isLoadingMore = false;
+        _lastSearchQuery = searchQuery;
+        _lastApiFilters = Map<String, dynamic>.from(apiFilters);
+        _searchState =
+            cached.results.isEmpty ? SearchState.empty : SearchState.success;
+      });
+      if (_resultsScrollController.hasClients) {
+        _resultsScrollController.jumpTo(0);
+      }
+      return;
+    }
+
     await Future.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
 
     try {
-      final apiFilters = _buildApiFilters(searchQuery);
-      final results = (await _serviceHandler.search(SearchParams(
+      final effectiveFilters = Map<String, dynamic>.from(apiFilters);
+      if (effectiveType == ItemType.novel) {
+        if (_searchServiceType == ServicesType.mangabaka) {
+          effectiveFilters['type'] = const ['novel'];
+        } else if (_searchServiceType == ServicesType.mangaupdates) {
+          effectiveFilters['type'] = const ['Novel'];
+        } else if (_searchServiceType == ServicesType.anilist) {
+          effectiveFilters['format_in'] = const ['NOVEL'];
+        } else if (_searchServiceType == ServicesType.kitsu) {
+          effectiveFilters['subtype'] = 'novel';
+        }
+      }
+      final results = (await _searchServiceType.service.search(SearchParams(
             query: searchQuery,
             isManga: isManga,
-            filters: apiFilters.isNotEmpty ? apiFilters : null,
+            filters: effectiveFilters.isNotEmpty ? effectiveFilters : null,
             args: isAdult,
             page: 1,
           ))) ??
@@ -326,6 +498,12 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           uniqueResults.add(item);
         }
       }
+
+      _serviceSearchCache[cacheKey] = (
+        results: List<Media>.from(uniqueResults),
+        hasMore: uniqueResults.isNotEmpty,
+        page: 1,
+      );
 
       setState(() {
         _searchResults = uniqueResults;
@@ -382,7 +560,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         try {
           final rawList = await match.future;
           final mediaList = rawList
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -410,7 +588,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       if (!mounted) return;
 
       final mediaList = rawList
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -443,7 +621,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getPopular(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -473,7 +651,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final pages = await _selectedSource!.methods.getLatestUpdates(1);
       if (!mounted) return;
       final mediaList = pages.list
-          .map((e) => Media.froDMedia(e, effectiveType)
+          .map((e) => Media.froXMedia(e, effectiveType)
             ..sourceId = _selectedSource!.id
             ..sourceName = _selectedSource!.name)
           .toList();
@@ -516,38 +694,55 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
 
   void _showExtensionFilterSheet() {
     if (_extensionFilterList.isEmpty) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => ExtensionFilterSheet(
-        filterList: _extensionFilterList,
-        activeFilters: List.from(_extensionActiveFilters),
-        onReset: () async {
-          final fresh = await _selectedSource!.methods.getFilterList();
-          if (mounted) {
-            setState(() {
-              _extensionFilterList = fresh;
-            });
-          }
-          return fresh;
-        },
-        onApply: (applied) {
-          setState(() {
-            _extensionActiveFilters = applied;
-            _singleSourceCache.clear();
-            if (applied.isNotEmpty) {
-              _extensionBrowseMode = _ExtensionBrowseMode.search;
-            }
-          });
-          _performSearch();
-        },
+    if (isFilterDesktop(context)) {
+      setState(() {
+        _isExtensionFilterPane = true;
+        _isFilterPaneOpen = true;
+      });
+      return;
+    }
+    AnymeXSheet(
+      showDragHandle: true,
+      headerIcon: buildFilterHeroIcon(context),
+      heroTitle: 'Filters',
+      heroSubtitle: 'Refine your search results',
+      customWidget: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.56,
+        child: ExtensionFilterSheet(
+          filterList: _extensionFilterList,
+          activeFilters: List.from(_extensionActiveFilters),
+          onReset: _resetExtensionFilters,
+          onApply: _applyExtensionFilters,
+          isInSheet: true,
+          onClose: () => Navigator.pop(context),
+        ),
       ),
-    );
+    ).show(context);
+  }
+
+  Future<List<dynamic>> _resetExtensionFilters() async {
+    final fresh = await _selectedSource!.methods.getFilterList();
+    if (mounted) {
+      setState(() {
+        _extensionFilterList = fresh;
+      });
+    }
+    return fresh;
+  }
+
+  void _applyExtensionFilters(List<dynamic> applied) {
+    setState(() {
+      _extensionActiveFilters = applied;
+      _singleSourceCache.clear();
+      if (applied.isNotEmpty) {
+        _extensionBrowseMode = _ExtensionBrowseMode.search;
+      }
+    });
+    _performSearch();
   }
 
   void _performAllSourcesSearch(String searchQuery) {
-    final key = searchQuery.toLowerCase().trim();
+    final key = '${effectiveType.name}|${searchQuery.toLowerCase().trim()}';
 
     if (_allSourcesCache.containsKey(key)) {
       setState(() {
@@ -566,8 +761,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       final Future<List<dynamic>> future =
           s.methods.search(searchQuery, 1, []).then<List<dynamic>>((res) {
         return res.list;
-      }).catchError((err) {
-        return <dynamic>[];
       });
 
       return ExtensionSearchItem(source: s, future: future);
@@ -601,7 +794,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (_extensionBrowseMode == _ExtensionBrowseMode.popular) {
           final pages = await _selectedSource!.methods.getPopular(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -609,7 +802,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final pages =
               await _selectedSource!.methods.getLatestUpdates(nextPage);
           results = pages.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
@@ -617,18 +810,28 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           final res = await _selectedSource!.methods
               .search(_lastSearchQuery, nextPage, _extensionActiveFilters);
           results = res.list
-              .map((e) => Media.froDMedia(e, effectiveType)
+              .map((e) => Media.froXMedia(e, effectiveType)
                 ..sourceId = _selectedSource!.id
                 ..sourceName = _selectedSource!.name)
               .toList();
         }
       } else {
-        results = (await _serviceHandler.search(SearchParams(
+        final effectiveFilters = Map<String, dynamic>.from(_lastApiFilters);
+        if (effectiveType == ItemType.novel) {
+          if (_searchServiceType == ServicesType.mangabaka) {
+            effectiveFilters['type'] = const ['novel'];
+          } else if (_searchServiceType == ServicesType.mangaupdates) {
+            effectiveFilters['type'] = const ['Novel'];
+          } else if (_searchServiceType == ServicesType.anilist) {
+            effectiveFilters['format_in'] = const ['NOVEL'];
+          } else if (_searchServiceType == ServicesType.kitsu) {
+            effectiveFilters['subtype'] = 'novel';
+          }
+        }
+        results = (await _searchServiceType.service.search(SearchParams(
               query: _lastSearchQuery,
               isManga: isManga,
-              filters: _lastApiFilters.isNotEmpty
-                  ? Map<String, dynamic>.from(_lastApiFilters)
-                  : null,
+              filters: effectiveFilters.isNotEmpty ? effectiveFilters : null,
               args: isAdult,
               page: nextPage,
             ))) ??
@@ -662,6 +865,15 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           _currentPage = nextPage;
         }
       });
+      if (!isExtensionMode) {
+        final cacheKey =
+            _buildSearchCacheKey(_lastSearchQuery, _lastApiFilters);
+        _serviceSearchCache[cacheKey] = (
+          results: List<Media>.from(_searchResults!),
+          hasMore: _hasMoreResults,
+          page: _currentPage,
+        );
+      }
     } catch (e) {
       Logger.i('Failed to load more search results: $e');
       if (!mounted) return;
@@ -682,84 +894,279 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         error.toString().contains('connection')) {
       return 'Network error. Please check your connection.';
     } else if (error.toString().contains('timeout')) {
-      return 'Search timed out. Please try again.';
+      return context.l10n.searchTimedOut;
     } else if (error.toString().contains('404')) {
-      return 'Service not available. Please try later.';
+      return context.l10n.serviceNotAvailable;
     } else {
-      return 'Something went wrong. Please try again.';
+      return context.l10n.somethingWentWrongTryAgain;
     }
   }
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
     _resultsScrollController
       ..removeListener(_onResultsScroll)
       ..dispose();
+    _showScrollToTop.dispose();
     _searchController.dispose();
     _searchFocusNode.dispose();
+    _shortcutFocusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return AnymeXScaffold(
+    return Focus(
+      focusNode: _shortcutFocusNode,
+      autofocus: !widget.autoFocus,
+      onKeyEvent: (_, event) =>
+          ShortcutService.maybe?.handle(event, ShortcutScope.mediaSearch) ??
+          KeyEventResult.ignored,
+      child: AnymeXScaffold(
         resizeToAvoidBottomInset: false,
-        body: SafeArea(
-          bottom: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Row(
-                  children: [
-                    Material(
-                      color: Colors.transparent,
-                      borderRadius: BorderRadius.circular(50),
-                      child: InkWell(
-                        onTap: () => Get.back(),
-                        borderRadius: BorderRadius.circular(50),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: context.colors.surfaceContainerHighest
-                                .opaque(0.35, iReallyMeanIt: true),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: context.colors.onSurface
-                                  .opaque(0.08, iReallyMeanIt: true),
-                              width: 0.5,
+        body: Stack(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Row(
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          borderRadius: BorderRadius.circular(50),
+                          child: InkWell(
+                            onTap: () => Get.back(),
+                            borderRadius: BorderRadius.circular(50),
+                            child: Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: context.colors.surfaceContainerHighest
+                                    .opaque(0.35, iReallyMeanIt: true),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: context.colors.onSurface
+                                      .opaque(0.08, iReallyMeanIt: true),
+                                  width: 0.5,
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 18,
+                                color: context.colors.onSurface,
+                              ),
                             ),
                           ),
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: 18,
-                            color: context.colors.onSurface,
-                          ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(child: _buildModernSearchBar()),
+                      ],
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(child: _buildModernSearchBar()),
-                  ],
+                  ),
+                  _buildControlsSection(),
+                  const SizedBox(height: 6),
+                  Expanded(child: _buildMainContent()),
+                ],
+              ),
+            ),
+            if (!_isFilterPaneOpen)
+              ValueListenableBuilder<bool>(
+                valueListenable: _showScrollToTop,
+                builder: (context, showTop, _) => SearchFloatingBar(
+                  itemType: effectiveType,
+                  serviceType: _searchServiceType,
+                  onServiceChanged: _switchSearchService,
+                  viewMode: _currentViewMode,
+                  onViewModeChanged: (mode) =>
+                      setState(() => _currentViewMode = mode),
+                  showScrollToTop: showTop,
+                  onScrollToTop: () {
+                    if (_resultsScrollController.hasClients) {
+                      _resultsScrollController.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 350),
+                        curve: Curves.easeOutCubic,
+                      );
+                    }
+                  },
                 ),
               ),
-              _buildControlsSection(),
-              _buildActiveFilters(),
-              const SizedBox(height: 6),
-              Expanded(child: _buildMainContent()),
-            ],
-          ),
-        ));
+            FilterSidePane(
+              isOpen: _isFilterPaneOpen,
+              onClose: () => setState(() => _isFilterPaneOpen = false),
+              child: _buildFilterPaneContent(),
+            ),
+          ],
+        )));
+  }
+
+  Widget _buildFilterPaneContent() {
+    if (!_isFilterPaneOpen) return const SizedBox.shrink();
+    if (_isExtensionFilterPane && _extensionFilterList.isNotEmpty) {
+      return ExtensionFilterSheet(
+        filterList: _extensionFilterList,
+        activeFilters: List.from(_extensionActiveFilters),
+        onReset: _resetExtensionFilters,
+        onApply: _applyExtensionFilters,
+        onClose: () => setState(() => _isFilterPaneOpen = false),
+      );
+    }
+    return SearchFilterSheet(
+      onApplyFilter: (filters) => _performSearch(filters: filters),
+      currentFilters: _activeFilters,
+      mediaType: isManga ? 'manga' : 'anime',
+      config: _resolvedFilterConfig(),
+      onClose: () => setState(() => _isFilterPaneOpen = false),
+    );
+  }
+
+  int _countActiveFilters() {
+    int count = 0;
+    _activeFilters.forEach((key, value) {
+      if (key == 'isLicensed' || value == null) return;
+      if (value is List) {
+        if (value.isNotEmpty) count += value.length;
+      } else {
+        count++;
+      }
+    });
+    return count;
+  }
+
+  void _switchMediaType(ItemType nextType) {
+    if (effectiveType == nextType) return;
+    setState(() {
+      _selectedTypeOverride = nextType;
+      if (nextType == ItemType.novel) {
+        if (_searchServiceType != ServicesType.mangabaka &&
+            _searchServiceType != ServicesType.mangaupdates &&
+            _searchServiceType != ServicesType.anilist &&
+            _searchServiceType != ServicesType.kitsu) {
+          if (_searchServiceType != ServicesType.extensions) {
+            _previousNonNovelService = _searchServiceType;
+          }
+          _searchServiceType = ServicesType.extensions;
+        }
+      } else if (_previousNonNovelService != null) {
+        _searchServiceType = _previousNonNovelService!;
+        _previousNonNovelService = null;
+      }
+      if (nextType == ItemType.manga &&
+          _searchServiceType == ServicesType.simkl) {
+        _searchServiceType = ServicesType.anilist;
+      }
+      _selectedSource = null;
+      _searchResults = null;
+      _extensionSearchItems.clear();
+      _searchState = SearchState.initial;
+      _currentPage = 1;
+      _hasMoreResults = false;
+      _isLoadingMore = false;
+      _activeFilters.clear();
+      _extensionActiveFilters.clear();
+      _extensionFilterList.clear();
+      _extensionFiltersLoaded = false;
+      _showScrollToTop.value = false;
+      _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
+        '${nextType.name}_${_searchServiceType.name}',
+        <String>[],
+      );
+    });
+    if (_searchController.text.trim().isNotEmpty) {
+      _performSearch(query: _searchController.text.trim());
+    }
+  }
+
+  void _switchSearchService(ServicesType nextService) {
+    if (_searchServiceType == nextService) return;
+    setState(() {
+      _searchServiceType = nextService;
+      if (nextService != ServicesType.extensions &&
+          nextService != ServicesType.mangabaka &&
+          nextService != ServicesType.mangaupdates &&
+          nextService != ServicesType.anilist &&
+          nextService != ServicesType.kitsu) {
+        _previousNonNovelService = null;
+        if (effectiveType == ItemType.novel) {
+          _selectedTypeOverride = ItemType.anime;
+        }
+      }
+      if (nextService == ServicesType.simkl ||
+          nextService == ServicesType.trakt) {
+        _selectedTypeOverride = ItemType.anime;
+      } else if (!nextService.supportsAnime &&
+          effectiveType == ItemType.anime) {
+        _selectedTypeOverride = ItemType.manga;
+      }
+      _selectedSource = null;
+      _searchResults = null;
+      _extensionSearchItems.clear();
+      _searchState = SearchState.initial;
+      _currentPage = 1;
+      _hasMoreResults = false;
+      _isLoadingMore = false;
+      _activeFilters.clear();
+      _extensionActiveFilters.clear();
+      _extensionFilterList.clear();
+      _extensionFiltersLoaded = false;
+      _showScrollToTop.value = false;
+      _searchedTerms.value = DynamicKeys.searchHistory.get<List<String>>(
+        '${effectiveType.name}_${_searchServiceType.name}',
+        <String>[],
+      );
+    });
+    if (_searchController.text.trim().isNotEmpty) {
+      _performSearch(query: _searchController.text.trim());
+    }
+  }
+
+  void _cycleSearchMediaType() {
+    final types = !_searchServiceType.supportsAnime
+        ? const [ItemType.manga, ItemType.novel]
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
+    final index = types.indexOf(effectiveType);
+    if (index == -1 || types.length < 2) return;
+    _switchMediaType(types[(index + 1) % types.length]);
+  }
+
+  void _cycleSearchService() {
+    final availableServices = ServicesType.values.where((service) {
+      return switch (effectiveType) {
+        ItemType.anime => service.supportsAnime,
+        ItemType.manga => service.supportsManga,
+        ItemType.novel => service.supportsNovel,
+      };
+    }).toList();
+    if (availableServices.length < 2) return;
+    final index = availableServices.indexOf(_searchServiceType);
+    final nextIndex = index < 0 ? 0 : (index + 1) % availableServices.length;
+    _switchSearchService(availableServices[nextIndex]);
+  }
+
+  void _openSearchFilters() {
+    if (isExtensionMode) {
+      if (_extensionFilterList.isNotEmpty) _showExtensionFilterSheet();
+    } else if (_canOpenServiceFilters) {
+      _showFilterBottomSheet();
+    }
   }
 
   Widget _buildModernSearchBar() {
     final hintText = _selectedSource != null
-        ? 'Search ${_selectedSource!.name}...'
-        : 'Search ${effectiveType.name.capitalizeFirst}...';
+        ? context.l10n.searchTargetEllipsis(_selectedSource!.name ?? '')
+        : context.l10n
+            .searchTargetEllipsis(effectiveType.name.capitalizeFirst ?? '');
 
     final colors = Theme.of(context).colorScheme;
+    final canFilterService = _canOpenServiceFilters;
+    final activeFilterCount = _countActiveFilters();
 
     return AnymeXSearchBar(
       controller: _searchController,
@@ -773,6 +1180,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           _currentPage = 1;
           _isLoadingMore = false;
           _hasMoreResults = false;
+          _showScrollToTop.value = false;
           _lastSearchQuery = '';
           _lastApiFilters = {};
           _extensionSearchItems.clear();
@@ -780,15 +1188,52 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       },
       trailing: [
         if (!isExtensionMode &&
-            serviceHandler.serviceType.value == ServicesType.anilist)
+            !isManga &&
+            _searchServiceType == ServicesType.anilist)
+          IconButton(
+            onPressed: () => navigate(() => const SauceFinderView()),
+            visualDensity: VisualDensity.compact,
+            icon: Icon(
+              Icons.image_search_rounded,
+              size: 18,
+              color: colors.onSurface.opaque(0.7, iReallyMeanIt: true),
+            ),
+          ),
+        if (canFilterService)
           IconButton(
             onPressed: _showFilterBottomSheet,
-            icon: Icon(
-              Icons.tune_rounded,
-              size: 18,
-              color: _activeFilters.isNotEmpty
-                  ? colors.primary
-                  : colors.onSurface.withOpacity(0.5),
+            visualDensity: VisualDensity.compact,
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.tune_rounded,
+                  size: 19,
+                  color: activeFilterCount > 0
+                      ? colors.primary
+                      : colors.onSurface.opaque(0.7, iReallyMeanIt: true),
+                ),
+                if (activeFilterCount > 0)
+                  Positioned(
+                    top: -5,
+                    right: -6,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary,
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: AnymeXText.bold(
+                        '$activeFilterCount',
+                        size: 9,
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
       ],
@@ -798,96 +1243,118 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   Widget _buildControlsSection() {
     final installedSources = effectiveType.extensions;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: Row(
-        children: [
-          if (isExtensionMode) ...[
-            if (_selectedSource != null) ...[
-              Expanded(child: _buildExtensionSingleSourceControls()),
-              const SizedBox(width: 8),
-              _buildViewModeToggle(),
-            ] else ...[
-              Expanded(
-                child: AnymeXPills(
+    if (isExtensionMode && _selectedSource != null) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        child: _buildExtensionSingleSourceControls(),
+      );
+    }
+
+    final types = !_searchServiceType.supportsAnime
+        ? const [ItemType.manga, ItemType.novel]
+        : (!_searchServiceType.supportsManga
+            ? const [ItemType.anime]
+            : ItemType.values);
+
+    final tabIcons = types
+        .map((t) => switch (t) {
+              ItemType.anime => Icons.movie_creation_outlined,
+              ItemType.manga => Icons.menu_book_outlined,
+              ItemType.novel => Icons.auto_stories_outlined,
+            })
+        .toList();
+    final selectedIndex =
+        types.indexOf(effectiveType).clamp(0, types.length - 1);
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.source == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: AnymeXTabBar(
+              selectTabs: types
+                  .map((t) => (t == ItemType.anime &&
+                          (_searchServiceType == ServicesType.simkl ||
+                              _searchServiceType == ServicesType.trakt))
+                      ? context.l10n.moviesAndSeries
+                      : (t.name.capitalizeFirst ?? t.name))
+                  .toList(),
+              icons: tabIcons,
+              selectedIndex: selectedIndex,
+              onTabSelected: (index) => _switchMediaType(types[index]),
+            ),
+          ),
+        if (isExtensionMode && installedSources.isNotEmpty)
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              key: ValueKey('sources_${effectiveType.name}'),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              itemCount: installedSources.length + 1,
+              separatorBuilder: (_, __) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return AnymeXPills(
+                    scrollable: false,
+                    scrollPadding: EdgeInsets.zero,
+                    items: [
+                      PillItem(
+                        label: context.l10n.allSources,
+                        isSelected: _selectedSource == null,
+                        onTap: () {
+                          setState(() => _selectedSource = null);
+                          _performSearch();
+                        },
+                      ),
+                    ],
+                  );
+                }
+                final src = installedSources[index - 1];
+                return AnymeXPills(
+                  scrollable: false,
+                  scrollPadding: EdgeInsets.zero,
                   items: [
                     PillItem(
-                      label: 'All Sources',
-                      isSelected: _selectedSource == null,
+                      label:
+                          '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
+                      iconUrl: src.iconUrl,
+                      badgeIconUrl: src.managerIcon,
+                      isSelected: _selectedSource?.id == src.id,
                       onTap: () {
-                        setState(() => _selectedSource = null);
-                        _performSearch();
-                      },
-                    ),
-                    for (final src in installedSources)
-                      PillItem(
-                        label:
-                            '${src.name ?? "Src"} (${src.lang?.toUpperCase() ?? "ALL"})',
-                        iconUrl: src.iconUrl,
-                        isSelected: _selectedSource?.id == src.id,
-                        onTap: () {
-                          setState(() {
-                            _selectedSource = src;
-                            _sourceController.setActiveSource(src);
-                            if (_searchController.text.trim().isEmpty) {
-                              if (src.supportsPopular == true) {
-                                _extensionBrowseMode =
-                                    _ExtensionBrowseMode.popular;
-                              } else if (src.supportsLatest == true) {
-                                _extensionBrowseMode =
-                                    _ExtensionBrowseMode.latest;
-                              } else {
-                                _extensionBrowseMode =
-                                    _ExtensionBrowseMode.search;
-                              }
+                        setState(() {
+                          _selectedSource = src;
+                          _sourceController.setActiveSource(src);
+                          if (_searchController.text.trim().isEmpty) {
+                            if (src.supportsPopular == true) {
+                              _extensionBrowseMode =
+                                  _ExtensionBrowseMode.popular;
+                            } else if (src.supportsLatest == true) {
+                              _extensionBrowseMode =
+                                  _ExtensionBrowseMode.latest;
                             } else {
                               _extensionBrowseMode =
                                   _ExtensionBrowseMode.search;
                             }
-                            _extensionActiveFilters = [];
-                            _extensionFiltersLoaded = false;
-                            _extensionFilterList = [];
-                          });
-                          _loadExtensionFilters(src);
-                          _performSearch();
-                        },
-                      ),
+                          } else {
+                            _extensionBrowseMode = _ExtensionBrowseMode.search;
+                          }
+                          _extensionActiveFilters = [];
+                          _extensionFiltersLoaded = false;
+                          _extensionFilterList = [];
+                        });
+                        _loadExtensionFilters(src);
+                        _performSearch();
+                      },
+                    ),
                   ],
-                ),
-              ),
-            ],
-          ] else ...[
-            if (serviceHandler.serviceType.value == ServicesType.anilist ||
-                serviceHandler.serviceType.value == ServicesType.mal) ...[
-              if (!General.hideAdultContent.get(true)) ...[
-                _buildToggleButton(
-                  label: 'Adult',
-                  isActive: isAdult,
-                  onTap: () {
-                    setState(() {
-                      isAdult = !isAdult;
-                      General.searchIsAdult.set(isAdult);
-                    });
-                    _performSearch();
-                  },
-                ),
-                const SizedBox(width: 6),
-              ],
-              if (!isManga &&
-                  serviceHandler.serviceType.value == ServicesType.anilist) ...[
-                _buildActionButton(
-                  icon: Iconsax.eye,
-                  label: 'Image',
-                  isActive: false,
-                  onTap: () => navigate(() => const SauceFinderView()),
-                ),
-              ],
-            ],
-            const Spacer(),
-            _buildViewModeToggle(),
-          ],
-        ],
-      ),
+                );
+              },
+            ),
+          ),
+      ],
     );
   }
 
@@ -901,7 +1368,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     final pills = <PillItem>[
       if (widget.source == null)
         PillItem(
-          label: '← All',
+          label: context.l10n.all2,
           isSelected: false,
           onTap: () {
             setState(() {
@@ -917,7 +1384,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         ),
       if (hasPopular)
         PillItem(
-          label: 'Popular',
+          label: context.l10n.popular,
           isSelected: _extensionBrowseMode == _ExtensionBrowseMode.popular,
           onTap: () {
             _searchController.clear();
@@ -930,7 +1397,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         ),
       if (hasLatest)
         PillItem(
-          label: 'Latest',
+          label: context.l10n.latest,
           isSelected: _extensionBrowseMode == _ExtensionBrowseMode.latest,
           onTap: () {
             _searchController.clear();
@@ -943,7 +1410,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         ),
       if (hasFilters)
         PillItem(
-          label: 'Filter',
+          label: context.l10n.filter,
           icon: Icons.tune_rounded,
           isSelected: hasActiveFilters,
           onTap: _showExtensionFilterSheet,
@@ -960,7 +1427,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
                 if (src.baseUrl != null && src.baseUrl!.isNotEmpty) {
                   navigate(() => CloudflareBypassWebView(url: src.baseUrl!));
                 } else {
-                  snackBar('Base URL not available for this source');
+                  snackBar(context.l10n.baseUrlNotAvailableForThis);
                 }
               }
             }),
@@ -968,171 +1435,6 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     ];
 
     return AnymeXPills(items: pills);
-  }
-
-  Widget _buildToggleButton({
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive
-              ? context.colors.primary.opaque(0.1)
-              : context.colors.surfaceContainer.opaque(0.3),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isActive
-                ? context.colors.primary
-                : context.colors.outline.opaque(0.3),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnymeXText(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: isActive
-                        ? context.colors.primary
-                        : context.colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-            const SizedBox(width: 8),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              width: 20,
-              height: 12,
-              decoration: BoxDecoration(
-                color: isActive
-                    ? context.colors.primary
-                    : context.colors.outline.opaque(0.3),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: AnimatedAlign(
-                duration: const Duration(milliseconds: 200),
-                alignment:
-                    isActive ? Alignment.centerRight : Alignment.centerLeft,
-                child: Container(
-                  width: 8,
-                  height: 8,
-                  margin: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    color: context.colors.surface,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required bool isActive,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        decoration: BoxDecoration(
-          color: isActive
-              ? context.colors.primary.opaque(0.1)
-              : context.colors.surfaceContainer.opaque(0.3),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isActive
-                ? context.colors.primary
-                : context.colors.outline.opaque(0.3),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 18,
-              color:
-                  isActive ? context.colors.primary : context.colors.onSurface,
-            ),
-            const SizedBox(width: 8),
-            AnymeXText(
-              label,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: isActive
-                        ? context.colors.primary
-                        : context.colors.onSurface,
-                    fontWeight: FontWeight.w600,
-                  ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildViewModeToggle() {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.colors.surface.opaque(0.5),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: context.colors.outline.opaque(0.3),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildViewModeButton(ViewMode.grid, Iconsax.grid_1),
-          _buildViewModeButton(ViewMode.list, Iconsax.menu_1),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildViewModeButton(ViewMode mode, IconData icon) {
-    final isActive = _currentViewMode == mode;
-    return GestureDetector(
-      onTap: () => setState(() => _currentViewMode = mode),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: isActive ? context.colors.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          icon,
-          size: 20,
-          color: isActive ? context.colors.onPrimary : context.colors.onSurface,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildActiveFilters() {
-    if (_activeFilters.isEmpty) return const SizedBox.shrink();
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: _buildFilterChips(),
-        ),
-      ),
-    );
   }
 
   List<Widget> _buildFilterChips() {
@@ -1162,7 +1464,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         skipKeys.add('${baseKey}Lesser');
 
         final greater = _activeFilters['${baseKey}Greater'] ?? 0;
-        final lesser = _activeFilters['${baseKey}Lesser'] ?? 'Any';
+        final lesser =
+            _activeFilters['${baseKey}Lesser'] ?? context.l10n.anyLabel;
 
         String display;
         if (baseKey == 'year') {
@@ -1188,7 +1491,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       addRangeChip('volume', 'Volumes');
     } else {
       addRangeChip('episode', 'Episodes');
-      addRangeChip('duration', 'Duration (mins)');
+      addRangeChip('duration', context.l10n.durationMins);
     }
 
     _activeFilters.forEach((key, value) {
@@ -1199,7 +1502,8 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (key == 'licensedBy') {
           final Map<String, List<int>> groupedPlatforms = {};
           for (var item in value) {
-            String name = currentServiceMap[item] ?? 'Unknown Service';
+            String name =
+                currentServiceMap[item] ?? context.l10n.unknownService;
             groupedPlatforms.putIfAbsent(name, () => []).add(item as int);
           }
           groupedPlatforms.forEach((name, ids) {
@@ -1284,74 +1588,115 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       return _buildInitialState();
     }
 
-    final bottomPadding = MediaQuery.paddingOf(context).bottom + 32.0;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
 
-    return SingleChildScrollView(
+    return ListView.builder(
+      controller: _resultsScrollController,
       physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPadding),
-      child: Column(
-        children: [
-          for (final item in _extensionSearchItems)
-            Padding(
-              key: ObjectKey(item),
-              padding: const EdgeInsets.only(bottom: 4.0),
-              child: FutureReusableCarousel(
-                title: (item.source.lang?.isNotEmpty ?? false)
-                    ? '${item.source.name ?? "Unknown"} (${item.source.lang!.toUpperCase()})'
-                    : (item.source.name ?? 'Unknown'),
-                future: item.future,
-                type: effectiveType,
-                variant: DataVariant.extension,
-                source: item.source,
-              ),
-            ),
-        ],
-      ),
+      cacheExtent: 600,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(0, 4, 0, bottomPadding),
+      itemCount: _extensionSearchItems.length,
+      itemBuilder: (context, index) {
+        final item = _extensionSearchItems[index];
+        return SourceSearchCarousel(
+          key: ObjectKey(item),
+          source: item.source,
+          future: item.future,
+          type: effectiveType,
+          isInitiallyResolved: item.isResolved,
+          initialData: item.cachedData,
+          initialError: item.cachedError,
+          onResolved: (data, error) {
+            item.isResolved = true;
+            item.cachedData = data;
+            item.cachedError = error;
+          },
+          onRetry: () {
+            item.isResolved = false;
+            item.cachedData = null;
+            item.cachedError = null;
+            return item.source.methods
+                .search(_lastSearchQuery, 1, [])
+                .then<List<dynamic>>((res) => res.list);
+          },
+        );
+      },
     );
   }
 
   Widget _buildInitialState() {
-    return InlineSearchHistory(
-      searchTerms: _searchedTerms,
-      onTermSelected: (term) {
-        _searchController.text = term;
-        _performSearch(query: term);
-      },
-      onHistoryUpdated: (updatedTerms) {
-        setState(() {
-          _searchedTerms.value = updatedTerms;
-        });
-        _saveHistory();
-      },
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
+
+    return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: EdgeInsets.fromLTRB(16, 10, 16, bottomPadding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InlineSearchHistory(
+            searchTerms: _searchedTerms,
+            isManga: isManga,
+            serviceType: _searchServiceType,
+            onTermSelected: (term) {
+              _searchController.text = term;
+              _performSearch(query: term);
+            },
+            onTermFill: (term) {
+              _searchController.text = term;
+              _searchController.selection = TextSelection.collapsed(
+                offset: term.length,
+              );
+              _searchFocusNode.requestFocus();
+            },
+            onHistoryUpdated: (updatedTerms) {
+              setState(() {
+                _searchedTerms.value = updatedTerms;
+              });
+              _saveHistory();
+            },
+          ),
+        ],
+      ),
     );
   }
 
   Widget _buildLoadingState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: context.colors.primary.opaque(0.1, iReallyMeanIt: true),
-              shape: BoxShape.circle,
-            ),
-            child: const ExpressiveLoadingIndicator(),
-          ),
-          const SizedBox(height: 24),
-          AnymeXText(
-            'Searching...',
-            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .onSurface
-                      .opaque(0.7, iReallyMeanIt: true),
-                  fontWeight: FontWeight.w500,
-                ),
-          ),
-        ],
+    final isList = _currentViewMode == ViewMode.list;
+    final crossAxisCount = getResponsiveValue(
+      context,
+      mobileValue: 3,
+      desktopValue: getResponsiveCrossAxisVal(
+        MediaQuery.sizeOf(context).width,
+        itemWidth: 160,
       ),
+    );
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
+
+    return GridView.builder(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
+      physics: const NeverScrollableScrollPhysics(),
+      gridDelegate: isList
+          ? const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 1,
+              mainAxisExtent: 120,
+              mainAxisSpacing: 0,
+            )
+          : SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              crossAxisSpacing: 10.0,
+              mainAxisSpacing: 12.0,
+              childAspectRatio: getGridCardAspectRatio(
+                context: context,
+                crossAxisCount: crossAxisCount,
+                spacing: 10.0,
+                padding: 32.0,
+              ),
+            ),
+      itemCount: isList ? 6 : crossAxisCount * 3,
+      itemBuilder: (context, index) =>
+          buildSearchCardSkeleton(context, isList: isList),
     );
   }
 
@@ -1373,13 +1718,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(height: 24),
-          const AnymeXText.bold(
-            'Oops! Something went wrong',
+          AnymeXText.bold(
+            context.l10n.oopsSomethingWentWrong,
             size: 18,
           ),
           const SizedBox(height: 8),
           AnymeXText.regular(
-            _errorMessage ?? 'Please try again later',
+            _errorMessage ?? context.l10n.pleaseTryAgainLater,
             textAlign: TextAlign.center,
             size: 14,
             color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
@@ -1427,7 +1772,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           ),
           const SizedBox(height: 8),
           AnymeXText.regular(
-            'Try adjusting your search terms or filters',
+            context.l10n.tryAdjustingSearchFilters,
             textAlign: TextAlign.center,
             size: 14,
             color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
@@ -1442,60 +1787,190 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   Widget _buildSearchResults() {
-    if (_searchResults == null || _searchResults!.isEmpty) {
+    final results = _displayedSearchResults;
+    if (results.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    final itemCount = _searchResults!.length + (_isLoadingMore ? 1 : 0);
+    final isList = _currentViewMode == ViewMode.list;
     final crossAxisCount = getResponsiveValue(context,
         mobileValue: 3,
         desktopValue: getResponsiveCrossAxisVal(
             MediaQuery.sizeOf(context).width,
-            itemWidth: 115));
+            itemWidth: 160));
+    final loadingSkeletonCount =
+        _isLoadingMore ? (isList ? 1 : crossAxisCount) : 0;
+    final itemCount = results.length + loadingSkeletonCount;
 
-    final bottomPadding = MediaQuery.paddingOf(context).bottom + 32.0;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
+    final colors = Theme.of(context).colorScheme;
+    final displayQuery = (_lastSearchQuery.isNotEmpty
+            ? _lastSearchQuery
+            : _searchController.text)
+        .trim();
 
-    return GridView.builder(
+    return CustomScrollView(
       controller: _resultsScrollController,
-      padding: EdgeInsets.fromLTRB(16, 12, 16, bottomPadding),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       physics: const BouncingScrollPhysics(),
-      gridDelegate: _currentViewMode == ViewMode.list
-          ? const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 1, mainAxisExtent: 120, mainAxisSpacing: 0)
-          : SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: crossAxisCount,
-              crossAxisSpacing: 12.0,
-              mainAxisSpacing: 12.0,
-              childAspectRatio: getGridCardAspectRatio(
-                context: context,
-                crossAxisCount: crossAxisCount,
-                spacing: 12.0,
-                padding: 40.0,
-              ),
+      slivers: [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: AnymeXText.bold(
+                        displayQuery.isNotEmpty ? displayQuery : 'Explore',
+                        size: 26,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(50),
+                      ),
+                      child: AnymeXText.semiBold(
+                        '${results.length} results',
+                        size: 12,
+                        color: colors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
+                  child: Row(
+                    children: [
+                      _buildSortChip(colors),
+                      ..._buildFilterChips(),
+                    ],
+                  ),
+                ),
+              ],
             ),
-      itemCount: itemCount,
-      itemBuilder: (context, index) {
-        if (_isLoadingMore && index == _searchResults!.length) {
-          return const Center(child: ExpressiveLoadingIndicator());
-        }
-
-        final media = _searchResults![index];
-        return AnimationConfiguration.staggeredGrid(
-          position: index,
-          columnCount: _currentViewMode == ViewMode.list ? 1 : 3,
-          child: ScaleAnimation(
-            duration: const Duration(milliseconds: 100),
-            child: _currentViewMode == ViewMode.list
-                ? _buildListItem(
-                    media, index == 0, index == _searchResults!.length - 1)
-                : GridAnimeCard(
-                    data: media,
-                    isManga: isManga,
-                    type: effectiveType,
-                    variant: CardVariant.search),
           ),
-        );
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomPadding),
+          sliver: SliverGrid(
+            gridDelegate: isList
+                ? const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 1,
+                    mainAxisExtent: 120,
+                    mainAxisSpacing: 2,
+                  )
+                : SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: crossAxisCount,
+                    crossAxisSpacing: 10.0,
+                    mainAxisSpacing: 12.0,
+                    childAspectRatio: getGridCardAspectRatio(
+                      context: context,
+                      crossAxisCount: crossAxisCount,
+                      spacing: 10.0,
+                      padding: 32.0,
+                    ),
+                  ),
+            delegate: SliverChildBuilderDelegate(
+              (context, index) {
+                if (index >= results.length) {
+                  return buildSearchCardSkeleton(context, isList: isList);
+                }
+
+                final media = results[index];
+                return AnimationConfiguration.staggeredGrid(
+                  position: index,
+                  columnCount: isList ? 1 : 3,
+                  child: ScaleAnimation(
+                    duration: const Duration(milliseconds: 100),
+                    child: isList
+                        ? _buildListItem(
+                            media,
+                            index == 0,
+                            index == results.length - 1,
+                          )
+                        : GridAnimeCard(
+                            data: media,
+                            isManga: isManga,
+                            type: effectiveType,
+                            variant: CardVariant.search,
+                          ),
+                  ),
+                );
+              },
+              childCount: itemCount.toInt(),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSortChip(ColorScheme colors) {
+    return AnymeXPopupMenuButton<bool>(
+      tooltip: _isBestMatch ? 'Best Match' : 'Relevance',
+      title: 'Sort Results',
+      onSelected: (value) {
+        if (value != null && value != _isBestMatch) {
+          setState(() => _isBestMatch = value);
+        }
       },
+      items: [
+        AnymeXMenuItem<bool>(
+          value: false,
+          title: 'Relevance',
+          subtitle: 'Default search order',
+          leadingIcon: Icons.swap_vert_rounded,
+          trailingIcon: !_isBestMatch ? Icons.check_rounded : null,
+          color: !_isBestMatch ? colors.primary : null,
+        ),
+        AnymeXMenuItem<bool>(
+          value: true,
+          title: 'Best Match',
+          subtitle: 'Local match with search term',
+          leadingIcon: Icons.auto_awesome_rounded,
+          trailingIcon: _isBestMatch ? Icons.check_rounded : null,
+          color: _isBestMatch ? colors.primary : null,
+        ),
+      ],
+      child: Container(
+        margin: const EdgeInsets.only(right: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(50),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              _isBestMatch
+                  ? Icons.auto_awesome_rounded
+                  : Icons.swap_vert_rounded,
+              size: 14,
+              color: colors.primary,
+            ),
+            const SizedBox(width: 5),
+            AnymeXText.semiBold(
+              _isBestMatch ? 'Best Match' : 'Relevance',
+              size: 12,
+              color: colors.primary,
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1610,8 +2085,10 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   void _navigateToDetails(Media media, String heroTag) {
     if (effectiveType == ItemType.novel) {
       final novSource = _selectedSource ??
-          _sourceController.activeNovelSource.value ??
-          _sourceController.installedNovelExtensions.firstOrNull;
+          (media.serviceType == ServicesType.extensions
+              ? (_sourceController.activeNovelSource.value ??
+                  _sourceController.installedNovelExtensions.firstOrNull)
+              : null);
       navigateWithAnimation(() => NovelDetailsPage(
             media: media,
             tag: heroTag,
@@ -1643,6 +2120,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
   }
 
   void _showFilterBottomSheet() {
+    if (isFilterDesktop(context)) {
+      setState(() {
+        _isExtensionFilterPane = false;
+        _isFilterPaneOpen = true;
+      });
+      return;
+    }
     showFilterBottomSheet(context, (filters) {
       _performSearch(filters: filters);
     },
@@ -1678,9 +2162,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     switch (key) {
       case 'onList':
         if (isManga) {
-          return value == true ? "My Manga Only" : "Hide My Manga";
+          return value == true
+              ? context.l10n.myMangaOnly
+              : context.l10n.hideMyManga;
         }
-        return value == true ? "My Anime Only" : "Hide My Anime";
+        return value == true
+            ? context.l10n.myAnimeOnly
+            : context.l10n.hideMyAnime;
 
       case 'status':
         return value.toString();
@@ -1701,13 +2189,13 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         return "Year: $value";
 
       case 'episodeGreater':
-        return "Min Ep: $value";
+        return context.l10n.minEpValue(value.toString());
       case 'episodeLesser':
-        return "Max Ep: $value";
+        return context.l10n.maxEpValue(value.toString());
       case 'chapterGreater':
-        return "Min Chap: $value";
+        return context.l10n.minChapValue(value.toString());
       case 'chapterLesser':
-        return "Max Chap: $value";
+        return context.l10n.maxChapValue(value.toString());
 
       default:
         return value.toString();
@@ -1731,64 +2219,25 @@ class _MoreOptionsPillContent extends StatelessWidget {
     return GestureDetector(
       onTapDown: (details) {
         final position = details.globalPosition;
-        showMenu<String>(
+        showAnymeXPopupMenu<String>(
           context: context,
-          position: RelativeRect.fromLTRB(
-            position.dx,
-            position.dy + 10,
-            position.dx + 40,
-            position.dy + 100,
-          ),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: colors.outline.withOpacity(0.12)),
-          ),
-          color: colors.surface,
-          elevation: 6,
+          position: position,
+          width: 190.0,
           items: [
-            PopupMenuItem<String>(
+            AnymeXMenuItem<String>(
               value: 'settings',
-              height: 40,
-              child: Row(
-                children: [
-                  Icon(Icons.settings_outlined,
-                      size: 18, color: colors.primary),
-                  const SizedBox(width: 12),
-                  AnymeXText(
-                    'Extension Settings',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontFamily: 'Linotte',
-                      fontWeight: FontWeight.w500,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ],
-              ),
+              title: context.l10n.extensionSettings,
+              leadingIcon: Icons.settings_outlined,
+              onTap: () => onTap('settings'),
             ),
-            PopupMenuItem<String>(
+            AnymeXMenuItem<String>(
               value: 'webview',
-              height: 40,
-              child: Row(
-                children: [
-                  Icon(Icons.public_rounded, size: 18, color: colors.primary),
-                  const SizedBox(width: 12),
-                  AnymeXText(
-                    'Open Webview',
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontFamily: 'Linotte',
-                      fontWeight: FontWeight.w500,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ],
-              ),
+              title: context.l10n.openWebview,
+              leadingIcon: Icons.public_rounded,
+              onTap: () => onTap('webview'),
             ),
           ],
-        ).then((value) {
-          if (value != null) onTap(value);
-        });
+        );
       },
       child: Icon(
         Icons.more_vert_rounded,

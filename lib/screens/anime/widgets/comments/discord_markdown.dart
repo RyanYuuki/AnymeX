@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -124,9 +125,10 @@ class DiscordMarkdown extends StatelessWidget {
             spacing: 8,
             runSpacing: 8,
             children: collectedImages
-                .map((img) => _ImageThumbnail(
-                      image: img,
-                      colorScheme: colorScheme,
+                .map((img) => _buildImageThumbnail(
+                      context,
+                      img,
+                      colorScheme,
                     ))
                 .toList(),
           ),
@@ -474,7 +476,7 @@ class DiscordMarkdown extends StatelessWidget {
 
     double? width;
     final widthMatch = RegExp(
-      r'width=["'']{1,2}([^"''\s>]+)["'']{1,2}',
+      r'width=["'']{1,2}([^"''s>]+)["'']{1,2}',
       caseSensitive: false,
     ).firstMatch(tagAttributes);
     if (widthMatch != null) {
@@ -486,7 +488,7 @@ class DiscordMarkdown extends StatelessWidget {
 
     double? height;
     final heightMatch = RegExp(
-      r'height=["'']{1,2}([^"''\s>]+)["'']{1,2}',
+      r'height=["'']{1,2}([^"''s>]+)["'']{1,2}',
       caseSensitive: false,
     ).firstMatch(tagAttributes);
     if (heightMatch != null) {
@@ -619,99 +621,85 @@ class CommentMediaImage {
   });
 }
 
-// ---------------------------------------------------------------------------
-// _ImageThumbnail – inline image preview with auto-sizing & full-size viewer
-// ---------------------------------------------------------------------------
+Widget _buildImageThumbnail(
+  BuildContext context,
+  CommentMediaImage image,
+  ColorScheme colorScheme,
+) {
+  const double defaultMaxHeight = 180.0;
+  const double defaultMaxWidth = 260.0;
+  final targetWidth = image.width?.clamp(40.0, defaultMaxWidth);
+  final targetHeight = image.height?.clamp(40.0, defaultMaxHeight);
 
-class _ImageThumbnail extends StatelessWidget {
-  const _ImageThumbnail({
-    required this.image,
-    required this.colorScheme,
-    this.defaultMaxHeight = 180.0,
-    this.defaultMaxWidth = 260.0,
-  });
-
-  final CommentMediaImage image;
-  final ColorScheme colorScheme;
-  final double defaultMaxHeight;
-  final double defaultMaxWidth;
-
-  @override
-  Widget build(BuildContext context) {
-    final targetWidth = image.width?.clamp(40.0, defaultMaxWidth);
-    final targetHeight = image.height?.clamp(40.0, defaultMaxHeight);
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
-          border: Border.all(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-            width: 1,
-          ),
-          borderRadius: BorderRadius.circular(10),
+  return ClipRRect(
+    borderRadius: BorderRadius.circular(10),
+    child: Container(
+      decoration: BoxDecoration(
+        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+        border: Border.all(
+          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+          width: 1,
         ),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: targetWidth ?? defaultMaxWidth,
-            maxHeight: targetHeight ?? defaultMaxHeight,
-          ),
-          child: GestureDetector(
-            onTap: () => _openFullSizeViewer(context),
-            child: CachedNetworkImage(
-              imageUrl: image.url,
-              fit: BoxFit.contain,
-              placeholder: (context, url) => Container(
-                height: 90,
-                width: 130,
-                decoration: BoxDecoration(
-                  color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                  borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: targetWidth ?? defaultMaxWidth,
+          maxHeight: targetHeight ?? defaultMaxHeight,
+        ),
+        child: GestureDetector(
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => _FullScreenImageViewer(
+                  imageUrls: [image.url],
+                  initialIndex: 0,
                 ),
-                child: Center(
-                  child: SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                    ),
+              ),
+            );
+          },
+          child: CachedNetworkImage(
+            imageUrl: image.url,
+            fit: BoxFit.contain,
+            placeholder: (context, url) => Container(
+              height: 90,
+              width: 130,
+              decoration: BoxDecoration(
+                color:
+                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
                   ),
                 ),
               ),
-              errorWidget: (context, url, error) => Container(
-                height: 60,
-                width: 120,
-                decoration: BoxDecoration(
-                  color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Center(
-                  child: Icon(
-                    Icons.broken_image_outlined,
-                    color: colorScheme.error.withValues(alpha: 0.6),
-                    size: 22,
-                  ),
+            ),
+            errorWidget: (context, url, error) => Container(
+              height: 60,
+              width: 120,
+              decoration: BoxDecoration(
+                color: colorScheme.errorContainer.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Center(
+                child: Icon(
+                  Icons.broken_image_outlined,
+                  color: colorScheme.error.withValues(alpha: 0.6),
+                  size: 22,
                 ),
               ),
             ),
           ),
         ),
       ),
-    );
-  }
-
-  void _openFullSizeViewer(BuildContext context) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => _FullScreenImageViewer(
-          imageUrls: [image.url],
-          initialIndex: 0,
-        ),
-      ),
-    );
-  }
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -765,7 +753,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
         actions: [
           IconButton(
             icon: const Icon(Icons.launch_outlined, size: 20),
-            tooltip: 'Open in browser',
+            tooltip: context.l10n.openInBrowser2,
             onPressed: () async {
               final uri = Uri.parse(widget.imageUrls[_currentIndex]);
               if (await canLaunchUrl(uri)) {
@@ -809,7 +797,7 @@ class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Failed to load image',
+                      context.l10n.failedToLoadImage,
                       style:
                           TextStyle(color: Colors.white.withValues(alpha: 0.6)),
                     ),
@@ -856,8 +844,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _ToolbarButton(
-              label: 'Bold',
+            _buildToolbarButton(
+              label: context.l10n.bold,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('**', '**'),
               child: Text(
@@ -870,8 +858,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Italic',
+            _buildToolbarButton(
+              label: context.l10n.italic,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('*', '*'),
               child: Text(
@@ -884,8 +872,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Strikethrough',
+            _buildToolbarButton(
+              label: context.l10n.strikethrough,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('~~', '~~'),
               child: Text(
@@ -900,8 +888,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Code',
+            _buildToolbarButton(
+              label: context.l10n.code,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('`', '`'),
               child: Text(
@@ -914,8 +902,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Spoiler',
+            _buildToolbarButton(
+              label: context.l10n.spoiler,
               colorScheme: colorScheme,
               onTap: onSpoilerTap ?? () => _wrapSelection('||', '||'),
               child: Text(
@@ -928,8 +916,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Quote',
+            _buildToolbarButton(
+              label: context.l10n.quote,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('> ', ''),
               child: Text(
@@ -942,8 +930,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Bullet List',
+            _buildToolbarButton(
+              label: context.l10n.bulletList,
               colorScheme: colorScheme,
               onTap: _insertBulletList,
               child: Icon(
@@ -953,8 +941,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 4),
-            _ToolbarButton(
-              label: 'Numbered List',
+            _buildToolbarButton(
+              label: context.l10n.numberedList,
               colorScheme: colorScheme,
               onTap: _insertNumberedList,
               child: Icon(
@@ -965,8 +953,8 @@ class MarkdownFormattingToolbar extends StatelessWidget {
             ),
             if (onGifTap != null) ...[
               const SizedBox(width: 4),
-              _ToolbarButton(
-                label: 'GIF',
+              _buildToolbarButton(
+                label: context.l10n.gif,
                 colorScheme: colorScheme,
                 onTap: onGifTap!,
                 child: Container(
@@ -1102,47 +1090,32 @@ class MarkdownFormattingToolbar extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------------------
-// _ToolbarButton – individual formatting button
-// ---------------------------------------------------------------------------
-
-class _ToolbarButton extends StatelessWidget {
-  const _ToolbarButton({
-    required this.label,
-    required this.child,
-    required this.colorScheme,
-    required this.onTap,
-  });
-
-  final String label;
-  final Widget child;
-  final ColorScheme colorScheme;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: label,
-      waitDuration: const Duration(milliseconds: 400),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(
-              color:
-                  colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Center(child: child),
+Widget _buildToolbarButton({
+  required String label,
+  required Widget child,
+  required ColorScheme colorScheme,
+  required VoidCallback onTap,
+}) {
+  return Tooltip(
+    message: label,
+    waitDuration: const Duration(milliseconds: 400),
+    child: Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+            borderRadius: BorderRadius.circular(6),
           ),
+          child: Center(child: child),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

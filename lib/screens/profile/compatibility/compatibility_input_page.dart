@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -208,7 +209,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
     final name2 = _username2Controller.text.trim();
 
     if (name2.isEmpty) {
-      snackBar('Please enter a username to compare with.');
+      snackBar(context.l10n.pleaseEnterAUsernameToCompare);
       return;
     }
 
@@ -220,13 +221,13 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
           loggedInName.isNotEmpty &&
           name2.toLowerCase() == loggedInName) {
         snackBar(
-            'Cannot compare your profile with yourself! Please enter a different username.');
+            context.l10n.cannotCompareYourProfileWithYourself);
         return;
       }
     } else {
       if (name1.toLowerCase() == name2.toLowerCase()) {
         snackBar(
-            'Cannot compare a user with themselves! Please enter two different usernames.');
+            context.l10n.cannotCompareAUserWithThemselves);
         return;
       }
     }
@@ -260,7 +261,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
       navigate(() => CompatibilityResultPage(controller: _controller));
       setState(() => _submitted = false);
     } else {
-      snackBar('Could not calculate compatibility.');
+      snackBar(context.l10n.couldNotCalculateCompatibility);
       setState(() => _submitted = false);
     }
   }
@@ -376,7 +377,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
             context: context,
             name: user1Name,
             avatar: user1Avatar,
-            placeholderName: 'User 1',
+            placeholderName: context.l10n.userOne,
             placeholderIcon: Iconsax.user,
             borderColor: colorScheme.primary.opaque(0.8),
             shadowColor: colorScheme.primary.opaque(0.25),
@@ -432,7 +433,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
                     ),
                   ),
                   child: AnymeXText(
-                    'VS',
+                    context.l10n.vs,
                     size: 10,
                     variant: TextVariant.bold,
                     color: colorScheme.primary,
@@ -445,7 +446,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
             context: context,
             name: user2Name,
             avatar: user2Avatar,
-            placeholderName: 'Target User',
+            placeholderName: context.l10n.targetUser,
             placeholderIcon: hasUser2 ? Iconsax.user_tick : Iconsax.user_search,
             borderColor: hasUser2
                 ? colorScheme.secondary.opaque(0.8)
@@ -525,15 +526,16 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
   Widget _buildFirstUserInput(BuildContext context) {
     return _buildUserInputSection(
       context,
-      title: 'First User',
+      title: context.l10n.firstUser,
       controller: _username1Controller,
-      hintText: 'Enter first AniList username',
+      hintText: context.l10n.enterFirstAnilistUsername,
       prefixIcon: Iconsax.user,
       isUser1: true,
       onChanged: _onUser1Changed,
       textInputAction: TextInputAction.next,
-      validator: (v) =>
-          (v == null || v.trim().isEmpty) ? 'Please enter a username' : null,
+      validator: (v) => (v == null || v.trim().isEmpty)
+          ? context.l10n.pleaseEnterUsername
+          : null,
     );
   }
 
@@ -541,17 +543,17 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
     return _buildUserInputSection(
       context,
       title: (_compareTwoPeople || !isLoggedIn || !widget.useLoggedInUser)
-          ? 'Second User'
-          : 'Compare With',
+          ? context.l10n.secondUser
+          : context.l10n.compareWith,
       controller: _username2Controller,
-      hintText: 'Enter AniList username',
+      hintText: context.l10n.enterAnilistUsername,
       prefixIcon: Iconsax.user_search,
       isUser1: false,
       onChanged: _onUser2Changed,
       textInputAction: TextInputAction.done,
       validator: (v) {
         if (v == null || v.trim().isEmpty) {
-          return 'Please enter a username';
+          return context.l10n.pleaseEnterUsername;
         }
         if (!_compareTwoPeople && widget.useLoggedInUser) {
           final loggedIn = Get.find<AnilistAuth>()
@@ -563,13 +565,13 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
           if (loggedIn != null &&
               loggedIn.isNotEmpty &&
               v.trim().toLowerCase() == loggedIn) {
-            return 'Cannot compare with yourself';
+            return context.l10n.cannotCompareWithYourself;
           }
         }
         if (_compareTwoPeople &&
             _username1Controller.text.trim().toLowerCase() ==
                 v.trim().toLowerCase()) {
-          return 'Please enter two different usernames';
+          return context.l10n.pleaseEnterTwoDifferentUsernames;
         }
         return null;
       },
@@ -593,13 +595,13 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
                   child: AnymeXProgressIndicator(strokeWidth: 2.5),
                 ),
               )
-            : const Row(
+            : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Iconsax.heart5, size: 20),
-                  SizedBox(width: 8),
+                  const Icon(Iconsax.heart5, size: 20),
+                  const SizedBox(width: 8),
                   AnymeXText(
-                    'Calculate Compatibility',
+                    context.l10n.calculateCompatibility,
                     variant: TextVariant.bold,
                     size: 15,
                   ),
@@ -705,7 +707,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
 
   Widget _buildDesktopFollowingGrid(BuildContext context) {
     return AnymeXSectionBuilder(
-      title: 'Quick Select (Following)',
+      title: context.l10n.quickSelectFollowing,
       children: [
         Padding(
           padding: const EdgeInsets.all(12),
@@ -760,13 +762,13 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
           const SizedBox(height: 14),
           AnymeXText(
             'AniMatch calculates real-time overlap across:\n'
-            '• Anime & Manga Watch/Read Stats\n'
-            '• Mean Score & Standard Deviation Affinity\n'
-            '• Release Decades (2000s, 2010s, 2020s)\n'
-            '• Media Formats (TV, Movie, OVA, ONA)\n'
-            '• Shared Top Genres & Tags\n'
-            '• Favorite Voice Actors, Staff & Studios\n'
-            '• Mutual Social Connections & Following',
+            '${context.l10n.compatibilityFeatureWatchReadStats}\n'
+            '${context.l10n.compatibilityFeatureMeanScore}\n'
+            '${context.l10n.compatibilityFeatureReleaseDecades}\n'
+            '${context.l10n.compatibilityFeatureMediaFormats}\n'
+            '${context.l10n.compatibilityFeatureSharedGenres}\n'
+            '${context.l10n.compatibilityFeatureFavoriteStaff}\n'
+            '${context.l10n.compatibilityFeatureMutualSocial}',
             size: 12,
             color: colorScheme.onSurfaceVariant,
           ),
@@ -782,7 +784,10 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
         if (isLoggedIn && widget.useLoggedInUser) ...[
           AnymeXTabBar(
             height: 46,
-            selectTabs: const ['With My Profile', 'Compare Two Users'],
+            selectTabs: [
+              context.l10n.withMyProfile,
+              context.l10n.compareTwoUsers
+            ],
             icons: const [Iconsax.user, Iconsax.people],
             selectedIndex: _compareTwoPeople ? 1 : 0,
             onTabSelected: (idx) {
@@ -813,7 +818,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
 
   Widget _buildMobileFollowingCarousel(BuildContext context) {
     return AnymeXSectionBuilder(
-      title: 'Quick Select (Following)',
+      title: context.l10n.quickSelectFollowing,
       children: [
         SizedBox(
           height: 110,
@@ -841,7 +846,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
   Widget build(BuildContext context) {
     return AnymeXScaffold(
       showHeader: true,
-      headerTitle: 'AniMatch Compatibility',
+      headerTitle: context.l10n.animatchCompatibility,
       body: Obx(() {
         final isLoggedIn = Get.find<AnilistAuth>().isLoggedIn.value;
         final loggedInProfile = Get.find<AnilistAuth>().profileData.value;

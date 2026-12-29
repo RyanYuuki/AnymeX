@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
@@ -52,18 +53,33 @@ class NovelDetailsController extends GetxController {
 
     media.value = Media(
       id: initialMedia.id,
+      idMal: initialMedia.idMal,
       title: initialMedia.title,
       romajiTitle: initialMedia.romajiTitle,
       description: initialMedia.description,
       poster: initialMedia.poster,
       cover: initialMedia.cover,
+      rating: initialMedia.rating,
+      status: initialMedia.status,
+      format: initialMedia.format,
+      genres: initialMedia.genres,
+      studios: initialMedia.studios,
+      aired: initialMedia.aired,
+      totalChapters: initialMedia.totalChapters,
       mediaType: ItemType.novel,
-      serviceType: ServicesType.extensions,
+      serviceType: initialMedia.serviceType,
+      recommendations: initialMedia.recommendations,
       season: activeSource.value?.name ?? '',
     );
 
     getOfflineMedia();
-    _fetchChaptersOnly(url: initialMedia.id);
+    if (initialMedia.serviceType != ServicesType.extensions &&
+        initialMedia.serviceType != ServicesType.offline &&
+        activeSource.value != null) {
+      switchSource(activeSource.value!);
+    } else {
+      _fetchChaptersOnly(url: initialMedia.id);
+    }
     if (Get.isRegistered<DiscordRPCController>()) {
       DiscordRPCController.instance.updateMediaPresence(media: media.value);
     }
@@ -89,7 +105,7 @@ class NovelDetailsController extends GetxController {
       return;
     }
     try {
-      final data = await source.methods.getDetail(DMedia(url: url));
+      final data = await source.methods.getDetail(XMedia(url: url));
       final fetched = Media.fromDManga(data, ItemType.novel);
       if (fetched.id.isEmpty || fetched.id == '0') {
         fetched.id = url;
@@ -116,18 +132,18 @@ class NovelDetailsController extends GetxController {
       media.value = fetched;
       CommentPreloader.to.preloadComments(media.value);
     } catch (e) {
-      errorSnackBar('Failed to fetch chapters');
+      errorSnackBar(Get.context!.l10n.failedToFetchChapters);
     } finally {
       isLoading.value = false;
       isChaptersLoading.value = false;
     }
   }
 
-  Future<DMedia?> _searchBestMatch(Source source, String query) async {
+  Future<XMedia?> _searchBestMatch(Source source, String query) async {
     try {
       final results = (await source.methods.search(query, 1, [])).list;
       if (results.isEmpty) return null;
-      final valid = results.whereType<DMedia>().toList();
+      final valid = results.whereType<XMedia>().toList();
       if (valid.isEmpty) return null;
       final lQuery = query.toLowerCase().trim();
       final exact = valid.firstWhereOrNull(
@@ -169,7 +185,7 @@ class NovelDetailsController extends GetxController {
     }
     try {
       final data =
-          await source.methods.getDetail(DMedia(url: selectedMedia.id));
+          await source.methods.getDetail(XMedia(url: selectedMedia.id));
       final fetched = Media.fromDManga(data, ItemType.novel);
       chapters.value = fetched.altMediaContent ?? [];
       searchedTitle.value = 'Found: ${selectedMedia.title}';
@@ -178,7 +194,7 @@ class NovelDetailsController extends GetxController {
       fetched.season = source.name ?? '';
       _cachedSourceMedia = fetched;
     } catch (e) {
-      errorSnackBar('Failed to fetch chapters');
+      errorSnackBar(Get.context!.l10n.failedToFetchChapters);
     } finally {
       isChaptersLoading.value = false;
     }
@@ -201,7 +217,7 @@ class NovelDetailsController extends GetxController {
         CommentPreloader.to.preloadComments(media.value);
       }
     } catch (e) {
-      errorSnackBar('Sync failed');
+      errorSnackBar(Get.context!.l10n.syncFailed);
     } finally {
       isSyncing.value = false;
     }
@@ -213,7 +229,7 @@ class NovelDetailsController extends GetxController {
   }) {
     final source = activeSource.value;
     if (source == null) {
-      errorSnackBar('No source selected');
+      errorSnackBar(Get.context!.l10n.noSourceSelected);
       return;
     }
     final chaps = filteredChapters ?? chapters;

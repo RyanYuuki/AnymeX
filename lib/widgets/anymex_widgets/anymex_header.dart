@@ -1,11 +1,16 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
+import 'package:get/get.dart';
+import 'package:material_3_expressive/material_3_expressive.dart';
 
 class AnymeXHeader extends StatefulWidget {
   final String title;
@@ -18,7 +23,7 @@ class AnymeXHeader extends StatefulWidget {
   final ValueChanged<String>? onSearchChanged;
   final ValueChanged<String>? onSearchSubmitted;
   final VoidCallback? onSearchClear;
-  final String searchHint;
+  final String? searchHint;
 
   const AnymeXHeader({
     super.key,
@@ -32,7 +37,7 @@ class AnymeXHeader extends StatefulWidget {
     this.onSearchChanged,
     this.onSearchSubmitted,
     this.onSearchClear,
-    this.searchHint = 'Search...',
+    this.searchHint,
   });
 
   @override
@@ -65,34 +70,38 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
     VoidCallback? onTap,
   }) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
     final radius = BorderRadius.circular(30.multiplyRadius());
+
+    final pillContent = Container(
+      padding:
+          padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainer
+            .withValues(alpha: isDark ? 0.55 : 0.80),
+        borderRadius: radius,
+        border: Border.all(
+          color: theme.colorScheme.onSurface
+              .withValues(alpha: isDark ? 0.08 : 0.12),
+          width: 0.5,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.08 : 0.05),
+            blurRadius: 24,
+            spreadRadius: 0,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: child,
+    );
 
     Widget content = ClipRRect(
       borderRadius: radius,
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
-        child: Container(
-          padding:
-              padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer.opaque(0.55),
-            borderRadius: radius,
-            border: Border.all(
-              color:
-                  theme.colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
-              width: 0.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.opaque(0.08, iReallyMeanIt: true),
-                blurRadius: 24,
-                spreadRadius: 0,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: child,
-        ),
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: pillContent,
       ),
     );
 
@@ -171,37 +180,66 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
 
     final isLongTitle = textPainter.size.width > maxHeaderWidth;
 
-    return Row(
-      key: const ValueKey('split'),
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        Flexible(
-          fit: FlexFit.loose,
-          child: _buildPill(
-            context,
-            onTap: canPop ? () => Navigator.of(context).pop() : null,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (canPop) ...[
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(
-                      Icons.arrow_back_ios_rounded,
-                      color: theme.colorScheme.onSurface,
-                      size: 16,
+    final isDark = theme.brightness == Brightness.dark;
+    final settings = Get.isRegistered<Settings>() ? Get.find<Settings>() : null;
+
+    Widget buildLeadingAndTitle(bool backOutside) {
+      final shapeKind = getTileIconShapeKind(settings?.tileIconShape ?? 23);
+
+      Widget buildShapedBackButton({
+        required double size,
+        required Color color,
+      }) {
+        final icon = Icon(
+          Icons.arrow_back_ios_rounded,
+          color: theme.colorScheme.onSurface,
+          size: 16,
+        );
+        return GestureDetector(
+          onTap: () => Navigator.of(context).pop(),
+          behavior: HitTestBehavior.opaque,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: shapeKind != null
+                ? M3EShapeContainer(
+                    kind: shapeKind,
+                    width: size,
+                    height: size,
+                    color: color,
+                    child: Center(child: icon),
+                  )
+                : Container(
+                    width: size,
+                    height: size,
+                    decoration: BoxDecoration(
+                      color: color,
+                      shape: BoxShape.circle,
                     ),
-                    style: IconButton.styleFrom(
-                      backgroundColor: theme.colorScheme.surfaceContainerHighest
-                          .opaque(0.3, iReallyMeanIt: true),
-                    ),
+                    child: Center(child: icon),
                   ),
-                  SizedBox(
-                      width: getResponsiveSize(context,
-                          mobileSize: 4, desktopSize: 10)),
-                ],
-                Flexible(
+          ),
+        );
+      }
+
+      if (canPop && backOutside) {
+        final backColor = theme.colorScheme.surfaceContainer
+            .withValues(alpha: isDark ? 0.65 : 0.85);
+        return Flexible(
+          fit: FlexFit.loose,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              buildShapedBackButton(size: 48, color: backColor),
+              const SizedBox(width: 8),
+              Flexible(
+                fit: FlexFit.loose,
+                child: _buildPill(
+                  context,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: 12,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
@@ -210,9 +248,11 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                         constraints: BoxConstraints(
                           maxWidth: maxHeaderWidth,
                         ),
-                        child: AnymeXText(widget.title,
+                        child: AnymeXText(
+                          widget.title,
                           variant: TextVariant.bold,
                           size: 16.0,
+                          color: theme.colorScheme.onSurface,
                           maxLines: 1,
                           autoResize: true,
                           isMarquee: isLongTitle,
@@ -221,7 +261,8 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                       if (widget.subtitle != null &&
                           widget.subtitle!.isNotEmpty) ...[
                         const SizedBox(height: 2),
-                        AnymeXText(widget.subtitle!,
+                        AnymeXText(
+                          widget.subtitle!,
                           variant: TextVariant.regular,
                           size: 11,
                           color: theme.colorScheme.onSurface.opaque(0.6),
@@ -232,11 +273,78 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                     ],
                   ),
                 ),
-                6.width()
+              ),
+            ],
+          ),
+        );
+      }
+
+      return Flexible(
+        fit: FlexFit.loose,
+        child: _buildPill(
+          context,
+          onTap: canPop ? () => Navigator.of(context).pop() : null,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (canPop) ...[
+                buildShapedBackButton(
+                  size: 40,
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .opaque(0.3, iReallyMeanIt: true),
+                ),
+                SizedBox(
+                    width: getResponsiveSize(context,
+                        mobileSize: 4, desktopSize: 10)),
               ],
-            ),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: maxHeaderWidth,
+                      ),
+                      child: AnymeXText(
+                        widget.title,
+                        variant: TextVariant.bold,
+                        size: 16.0,
+                        color: theme.colorScheme.onSurface,
+                        maxLines: 1,
+                        autoResize: true,
+                        isMarquee: isLongTitle,
+                      ),
+                    ),
+                    if (widget.subtitle != null &&
+                        widget.subtitle!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      AnymeXText(widget.subtitle!,
+                        variant: TextVariant.regular,
+                        size: 11,
+                        color: theme.colorScheme.onSurface.opaque(0.6),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              6.width()
+            ],
           ),
         ),
+      );
+    }
+
+    return Row(
+      key: const ValueKey('split'),
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        settings != null
+            ? Obx(() => buildLeadingAndTitle(settings.nestedHeaderBackOutside))
+            : buildLeadingAndTitle(false),
         if (hasActions) ...[
           const SizedBox(width: 8),
           Flexible(
@@ -305,7 +413,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: Colors.transparent,
-                hintText: widget.searchHint,
+                hintText: widget.searchHint ?? context.l10n.searchEllipsis,
                 hintStyle: TextStyle(
                   color: theme.colorScheme.onSurface.opaque(0.45),
                   fontSize: 13.5,

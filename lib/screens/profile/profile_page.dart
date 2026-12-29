@@ -1,3 +1,6 @@
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'dart:io';
+import 'dart:ui';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Anilist/anilist_activity.dart';
 
@@ -21,6 +24,16 @@ import 'package:palette_generator/palette_generator.dart';
 import 'package:anymex/screens/profile/widgets/widgets.dart';
 import 'dart:developer';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/widgets/common/baked_blur_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/services/commentum_service.dart';
+import 'package:anymex/widgets/anime/media_header.dart';
+import 'package:anymex/screens/profile/widgets/closet_page.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -31,9 +44,9 @@ class ProfilePage extends StatefulWidget {
 
 class _ProfilePageState extends State<ProfilePage>
     with SingleTickerProviderStateMixin {
+  static final Map<String, Color> _paletteCache = {};
   late final AnimationController _bannerController;
   late final Animation<Alignment> _bannerAnim;
-  bool _ready = false;
   int _selectedTab = 0;
   List<AnilistActivity> _activities = [];
   bool _activitiesLoading = true;
@@ -47,25 +60,37 @@ class _ProfilePageState extends State<ProfilePage>
     'MESSAGE',
   ];
 
-  // Social tab
   final GlobalKey<SocialTabState> _socialTabKey = GlobalKey<SocialTabState>();
+  final ValueNotifier<bool> _showScrolledTitle = ValueNotifier(false);
+  String _activitySegment = 'all';
   bool _isAboutExpanded = true;
 
   Color? _avatarDominantColor;
 
   Future<void> _extractDominantColor(String imageUrl) async {
     if (imageUrl.isEmpty) return;
+    final cached = _paletteCache[imageUrl];
+    if (cached != null) {
+      if (mounted && _avatarDominantColor != cached) {
+        setState(() => _avatarDominantColor = cached);
+      }
+      return;
+    }
     try {
       final palette = await PaletteGenerator.fromImageProvider(
-        NetworkImage(imageUrl),
-        size: const Size(100, 100),
-        maximumColorCount: 5,
+        ResizeImage(NetworkImage(imageUrl), width: 32, height: 32),
+        size: const Size(32, 32),
+        maximumColorCount: 4,
       );
+      final color = palette.dominantColor?.color ??
+          palette.vibrantColor?.color ??
+          palette.mutedColor?.color;
+      if (color != null) {
+        _paletteCache[imageUrl] = color;
+      }
       if (mounted) {
         setState(() {
-          _avatarDominantColor = palette.dominantColor?.color ??
-              palette.vibrantColor?.color ??
-              palette.mutedColor?.color;
+          _avatarDominantColor = color;
         });
       }
     } catch (e) {
@@ -79,20 +104,25 @@ class _ProfilePageState extends State<ProfilePage>
     _bannerController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 12),
-    )..repeat(reverse: true);
+    );
     _bannerAnim = Tween<Alignment>(
       begin: Alignment.centerLeft,
       end: Alignment.centerRight,
     ).animate(
       CurvedAnimation(parent: _bannerController, curve: Curves.easeInOut),
     );
+    final handler = Get.find<ServiceHandler>();
+    final cover = handler.profileData.value.cover;
+    final avatar = handler.profileData.value.avatar;
+    final paletteUrl = (cover != null && cover.isNotEmpty) ? cover : (avatar ?? '');
+    if (paletteUrl.isNotEmpty && _paletteCache.containsKey(paletteUrl)) {
+      _avatarDominantColor = _paletteCache[paletteUrl];
+    }
     _fetchActivities();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) setState(() => _ready = true);
-      final handler = Get.find<ServiceHandler>();
-      if (handler.profileData.value.avatar != null) {
-        _extractDominantColor(handler.profileData.value.avatar!);
+      if (paletteUrl.isNotEmpty && !_paletteCache.containsKey(paletteUrl)) {
+        _extractDominantColor(paletteUrl);
       }
     });
   }
@@ -100,12 +130,24 @@ class _ProfilePageState extends State<ProfilePage>
   @override
   void dispose() {
     _bannerController.dispose();
+    _showScrolledTitle.dispose();
 
     super.dispose();
   }
 
   Future<void> _fetchActivities({bool reset = true}) async {
     final handler = Get.find<ServiceHandler>();
+    final caps = handler.serviceType.value.profileCapabilities;
+    if (!handler.serviceType.value.isAL || !caps.supportsActivityFeed) {
+      if (mounted) {
+        setState(() {
+          _activitiesLoading = false;
+          _loadingMoreActivities = false;
+          _hasMoreActivities = false;
+        });
+      }
+      return;
+    }
     final userId = handler.profileData.value.id;
     if (userId == null) {
       setState(() => _activitiesLoading = false);
@@ -162,9 +204,9 @@ class _ProfilePageState extends State<ProfilePage>
 
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: AnymeXText('Activity refreshed'),
-        duration: Duration(milliseconds: 1200),
+      SnackBar(
+        content: AnymeXText(context.l10n.activityRefreshed),
+        duration: const Duration(milliseconds: 1200),
       ),
     );
   }
@@ -178,32 +220,57 @@ class _ProfilePageState extends State<ProfilePage>
     _fetchActivities(reset: false);
   }
 
-  List<NavItem> get _profileNavItems => [
-        NavItem(
-          selectedIcon: IconlyBold.home,
-          unselectedIcon: IconlyLight.home,
-          label: 'Overview',
-          onTap: (i) => setState(() => _selectedTab = 0),
-        ),
-        NavItem(
-          selectedIcon: Icons.forum_rounded,
-          unselectedIcon: Icons.forum_outlined,
-          label: 'Activity',
-          onTap: (i) => setState(() => _selectedTab = 1),
-        ),
-        NavItem(
-          selectedIcon: IconlyBold.chart,
-          unselectedIcon: IconlyLight.chart,
-          label: 'Stats',
-          onTap: (i) => setState(() => _selectedTab = 2),
-        ),
-        NavItem(
-          selectedIcon: IconlyBold.user3,
-          unselectedIcon: IconlyLight.user2,
-          label: 'Social',
-          onTap: (i) => setState(() => _selectedTab = 3),
-        ),
-      ];
+  List<int> _visibleTabIds(ServicesType serviceType) {
+    final caps = serviceType.profileCapabilities;
+    return [
+      0,
+      if (caps.supportsActivityFeed) 1,
+      if (caps.supportsStats) 2,
+      if (caps.supportsSocialGraph) 3,
+    ];
+  }
+
+  int _activeTabId(ServicesType serviceType) {
+    final ids = _visibleTabIds(serviceType);
+    if (ids.contains(_selectedTab)) return _selectedTab;
+    return ids.first;
+  }
+
+  List<NavItem> _profileNavItemsFor(ServicesType serviceType) {
+    final ids = _visibleTabIds(serviceType);
+    return ids.map((id) {
+      switch (id) {
+        case 1:
+          return NavItem(
+            selectedIcon: Icons.forum_rounded,
+            unselectedIcon: Icons.forum_outlined,
+            label: context.l10n.activity,
+            onTap: (_) => setState(() => _selectedTab = 1),
+          );
+        case 2:
+          return NavItem(
+            selectedIcon: IconlyBold.chart,
+            unselectedIcon: IconlyLight.chart,
+            label: context.l10n.stats,
+            onTap: (_) => setState(() => _selectedTab = 2),
+          );
+        case 3:
+          return NavItem(
+            selectedIcon: IconlyBold.user3,
+            unselectedIcon: IconlyLight.user2,
+            label: context.l10n.social,
+            onTap: (_) => setState(() => _selectedTab = 3),
+          );
+        default:
+          return NavItem(
+            selectedIcon: IconlyBold.home,
+            unselectedIcon: IconlyLight.home,
+            label: context.l10n.overview,
+            onTap: (_) => setState(() => _selectedTab = 0),
+          );
+      }
+    }).toList();
+  }
 
   Widget _buildBody(BuildContext context, bool isDesktop) {
     final handler = Get.find<ServiceHandler>();
@@ -252,55 +319,64 @@ class _ProfilePageState extends State<ProfilePage>
                         ),
                         child: Row(
                           children: [
-                            Expanded(
-                              child: HighlightCard(
-                                label: 'Anime',
-                                value: user.stats?.animeStats?.animeCount
-                                        ?.toString() ??
-                                    '0',
-                                icon: IconlyBold.video,
-                                color: context.theme.colorScheme.primary,
-                                onTap: () {
-                                  final userId =
-                                      int.tryParse(user.id ?? '') ?? 0;
-                                  navigate(
-                                    () => UserMediaListPage(
-                                      userId: userId,
-                                      type: 'ANIME',
-                                      userName: user.name ?? 'User',
-                                      favourites: user.favourites?.anime,
-                                      sectionOrder: user.animeSectionOrder,
-                                    ),
-                                  );
-                                },
-                                compact: true,
+                            if (handler.serviceType.value.supportsAnime)
+                              Expanded(
+                                child: HighlightCard(
+                                  label: (handler.serviceType.value.isSimkl ||
+                                          handler.serviceType.value.isTrakt)
+                                      ? 'Movies & Shows'
+                                      : context.l10n.anime,
+                                  value: user.stats?.animeStats?.animeCount
+                                          ?.toString() ??
+                                      handler.onlineService.animeList.length
+                                          .toString(),
+                                  icon: IconlyBold.video,
+                                  color: context.theme.colorScheme.primary,
+                                  onTap: () {
+                                    final userId =
+                                        int.tryParse(user.id ?? '') ?? 0;
+                                    navigate(
+                                      () => UserMediaListPage(
+                                        userId: userId,
+                                        type: 'ANIME',
+                                        userName: user.name ?? 'User',
+                                        favourites: user.favourites?.anime,
+                                        sectionOrder: user.animeSectionOrder,
+                                      ),
+                                    );
+                                  },
+                                  compact: true,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: HighlightCard(
-                                label: 'Manga',
-                                value: user.stats?.mangaStats?.mangaCount
-                                        ?.toString() ??
-                                    '0',
-                                icon: IconlyBold.document,
-                                color: context.theme.colorScheme.secondary,
-                                onTap: () {
-                                  final userId =
-                                      int.tryParse(user.id ?? '') ?? 0;
-                                  navigate(
-                                    () => UserMediaListPage(
-                                      userId: userId,
-                                      type: 'MANGA',
-                                      userName: user.name ?? 'User',
-                                      favourites: user.favourites?.manga,
-                                      sectionOrder: user.mangaSectionOrder,
-                                    ),
-                                  );
-                                },
-                                compact: true,
+                            if (handler.serviceType.value.supportsAnime &&
+                                handler.serviceType.value.supportsManga)
+                              const SizedBox(width: 10),
+                            if (handler.serviceType.value.supportsManga)
+                              Expanded(
+                                child: HighlightCard(
+                                  label: context.l10n.manga,
+                                  value: user.stats?.mangaStats?.mangaCount
+                                          ?.toString() ??
+                                      handler.onlineService.mangaList.length
+                                          .toString(),
+                                  icon: IconlyBold.document,
+                                  color: context.theme.colorScheme.secondary,
+                                  onTap: () {
+                                    final userId =
+                                        int.tryParse(user.id ?? '') ?? 0;
+                                    navigate(
+                                      () => UserMediaListPage(
+                                        userId: userId,
+                                        type: 'MANGA',
+                                        userName: user.name ?? 'User',
+                                        favourites: user.favourites?.manga,
+                                        sectionOrder: user.mangaSectionOrder,
+                                      ),
+                                    );
+                                  },
+                                  compact: true,
+                                ),
                               ),
-                            ),
                           ],
                         ),
                       ),
@@ -314,8 +390,14 @@ class _ProfilePageState extends State<ProfilePage>
         ],
       );
 
-      return NotificationListener<ScrollNotification>(
+      final content = NotificationListener<ScrollNotification>(
         onNotification: (scrollInfo) {
+          if (scrollInfo.metrics.axis == Axis.vertical) {
+            final shouldShow = scrollInfo.metrics.pixels > 160;
+            if (_showScrolledTitle.value != shouldShow) {
+              _showScrolledTitle.value = shouldShow;
+            }
+          }
           if (scrollInfo is ScrollUpdateNotification &&
               _selectedTab == 1 &&
               !_loadingMoreActivities &&
@@ -332,26 +414,245 @@ class _ProfilePageState extends State<ProfilePage>
           }
           return false;
         },
-        child: NestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) {
-            return [
-              if (!isDesktop)
-                MobileProfileHeaderSliver(
-                  avatarUrl: user.avatar ?? '',
-                  bannerUrl: user.cover,
-                  user: user,
-                  bannerAnim: _bannerAnim,
-                  bannerController: _bannerController,
+        child: isDesktop
+            ? tabScrollView
+            : NestedScrollView(
+                headerSliverBuilder: (context, innerBoxIsScrolled) {
+                  return [
+                    if (!isDesktop)
+                      MobileProfileHeaderSliver(
+                        avatarUrl: user.avatar ?? '',
+                        bannerUrl: user.cover,
+                        user: user,
+                        bannerAnim: _bannerAnim,
+                        bannerController: _bannerController,
+                      ),
+                  ];
+                },
+                body: _selectedTab == 1
+                    ? RefreshIndicator(
+                        onRefresh: () => _refreshActivityTab(showMessage: false),
+                        child: tabScrollView,
+                      )
+                    : tabScrollView,
+              ),
+      );
+
+      final blurScope = settingsController.detailsBlurScope;
+      final isMesh = settingsController.detailsBlurStyle == 1;
+      final isBaked = isMesh || settingsController.useComputedBlur;
+      final blurAmount =
+          UISettingsKeys.detailsBlurAmount.get<double>(20.0);
+      final brightness =
+          UISettingsKeys.detailsBackdropBrightness.get<double>(1.0);
+      final commentum = Get.isRegistered<CommentumService>()
+          ? Get.find<CommentumService>()
+          : null;
+      final equippedBanner = commentum?.currentUserBanner.value;
+      final effectiveBanner =
+          (equippedBanner != null && equippedBanner.isNotEmpty)
+              ? equippedBanner
+              : user.cover;
+      final hasBanner =
+          effectiveBanner != null && effectiveBanner.trim().isNotEmpty;
+      final blurSourceUrl =
+          hasBanner ? effectiveBanner : (user.avatar ?? '');
+      final blurFallbackUrl =
+          (user.avatar != null && user.avatar!.isNotEmpty)
+              ? user.avatar!
+              : (hasBanner ? effectiveBanner : '');
+      final tintBlur = settingsController.tintBlur;
+      final colors = context.colors;
+      final blurColor = tintBlur ? colors.primary.opaque(0.4) : null;
+      final isDark =
+          Theme.of(context).brightness == Brightness.dark;
+      final baseArtworkColor = tintBlur
+          ? colors.primary
+          : (_avatarDominantColor ?? colors.primary);
+      final gradientBgColor = Color.alphaBlend(
+        baseArtworkColor.withValues(alpha: isDark ? 0.20 : 0.12),
+        colors.surface,
+      );
+
+      Widget buildBlurredImage({double? height}) {
+        if (blurSourceUrl.isEmpty) {
+          return Container(
+            height: height ?? double.infinity,
+            width: double.infinity,
+            color: gradientBgColor,
+          );
+        }
+        if (blurAmount <= 0) {
+          return ColorFiltered(
+            colorFilter: ColorFilter.matrix([
+              brightness, 0, 0, 0, 0,
+              0, brightness, 0, 0, 0,
+              0, 0, brightness, 0, 0,
+              0, 0, 0, 1, 0,
+            ]),
+            child: AnymeXImage(
+              imageUrl: blurSourceUrl,
+              errorImage: blurFallbackUrl,
+              radius: 0,
+              fit: BoxFit.cover,
+              width: double.infinity,
+              height: height ?? double.infinity,
+              color: blurColor,
+            ),
+          );
+        }
+        return isBaked
+            ? BakedBlurImage(
+                url: blurSourceUrl,
+                fallback: blurFallbackUrl,
+                saturation: 1.0,
+                blurAmount: blurAmount,
+                brightness: brightness,
+                color: blurColor,
+                fit: BoxFit.cover,
+                height: height,
+                width: double.infinity,
+                fadeBottom: true,
+                isMesh: isMesh,
+              )
+            : ColorFiltered(
+                colorFilter: ColorFilter.matrix([
+                  brightness, 0, 0, 0, 0,
+                  0, brightness, 0, 0, 0,
+                  0, 0, brightness, 0, 0,
+                  0, 0, 0, 1, 0,
+                ]),
+                child: ImageFiltered(
+                  imageFilter: ImageFilter.blur(
+                      sigmaX: blurAmount, sigmaY: blurAmount),
+                  child: AnymeXImage(
+                    imageUrl: blurSourceUrl,
+                    errorImage: blurFallbackUrl,
+                    radius: 0,
+                    fit: BoxFit.cover,
+                    width: double.infinity,
+                    height: height ?? double.infinity,
+                    color: blurColor,
+                  ),
                 ),
-            ];
-          },
-          body: _selectedTab == 1
-              ? RefreshIndicator(
-                  onRefresh: () => _refreshActivityTab(showMessage: false),
-                  child: tabScrollView,
-                )
-              : tabScrollView,
+              );
+      }
+
+      final topBar = Positioned(
+        top: MediaQuery.paddingOf(context).top + 12,
+        left: 16,
+        right: 16,
+        child: ValueListenableBuilder<bool>(
+          valueListenable: _showScrolledTitle,
+          builder: (_, showTitle, __) => MediaHeaderTopBar(
+            title: user.name ?? 'Guest',
+            showTitle: showTitle,
+            actions: [
+              if (Get.isRegistered<CommentumService>())
+                MediaHeaderTopBar.buildActionButton(
+                  context: context,
+                  icon: Icons.palette_outlined,
+                  size: 16,
+                  onTap: () => ClosetPage.push(context),
+                ),
+              MediaHeaderTopBar.buildActionButton(
+                context: context,
+                icon: Icons.emoji_events_outlined,
+                onTap: () => LeaderboardSheet.show(context),
+              ),
+              MediaHeaderTopBar.buildActionButton(
+                context: context,
+                icon: Icons.more_horiz_rounded,
+                onTap: () => showProfileOptionsSheet(context, user),
+              ),
+              MediaHeaderTopBar.buildActionButton(
+                context: context,
+                icon: Icons.close_rounded,
+                onTap: Get.back,
+              ),
+            ],
+          ),
         ),
+      );
+
+      if (blurScope == 2) {
+        final washHeight = (MediaQuery.sizeOf(context).height * 0.48)
+            .clamp(320.0, 520.0);
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: Container(
+                color: gradientBgColor,
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: washHeight,
+              child: RepaintBoundary(
+                child: buildBlurredImage(height: washHeight),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: washHeight + 1.0,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
+                    colors: [
+                      gradientBgColor.withValues(
+                          alpha: isDark ? 0.30 : 0.10),
+                      gradientBgColor.withValues(
+                          alpha: isDark ? 0.55 : 0.25),
+                      gradientBgColor.withValues(
+                          alpha: isDark ? 0.85 : 0.65),
+                      gradientBgColor,
+                      gradientBgColor,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            content,
+            topBar,
+          ],
+        );
+      }
+
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: buildBlurredImage(),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.surface.withValues(alpha: 0.40),
+                    colors.surface.withValues(alpha: 0.65),
+                    colors.surface.withValues(alpha: 0.90),
+                  ],
+                  stops: const [0.0, 0.45, 1.0],
+                ),
+              ),
+            ),
+          ),
+          content,
+          topBar,
+        ],
       );
     });
   }
@@ -364,20 +665,40 @@ class _ProfilePageState extends State<ProfilePage>
       desktopValue: true,
     );
 
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final navItems = _profileNavItemsFor(serviceType);
+    final ids = _visibleTabIds(serviceType);
+    final activeIdx = ids.indexOf(_activeTabId(serviceType));
+
+    final activeTabId = _activeTabId(serviceType);
+    final showActivityFab = activeTabId == 1 &&
+        serviceType.isAL &&
+        serviceType.profileCapabilities.supportsPostActivity;
+
     return AnymeXScaffold(
-  backgroundColor: context.theme.colorScheme.surface,
-  extendBody: true,
-  bottomNavigationBar: isDesktop
-            ? null
-            : ResponsiveNavBar(
-                isDesktop: false,
-                currentIndex: _selectedTab,
-                items: _profileNavItems,
+      backgroundColor: Colors.transparent,
+      extendBehindTitleBar: Platform.isWindows,
+      extendBody: true,
+      floatingActionButton: showActivityFab
+          ? FloatingActionButton(
+              onPressed: () => _showCreateActivitySheet(context),
+              backgroundColor: context.colors.primary,
+              foregroundColor: context.colors.onPrimary,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
               ),
-  body: _ready
-            ? _buildBody(context, isDesktop)
-            : const Center(child: CircularProgressIndicator())
-);
+              child: const Icon(Icons.edit_outlined),
+            )
+          : null,
+      bottomNavigationBar: isDesktop || navItems.length <= 1
+          ? null
+          : ResponsiveNavBar(
+              isDesktop: false,
+              currentIndex: activeIdx < 0 ? 0 : activeIdx,
+              items: navItems,
+            ),
+      body: _buildBody(context, isDesktop),
+    );
   }
 
   void _showCreateActivitySheet(BuildContext context) {
@@ -396,9 +717,9 @@ class _ProfilePageState extends State<ProfilePage>
           onWillPop: () => confirmDiscardComposer(
             context,
             composerKey: composerKey,
-            discardTitle: 'Discard status?',
+            discardTitle: context.l10n.discardStatus,
             discardMessage:
-                'You have unsent text. Closing now will lose your status.',
+                context.l10n.youHaveUnsentTextClosingNowWillLose,
           ),
           child: Padding(
             padding: EdgeInsets.only(
@@ -415,7 +736,7 @@ class _ProfilePageState extends State<ProfilePage>
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     AnymeXText(
-                      "Create Status",
+                      context.l10n.createStatus,
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -428,9 +749,9 @@ class _ProfilePageState extends State<ProfilePage>
                         final discard = await confirmDiscardComposer(
                           context,
                           composerKey: composerKey,
-                          discardTitle: 'Discard status?',
+                          discardTitle: context.l10n.discardStatus,
                           discardMessage:
-                              'You have unsent text. Closing now will lose your status.',
+                              context.l10n.youHaveUnsentTextClosingNowWillLose,
                         );
                         if (discard && context.mounted) {
                           Navigator.pop(context);
@@ -454,15 +775,15 @@ class _ProfilePageState extends State<ProfilePage>
                   child: ActivityComposerSheet(
                     key: composerKey,
                     isModal: true,
-                    hintText: "What's on your mind?",
+                    hintText: context.l10n.whatsOnYourMind,
                     onSubmit: (text, {isPrivate = false}) async {
                       final anilistAuth = Get.find<AnilistAuth>();
                       try {
                         await anilistAuth.createActivity(text);
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: AnymeXText('Status posted successfully!'),
+                            SnackBar(
+                              content: AnymeXText(context.l10n.statusPostedSuccessfully),
                               backgroundColor: Colors.green,
                             ),
                           );
@@ -471,7 +792,8 @@ class _ProfilePageState extends State<ProfilePage>
                         return true;
                       } catch (e) {
                         if (context.mounted) {
-                          String errorMessage = 'Failed to post status.';
+                          String errorMessage =
+                              Get.context!.l10n.failedToPostStatus;
                           final errStr = e.toString();
                           if (errStr.contains('validation')) {
                             errorMessage =
@@ -499,8 +821,10 @@ class _ProfilePageState extends State<ProfilePage>
   }
 
   List<Widget> _buildTabSlivers(BuildContext context, Profile user) {
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final activeId = _activeTabId(serviceType);
     Widget content;
-    switch (_selectedTab) {
+    switch (activeId) {
       case 0:
         content = _buildOverviewTab(context, user);
         break;
@@ -508,21 +832,37 @@ class _ProfilePageState extends State<ProfilePage>
         content = ProfileStatsTab(user: user);
         break;
       case 3:
-        content = SocialTab(
-          key: _socialTabKey,
-          userId: int.tryParse(
-                  Get.find<ServiceHandler>().profileData.value.id?.toString() ??
-                      '0') ??
-              0,
-          onCountsFetched: (followingCount, followersCount) {
-            final profile = Get.find<ServiceHandler>().profileData.value;
-            profile.following = followingCount;
-            profile.followers = followersCount;
-          },
-        );
+        content = serviceType.isAL
+            ? SocialTab(
+                key: _socialTabKey,
+                userId: int.tryParse(
+                        Get.find<ServiceHandler>()
+                                .profileData
+                                .value
+                                .id
+                                ?.toString() ??
+                            '0') ??
+                    0,
+                onCountsFetched: (followingCount, followersCount) {
+                  final profile = Get.find<ServiceHandler>().profileData.value;
+                  profile.following = followingCount;
+                  profile.followers = followersCount;
+                },
+              )
+            : ServiceSocialTab(
+                serviceType: serviceType,
+                user: user,
+              );
         break;
       case 1:
-        return _buildActivitySlivers(context);
+        if (serviceType.isAL) {
+          return _buildActivitySlivers(context);
+        }
+        content = ServiceActivityTab(
+          serviceType: serviceType,
+          user: user,
+        );
+        break;
       default:
         content = _buildOverviewTab(context, user);
     }
@@ -556,38 +896,69 @@ class _ProfilePageState extends State<ProfilePage>
       ];
     }
 
-    // Header + filter button
+    final colors = context.colors;
     final header = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const SectionHeader(
-              title: "Recent Activity", icon: Icons.forum_outlined),
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              IconButton(
-                icon: const Icon(Icons.add),
-                onPressed: () => _showCreateActivitySheet(context),
-                tooltip: "Create Activity",
-                style: IconButton.styleFrom(
-                  backgroundColor: context.theme.colorScheme.primaryContainer,
-                  foregroundColor: context.theme.colorScheme.primary,
+              AnymeXText(
+                context.l10n.activity,
+                size: 28,
+                variant: TextVariant.bold,
+                color: colors.onSurface,
+              ),
+              Material(
+                color: colors.surfaceContainerHigh
+                    .opaque(0.7, iReallyMeanIt: true),
+                borderRadius: BorderRadius.circular(14),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => _showFilterSheet(context),
+                  child: SizedBox(
+                    width: 42,
+                    height: 42,
+                    child: Icon(
+                      Icons.filter_list_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
-              IconButton(
-                icon: const Icon(IconlyLight.filter),
-                onPressed: () => _showFilterSheet(context),
-                tooltip: "Filter Activities",
-              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          AnymeXSelectableGrid<String>(
+            columns: 3,
+            itemHeight: 44,
+            spacing: 6,
+            selectedValue: _activitySegment,
+            onSelected: (value) => setState(() => _activitySegment = value),
+            items: [
+              AnymeXGridItem(value: 'all', label: context.l10n.all),
+              const AnymeXGridItem(value: 'status', label: 'Status'),
+              const AnymeXGridItem(value: 'posts', label: 'Posts'),
             ],
           ),
         ],
       ),
     );
 
-    if (_activities.isEmpty) {
+    final filteredActivities = _activities.where((activity) {
+      if (_activitySegment == 'status') {
+        return activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
+      }
+      if (_activitySegment == 'posts') {
+        return activity.type == 'TEXT' || activity.type == 'MESSAGE';
+      }
+      return true;
+    }).toList();
+
+    if (filteredActivities.isEmpty) {
       return [
         SliverToBoxAdapter(
           child: Center(
@@ -598,9 +969,9 @@ class _ProfilePageState extends State<ProfilePage>
                 children: [
                   const SizedBox(height: 12),
                   header,
-                  const PlaceholderTab(
-                    title: 'Activity',
-                    subtitle: 'No recent activity found for selected filters',
+                  PlaceholderTab(
+                    title: context.l10n.activity,
+                    subtitle: context.l10n.noRecentActivityFoundForSelected,
                     icon: IconlyLight.activity,
                   ),
                 ],
@@ -629,15 +1000,15 @@ class _ProfilePageState extends State<ProfilePage>
       ),
       SliverList(
         delegate: SliverChildBuilderDelegate((context, index) {
-          final activity = _activities[index];
+          final activity = filteredActivities[index];
           return Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 900),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 2.0),
-                child: ActivityCard(
-                  activity: activity,
-                  onDeleted: () => _handleActivityDeleted(activity),
+              child: ActivityCard(
+                activity: activity,
+                index: index,
+                totalCount: filteredActivities.length,
+                onDeleted: () => _handleActivityDeleted(activity),
                   onTap: () {
                     if (activity.type == 'ANIME_LIST') {
                       final media = Media(
@@ -680,11 +1051,10 @@ class _ProfilePageState extends State<ProfilePage>
                   onReplyTap: () {
                     showActivityDetailsSheet(context, activity);
                   },
-                ),
               ),
             ),
           );
-        }, childCount: _activities.length),
+        }, childCount: filteredActivities.length),
       ),
     ];
 
@@ -706,12 +1076,12 @@ class _ProfilePageState extends State<ProfilePage>
                       ),
                     ),
                   if (!_hasMoreActivities && _activities.isNotEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 20),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
                       child: Center(
                         child: AnymeXText(
-                          'No more activities',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          context.l10n.noMoreActivities,
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
                         ),
                       ),
                     ),
@@ -744,9 +1114,9 @@ class _ProfilePageState extends State<ProfilePage>
     });
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: AnymeXText('Activity deleted'),
-        duration: Duration(milliseconds: 1200),
+      SnackBar(
+        content: AnymeXText(context.l10n.activityDeleted),
+        duration: const Duration(milliseconds: 1200),
       ),
     );
   }
@@ -798,34 +1168,41 @@ class _ProfilePageState extends State<ProfilePage>
     Widget buildActivitySection({bool needsPadding = true}) {
       if (!hasActivity) return const SizedBox.shrink();
 
-      final auth = Get.find<AnilistAuth>();
-      final animeStatuses =
-          ['CURRENT', 'COMPLETED', 'PAUSED', 'DROPPED', 'PLANNING'].map((
-        status,
-      ) {
-        return TypeStat(
-          type: status,
-          count: auth.animeList
-              .where((e) => e.watchingStatus?.toUpperCase() == status)
-              .length,
-          meanScore: 0,
-          amount: 0,
-        );
-      }).toList();
+      final handler = Get.find<ServiceHandler>();
+      final serviceType = handler.serviceType.value;
+      final showAnime = serviceType.supportsAnime;
+      final showManga = serviceType.supportsManga;
+      final animeList = handler.onlineService.animeList;
+      final mangaList = handler.onlineService.mangaList;
+      final animeStatuses = showAnime
+          ? ['CURRENT', 'COMPLETED', 'PAUSED', 'DROPPED', 'PLANNING'].map((
+              status,
+            ) {
+              return TypeStat(
+                type: status,
+                count: animeList
+                    .where((e) => e.watchingStatus?.toUpperCase() == status)
+                    .length,
+                meanScore: 0,
+                amount: 0,
+              );
+            }).toList()
+          : const <TypeStat>[];
 
-      final mangaStatuses =
-          ['CURRENT', 'COMPLETED', 'PAUSED', 'DROPPED', 'PLANNING'].map((
-        status,
-      ) {
-        return TypeStat(
-          type: status,
-          count: auth.mangaList
-              .where((e) => e.watchingStatus?.toUpperCase() == status)
-              .length,
-          meanScore: 0,
-          amount: 0,
-        );
-      }).toList();
+      final mangaStatuses = showManga
+          ? ['CURRENT', 'COMPLETED', 'PAUSED', 'DROPPED', 'PLANNING'].map((
+              status,
+            ) {
+              return TypeStat(
+                type: status,
+                count: mangaList
+                    .where((e) => e.watchingStatus?.toUpperCase() == status)
+                    .length,
+                meanScore: 0,
+                amount: 0,
+              );
+            }).toList()
+          : const <TypeStat>[];
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -835,8 +1212,8 @@ class _ProfilePageState extends State<ProfilePage>
             padding: needsPadding
                 ? const EdgeInsets.symmetric(horizontal: 20.0)
                 : EdgeInsets.zero,
-            child: const SectionHeader(
-              title: 'Activity',
+            child: SectionHeader(
+              title: context.l10n.activity,
               icon: IconlyLight.activity,
             ),
           ),
@@ -855,7 +1232,9 @@ class _ProfilePageState extends State<ProfilePage>
                   : EdgeInsets.zero,
               child: buildListStatusCard(
                 context,
-                title: "ANIME LIST",
+                title: (serviceType.isSimkl || serviceType.isTrakt)
+                    ? context.l10n.moviesList
+                    : context.l10n.animeList,
                 statuses: animeStatuses,
                 userId: int.tryParse(user.id?.toString() ?? '0') ?? 0,
                 userName: user.name ?? "User",
@@ -871,7 +1250,7 @@ class _ProfilePageState extends State<ProfilePage>
                   : EdgeInsets.zero,
               child: buildListStatusCard(
                 context,
-                title: "MANGA LIST",
+                title: context.l10n.mangaList,
                 statuses: mangaStatuses,
                 userId: int.tryParse(user.id?.toString() ?? '0') ?? 0,
                 userName: user.name ?? "User",
@@ -884,11 +1263,21 @@ class _ProfilePageState extends State<ProfilePage>
     }
 
     Widget buildFavouritesSection({bool needsPadding = true}) {
+      final st = Get.find<ServiceHandler>().serviceType.value;
+      if (st == ServicesType.kitsu ||
+          st == ServicesType.trakt ||
+          st == ServicesType.mangabaka) {
+        return ServiceFavoritesSection(serviceType: st, user: user);
+      }
       return FavoritesSection(user: user, needsPadding: needsPadding);
     }
 
     if (isDesktop) {
-      final hasFavourites = (user.favourites?.anime.isNotEmpty ?? false) ||
+      final st = Get.find<ServiceHandler>().serviceType.value;
+      final hasFavourites = st == ServicesType.kitsu ||
+          st == ServicesType.trakt ||
+          st == ServicesType.mangabaka ||
+          (user.favourites?.anime.isNotEmpty ?? false) ||
           (user.favourites?.manga.isNotEmpty ?? false) ||
           (user.favourites?.characters.isNotEmpty ?? false) ||
           (user.favourites?.staff.isNotEmpty ?? false) ||
@@ -946,16 +1335,16 @@ class _ProfilePageState extends State<ProfilePage>
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Mobile stats ui
-        const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 20.0),
-          child: SectionHeader(title: "Stats", icon: IconlyLight.chart),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20.0),
+          child: SectionHeader(title: context.l10n.stats, icon: IconlyLight.chart),
         ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Container(
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow,
+              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: context.theme.colorScheme.outlineVariant.withOpacity(
@@ -964,63 +1353,95 @@ class _ProfilePageState extends State<ProfilePage>
               ),
             ),
             padding: const EdgeInsets.all(14),
-            child: Column(
-              children: [
-                StatRow(
-                  label: "Episodes Watched",
-                  value: user.stats?.animeStats?.episodesWatched?.toString() ??
-                      '0',
-                  icon: IconlyLight.play,
-                  compact: true,
-                ),
-                const Divider(height: 16, thickness: 0.4),
-                StatRow(
-                  label: "Minutes Watched",
-                  value:
-                      user.stats?.animeStats?.minutesWatched?.toString() ?? '0',
-                  icon: IconlyLight.timeCircle,
-                  compact: true,
-                ),
-                const Divider(height: 16, thickness: 0.4),
-                StatRow(
-                  label: "Chapters Read",
-                  value:
-                      user.stats?.mangaStats?.chaptersRead?.toString() ?? '0',
-                  icon: IconlyLight.paper,
-                  compact: true,
-                ),
-                const Divider(height: 16, thickness: 0.4),
-                StatRow(
-                  label: "Volumes Read",
-                  value: user.stats?.mangaStats?.volumesRead?.toString() ?? '0',
-                  icon: IconlyLight.bookmark,
-                  compact: true,
-                ),
-              ],
+            child: Builder(
+              builder: (context) {
+                final serviceType =
+                    Get.find<ServiceHandler>().serviceType.value;
+                final rows = <Widget>[
+                  if (serviceType.supportsAnime) ...[
+                    StatRow(
+                      label: context.l10n.episodesWatched,
+                      value: user.stats?.animeStats?.episodesWatched
+                              ?.toString() ??
+                          '0',
+                      icon: IconlyLight.play,
+                      compact: true,
+                    ),
+                    StatRow(
+                      label: context.l10n.minutesWatched,
+                      value:
+                          user.stats?.animeStats?.minutesWatched?.toString() ??
+                              '0',
+                      icon: IconlyLight.timeCircle,
+                      compact: true,
+                    ),
+                  ],
+                  if (serviceType.supportsManga) ...[
+                    StatRow(
+                      label: context.l10n.chaptersRead,
+                      value:
+                          user.stats?.mangaStats?.chaptersRead?.toString() ??
+                              '0',
+                      icon: IconlyLight.paper,
+                      compact: true,
+                    ),
+                    StatRow(
+                      label: context.l10n.volumesRead,
+                      value:
+                          user.stats?.mangaStats?.volumesRead?.toString() ?? '0',
+                      icon: IconlyLight.bookmark,
+                      compact: true,
+                    ),
+                  ],
+                ];
+                return Column(
+                  children: [
+                    for (var i = 0; i < rows.length; i++) ...[
+                      if (i > 0) const Divider(height: 16, thickness: 0.4),
+                      rows[i],
+                    ],
+                  ],
+                );
+              },
             ),
           ),
         ),
         const SizedBox(height: 8),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Row(
-            children: [
-              Expanded(
-                child: ScoreCard(
-                  label: "Anime Score",
-                  value: user.stats?.animeStats?.meanScore?.toString() ?? '0',
-                  compact: true,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: ScoreCard(
-                  label: "Manga Score",
-                  value: user.stats?.mangaStats?.meanScore?.toString() ?? '0',
-                  compact: true,
-                ),
-              ),
-            ],
+          child: Builder(
+            builder: (context) {
+              final serviceType = Get.find<ServiceHandler>().serviceType.value;
+              final showAnime = serviceType.supportsAnime;
+              final showManga = serviceType.supportsManga;
+              return Row(
+                children: [
+                  if (showAnime)
+                    Expanded(
+                      child: ScoreCard(
+                        label: (serviceType.isSimkl || serviceType.isTrakt)
+                            ? 'Mean Score'
+                            : context.l10n.animeScore,
+                        value:
+                            user.stats?.animeStats?.meanScore?.toString() ??
+                                '0',
+                        compact: true,
+                      ),
+                    ),
+                  if (showAnime && showManga) const SizedBox(width: 8),
+                  if (showManga)
+                    Expanded(
+                      child: ScoreCard(
+                        label: context.l10n.mangaScore,
+                        value:
+                            user.stats?.mangaStats?.meanScore?.toString() ??
+                                '0',
+                        compact: true,
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
         ),
         buildActivitySection(),
@@ -1032,10 +1453,18 @@ class _ProfilePageState extends State<ProfilePage>
   }
 
   Widget _buildDesktopTabs(BuildContext context) {
+    final serviceType = Get.find<ServiceHandler>().serviceType.value;
+    final ids = _visibleTabIds(serviceType);
+    final navItems = _profileNavItemsFor(serviceType);
+    final activeIdx = ids.indexOf(_activeTabId(serviceType));
     return ProfileDesktopTabs(
-      labels: _profileNavItems.map((e) => e.label).toList(),
-      selectedIndex: _selectedTab,
-      onTabSelected: (i) => setState(() => _selectedTab = i),
+      labels: navItems.map((e) => e.label).toList(),
+      selectedIndex: activeIdx < 0 ? 0 : activeIdx,
+      onTabSelected: (i) {
+        if (i >= 0 && i < ids.length) {
+          setState(() => _selectedTab = ids[i]);
+        }
+      },
     );
   }
 }

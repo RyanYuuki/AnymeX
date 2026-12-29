@@ -1,3 +1,6 @@
+import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -8,6 +11,8 @@ import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.da
 import 'package:anymex/screens/manga/widgets/chapter_list_builder.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
+import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
@@ -58,7 +63,53 @@ class ChapterSection extends StatelessWidget {
     controller.switchSource(newSubSource);
   }
 
+  bool get _isLocalMedia =>
+      anilistData is Media &&
+      LocalLibraryPaths.isLocalMediaId((anilistData as Media).id);
+
   Widget _buildHeader(BuildContext context) {
+    if (_isLocalMedia) {
+      final controller = Get.find<MediaDetailsController>(tag: tag);
+      final colors = context.colors;
+      final mediaType = (anilistData as Media).mediaType;
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.folder_rounded, size: 20, color: colors.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Obx(() => AnymeXText(
+                    controller.searchedTitle.value.isNotEmpty
+                        ? controller.searchedTitle.value
+                        : 'Local Source',
+                    size: 13,
+                    variant: TextVariant.semiBold,
+                    color: colors.onSurface,
+                  )),
+            ),
+            IconButton(
+              visualDensity: VisualDensity.compact,
+              tooltip: 'Rescan Local Folder',
+              icon: Icon(Icons.refresh_rounded, size: 20, color: colors.primary),
+              onPressed: () async {
+                await LocalLibraryController.to.scanType(mediaType);
+                controller.retryFetch();
+              },
+            ),
+          ],
+        ),
+      );
+    }
+
     final sourceController = Get.find<SourceController>();
     final isNovel = anilistData is Media &&
         (anilistData as Media).mediaType == ItemType.novel;
@@ -102,7 +153,7 @@ class ChapterSection extends StatelessWidget {
             onWrongTitleMapped: (manga) async {
               controller.chapterList.clear();
               await controller.fetchSourceDetailsFromMedia(
-                Media.froDMedia(manga, (anilistData as Media).mediaType),
+                Media.froXMedia(manga, (anilistData as Media).mediaType),
               );
             },
           ),
@@ -149,7 +200,7 @@ class ChapterSection extends StatelessWidget {
                 (manga) async {
                   controller.chapterList.clear();
                   await controller.fetchSourceDetailsFromMedia(
-                    Media.froDMedia(manga, media.mediaType),
+                    Media.froXMedia(manga, media.mediaType),
                   );
                 },
                 isManga: !isNovel,
@@ -166,6 +217,12 @@ class ChapterSection extends StatelessWidget {
         anilistData: anilistData is Media ? anilistData : null,
         selectedScanlatorIndex: controller.selectedScanlatorIndex,
         onSettingsTap: () => _showChapterSettingsDialog(context),
+        onChapterOpened: (chapter) {
+          if (Get.isRegistered<MediaDetailsController>(tag: tag)) {
+            Get.find<MediaDetailsController>(tag: tag)
+                .bumpCurrentContentProgress(chapter.number?.toInt() ?? 0);
+          }
+        },
       );
     });
   }
@@ -183,7 +240,7 @@ class ChapterSection extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           sliver: SliverToBoxAdapter(child: _buildHeader(context)),
         ),
-        if (installed.isNotEmpty)
+        if (installed.isNotEmpty || _isLocalMedia)
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: _buildChapterListSliver(context),
@@ -199,52 +256,56 @@ class ChapterSection extends StatelessWidget {
         final settings = Get.find<Settings>();
         return Obx(
           () => AnymeXDialog(
-            title: 'Chapter List Settings',
+            title: context.l10n.chapterListSettings,
             onConfirm: () {},
             contentWidget: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AnymeXText(
-                  'Layout Style',
+                AnymeXText(
+                  context.l10n.layoutStyle,
                   variant: TextVariant.bold,
                   size: 14,
                 ),
                 const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: 'Compact',
-                    subtitle: 'Simple compact list view',
-                    isSelected: settings.chapterStyle == 'compact',
-                    onTap: () {
-                      settings.chapterStyle = 'compact';
-                    },
+                for (final theme in MediaEntryTileTheme.values)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _ProviderOptionTile(
+                      title: theme.displayName,
+                      subtitle: theme.description,
+                      isSelected: MediaEntryTileTheme.fromId(
+                            settings.chapterStyle,
+                          ) ==
+                          theme,
+                      onTap: () {
+                        settings.chapterStyle = theme.name;
+                      },
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: 'Detailed (Classic)',
-                    subtitle:
-                        'Full-width detailed cards with progress and read button',
-                    isSelected: settings.chapterStyle == 'detailed',
-                    onTap: () {
-                      settings.chapterStyle = 'detailed';
-                    },
+                if (MediaEntryTileTheme.fromId(settings.chapterStyle) !=
+                    MediaEntryTileTheme.grid) ...[
+                  const SizedBox(height: 8),
+                  const AnymeXText(
+                    'Detail Mode',
+                    variant: TextVariant.bold,
+                    size: 14,
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: _ProviderOptionTile(
-                    title: 'Grid',
-                    subtitle: 'Compact grid of chapter numbers',
-                    isSelected: settings.chapterStyle == 'grid',
-                    onTap: () {
-                      settings.chapterStyle = 'grid';
+                  const SizedBox(height: 8),
+                  AnymeXSelectableGrid<MediaEntryTileMode>(
+                    selectedValue: MediaEntryTileMode.fromId(
+                      settings.entryTileMode,
+                    ),
+                    itemHeight: 40,
+                    onSelected: (mode) {
+                      settings.entryTileMode = mode.name;
                     },
+                    items: [
+                      for (final mode in MediaEntryTileMode.values)
+                        AnymeXGridItem(value: mode, label: mode.displayName),
+                    ],
                   ),
-                ),
+                ],
               ],
             ),
           ),

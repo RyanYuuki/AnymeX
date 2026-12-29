@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
@@ -77,7 +78,7 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
     final cs = theme.colorScheme;
 
     return WatchSettingsPane(
-      title: 'Sync Subtitles',
+      title: context.l10n.syncSubtitles,
       onClose: widget.onClose,
       child: Column(
         children: [
@@ -123,8 +124,10 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
                   ),
                   child: AnymeXText(
                     seconds == 0
-                        ? 'In sync'
-                        : (seconds > 0 ? 'Delayed' : 'Earlier'),
+                        ? context.l10n.subtitlesInSync
+                        : (seconds > 0
+                            ? context.l10n.delayed
+                            : context.l10n.earlier),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: seconds == 0 ? cs.primary : cs.tertiary,
                       fontWeight: FontWeight.w600,
@@ -387,7 +390,7 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
               size: 48, color: cs.onSurface.withOpacity(0.3)),
           const SizedBox(height: 16),
           AnymeXText(
-            'No subtitle cues loaded',
+            context.l10n.noSubtitleCuesLoaded,
             style: theme.textTheme.bodyLarge?.copyWith(
               color: cs.onSurface.withOpacity(0.5),
             ),
@@ -396,7 +399,7 @@ class _SyncSubsContentState extends State<_SyncSubsContent> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),
             child: AnymeXText(
-              'Cues are only available for external subtitles. Use the delay controls above to sync embedded tracks.',
+              context.l10n.cuesAreOnlyAvailableFor,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: cs.onSurface.withOpacity(0.35),

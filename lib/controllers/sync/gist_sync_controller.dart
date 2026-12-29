@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -139,7 +140,7 @@ class GistSyncController extends GetxController {
       Logger.i(
         '[GistSync] GitHub client ID not set in .env (expected GIT_CLIENT_ID or GITHUB_CLIENT_ID)',
       );
-      errorSnackBar('GitHub client ID not configured.');
+      errorSnackBar(context.l10n.githubClientIdNotConfigured);
       return;
     }
 
@@ -170,11 +171,11 @@ class GistSyncController extends GetxController {
         );
       } else {
         Logger.i('[GistSync] OAuth callback did not include code: $result');
-        errorSnackBar('GitHub login failed: missing authorization code.');
+        errorSnackBar(Get.context!.l10n.githubLoginFailedMissingAuthorizationCode);
       }
     } catch (e) {
       Logger.i('[GistSync] Error during GitHub login: $e');
-      errorSnackBar('GitHub login was cancelled or failed.');
+      errorSnackBar(Get.context!.l10n.githubLoginWasCancelledOrFailed);
     } finally {
       isAuthenticating.value = false;
     }
@@ -204,9 +205,9 @@ class GistSyncController extends GetxController {
 
         if (token == null || token.isEmpty) {
           final ghError =
-              data['error_description'] ?? data['error'] ?? 'Unknown error';
+              data['error_description'] ?? data['error'] ?? Get.context!.l10n.unknownErrorShort;
           Logger.i('[GistSync] Token exchange error: $ghError');
-          errorSnackBar('GitHub login failed: $ghError');
+          errorSnackBar(Get.context!.l10n.githubLoginFailed(ghError.toString()));
           return;
         }
 
@@ -343,11 +344,11 @@ class GistSyncController extends GetxController {
 
   Future<void> manualSyncNow() async {
     if (!isLoggedIn.value || !_service.isReady) {
-      errorSnackBar('Connect GitHub first to sync progress.');
+      errorSnackBar(Get.context!.l10n.connectGithubFirstToSyncProgress);
       return;
     }
     if (isSyncing.value) {
-      infoSnackBar('Sync already in progress.');
+      infoSnackBar(Get.context!.l10n.syncAlreadyInProgress);
       return;
     }
 
@@ -364,15 +365,15 @@ class GistSyncController extends GetxController {
           : ' · $entryCount ${entryCount == 1 ? 'entry' : 'entries'}';
       successSnackBar(
         isInitializeAction
-            ? 'Cloud gist initialized in ${_formatElapsed(stopwatch.elapsedMilliseconds)}$countLabel.'
-            : 'Progress synced in ${_formatElapsed(stopwatch.elapsedMilliseconds)}$countLabel.',
+            ? Get.context!.l10n.cloudGistInitializedIn(_formatElapsed(stopwatch.elapsedMilliseconds), countLabel)
+            : Get.context!.l10n.progressSyncedIn(_formatElapsed(stopwatch.elapsedMilliseconds), countLabel),
       );
     } catch (e) {
       _markSyncFailure(e, durationMs: stopwatch.elapsedMilliseconds);
       errorSnackBar(
         isInitializeAction
-            ? 'Initialization failed after ${_formatElapsed(stopwatch.elapsedMilliseconds)}.'
-            : 'Sync failed after ${_formatElapsed(stopwatch.elapsedMilliseconds)}.',
+            ? Get.context!.l10n.initializationFailedAfter(_formatElapsed(stopwatch.elapsedMilliseconds))
+            : Get.context!.l10n.syncFailedAfter(_formatElapsed(stopwatch.elapsedMilliseconds)),
       );
     } finally {
       stopwatch.stop();
@@ -382,11 +383,11 @@ class GistSyncController extends GetxController {
 
   Future<void> deleteRemoteSyncGist() async {
     if (!isLoggedIn.value || !_service.isReady) {
-      errorSnackBar('Connect GitHub first before deleting sync data.');
+      errorSnackBar(Get.context!.l10n.connectGithubFirstBeforeDeletingSync);
       return;
     }
     if (isSyncing.value) {
-      infoSnackBar('Another sync action is already in progress.');
+      infoSnackBar(Get.context!.l10n.anotherSyncActionIsAlreadyIn);
       return;
     }
 
@@ -397,7 +398,7 @@ class GistSyncController extends GetxController {
       final elapsed = stopwatch.elapsedMilliseconds;
       if (!deleted) {
         hasCloudGist.value = false;
-        infoSnackBar('No AnymeX sync gist found to delete.');
+        infoSnackBar(Get.context!.l10n.noAnymexSyncGistFoundTo);
         return;
       }
 
@@ -408,11 +409,11 @@ class GistSyncController extends GetxController {
       lastSyncError.value = null;
 
       successSnackBar(
-          'Deleted AnymeX sync gist in ${_formatElapsed(elapsed)}.');
+          Get.context!.l10n.deletedSyncGistIn(_formatElapsed(elapsed)));
     } catch (e) {
       _markSyncFailure(e, durationMs: stopwatch.elapsedMilliseconds);
       errorSnackBar(
-        'Failed to delete sync gist after ${_formatElapsed(stopwatch.elapsedMilliseconds)}.',
+        Get.context!.l10n.failedToDeleteSyncGistAfter(_formatElapsed(stopwatch.elapsedMilliseconds)),
       );
     } finally {
       stopwatch.stop();
@@ -422,11 +423,11 @@ class GistSyncController extends GetxController {
 
   Future<Map<String, dynamic>?> fetchRemoteSyncJson() async {
     if (!isLoggedIn.value || !_service.isReady) {
-      errorSnackBar('Connect GitHub first to export sync data.');
+      errorSnackBar(Get.context!.l10n.connectGithubFirstToExportSync);
       return null;
     }
     if (isSyncing.value) {
-      infoSnackBar('Another sync action is already in progress.');
+      infoSnackBar(Get.context!.l10n.anotherSyncActionIsAlreadyIn);
       return null;
     }
 
@@ -436,7 +437,7 @@ class GistSyncController extends GetxController {
       final raw = await _service.downloadRawIfExists();
       if (raw == null) {
         hasCloudGist.value = false;
-        infoSnackBar('No AnymeX sync gist found. Initialize first.');
+        infoSnackBar(Get.context!.l10n.noAnymexSyncGistFoundInitialize);
         return null;
       }
       hasCloudGist.value = true;
@@ -445,7 +446,7 @@ class GistSyncController extends GetxController {
     } catch (e) {
       _markSyncFailure(e, durationMs: stopwatch.elapsedMilliseconds);
       errorSnackBar(
-        'Failed to fetch cloud gist after ${_formatElapsed(stopwatch.elapsedMilliseconds)}.',
+        Get.context!.l10n.failedToFetchCloudGistAfter(_formatElapsed(stopwatch.elapsedMilliseconds)),
       );
       return null;
     } finally {
@@ -456,11 +457,11 @@ class GistSyncController extends GetxController {
 
   Future<String?> fetchRemoteSyncGistUrl() async {
     if (!isLoggedIn.value || !_service.isReady) {
-      errorSnackBar('Connect GitHub first to view sync gist.');
+      errorSnackBar(Get.context!.l10n.connectGithubFirstToViewSync);
       return null;
     }
     if (isSyncing.value) {
-      infoSnackBar('Another sync action is already in progress.');
+      infoSnackBar(Get.context!.l10n.anotherSyncActionIsAlreadyIn);
       return null;
     }
 
@@ -468,14 +469,14 @@ class GistSyncController extends GetxController {
       final url = await _service.syncGistHtmlUrl(createIfMissing: false);
       if (url == null || url.isEmpty) {
         hasCloudGist.value = false;
-        infoSnackBar('No AnymeX sync gist found. Initialize first.');
+        infoSnackBar(Get.context!.l10n.noAnymexSyncGistFoundInitialize);
         return null;
       }
       hasCloudGist.value = true;
       return url;
     } catch (e) {
       Logger.i('[GistSync] fetchRemoteSyncGistUrl: $e');
-      errorSnackBar('Failed to get cloud gist link.');
+      errorSnackBar(Get.context!.l10n.failedToGetCloudGistLink);
       return null;
     }
   }
@@ -485,17 +486,17 @@ class GistSyncController extends GetxController {
     required bool mergeWithCloud,
   }) async {
     if (!isLoggedIn.value || !_service.isReady) {
-      errorSnackBar('Connect GitHub first to import sync data.');
+      errorSnackBar(Get.context!.l10n.connectGithubFirstToImportSync);
       return null;
     }
     if (isSyncing.value) {
-      infoSnackBar('Another sync action is already in progress.');
+      infoSnackBar(Get.context!.l10n.anotherSyncActionIsAlreadyIn);
       return null;
     }
 
     final normalizedImported = _normalizeRawData(importedRaw);
     if (importedRaw.isNotEmpty && normalizedImported.isEmpty) {
-      errorSnackBar('Selected JSON has no valid sync entries.');
+      errorSnackBar(Get.context!.l10n.selectedJsonHasNoValidSync);
       return null;
     }
 
@@ -524,7 +525,7 @@ class GistSyncController extends GetxController {
     } catch (e) {
       _markSyncFailure(e, durationMs: stopwatch.elapsedMilliseconds);
       errorSnackBar(
-        'Failed to import sync data after ${_formatElapsed(stopwatch.elapsedMilliseconds)}.',
+        Get.context!.l10n.failedToImportSyncDataAfter(_formatElapsed(stopwatch.elapsedMilliseconds)),
       );
       return null;
     } finally {
@@ -571,12 +572,12 @@ class GistSyncController extends GetxController {
         if (removeResult == GistRemoveResult.removed) {
           _markSyncSuccess(durationMs: elapsedMs);
           _notifyExitSyncSuccess(
-            'Cloud entry removed in ${_formatElapsed(elapsedMs)}.',
+            Get.context!.l10n.cloudEntryRemovedIn(_formatElapsed(elapsedMs)),
           );
         } else if (removeResult == GistRemoveResult.notFound) {
           _markSyncSuccess(durationMs: elapsedMs);
           _notifyExitSyncInfo(
-            'No cloud entry found to remove (${_formatElapsed(elapsedMs)}).',
+            Get.context!.l10n.noCloudEntryToRemove(_formatElapsed(elapsedMs)),
           );
         } else {
           _markSyncFailure(
@@ -584,7 +585,7 @@ class GistSyncController extends GetxController {
             durationMs: elapsedMs,
           );
           _notifyExitSyncError(
-            'Cloud entry removal failed after ${_formatElapsed(elapsedMs)}.',
+            Get.context!.l10n.cloudEntryRemovalFailedAfter(_formatElapsed(elapsedMs)),
           );
         }
         return;
@@ -609,7 +610,7 @@ class GistSyncController extends GetxController {
       if (synced) {
         _markSyncSuccess(durationMs: elapsedMs);
         _notifyExitSyncSuccess(
-          'Cloud sync successful in ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncSuccessfulIn(_formatElapsed(elapsedMs)),
         );
       } else {
         _markSyncFailure(
@@ -617,7 +618,7 @@ class GistSyncController extends GetxController {
           durationMs: elapsedMs,
         );
         _notifyExitSyncError(
-          'Cloud sync failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncFailedAfter(_formatElapsed(elapsedMs)),
         );
       }
     } catch (e) {
@@ -625,11 +626,11 @@ class GistSyncController extends GetxController {
       _markSyncFailure(e, durationMs: elapsedMs);
       if (isCompleted) {
         _notifyExitSyncError(
-          'Cloud entry removal failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudEntryRemovalFailedAfter(_formatElapsed(elapsedMs)),
         );
       } else {
         _notifyExitSyncError(
-          'Cloud sync failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncFailedAfter(_formatElapsed(elapsedMs)),
         );
       }
       Logger.i('[GistSync] syncEpisodeProgressOnExit: $e');
@@ -666,12 +667,12 @@ class GistSyncController extends GetxController {
         if (removeResult == GistRemoveResult.removed) {
           _markSyncSuccess(durationMs: elapsedMs);
           _notifyExitSyncSuccess(
-            'Cloud entry removed in ${_formatElapsed(elapsedMs)}.',
+            Get.context!.l10n.cloudEntryRemovedIn(_formatElapsed(elapsedMs)),
           );
         } else if (removeResult == GistRemoveResult.notFound) {
           _markSyncSuccess(durationMs: elapsedMs);
           _notifyExitSyncInfo(
-            'No cloud entry found to remove (${_formatElapsed(elapsedMs)}).',
+            Get.context!.l10n.noCloudEntryToRemove(_formatElapsed(elapsedMs)),
           );
         } else {
           _markSyncFailure(
@@ -679,7 +680,7 @@ class GistSyncController extends GetxController {
             durationMs: elapsedMs,
           );
           _notifyExitSyncError(
-            'Cloud entry removal failed after ${_formatElapsed(elapsedMs)}.',
+            Get.context!.l10n.cloudEntryRemovalFailedAfter(_formatElapsed(elapsedMs)),
           );
         }
         return;
@@ -706,7 +707,7 @@ class GistSyncController extends GetxController {
       if (synced) {
         _markSyncSuccess(durationMs: elapsedMs);
         _notifyExitSyncSuccess(
-          'Cloud sync successful in ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncSuccessfulIn(_formatElapsed(elapsedMs)),
         );
       } else {
         _markSyncFailure(
@@ -714,7 +715,7 @@ class GistSyncController extends GetxController {
           durationMs: elapsedMs,
         );
         _notifyExitSyncError(
-          'Cloud sync failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncFailedAfter(_formatElapsed(elapsedMs)),
         );
       }
     } catch (e) {
@@ -722,11 +723,11 @@ class GistSyncController extends GetxController {
       _markSyncFailure(e, durationMs: elapsedMs);
       if (isCompleted) {
         _notifyExitSyncError(
-          'Cloud entry removal failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudEntryRemovalFailedAfter(_formatElapsed(elapsedMs)),
         );
       } else {
         _notifyExitSyncError(
-          'Cloud sync failed after ${_formatElapsed(elapsedMs)}.',
+          Get.context!.l10n.cloudSyncFailedAfter(_formatElapsed(elapsedMs)),
         );
       }
       Logger.i('[GistSync] syncChapterProgressOnExit: $e');

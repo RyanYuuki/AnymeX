@@ -1,14 +1,19 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
+import 'package:anymex/screens/downloads/services/novel_downloader.dart';
 import 'package:anymex/screens/novel/details/controller/details_controller.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/animation/slide_scale.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
@@ -77,6 +82,7 @@ class ChapterListItem extends StatelessWidget {
     return SlideAndScaleAnimation(
       child: AnymexOnTap(
         onTap: onTap,
+        onLongPress: () => _showChapterOptionsSheet(context, alreadyRead),
         child: Opacity(
           opacity: alreadyRead ? 0.5 : 1,
           child: Container(
@@ -96,6 +102,8 @@ class ChapterListItem extends StatelessWidget {
                 const SizedBox(width: 15),
                 _buildChapterInfo(context, savedChaps),
                 const Spacer(),
+                _buildDownloadButton(context),
+                const SizedBox(width: 6),
                 _buildReadButton(context),
               ],
             ),
@@ -103,6 +111,137 @@ class ChapterListItem extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _showChapterOptionsSheet(BuildContext context, bool alreadyRead) {
+    final media = controller.media.value;
+    final offlineStorage = Get.find<OfflineStorageController>();
+    final items = <({
+      String title,
+      String subtitle,
+      IconData icon,
+      VoidCallback onTap,
+    })>[
+      (
+        title: alreadyRead ? 'Mark as unread' : 'Mark as read',
+        subtitle: alreadyRead
+            ? 'Remove Chapter ${chapter.formattedNumber} from read history'
+            : 'Save Chapter ${chapter.formattedNumber} as read',
+        icon: alreadyRead
+            ? Icons.visibility_off_rounded
+            : Icons.check_circle_outline_rounded,
+        onTap: () async {
+          if (alreadyRead) {
+            await offlineStorage.removeReadChapter(media.id, chapter);
+          } else {
+            if (offlineStorage.getNovelById(media.id) == null) {
+              await offlineStorage.addOrUpdateNovel(
+                media,
+                controller.chapters,
+                chapter,
+                controller.activeSource.value,
+              );
+            }
+            final copy = Chapter.fromJson(chapter.toJson());
+            final total = (copy.totalPages ?? 0) > 0 ? copy.totalPages! : 1;
+            copy.totalPages = total;
+            copy.pageNumber = total;
+            await offlineStorage.addOrUpdateReadChapter(
+              media.id,
+              copy,
+              source: controller.activeSource.value,
+            );
+          }
+        },
+      ),
+    ];
+
+    AnymeXSheet(
+      title: 'Chapter ${chapter.formattedNumber}',
+      message: chapter.title?.trim().isNotEmpty == true
+          ? chapter.title!.trim()
+          : media.title,
+      showDragHandle: true,
+      contentWidget: AnymeXTileBuilder(
+        items: items,
+        isSelection: false,
+        getTitle: (item) => item.title,
+        getSubtitle: (item) => item.subtitle,
+        getIcon: (item) => item.icon,
+        showChevron: (_) => true,
+        onItemPressed: (item) {
+          Navigator.pop(context);
+          item.onTap();
+        },
+      ),
+    ).show(context);
+  }
+
+  Widget _buildDownloadButton(BuildContext context) {
+    final source = controller.activeSource.value;
+    final media = controller.media.value;
+    final extName = source?.name ?? chapter.sourceName ?? 'Novel';
+    final isDownloading = false.obs;
+    final isDownloaded = false.obs;
+
+    NovelDownloader.isChapterDownloaded(
+      extensionName: extName,
+      mediaTitle: media.title,
+      chapter: chapter,
+    ).then((exists) => isDownloaded.value = exists);
+
+    if (source == null || (chapter.link?.isEmpty ?? true)) {
+      return const SizedBox.shrink();
+    }
+
+    return Obx(() {
+      if (isDownloading.value) {
+        return const SizedBox(
+          width: 32,
+          height: 32,
+          child: Center(
+            child: SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        );
+      }
+      return IconButton(
+        visualDensity: VisualDensity.compact,
+        icon: Icon(
+          isDownloaded.value
+              ? Icons.download_done_rounded
+              : Icons.download_rounded,
+          size: 20,
+          color: isDownloaded.value
+              ? context.colors.primary
+              : context.colors.onSurfaceVariant,
+        ),
+        onPressed: () async {
+          isDownloading.value = true;
+          try {
+            final saved = await NovelDownloader.downloadChapter(
+              source: source,
+              media: media.toOfflineMedia(),
+              chapter: chapter,
+              extensionName: extName,
+            );
+            isDownloaded.value = saved != null;
+            if (saved != null) {
+              snackBar('Downloaded ${chapter.title ?? 'chapter'}');
+            } else {
+              errorSnackBar('Could not download chapter');
+            }
+          } catch (e) {
+            errorSnackBar('Download failed: $e');
+          } finally {
+            isDownloading.value = false;
+          }
+        },
+      );
+    });
   }
 
   Widget _buildChapterProgress(BuildContext context, Chapter savedChap) {
@@ -218,7 +357,7 @@ class ChapterListItem extends StatelessWidget {
         width: 100,
         height: 40,
         color: context.colors.primary,
-        child: AnymeXText("Read",
+        child: AnymeXText(context.l10n.read,
           variant: TextVariant.semiBold,
           color: context.colors.onPrimary,
         ),

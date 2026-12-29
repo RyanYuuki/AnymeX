@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 
 import 'package:anymex/screens/other_features.dart';
@@ -85,6 +86,15 @@ final Map<String, ContributorModel> _curatedContributors = {
         'https://s4.anilist.co/file/anilistcdn/user/banner/b5857202-2q5eucXRh9wB.jpg',
   ),
 };
+
+String _localizedRole(BuildContext context, String role) => switch (role) {
+      'Lead Developer' => context.l10n.leadDeveloper,
+      'Collaborator & Discord Admin' => context.l10n.collaboratorDiscordAdmin,
+      'Helped out with some UI designs' => context.l10n.helpedWithUiDesigns,
+      'Tester' => context.l10n.roleTester,
+      'Contributor' => context.l10n.roleContributor,
+      _ => role,
+    };
 
 Future<void> _openExternalLink(String url) async {
   final uri = Uri.parse(url);
@@ -366,7 +376,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
       communityContributors.assignAll(communityList);
       staff.assignAll(staffList);
     } catch (error) {
-      errorMessage.value = 'Failed to load contributors';
+      errorMessage.value = Get.context!.l10n.failedToLoadContributors;
       debugPrint('Contributors fetch error: $error');
     } finally {
       isLoading.value = false;
@@ -595,7 +605,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                       ),
                       const SizedBox(height: 2),
                       AnymeXText(
-                        contributor.roleTitle,
+                        _localizedRole(context, contributor.roleTitle),
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.4,
@@ -617,13 +627,9 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           child: AnymeXText(
                             [
                               if (contributor.commitCount > 0)
-                                contributor.commitCount == 1
-                                    ? '1 commit'
-                                    : '${contributor.commitCount} commits',
+                                context.l10n.commitsCount(contributor.commitCount),
                               if (contributor.prCount > 0)
-                                contributor.prCount == 1
-                                    ? '1 PR'
-                                    : '${contributor.prCount} PRs',
+                                context.l10n.prsCount(contributor.prCount),
                             ].join(' • '),
                             style: TextStyle(
                               fontSize: 10,
@@ -760,9 +766,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
-                        contributor.prCount == 1
-                            ? '1 PR'
-                            : '${contributor.prCount} PRs',
+                        context.l10n.prsCount(contributor.prCount),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -781,7 +785,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
-                        contributor.roleTitle,
+                        _localizedRole(context, contributor.roleTitle),
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -904,8 +908,8 @@ class _ContributorsPageState extends State<ContributorsPage> {
   body: Obx(
           () => CustomScrollView(
             slivers: [
-              const SliverToBoxAdapter(
-                  child: NestedHeader(title: 'Contributors')),
+              SliverToBoxAdapter(
+                  child: NestedHeader(title: context.l10n.contributors)),
               if (isLoading.value)
                 const SliverFillRemaining(
                   child: Center(child: CircularProgressIndicator()),
@@ -920,16 +924,16 @@ class _ContributorsPageState extends State<ContributorsPage> {
                   ),
                 )
               else if (coreTeam.isEmpty && communityContributors.isEmpty)
-                const SliverFillRemaining(
-                  child: Center(child: AnymeXText('No contributors found.')),
+                SliverFillRemaining(
+                  child: Center(child: AnymeXText(context.l10n.noContributorsFound)),
                 )
               else ...[
                 _buildFeaturedSection(
                   context,
-                  title: 'Core Team',
+                  title: context.l10n.coreTeam,
                   contributors: coreTeam,
                 ),
-                _buildSectionHeader(context, 'Community Contributors'),
+                _buildSectionHeader(context, context.l10n.communityContributors),
                 _buildContributorsList(context, communityContributors),
                 _buildSectionHeader(context, 'Staff'),
                 _buildStaffSection(context),

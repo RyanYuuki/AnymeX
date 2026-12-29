@@ -1,4 +1,5 @@
 // controllers/watch_offline_controller.dart
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -9,7 +10,7 @@ import 'package:anymex/screens/local_source/model/detail_result.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
-import 'package:anymex_extension_runtime_bridge/Models/DEpisode.dart';
+import 'package:anymex_extension_runtime_bridge/Models/XEpisode.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
     as d;
 import 'package:device_info_plus/device_info_plus.dart';
@@ -20,6 +21,7 @@ import 'package:get/get.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:anymex/utils/app_directories.dart';
 
 enum ViewMode { local, download, search }
 
@@ -278,7 +280,7 @@ class LocalSourceController extends GetxController
         directory = await getExternalStorageDirectory();
         directory ??= Directory('/storage/emulated/0/Download');
       } else if (Platform.isIOS) {
-        directory = await getApplicationDocumentsDirectory();
+        directory = await getAppDocumentsDirectory();
 
         final downloadsDir = Directory('${directory.path}/Downloads');
         if (!await downloadsDir.exists()) {
@@ -293,7 +295,7 @@ class LocalSourceController extends GetxController
           directory = downloadsDir;
         }
       } else {
-        directory = await getApplicationDocumentsDirectory();
+        directory = await getAppDocumentsDirectory();
       }
 
       pathHistory.clear();
@@ -312,7 +314,7 @@ class LocalSourceController extends GetxController
     final List<String> paths = [];
 
     try {
-      final documentsDir = await getApplicationDocumentsDirectory();
+      final documentsDir = await getAppDocumentsDirectory();
       paths.add(documentsDir.path);
 
       final downloadsDir = Directory('${documentsDir.path}/Downloads');
@@ -505,13 +507,13 @@ class LocalSourceController extends GetxController
     if (viewMode.value == ViewMode.local) {
       return currentPath.isNotEmpty
           ? path.basename(currentPath.value)
-          : 'No directory selected';
+          : Get.context!.l10n.noDirectorySelected;
     } else if (viewMode.value == ViewMode.download) {
       return downloadPath.isNotEmpty
           ? path.basename(downloadPath.value)
           : 'Downloads';
     }
-    return 'No directory selected';
+    return Get.context!.l10n.noDirectorySelected;
   }
 
   int get itemCount {
@@ -533,7 +535,7 @@ class LocalSourceController extends GetxController
   }
 
   RxBool isSearching = false.obs;
-  RxList<d.DMedia?> searchResults = <d.DMedia?>[].obs;
+  RxList<d.XMedia?> searchResults = <d.XMedia?>[].obs;
 
   Future<void> search(String query) async {
     selectedVideos.value = [];
@@ -546,12 +548,12 @@ class LocalSourceController extends GetxController
       searchResults.value = results;
     } else {
       searchResults.value = [];
-      errorSnackBar('No results found for "$query"');
+      errorSnackBar(Get.context!.l10n.noResultsFoundFor(query.toString()));
     }
     isSearching.value = false;
   }
 
-  Future<void> onSearchResultTap(d.DMedia? searchResult) async {
+  Future<void> onSearchResultTap(d.XMedia? searchResult) async {
     isLoadingMedia.value = true;
     final supportsTmdb = searchResult!.url!.contains('tmdb');
     if (supportsTmdb) {
@@ -563,11 +565,11 @@ class LocalSourceController extends GetxController
           selectedMedia.value = data;
         }
       } else {
-        errorSnackBar('Failed to fetch details');
+        errorSnackBar(Get.context!.l10n.failedToFetchDetails);
       }
     } else {
       final data = await selectedSource.value!.methods.getDetail(searchResult);
-      selectedMedia.value = DetailResult.froDMedia(data);
+      selectedMedia.value = DetailResult.froXMedia(data);
     }
 
     isLoadingMedia.value = false;
@@ -581,7 +583,7 @@ class LocalSourceController extends GetxController
 
     try {
       final data = await selectedSource.value!.methods.getVideoList(
-          DEpisode(episodeNumber: episode.title, url: episode.id));
+          XEpisode(episodeNumber: episode.title, url: episode.id));
 
       Logger.i(data.length.toString());
       if (data.isNotEmpty) {
@@ -608,6 +610,6 @@ class LocalSourceController extends GetxController
     //     },
     //     filename:
     //         '${selectedMedia.value!.title}/${selectedSeason.value!.title}/${selectedEpisode.value?.title} - ${video.quality}');
-    snackBar('Added to downloads');
+    snackBar(Get.context!.l10n.addedToDownloads);
   }
 }

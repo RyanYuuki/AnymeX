@@ -8,6 +8,8 @@ import 'package:anymex/database/isar_models/video.dart' as model;
 import 'package:anymex/models/Media/media.dart' as anymex;
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/themed_controls.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/chapters_pane.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/comments_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/double_tap_seek.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/overlay.dart';
@@ -20,7 +22,8 @@ import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_together_popup.dart';
 import 'package:anymex/widgets/watchium/watchium_live_overlays.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/sync_subs_popup.dart';
-import 'package:anymex/screens/anime/watch/controls/widgets/torrent_files_popup.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_settings_pane.dart';
+import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:anymex/screens/anime/widgets/media_indicator.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/shader_osd.dart';
 import 'package:anymex/widgets/watchium/watchium_party_popup.dart';
@@ -62,6 +65,7 @@ class WatchScreen extends StatefulWidget {
   final anymex.Media anilistData;
   final List<model.Video> episodeTracks;
   final bool shouldTrack;
+  final ActiveServerStream? activeServerStream;
   const WatchScreen({
     super.key,
     required this.episodeSrc,
@@ -70,6 +74,7 @@ class WatchScreen extends StatefulWidget {
     required this.anilistData,
     required this.episodeTracks,
     this.shouldTrack = true,
+    this.activeServerStream,
   });
 
   @override
@@ -89,7 +94,8 @@ class _WatchScreenState extends State<WatchScreen> {
         widget.episodeList,
         widget.anilistData,
         widget.episodeTracks,
-        shouldTrack: widget.shouldTrack));
+        shouldTrack: widget.shouldTrack,
+        activeServerStream: widget.activeServerStream));
     _initWatchiumSync();
     final settings = Get.find<Settings>();
     if (settings.usePosterColor &&
@@ -154,6 +160,12 @@ class _WatchScreenState extends State<WatchScreen> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    controller.attachRouteCompletion(ModalRoute.of(context)?.completed);
+  }
+
+  @override
   void dispose() {
     _inRoomWorker?.dispose();
     _disposeSyncController();
@@ -198,7 +210,8 @@ class _WatchScreenState extends State<WatchScreen> {
                         key: ValueKey(controller.playerReloadVersion.value),
                         child: controller.videoWidget,
                       )),
-                  if (!PlayerKeys.useLibass.get<bool>(false))
+                  if (!PlayerKeys.useLibass.get<bool>(false) &&
+                      !controller.isNativePlayer)
                     SubtitleText(controller: controller),
                   if (!isPip) ...[
                     PlayerOverlay(controller: controller),
@@ -276,6 +289,20 @@ class _WatchScreenState extends State<WatchScreen> {
                       top: 0,
                       bottom: 0,
                       left: 0,
+                      child: ChaptersPane(controller: controller),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      left: 0,
+                      child: CommentsPane(controller: controller),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      left: 0,
                       child: SpeedPopup(controller: controller),
                     ),
                     Positioned(
@@ -290,7 +317,14 @@ class _WatchScreenState extends State<WatchScreen> {
                       top: 0,
                       bottom: 0,
                       left: 0,
-                      child: TorrentFilesPopup(controller: controller),
+                      child: PlayerSettingsPane(controller: controller),
+                    ),
+                    Positioned(
+                      right: 0,
+                      top: 0,
+                      bottom: 0,
+                      left: 0,
+                      child: CastDevicePane(controller: controller),
                     ),
                     const Positioned(
                       right: 0,

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/controllers/services/backup_restore/backup_restore_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -26,8 +27,8 @@ class PasswordInputDialogState extends State<PasswordInputDialog> {
     final theme = Theme.of(context);
 
     return AnymeXDialog(
-      title: "Password Required",
-      confirmText: "Unlock",
+      title: context.l10n.passwordRequired,
+      confirmText: context.l10n.unlock,
       onConfirm: () {},
       confirmResultGetter: () =>
           widget.controller.text.isNotEmpty ? widget.controller.text : null,
@@ -41,7 +42,7 @@ class PasswordInputDialogState extends State<PasswordInputDialog> {
           ),
           const SizedBox(height: 8),
           AnymeXText(
-            "This backup is encrypted. Please enter the password to continue.",
+            context.l10n.thisBackupIsEncryptedPleaseEnter,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,
@@ -79,7 +80,7 @@ class PasswordInputDialogState extends State<PasswordInputDialog> {
                     decoration: InputDecoration(
                       filled: true,
                       fillColor: Colors.transparent,
-                      hintText: "Enter password",
+                      hintText: context.l10n.enterPassword,
                       hintStyle: TextStyle(
                         color: theme.colorScheme.onSurface.opaque(0.45),
                         fontSize: 13.5,
@@ -275,7 +276,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
 
   Widget _buildUserInfoCard(BuildContext context) {
     final theme = Theme.of(context);
-    final username = widget.info['username'] ?? 'Unknown User';
+    final username = widget.info['username'] ?? context.l10n.unknownUser;
     final avatar = widget.info['avatar'] as String?;
     final rawVersion = (widget.info['appVersion'] as String? ?? '').trim();
     final appVersion = rawVersion.startsWith('v') || rawVersion.startsWith('V')
@@ -322,7 +323,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   AnymeXText(
-                    "Backup Owner",
+                    context.l10n.backupOwner,
                     style: TextStyle(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontSize: 12,
@@ -412,7 +413,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 ),
               ),
               AnymeXText(
-                "$listCount lists",
+                context.l10n.lists(listCount),
                 style: TextStyle(
                   fontSize: 11,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -458,7 +459,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 ),
                 const SizedBox(width: 8),
                 AnymeXText(
-                  "Library Statistics",
+                  context.l10n.libraryStatistics,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -488,7 +489,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                         ),
                       ),
                       AnymeXText(
-                        "Total Items",
+                        context.l10n.totalItems,
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -512,7 +513,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                         ),
                       ),
                       AnymeXText(
-                        "Custom Lists",
+                        context.l10n.customLists,
                         style: TextStyle(
                           fontSize: 12,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -527,7 +528,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
             _buildCategoryRow(
               context,
               icon: Icons.movie_filter,
-              label: "Anime",
+              label: context.l10n.anime,
               itemCount: animeCount,
               listCount: animeCustomListsCount,
               color: theme.colorScheme.primary,
@@ -536,7 +537,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
             _buildCategoryRow(
               context,
               icon: Icons.menu_book,
-              label: "Manga",
+              label: context.l10n.manga,
               itemCount: mangaCount,
               listCount: mangaCustomListsCount,
               color: theme.colorScheme.secondary,
@@ -545,7 +546,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
             _buildCategoryRow(
               context,
               icon: Icons.auto_stories,
-              label: "Novel",
+              label: context.l10n.novel,
               itemCount: novelCount,
               listCount: novelCustomListsCount,
               color: theme.colorScheme.tertiary,
@@ -576,7 +577,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
           const SizedBox(width: 12),
           Expanded(
             child: AnymeXText(
-              "Restoring will overwrite your selected local library items and settings with the contents of this backup.",
+              context.l10n.restoringWillOverwriteYourSelectedLocal,
               style: TextStyle(
                 color: theme.colorScheme.error,
                 fontSize: 13,
@@ -624,14 +625,14 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
         ? '${(runtimeSize / (1024 * 1024)).toStringAsFixed(1)} MB'
         : '';
     final runtimeTitle = runtimePlatform.toLowerCase() == 'android'
-        ? 'Android Runtime Host (APK)'
-        : 'Desktop Runtime (JAR)';
+        ? context.l10n.androidRuntimeHostApk
+        : context.l10n.desktopRuntimeJar;
 
     return Column(
       children: [
         if (hasAnyMedia)
           AnymeXExpansionTile(
-            title: "Media Library",
+            title: context.l10n.mediaLibrary,
             initialExpanded: true,
             icon: Icons.video_library_rounded,
             content: Column(
@@ -639,33 +640,35 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasAnime)
                   AnymeXTile.checkbox(
                     icon: Icons.movie_filter_rounded,
-                    title: "Anime Library",
-                    subtitle: "${widget.info['animeCount'] ?? 0} titles",
+                    title: context.l10n.animeLibrary,
+                    subtitle: context.l10n.titles((widget.info['animeCount'] ?? 0).toString()),
                     value: _options.anime,
                     onChanged: (v) => setState(() => _options.anime = v),
                   ),
                 if (hasManga)
                   AnymeXTile.checkbox(
                     icon: Icons.menu_book_rounded,
-                    title: "Manga Library",
-                    subtitle: "${widget.info['mangaCount'] ?? 0} titles",
+                    title: context.l10n.mangaLibrary,
+                    subtitle: context.l10n.titles((widget.info['mangaCount'] ?? 0).toString()),
                     value: _options.manga,
                     onChanged: (v) => setState(() => _options.manga = v),
                   ),
                 if (hasNovel)
                   AnymeXTile.checkbox(
                     icon: Icons.auto_stories_rounded,
-                    title: "Novel Library",
-                    subtitle: "${widget.info['novelCount'] ?? 0} titles",
+                    title: context.l10n.novelLibrary,
+                    subtitle: context.l10n.titles((widget.info['novelCount'] ?? 0).toString()),
                     value: _options.novel,
                     onChanged: (v) => setState(() => _options.novel = v),
                   ),
                 if (hasCustomLists)
                   AnymeXTile.checkbox(
                     icon: Icons.playlist_play_rounded,
-                    title: "Custom Lists",
-                    subtitle:
-                        "${(widget.info['animeCustomListsCount'] ?? 0) + (widget.info['mangaCustomListsCount'] ?? 0) + (widget.info['novelCustomListsCount'] ?? 0)} custom lists",
+                    title: context.l10n.customLists,
+                    subtitle: context.l10n.customListsCount(
+                        (widget.info['animeCustomListsCount'] ?? 0) +
+                            (widget.info['mangaCustomListsCount'] ?? 0) +
+                            (widget.info['novelCustomListsCount'] ?? 0)),
                     value: _options.customLists,
                     onChanged: (v) =>
                         setState(() => _options.customLists = v),
@@ -673,8 +676,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasStats)
                   AnymeXTile.checkbox(
                     icon: Icons.insights_rounded,
-                    title: "History & Statistics",
-                    subtitle: "Daily activity and watch/read progress tracking",
+                    title: context.l10n.historyStatistics,
+                    subtitle: context.l10n.dailyActivityAndWatchReadProgress,
                     value: _options.stats,
                     onChanged: (v) => setState(() => _options.stats = v),
                   ),
@@ -684,7 +687,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
         const SizedBox(height: 12),
         if (hasAnySettings)
           AnymeXExpansionTile(
-            title: "Settings & Account",
+            title: context.l10n.settingsAccount,
             initialExpanded: false,
             icon: Icons.tune_rounded,
             content: Column(
@@ -692,8 +695,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasAppearance)
                   AnymeXTile.checkbox(
                     icon: Icons.palette_rounded,
-                    title: "Appearance & Theme",
-                    subtitle: "UI layout, colors, and themes",
+                    title: context.l10n.appearanceTheme,
+                    subtitle: context.l10n.uiLayoutColorsAndThemes,
                     value: _options.settings.appearance,
                     onChanged: (v) =>
                         setState(() => _options.settings.appearance = v),
@@ -701,8 +704,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasPlayer)
                   AnymeXTile.checkbox(
                     icon: Icons.play_circle_outline_rounded,
-                    title: "Video Player",
-                    subtitle: "Controls, subtitles, and playback preferences",
+                    title: context.l10n.videoPlayer,
+                    subtitle: context.l10n.controlsSubtitlesAndPlaybackPreferences,
                     value: _options.settings.player,
                     onChanged: (v) =>
                         setState(() => _options.settings.player = v),
@@ -710,8 +713,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasReader)
                   AnymeXTile.checkbox(
                     icon: Icons.chrome_reader_mode_rounded,
-                    title: "Reader Preferences",
-                    subtitle: "Manga & novel reader settings, tap zones",
+                    title: context.l10n.readerPreferences,
+                    subtitle: context.l10n.mangaNovelReaderSettingsTapZones,
                     value: _options.settings.reader,
                     onChanged: (v) =>
                         setState(() => _options.settings.reader = v),
@@ -719,8 +722,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasExtSettings)
                   AnymeXTile.checkbox(
                     icon: Icons.extension_outlined,
-                    title: "Extension Preferences",
-                    subtitle: "Source and plugin configurations",
+                    title: context.l10n.extensionPreferences,
+                    subtitle: context.l10n.sourceAndPluginConfigurations,
                     value: _options.settings.extensions,
                     onChanged: (v) =>
                         setState(() => _options.settings.extensions = v),
@@ -728,8 +731,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasDownloadSettings)
                   AnymeXTile.checkbox(
                     icon: Icons.download_done_rounded,
-                    title: "Downloads & Storage",
-                    subtitle: "Download paths and quality settings",
+                    title: context.l10n.downloadsStorage,
+                    subtitle: context.l10n.downloadPathsAndQualitySettings,
                     value: _options.settings.downloads,
                     onChanged: (v) =>
                         setState(() => _options.settings.downloads = v),
@@ -737,8 +740,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasGeneralSettings)
                   AnymeXTile.checkbox(
                     icon: Icons.settings_outlined,
-                    title: "General & Sync",
-                    subtitle: "General app settings and sync services",
+                    title: context.l10n.generalSync,
+                    subtitle: context.l10n.generalAppSettingsAndSyncServices,
                     value: _options.settings.general,
                     onChanged: (v) =>
                         setState(() => _options.settings.general = v),
@@ -746,9 +749,9 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasAuthTokens)
                   AnymeXTile.checkbox(
                     icon: Icons.vpn_key_rounded,
-                    title: "Login Sessions",
+                    title: context.l10n.loginSessions,
                     subtitle:
-                        "Sensitive login tokens for MAL, Simkl, and AniList",
+                        context.l10n.sensitiveLoginTokensForMalSimkl,
                     value: _options.settings.authTokens,
                     onChanged: (v) =>
                         setState(() => _options.settings.authTokens = v),
@@ -759,7 +762,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
         const SizedBox(height: 12),
         if (hasAnyExtensions)
           AnymeXExpansionTile(
-            title: "Extensions",
+            title: context.l10n.extensions,
             initialExpanded: false,
             icon: Icons.extension_rounded,
             content: Column(
@@ -767,9 +770,9 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasExtData)
                   AnymeXTile.checkbox(
                     icon: Icons.settings_input_component_rounded,
-                    title: "Extension Configurations",
-                    subtitle:
-                        "${widget.info['extensionsDataCount'] ?? 0} repositories and source settings",
+                    title: context.l10n.extensionConfigurations,
+                    subtitle: context.l10n.reposAndSourceSettingsCount(
+                        widget.info['extensionsDataCount'] ?? 0),
                     value: _options.extensionsData,
                     onChanged: (v) =>
                         setState(() => _options.extensionsData = v),
@@ -777,9 +780,9 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 if (hasExtFiles)
                   AnymeXTile.checkbox(
                     icon: Icons.folder_zip_rounded,
-                    title: "Extension Packages",
+                    title: context.l10n.extensionPackages,
                     subtitle:
-                        "${widget.info['extensionFilesCount'] ?? 0} installed files${widget.info['extensionFilesSize'] != null && (widget.info['extensionFilesSize'] as int) > 0 ? ' • ${((widget.info['extensionFilesSize'] as int) / (1024 * 1024)).toStringAsFixed(1)} MB' : ''}",
+                        "${context.l10n.installedFilesCount(widget.info['extensionFilesCount'] ?? 0)}${widget.info['extensionFilesSize'] != null && (widget.info['extensionFilesSize'] as int) > 0 ? ' • ${((widget.info['extensionFilesSize'] as int) / (1024 * 1024)).toStringAsFixed(1)} MB' : ''}",
                     value: _options.extensionFiles,
                     onChanged: (v) =>
                         setState(() => _options.extensionFiles = v),
@@ -790,7 +793,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
         const SizedBox(height: 12),
         if (hasRuntimeHost)
           AnymeXExpansionTile(
-            title: "Runtime Host",
+            title: context.l10n.runtimeHost,
             initialExpanded: false,
             icon: Icons.memory_rounded,
             content: Column(
@@ -801,8 +804,8 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                       : Icons.desktop_windows_rounded,
                   title: runtimeTitle,
                   subtitle: runtimeSizeStr.isNotEmpty
-                      ? "$runtimeSizeStr • Bundled in backup"
-                      : "Bundled runtime host",
+                      ? "$runtimeSizeStr • ${context.l10n.bundledInBackup}"
+                      : context.l10n.bundledRuntimeHost,
                   value: _options.runtimeHost,
                   onChanged: (v) =>
                       setState(() => _options.runtimeHost = v),
@@ -817,7 +820,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final date = widget.info['date'] as String? ?? 'Unknown Date';
+    final date = widget.info['date'] as String? ?? context.l10n.unknownDate;
 
     return DraggableScrollableSheet(
       initialChildSize: 0.9,
@@ -848,7 +851,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                 padding: const EdgeInsets.all(24),
                 children: [
                   AnymeXText(
-                    "Restore Preview",
+                    context.l10n.restorePreview,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -864,7 +867,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                         ),
                         const SizedBox(width: 4),
                         AnymeXText(
-                          "Encrypted • ",
+                          context.l10n.encrypted,
                           style: TextStyle(
                             color: theme.colorScheme.primary,
                             fontSize: 13,
@@ -895,7 +898,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                   _buildWarningBanner(context),
                   const SizedBox(height: 24),
                   AnymeXText(
-                    "DATA TO RESTORE",
+                    context.l10n.dataToRestore,
                     style: TextStyle(
                       color: theme.colorScheme.primary,
                       fontSize: 11,
@@ -910,7 +913,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                     onPressed: () {
                       if (!_options.hasAnySelected) {
                         snackBar(
-                            "Please select at least one item to restore.");
+                            context.l10n.pleaseSelectAtLeastOneItemTo);
                         return;
                       }
                       widget.onConfirm(_options);
@@ -924,7 +927,7 @@ class _RestorePreviewSheetState extends State<RestorePreviewSheet> {
                       ),
                     ),
                     child: AnymeXText(
-                      "CONFIRM & RESTORE",
+                      context.l10n.confirmRestore,
                       style: TextStyle(
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.1,
@@ -1024,18 +1027,18 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
 
   void _handleExport() {
     if (!_options.hasAnySelected) {
-      snackBar("Please select at least one item to back up.");
+      snackBar(context.l10n.pleaseSelectAtLeastOneItem);
       return;
     }
 
     String? password;
     if (_usePassword) {
       if (_passwordController.text.isEmpty) {
-        snackBar("Please enter a password or disable password protection.");
+        snackBar(context.l10n.pleaseEnterAPasswordOrDisable);
         return;
       }
       if (_passwordController.text != _confirmPasswordController.text) {
-        snackBar("Passwords don't match!");
+        snackBar(context.l10n.passwordsDontMatch);
         return;
       }
       password = _passwordController.text;
@@ -1054,7 +1057,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
         : '';
     final isDesktop = _runtimeHostInfo?.isDesktop ?? true;
     final runtimeTitle =
-        isDesktop ? "Desktop Runtime Host (JAR)" : "Android Runtime Host (APK)";
+        isDesktop ? context.l10n.desktopRuntimeHostJar : context.l10n.androidRuntimeHostApk;
     final rawVersion = (_runtimeHostInfo?.version ?? '').trim();
     final hostVersion = rawVersion.startsWith('v') || rawVersion.startsWith('V')
         ? rawVersion
@@ -1073,7 +1076,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            padding: const EdgeInsets.only(bottom: 8),
             child: Row(
               children: [
                 Expanded(
@@ -1081,14 +1084,14 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       AnymeXText(
-                        "Export Backup",
+                        context.l10n.exportBackup,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                       const SizedBox(height: 2),
                       AnymeXText(
-                        "Select data to include in this backup",
+                        context.l10n.selectDataToIncludeInThis,
                         style: TextStyle(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontSize: 13,
@@ -1110,7 +1113,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                     color: theme.colorScheme.primary,
                   ),
                   label: AnymeXText(
-                    _options.hasAnySelected ? "Deselect" : "Select All",
+                    _options.hasAnySelected ? context.l10n.actionDeselect : context.l10n.actionSelectAll,
                     variant: TextVariant.semiBold,
                     size: 12,
                     color: theme.colorScheme.primary,
@@ -1125,115 +1128,115 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
           ),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(4, 12, 4, 16),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               children: [
                 AnymeXExpansionTile(
-                  title: "Media Library",
+                  title: context.l10n.mediaLibrary,
                   icon: Icons.video_library_rounded,
                   initialExpanded: true,
                   content: Column(
                     children: [
                       AnymeXTile.checkbox(
                         icon: Icons.movie_filter_rounded,
-                        title: "Anime Library",
-                        subtitle: "Saved anime entries and progress",
+                        title: context.l10n.animeLibrary,
+                        subtitle: context.l10n.savedAnimeEntriesAndProgress,
                         value: _options.anime,
                         onChanged: (v) => setState(() => _options.anime = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.menu_book_rounded,
-                        title: "Manga Library",
-                        subtitle: "Saved manga entries and chapters",
+                        title: context.l10n.mangaLibrary,
+                        subtitle: context.l10n.savedMangaEntriesAndChapters,
                         value: _options.manga,
                         onChanged: (v) => setState(() => _options.manga = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.auto_stories_rounded,
-                        title: "Novel Library",
-                        subtitle: "Saved light novels and reading state",
+                        title: context.l10n.novelLibrary,
+                        subtitle: context.l10n.savedLightNovelsAndReadingState,
                         value: _options.novel,
                         onChanged: (v) => setState(() => _options.novel = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.playlist_play_rounded,
-                        title: "Custom Lists",
-                        subtitle: "User-created custom media collections",
+                        title: context.l10n.customLists,
+                        subtitle: context.l10n.userCreatedCustomMediaCollections,
                         value: _options.customLists,
                         onChanged: (v) =>
                             setState(() => _options.customLists = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.insights_rounded,
-                        title: "History & Statistics",
-                        subtitle: "Daily activities, watch and read metrics",
+                        title: context.l10n.historyStatistics,
+                        subtitle: context.l10n.dailyActivitiesWatchAndReadMetrics,
                         value: _options.stats,
                         onChanged: (v) => setState(() => _options.stats = v),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 AnymeXExpansionTile(
-                  title: "Settings & Authentication",
+                  title: context.l10n.settingsAuthentication,
                   icon: Icons.tune_rounded,
                   initialExpanded: true,
                   content: Column(
                     children: [
                       AnymeXTile.checkbox(
                         icon: Icons.palette_rounded,
-                        title: "Appearance & Theme",
-                        subtitle: "Theme, layout, and colors",
+                        title: context.l10n.appearanceTheme,
+                        subtitle: context.l10n.themeLayoutAndColors,
                         value: _options.settings.appearance,
                         onChanged: (v) => setState(
                             () => _options.settings.appearance = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.play_circle_outline_rounded,
-                        title: "Video Player",
+                        title: context.l10n.videoPlayer,
                         subtitle:
-                            "Controls, subtitles, and playback preferences",
+                            context.l10n.controlsSubtitlesAndPlaybackPreferences,
                         value: _options.settings.player,
                         onChanged: (v) => setState(
                             () => _options.settings.player = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.chrome_reader_mode_rounded,
-                        title: "Reader Preferences",
+                        title: context.l10n.readerPreferences,
                         subtitle:
-                            "Manga and novel reader styles and tap zones",
+                            context.l10n.mangaAndNovelReaderStylesAnd,
                         value: _options.settings.reader,
                         onChanged: (v) => setState(
                             () => _options.settings.reader = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.extension_outlined,
-                        title: "Extension Preferences",
-                        subtitle: "Source and plugin configurations",
+                        title: context.l10n.extensionPreferences,
+                        subtitle: context.l10n.sourceAndPluginConfigurations,
                         value: _options.settings.extensions,
                         onChanged: (v) => setState(
                             () => _options.settings.extensions = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.download_done_rounded,
-                        title: "Downloads & Storage",
-                        subtitle: "Download paths and storage settings",
+                        title: context.l10n.downloadsStorage,
+                        subtitle: context.l10n.downloadPathsAndStorageSettings,
                         value: _options.settings.downloads,
                         onChanged: (v) => setState(
                             () => _options.settings.downloads = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.settings_outlined,
-                        title: "General & Sync",
-                        subtitle: "General app preferences and sync services",
+                        title: context.l10n.generalSync,
+                        subtitle: context.l10n.generalAppPreferencesAndSyncServices,
                         value: _options.settings.general,
                         onChanged: (v) => setState(
                             () => _options.settings.general = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.vpn_key_rounded,
-                        title: "Login & Auth Tokens",
+                        title: context.l10n.loginAuthTokens,
                         subtitle:
-                            "Sensitive session tokens for MAL, Simkl, and AniList",
+                            context.l10n.sensitiveSessionTokensForMalSimkl,
                         value: _options.settings.authTokens,
                         onChanged: (v) => setState(
                             () => _options.settings.authTokens = v),
@@ -1241,28 +1244,28 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 AnymeXExpansionTile(
-                  title: "Extensions",
+                  title: context.l10n.extensions,
                   icon: Icons.extension_rounded,
                   initialExpanded: true,
                   content: Column(
                     children: [
                       AnymeXTile.checkbox(
                         icon: Icons.settings_input_component_rounded,
-                        title: "Extension Configurations & Repos",
+                        title: context.l10n.extensionConfigurationsRepos,
                         subtitle:
-                            "$_extensionsDataCount registered repositories and source settings",
+                            context.l10n.repositoriesAndSourceSettings(_extensionsDataCount),
                         value: _options.extensionsData,
                         onChanged: (v) =>
                             setState(() => _options.extensionsData = v),
                       ),
                       AnymeXTile.checkbox(
                         icon: Icons.folder_zip_rounded,
-                        title: "Extension Packages",
+                        title: context.l10n.extensionPackages,
                         subtitle: extCount > 0
-                            ? "$extCount installed files ($extSizeStr)"
-                            : "No downloaded extension packages found",
+                            ? "${context.l10n.installedFilesCount(extCount)} ($extSizeStr)"
+                            : context.l10n.noDownloadedExtensionPackages,
                         value: _options.extensionFiles,
                         onChanged: (v) =>
                             setState(() => _options.extensionFiles = v),
@@ -1270,9 +1273,9 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 AnymeXExpansionTile(
-                  title: "Runtime Host",
+                  title: context.l10n.runtimeHost,
                   icon: Icons.memory_rounded,
                   initialExpanded: true,
                   content: Column(
@@ -1283,10 +1286,10 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                             : Icons.android_rounded,
                         title: runtimeTitle,
                         subtitle: _isLoadingInfo
-                            ? "Checking installed runtime..."
+                            ? context.l10n.checkingInstalledRuntime
                             : hostInstalled
                                 ? "${hostVersion.isNotEmpty ? '$hostVersion • ' : ''}$hostSizeStr"
-                                : "Not installed on this device",
+                                : context.l10n.notInstalledOnThisDevice,
                         value: _options.runtimeHost,
                         onChanged: hostInstalled
                             ? (v) => setState(() => _options.runtimeHost = v)
@@ -1295,21 +1298,20 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 AnymeXExpansionTile(
-                  title: "Security & Encryption",
+                  title: context.l10n.securityEncryption,
                   icon: Icons.lock_outline_rounded,
                   initialExpanded: true,
                   content: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 4, vertical: 8),
+                    padding: const EdgeInsets.only(top: 2, bottom: 6),
                     child: Column(
                       children: [
                         AnymeXTile.checkbox(
                           icon: Icons.security_rounded,
-                          title: "Password Protect Backup",
+                          title: context.l10n.passwordProtectBackup,
                           subtitle:
-                              "Encrypt with AES-256 (recommended for auth tokens)",
+                              context.l10n.encryptWithAes256RecommendedFor,
                           value: _usePassword,
                           onChanged: (v) => setState(() => _usePassword = v),
                         ),
@@ -1346,7 +1348,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: Colors.transparent,
-                                      hintText: "Enter backup password",
+                                      hintText: context.l10n.enterBackupPassword,
                                       hintStyle: TextStyle(
                                         color: theme.colorScheme.onSurface
                                             .opaque(0.45),
@@ -1409,7 +1411,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                                     decoration: InputDecoration(
                                       filled: true,
                                       fillColor: Colors.transparent,
-                                      hintText: "Confirm backup password",
+                                      hintText: context.l10n.confirmBackupPassword,
                                       hintStyle: TextStyle(
                                         color: theme.colorScheme.onSurface
                                             .opaque(0.45),
@@ -1436,15 +1438,15 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
+            padding: const EdgeInsets.only(top: 8),
             child: ElevatedButton(
               onPressed: _handleExport,
               style: ElevatedButton.styleFrom(
                 backgroundColor: theme.colorScheme.primary,
                 foregroundColor: theme.colorScheme.onPrimary,
-                minimumSize: const Size(double.infinity, 54),
+                minimumSize: const Size(double.infinity, 48),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 elevation: 0,
               ),
@@ -1455,7 +1457,7 @@ class _ExportBackupSheetState extends State<ExportBackupSheet> {
                       color: theme.colorScheme.onPrimary, size: 20),
                   const SizedBox(width: 8),
                   AnymeXText(
-                    "Export Backup",
+                    context.l10n.exportBackup,
                     variant: TextVariant.bold,
                     color: theme.colorScheme.onPrimary,
                     size: 15,

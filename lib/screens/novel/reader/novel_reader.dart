@@ -1,13 +1,25 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/media_comments_panel.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
+import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:anymex/screens/novel/reader/widgets/bottom_controls.dart';
+import 'package:anymex/screens/novel/reader/widgets/chapters_panel.dart';
 import 'package:anymex/screens/novel/reader/widgets/novel_content.dart';
 import 'package:anymex/screens/novel/reader/widgets/settings_view.dart';
 import 'package:anymex/screens/novel/reader/widgets/top_controls.dart';
+import 'package:anymex/screens/novel/reader/widgets/tts_floating_bar.dart';
+import 'package:anymex/services/shortcuts/shortcut_action.dart';
+import 'package:anymex/services/shortcuts/shortcut_service.dart';
+import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -19,14 +31,14 @@ class NovelReader extends StatefulWidget {
   final Chapter chapter;
   final Media media;
   final List<Chapter> chapters;
-  final Source source;
+  final Source? source;
 
   const NovelReader({
     super.key,
     required this.chapter,
     required this.media,
     required this.chapters,
-    required this.source,
+    this.source,
   });
 
   @override
@@ -36,6 +48,8 @@ class NovelReader extends StatefulWidget {
 class _NovelReaderState extends State<NovelReader>
     with TickerProviderStateMixin {
   late NovelReaderController controller;
+  final FocusNode _focusNode = FocusNode(debugLabel: 'NovelReaderShortcuts');
+  VoidCallback? _unregisterShortcuts;
 
   @override
   void initState() {
@@ -46,16 +60,113 @@ class _NovelReaderState extends State<NovelReader>
       media: widget.media,
       source: widget.source,
     ));
+    _registerShortcuts();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _focusNode.requestFocus();
+    });
+
+    final settings = Get.find<Settings>();
+    final targetUrl = _colorTargetUrl(settings);
+    if (settings.usePosterColor &&
+        targetUrl.isNotEmpty &&
+        ImageColorExtractor.getCachedColor(targetUrl) == null) {
+      ImageColorExtractor.extractColor(targetUrl).then((c) {
+        if (c != null && mounted) {
+          setState(() {});
+        }
+      });
+    }
+  }
+
+  String _colorTargetUrl(Settings settings) {
+    final media = widget.media;
+    final effectiveCover =
+        (media.cover?.isNotEmpty == true ? media.cover! : media.poster);
+    return settings.usePosterForBlur ? media.poster : effectiveCover;
+  }
+
+  Color? _resolvePosterColor() {
+    final settings = Get.find<Settings>();
+    if (!settings.usePosterColor) return null;
+    final targetUrl = _colorTargetUrl(settings);
+    if (targetUrl.isNotEmpty) {
+      final extracted = ImageColorExtractor.getCachedColor(targetUrl);
+      if (extracted != null) return extracted;
+    }
+    if (widget.media.color.isNotEmpty) {
+      final parsed = AnymeXScaffold.parseColor(widget.media.color);
+      if (parsed != null) return parsed;
+    }
+    return null;
   }
 
   @override
   void dispose() {
+    _unregisterShortcuts?.call();
+    _focusNode.dispose();
     Get.delete<NovelReaderController>();
     super.dispose();
   }
 
+
+  void _scrollBy(double factor) {
+    final sc = controller.scrollController;
+    if (!sc.hasClients) return;
+    final pos = sc.position;
+    final target = (pos.pixels + pos.viewportDimension * factor)
+        .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+        .toDouble();
+    sc.animateTo(target,
+        duration: const Duration(milliseconds: 180), curve: Curves.easeOut);
+  }
+
+  void _scrollToEdge({required bool bottom}) {
+    final sc = controller.scrollController;
+    if (!sc.hasClients) return;
+    final pos = sc.position;
+    sc.animateTo(bottom ? pos.maxScrollExtent : pos.minScrollExtent,
+        duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+  }
+
+  void _registerShortcuts() {
+    final c = controller;
+    _unregisterShortcuts = ShortcutService.maybe?.registerHandlers({
+      'novel.scrollDown': () => _scrollBy(0.8),
+      'novel.scrollUp': () => _scrollBy(-0.8),
+      'novel.scrollTop': () => _scrollToEdge(bottom: false),
+      'novel.scrollBottom': () => _scrollToEdge(bottom: true),
+      'novel.nextChapter': () {
+        if (c.canGoNext.value) c.goToNextChapter();
+      },
+      'novel.prevChapter': () {
+        if (c.canGoPrevious.value) c.goToPreviousChapter();
+      },
+      'novel.fontIncrease': c.increaseFontSize,
+      'novel.fontDecrease': c.decreaseFontSize,
+      'novel.toggleControls': c.toggleControls,
+      'novel.toggleSettings': c.toggleSettings,
+      'novel.toggleTts': () => c.toggleTtsPlayback(),
+      'novel.autoScroll': c.toggleAutoScroll,
+      'novel.fullscreen': () => AnymeXTitleBar.toggleFullScreen(),
+    }, immersive: true);
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    return ShortcutService.maybe?.handle(event, ShortcutScope.novelReader) ??
+        KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
+    return Focus(
+      focusNode: _focusNode,
+      autofocus: true,
+      onKeyEvent: _onKey,
+      child: _buildReader(context),
+    );
+  }
+
+  Widget _buildReader(BuildContext context) {
     return Obx(() {
       Widget content = Scaffold(
         backgroundColor: controller.useSystemReaderTheme
@@ -66,9 +177,108 @@ class _NovelReaderState extends State<NovelReader>
             NovelContentWidget(controller: controller),
             NovelTopControls(controller: controller),
             NovelBottomControls(controller: controller),
+            NovelChaptersPanel(controller: controller),
             NovelSettingsPanel(controller: controller),
+            Obx(() {
+              final isDesktop = MediaQuery.sizeOf(context).width > 600;
+              final enabled = controller.showCommentsButton.value &&
+                  MediaCommentsPanel.supportsComments(controller.media);
+              final show = controller.showControls.value &&
+                  !controller.showSettings.value &&
+                  !controller.showChapters.value &&
+                  !controller.showComments.value &&
+                  enabled;
+              final barHeight = controller.bottomControlsHeight.value;
+              final barInset = barHeight > 0
+                  ? barHeight + 28.0
+                  : (isDesktop ? 96.0 : 164.0);
+              final bottomInset =
+                  MediaQuery.paddingOf(context).bottom + barInset;
+              final isActive = controller.showComments.value;
+
+              return AnimatedPositioned(
+                duration: const Duration(milliseconds: 240),
+                curve: Curves.easeOutCubic,
+                right: 16.0,
+                bottom: show ? bottomInset : -80.0,
+                child: IgnorePointer(
+                  ignoring: !show,
+                  child: AnimatedOpacity(
+                    duration: const Duration(milliseconds: 180),
+                    opacity: show ? 1.0 : 0.0,
+                    child: AnymeXShape(
+                      size: isDesktop ? 48 : 54,
+                      color: isActive
+                          ? Theme.of(context).colorScheme.primaryContainer
+                          : Theme.of(context).colorScheme.surfaceContainerHigh,
+                      onTap: controller.toggleComments,
+                      child: Center(
+                        child: Icon(
+                          Icons.forum_rounded,
+                          size: 22,
+                          color: isActive
+                              ? Theme.of(context)
+                                  .colorScheme
+                                  .onPrimaryContainer
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+            Obx(() {
+              final screenWidth = MediaQuery.sizeOf(context).width;
+              final isDesktop = screenWidth > 600;
+              if (!controller.showComments.value ||
+                  !MediaCommentsPanel.supportsComments(controller.media)) {
+                return const SizedBox.shrink();
+              }
+              final paneWidth = isDesktop
+                  ? ReaderChaptersPanel.desktopPaneWidth(context)
+                  : (screenWidth * 0.9).clamp(300.0, 420.0);
+              final chapterNum = controller.currentChapter.value.number ?? 1;
+              final maxCh = controller.chapters.isNotEmpty
+                  ? controller.chapters.length
+                  : int.tryParse(controller.media.totalChapters ?? '');
+              return Stack(
+                children: [
+                  Positioned.fill(
+                    child: GestureDetector(
+                      onTap: () => controller.showComments.value = false,
+                      child: Container(
+                        color: Colors.black.withValues(alpha: 0.35),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 0,
+                    bottom: 0,
+                    right: 0,
+                    width: paneWidth,
+                    child: Material(
+                      elevation: 8,
+                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      child: SafeArea(
+                        left: false,
+                        bottom: false,
+                        child: MediaCommentsPanel(
+                          media: controller.media,
+                          controllerTag: '${controller.media.uniqueId}_novel',
+                          isAnime: false,
+                          currentNumber: chapterNum > 0 ? chapterNum : 1,
+                          maxNumber: maxCh,
+                          onClose: () => controller.showComments.value = false,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }),
             _buildOverscrollIndicator(context),
-            _buildTtsFloater(context),
+            NovelTtsFloatingBar(controller: controller),
           ],
         ),
       );
@@ -83,9 +293,25 @@ class _NovelReaderState extends State<NovelReader>
         );
       }
       if (controller.useSystemReaderTheme) {
-        return AnymeXScaffold(
-  body: content
-);
+        final seedColor = _resolvePosterColor();
+        final posterScheme = seedColor != null
+            ? ColorScheme.fromSeed(
+                brightness: Theme.of(context).brightness,
+                seedColor: seedColor,
+              )
+            : null;
+        final seedHex = seedColor != null
+            ? '#${seedColor.toARGB32().toRadixString(16).padLeft(8, '0').substring(2)}'
+            : '';
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: posterScheme ?? Theme.of(context).colorScheme,
+          ),
+          child: AnymeXScaffold(
+            color: seedHex,
+            body: content,
+          ),
+        );
       }
       return content;
     });
@@ -139,7 +365,7 @@ class _NovelReaderState extends State<NovelReader>
                           _ttsMenuButton(
                             context: context,
                             icon: Icons.skip_previous_rounded,
-                            tooltip: 'Previous Paragraph',
+                            tooltip: context.l10n.previousParagraph,
                             onPressed: () {
                               HapticFeedback.lightImpact();
                               controller.ttsPrevious();
@@ -152,8 +378,8 @@ class _NovelReaderState extends State<NovelReader>
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                             tooltip: controller.ttsPlaying.value
-                                ? 'Pause TTS'
-                                : 'Play TTS',
+                                ? context.l10n.pauseTts
+                                : context.l10n.playTts,
                             isActive: controller.ttsPlaying.value,
                             onPressed: () {
                               HapticFeedback.lightImpact();
@@ -164,7 +390,7 @@ class _NovelReaderState extends State<NovelReader>
                           _ttsMenuButton(
                             context: context,
                             icon: Icons.skip_next_rounded,
-                            tooltip: 'Next Paragraph',
+                            tooltip: context.l10n.nextParagraph,
                             onPressed: () {
                               HapticFeedback.lightImpact();
                               controller.ttsNext();
@@ -232,11 +458,11 @@ class _NovelReaderState extends State<NovelReader>
         displaySubtitle = subtitleText;
         displayTitle = titleText;
       } else if (targetIndex < 0) {
-        displaySubtitle = 'Reached Top';
-        displayTitle = 'This is the First Chapter';
+        displaySubtitle = context.l10n.reachedTop;
+        displayTitle = context.l10n.thisIsTheFirstChapterTitle;
       } else {
-        displaySubtitle = 'Reached End';
-        displayTitle = 'This is the Last Chapter';
+        displaySubtitle = context.l10n.reachedEnd;
+        displayTitle = context.l10n.thisIsTheLastChapterTitle;
       }
 
       Color progressColor;

@@ -1,3 +1,4 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/track/track_binding.dart';
@@ -37,6 +38,7 @@ Future<void> showTrackSheetForMedia(
   required String title,
   String? poster,
   bool isManga = false,
+  Media? originMedia,
 }) {
   return AnymeXSheet.custom(
     _TrackSheet(
@@ -44,6 +46,7 @@ Future<void> showTrackSheetForMedia(
       title: title,
       poster: poster,
       isManga: isManga,
+      originMedia: originMedia,
     ),
     context,
     showDragHandle: true,
@@ -55,11 +58,13 @@ class _TrackSheet extends StatefulWidget {
   final String title;
   final String? poster;
   final bool isManga;
+  final Media? originMedia;
   const _TrackSheet({
     required this.mediaId,
     required this.title,
     this.poster,
     required this.isManga,
+    this.originMedia,
   });
 
   @override
@@ -82,6 +87,38 @@ class _TrackSheetState extends State<_TrackSheet> {
 
   String get _mediaId => widget.mediaId;
 
+  Map<Tracker, String> _knownRemoteIds = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    final origin = widget.originMedia;
+    if (origin != null) {
+      _knownRemoteIds = _ctrl.knownRemoteIdsForMedia(origin);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ctrl.seedOriginBindings(origin);
+      });
+    }
+  }
+
+  Future<void> _bindDirectFromOrigin(Tracker t, String remoteId) async {
+    final origin = widget.originMedia;
+    final synthetic = Media(
+      id: remoteId,
+      idMal: origin?.idMal ?? '0',
+      title: origin?.title ?? widget.title,
+      poster: origin?.poster ?? widget.poster ?? '',
+      totalEpisodes: origin?.totalEpisodes ?? '?',
+      mediaType: origin?.mediaType ??
+          (_isManga ? ItemType.manga : ItemType.anime),
+      serviceType: t.servicesType,
+    );
+    final binding =
+        _ctrl.bindingFromSearchResult(t, synthetic, isAnime: !_isManga);
+    await _ctrl.bind(_mediaId, binding);
+    if (mounted) setState(() {});
+  }
+
   Future<void> _runSearch(Tracker t, String query) async {
     if (query.trim().isEmpty) {
       setState(() => _searchResults = []);
@@ -102,7 +139,7 @@ class _TrackSheetState extends State<_TrackSheet> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: AnymeXText('Search failed: $e')),
+          SnackBar(content: AnymeXText(context.l10n.searchFailed2(e.toString()))),
         );
       }
     } finally {
@@ -187,8 +224,9 @@ class _TrackSheetState extends State<_TrackSheet> {
                       children: [
                         AnymeXText(
                           _searchingTracker != null
-                              ? 'Search on ${_searchingTracker!.label}'
-                              : 'Track this media',
+                              ? context.l10n
+                                  .searchOnTracker(_searchingTracker!.label)
+                              : context.l10n.trackThisMedia,
                           style: TextStyle(
                             color: theme.onSurface,
                             fontSize: 16,
@@ -214,7 +252,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                         _searchResults = [];
                         _searchCtrl.clear();
                       }),
-                      child: const AnymeXText('Back'),
+                      child: AnymeXText(context.l10n.back),
                     ),
                 ],
               ),
@@ -245,7 +283,7 @@ class _TrackSheetState extends State<_TrackSheet> {
           shrinkWrap: true,
           children: [
             AnymeXText(
-              'Logged-in tracking services',
+              context.l10n.loggedInTrackingServices,
               style: TextStyle(
                 color: theme.onSurface.withOpacity(0.5),
                 fontSize: 11,
@@ -267,7 +305,7 @@ class _TrackSheetState extends State<_TrackSheet> {
             const SizedBox(height: 12),
             AnymeXText(
               'A single media can be tracked on all logged-in services at once. '
-              'Progress is pushed to every bound service in parallel.',
+              '${context.l10n.progressPushedParallel}',
               style: TextStyle(
                 color: theme.onSurface.withOpacity(0.4),
                 fontSize: 11,
@@ -370,7 +408,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                       ),
                       const SizedBox(height: 2),
                       AnymeXText(
-                        'Not tracked',
+                        context.l10n.notTracked,
                         style: TextStyle(
                           color: theme.onSurface.withOpacity(0.4),
                           fontSize: 11,
@@ -384,16 +422,43 @@ class _TrackSheetState extends State<_TrackSheet> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Edit',
+                  tooltip: context.l10n.edit,
                   icon: Icon(Icons.edit_rounded,
                       size: 18, color: theme.primary.withOpacity(0.8)),
                   onPressed: () => _showEditDialog(context, theme, tracker, b),
                 ),
                 IconButton(
-                  tooltip: 'Unbind',
+                  tooltip: context.l10n.unbind,
                   icon: Icon(Icons.link_off_rounded,
                       size: 18, color: theme.error.withOpacity(0.7)),
                   onPressed: () => _unbind(b),
+                ),
+              ],
+            )
+          else if (_knownRemoteIds.containsKey(tracker))
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextButton.icon(
+                  onPressed: () =>
+                      _bindDirectFromOrigin(tracker, _knownRemoteIds[tracker]!),
+                  icon: Icon(Icons.add_link_rounded,
+                      size: 16, color: theme.primary),
+                  label: AnymeXText(context.l10n.track,
+                      style: TextStyle(color: theme.primary)),
+                ),
+                IconButton(
+                  tooltip: context.l10n.search,
+                  icon: Icon(Icons.search_rounded,
+                      size: 18, color: theme.onSurface.withOpacity(0.6)),
+                  onPressed: () {
+                    setState(() {
+                      _searchingTracker = tracker;
+                      _searchResults = [];
+                      _simklCategory = SimklSearchCategory.anime;
+                    });
+                    _runSearch(tracker, widget.title);
+                  },
                 ),
               ],
             )
@@ -409,7 +474,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               },
               icon: Icon(Icons.add_link_rounded,
                   size: 16, color: theme.primary),
-              label: AnymeXText('Track',
+              label: AnymeXText(context.l10n.track,
                   style: TextStyle(color: theme.primary)),
             ),
         ],
@@ -596,7 +661,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               textInputAction: TextInputAction.search,
               onSubmitted: (q) => _runSearch(tracker, q),
               decoration: InputDecoration(
-                hintText: 'Search ${tracker.label} for "${widget.title}"…',
+                hintText: context.l10n.searchFor(tracker.label.toString(), widget.title.toString()),
                 hintStyle: TextStyle(
                     color: theme.onSurface.withOpacity(0.4), fontSize: 13),
                 prefixIcon: Icon(Icons.search_rounded,
@@ -653,8 +718,8 @@ class _TrackSheetState extends State<_TrackSheet> {
                   const SizedBox(width: 8),
                   AnymeXText(
                     _showAdult
-                        ? 'Showing all titles (incl. 18+)'
-                        : 'Hiding 18+ content',
+                        ? context.l10n.showingAllTitles18Plus
+                        : context.l10n.hiding18PlusContent,
                     style: TextStyle(
                       color: theme.onSurface.withOpacity(0.4),
                       fontSize: 11,
@@ -674,7 +739,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                         child: Padding(
                           padding: const EdgeInsets.all(24),
                           child: AnymeXText(
-                            'No results. Try searching by title.',
+                            context.l10n.noResultsTrySearchingByTitle,
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: theme.onSurface.withOpacity(0.4),
@@ -708,7 +773,7 @@ class _TrackSheetState extends State<_TrackSheet> {
         total != '0' &&
         total != '1';
     parts.add(hasTotal
-        ? 'Ep ${b.progress} / $total'
+        ? Get.context!.l10n.epProgressOfTotal('${b.progress}', total)
         : 'Ep ${b.progress}');
     parts.add(b.status);
     if (b.score != null && b.score! > 0) {
@@ -795,7 +860,7 @@ class _TrackSheetState extends State<_TrackSheet> {
             padding: const EdgeInsets.symmetric(horizontal: 12),
             minimumSize: const Size(0, 34),
           ),
-          child: const AnymeXText('Track', style: TextStyle(fontSize: 12)),
+          child: AnymeXText(context.l10n.track, style: const TextStyle(fontSize: 12)),
         ),
       ),
     );
@@ -811,7 +876,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               size: 36, color: theme.onSurface.withOpacity(0.3)),
           const SizedBox(height: 14),
           AnymeXText(
-            'No tracking service connected',
+            context.l10n.noTrackingServiceConnected,
             style: TextStyle(
               color: theme.onSurface,
               fontSize: 15,
@@ -820,8 +885,7 @@ class _TrackSheetState extends State<_TrackSheet> {
           ),
           const SizedBox(height: 6),
           AnymeXText(
-            'Log in to AniList, MyAnimeList or Simkl from Settings → Accounts '
-            'to track this media.',
+            context.l10n.loginTrackersHint,
             textAlign: TextAlign.center,
             style: TextStyle(
               color: theme.onSurface.withOpacity(0.5),
@@ -836,7 +900,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               navigate(() => const SettingsAccounts());
             },
             icon: const Icon(Icons.settings_rounded, size: 16),
-            label: const AnymeXText('Open Settings'),
+            label: AnymeXText(context.l10n.openSettings),
           ),
         ],
       ),

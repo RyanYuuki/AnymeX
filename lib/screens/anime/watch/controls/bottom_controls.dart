@@ -1,15 +1,13 @@
-import 'dart:convert';
 import 'dart:io';
 
-import 'package:anymex/database/data_keys/keys.dart';
+import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/control_button.dart';
+import 'package:anymex/screens/anime/watch/controls/widgets/player_control_buttons.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/progress_slider.dart';
-import 'package:anymex/controllers/watchium/watchium_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/services/cast/widgets/cast_device_dialog.dart';
 import 'package:get/get.dart';
 
 class BottomControls extends StatelessWidget {
@@ -231,166 +229,22 @@ class BottomControls extends StatelessWidget {
     final theme = context.theme;
     final isDark = theme.brightness == Brightness.dark;
 
-    final String jsonString =
-        PlayerUiKeys.bottomControlsSettings.get<String>('{}');
-    final Map<String, dynamic> decodedConfig = json.decode(jsonString);
+    final Map<String, dynamic> decodedConfig = readPlayerControlConfig();
 
     final List<String> leftButtonIds =
         List<String>.from(decodedConfig['leftButtonIds'] ?? []);
     final List<String> rightButtonIds =
         List<String>.from(decodedConfig['rightButtonIds'] ?? []);
+    final List<String> popupIds = resolvePlayerPopupButtonIds(decodedConfig)
+        .where((id) => shouldDisplayPlayerControl(id, controller))
+        .toList();
     final Map<String, dynamic> buttonConfigs =
         Map<String, dynamic>.from(decodedConfig['buttonConfigs'] ?? {});
     bool isVisible(String id) =>
         (buttonConfigs[id]?['visible'] as bool?) ?? true;
 
-    final Map<String, Widget> buttonWidgets = {
-      'playlist': ControlButton(
-        icon: Icons.playlist_play_rounded,
-        onPressed: () {
-          controller.isEpisodePaneOpened.value =
-              !controller.isEpisodePaneOpened.value;
-        },
-        tooltip: 'Playlist',
-        compact: true,
-      ),
-      'torrent': ControlButton(
-        icon: Icons.folder_zip_rounded,
-        onPressed: () {
-          controller.isTorrentFilesPaneOpened.value =
-              !controller.isTorrentFilesPaneOpened.value;
-        },
-        tooltip: 'Torrent Files',
-        compact: true,
-      ),
-      'shaders': ControlButton(
-        icon: Icons.tune_rounded,
-        onPressed: () => controller.openColorProfileBottomSheet(context),
-        tooltip: 'Shaders & Color Profiles',
-        compact: true,
-      ),
-      'source': ControlButton(
-        icon: Icons.high_quality_rounded,
-        onPressed: () {
-          controller.isSourcePaneOpened.value =
-              !controller.isSourcePaneOpened.value;
-        },
-        tooltip: 'Quality',
-        compact: true,
-      ),
-      'tracks': ControlButton(
-        icon: Icons.subtitles_rounded,
-        onPressed: () {
-          controller.isTracksPaneOpened.value =
-              !controller.isTracksPaneOpened.value;
-        },
-        tooltip: 'Subtitles',
-        compact: true,
-      ),
-      'audio': ControlButton(
-        icon: Icons.volume_up_rounded,
-        onPressed: () {
-          controller.isAudioPaneOpened.value =
-              !controller.isAudioPaneOpened.value;
-        },
-        tooltip: 'Audio',
-        compact: true,
-      ),
-      'sync_subs': ControlButton(
-        icon: Icons.sync_rounded,
-        onPressed: () {
-          controller.isSyncSubsPaneOpened.value =
-              !controller.isSyncSubsPaneOpened.value;
-        },
-        tooltip: 'Sync Subtitles',
-        compact: true,
-      ),
-      'speed': ControlButton(
-        icon: Icons.speed_rounded,
-        onPressed: () {
-          controller.isSpeedPaneOpened.value =
-              !controller.isSpeedPaneOpened.value;
-        },
-        tooltip: 'Speed',
-        compact: true,
-      ),
-      'orientation': Obx(() {
-        final isLocked = controller.isOrientationLocked.value;
-        return ControlButton(
-          icon: isLocked
-              ? Icons.screen_lock_rotation_rounded
-              : Icons.screen_rotation_rounded,
-          onPressed: () => controller.toggleOrientation(),
-          tooltip: isLocked ? 'Unlock Orientation' : 'Lock Orientation',
-          compact: true,
-        );
-      }),
-      'aspect_ratio': ControlButton(
-        icon: Icons.fit_screen,
-        onPressed: () => controller.toggleVideoFit(),
-        onLongPress: controller.resetVideoFit,
-        tooltip: 'Aspect Ratio',
-        compact: true,
-      ),
-      'external_player': ControlButton(
-        icon: Icons.launch_rounded,
-        onPressed: () => controller.launchExternalPlayer(),
-        tooltip: 'External Player',
-        compact: true,
-      ),
-      'watch_together': Obx(() {
-        final watchium = Get.find<WatchiumService>();
-        final inRoom = watchium.inRoom.value;
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            ControlButton(
-              icon: inRoom
-                  ? Icons.people_rounded
-                  : Icons.people_outline_rounded,
-              onPressed: () {
-                if (inRoom) {
-                  watchium.isPartyPaneOpened.value =
-                      !watchium.isPartyPaneOpened.value;
-                } else {
-                  controller.isWatchTogetherPaneOpened.value =
-                      !controller.isWatchTogetherPaneOpened.value;
-                }
-              },
-              tooltip: inRoom
-                  ? 'Watch Together (In Room)'
-                  : 'Watch Together',
-              compact: true,
-            ),
-            if (inRoom)
-              Positioned(
-                right: 1,
-                top: 1,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: Colors.white,
-                        width: 1.5,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
-      }),
-      'cast': ControlButton(
-        icon: Icons.cast_rounded,
-        onPressed: () => CastDeviceDialog.show(context, controller),
-        tooltip: 'Cast to Device',
-        compact: true,
-      ),
-    };
+    final Map<String, Widget> buttonWidgets =
+        buildPlayerControlButtonMap(context, controller);
 
     List<Widget> buildButtonList(List<String> ids) {
       final regularButtons = <Widget>[];
@@ -398,13 +252,7 @@ class BottomControls extends StatelessWidget {
 
       for (var id in ids) {
         if (!isVisible(id)) continue;
-        if (id == 'orientation' && !(Platform.isAndroid || Platform.isIOS)) {
-          continue;
-        }
-        if (id == 'watch_together' && controller.isOffline.value) {
-          continue;
-        }
-        if (id == 'torrent' && !controller.isTorrentStream.value) {
+        if (!shouldDisplayPlayerControl(id, controller)) {
           continue;
         }
 
@@ -449,7 +297,8 @@ class BottomControls extends StatelessWidget {
 
     if (controller.isTorrentStream.value &&
         !leftButtonIds.contains('torrent') &&
-        !rightButtonIds.contains('torrent')) {
+        !rightButtonIds.contains('torrent') &&
+        !popupIds.contains('torrent')) {
       final torrentBtn = buttonWidgets['torrent'];
       if (torrentBtn != null) {
         if (leftButtons.isNotEmpty) {
@@ -458,6 +307,27 @@ class BottomControls extends StatelessWidget {
           leftButtons.add(torrentBtn);
         }
       }
+    }
+
+    final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
+        Get.find<WatchiumService>().inRoom.value;
+    final watchTogetherPresent = (leftButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        (rightButtonIds.contains('watch_together') &&
+            isVisible('watch_together')) ||
+        popupIds.contains('watch_together');
+    if (inWatchTogetherRoom && !watchTogetherPresent) {
+      final watchTogetherBtn = buttonWidgets['watch_together'];
+      if (watchTogetherBtn != null &&
+          shouldDisplayPlayerControl('watch_together', controller)) {
+        rightButtons.add(watchTogetherBtn);
+      }
+    }
+
+    if (popupIds.isNotEmpty) {
+      rightButtons.add(
+        buildPlayerPopupMenuButton(context, controller, popupIds),
+      );
     }
 
     final isPortrait =
@@ -484,29 +354,34 @@ class BottomControls extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? theme.colorScheme.surfaceVariant.opaque(0.3)
-                        : theme.colorScheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: controller.toggleTimestampMode,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
                       color: isDark
-                          ? theme.colorScheme.outline.opaque(0.2)
-                          : theme.colorScheme.outline.opaque(0.4),
-                      width: 0.5,
+                          ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                          : theme.colorScheme.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isDark
+                            ? theme.colorScheme.outline.opaque(0.2)
+                            : theme.colorScheme.outline.opaque(0.4),
+                        width: 0.5,
+                      ),
                     ),
+                    child: Obx(() => AnymeXText(
+                          controller.formattedPlaybackTime,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        )),
                   ),
-                  child: Obx(() => AnymeXText(
-                        controller.formattedCurrentPosition,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.5,
-                        ),
-                      )),
                 ),
                 Container(
                   padding:
@@ -529,6 +404,7 @@ class BottomControls extends StatelessWidget {
                           color: theme.colorScheme.onSurface,
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.5,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       )),
                 ),
@@ -575,29 +451,34 @@ class BottomControls extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isDark
-                          ? theme.colorScheme.surfaceVariant.opaque(0.3)
-                          : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: controller.toggleTimestampMode,
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
                         color: isDark
-                            ? theme.colorScheme.outline.opaque(0.2)
-                            : theme.colorScheme.outline.opaque(0.4),
-                        width: 0.5,
+                            ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                            : theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isDark
+                              ? theme.colorScheme.outline.opaque(0.2)
+                              : theme.colorScheme.outline.opaque(0.4),
+                          width: 0.5,
+                        ),
                       ),
+                      child: Obx(() => AnymeXText(
+                            controller.formattedPlaybackTime,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurface,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.5,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          )),
                     ),
-                    child: Obx(() => AnymeXText(
-                          controller.formattedCurrentPosition,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.5,
-                          ),
-                        )),
                   ),
                   if (leftButtons.isNotEmpty) const SizedBox(width: 16),
                   ...leftButtons,
@@ -629,6 +510,7 @@ class BottomControls extends StatelessWidget {
                             color: theme.colorScheme.onSurface,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 0.5,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         )),
                   ),

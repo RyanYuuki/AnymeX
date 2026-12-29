@@ -1,4 +1,6 @@
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
@@ -26,27 +28,59 @@ class Media {
   String? englishTitle;
 
   String get displayTitle {
-    if (Get.isRegistered<Settings>() &&
-        Get.find<Settings>().useAlternateTitle.value) {
-      if (romajiTitle.isNotEmpty && romajiTitle != '?') {
+    if (Get.isRegistered<Settings>()) {
+      final settings = Get.find<Settings>();
+      final overrideLang = settings.titleLanguageOverride.value.toUpperCase();
+      if (overrideLang == 'ROMAJI' &&
+          romajiTitle.isNotEmpty &&
+          romajiTitle != '?' &&
+          romajiTitle != '??') {
         return romajiTitle;
+      } else if (overrideLang == 'NATIVE' &&
+          nativeTitle != null &&
+          nativeTitle!.isNotEmpty &&
+          nativeTitle != '?' &&
+          nativeTitle != '??') {
+        return nativeTitle!;
+      } else if (overrideLang == 'ENGLISH') {
+        if (englishTitle != null &&
+            englishTitle!.isNotEmpty &&
+            englishTitle != '?' &&
+            englishTitle != '??') {
+          return englishTitle!;
+        }
+        return title;
+      }
+
+      if (settings.useAlternateTitle.value) {
+        if (romajiTitle.isNotEmpty &&
+            romajiTitle != '?' &&
+            romajiTitle != '??') {
+          return romajiTitle;
+        }
       }
     }
-    if (Get.isRegistered<AnilistAuth>() &&
+    if (serviceType == ServicesType.anilist &&
+        Get.isRegistered<AnilistAuth>() &&
         Get.find<AnilistAuth>().isLoggedIn.value) {
       final lang =
-          Get.find<AnilistAuth>().cachedSettings?.titleLanguage?.toUpperCase();
-      if (lang == 'ROMAJI' && romajiTitle.isNotEmpty && romajiTitle != '?') {
+          Get.find<AnilistAuth>().cachedSettings?.titleLanguage.toUpperCase();
+      if (lang == 'ROMAJI' &&
+          romajiTitle.isNotEmpty &&
+          romajiTitle != '?' &&
+          romajiTitle != '??') {
         return romajiTitle;
       } else if (lang == 'NATIVE' &&
           nativeTitle != null &&
           nativeTitle!.isNotEmpty &&
-          nativeTitle != '?') {
+          nativeTitle != '?' &&
+          nativeTitle != '??') {
         return nativeTitle!;
       } else if (lang == 'ENGLISH' &&
           englishTitle != null &&
           englishTitle!.isNotEmpty &&
-          englishTitle != '?') {
+          englishTitle != '?' &&
+          englishTitle != '??') {
         return englishTitle!;
       }
     }
@@ -69,7 +103,7 @@ class Media {
   String format;
   String aired;
   ItemType mediaType;
-  List<DEpisode>? mediaContent;
+  List<XEpisode>? mediaContent;
   List<Chapter>? altMediaContent;
   String? totalChapters;
   List<String> genres;
@@ -80,6 +114,7 @@ class Media {
   List<Media> recommendations;
   NextAiringEpisode? nextAiringEpisode;
   List<Ranking> rankings;
+  String? countryOfOrigin;
   ServicesType serviceType;
   DateTime? createdAt;
   bool? isAdult;
@@ -93,6 +128,15 @@ class Media {
   List<String> synonyms;
   List<MediaTag> tags;
   List<ExternalLink>? externalLinks;
+  MediaTrailer? trailer;
+  String? language;
+  String? originalLanguage;
+  String? contentRating;
+  String? readingMode;
+  Map<String, int?>? sourceStats;
+  List<Map<String, dynamic>>? extraInfo;
+  Map<String, String>? trackers;
+  List<Media>? relatedMedia;
 
   // String get uniqueId => "$id-${serviceType.name}";
   String get uniqueId => id.split('*').first;
@@ -132,6 +176,7 @@ class Media {
       this.recommendations = const [],
       this.nextAiringEpisode,
       this.rankings = const [],
+      this.countryOfOrigin,
       this.mediaContent,
       required this.serviceType,
       this.sourceName,
@@ -143,6 +188,15 @@ class Media {
       this.synonyms = const [],
       this.tags = const [],
       this.externalLinks,
+      this.trailer,
+      this.language,
+      this.originalLanguage,
+      this.contentRating,
+      this.readingMode,
+      this.sourceStats,
+      this.extraInfo,
+      this.trackers,
+      this.relatedMedia,
       DateTime? createdAt})
       : createdAt = createdAt ?? DateTime.now();
 
@@ -228,20 +282,20 @@ class Media {
             rawTitle['userPreferred']?.toString() ??
             rawTitle['english']?.toString())
         : rawTitle?.toString();
-    final String parsedTitle =
+    final String? trimmedEnglish =
         (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-            ? englishCandidate
-            : (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-                ? romajiCandidate
-                : '??';
-    final String parsedRomaji =
+            ? englishCandidate.trim()
+            : null;
+    final String? trimmedRomaji =
         (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-            ? romajiCandidate
-            : (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-                ? englishCandidate
-                : '??';
-    final String? parsedNative = (rawAltTitles is Map)
-        ? rawAltTitles['ja']?.toString()
+            ? romajiCandidate.trim()
+            : null;
+    final String parsedTitle = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String parsedRomaji = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String? parsedNative = (rawAltTitles is Map &&
+            rawAltTitles['ja'] != null &&
+            rawAltTitles['ja'].toString().trim().isNotEmpty)
+        ? rawAltTitles['ja'].toString().trim()
         : null;
 
     final dynamic rawMainPic = node['main_picture'];
@@ -287,6 +341,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: trimmedEnglish,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -433,20 +488,20 @@ class Media {
             rawTitle['userPreferred']?.toString() ??
             rawTitle['english']?.toString())
         : rawTitle?.toString();
-    final String parsedTitle =
+    final String? trimmedEnglish =
         (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-            ? englishCandidate
-            : (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-                ? romajiCandidate
-                : '??';
-    final String parsedRomaji =
+            ? englishCandidate.trim()
+            : null;
+    final String? trimmedRomaji =
         (romajiCandidate != null && romajiCandidate.trim().isNotEmpty)
-            ? romajiCandidate
-            : (englishCandidate != null && englishCandidate.trim().isNotEmpty)
-                ? englishCandidate
-                : '??';
-    final String? parsedNative = (rawAltTitles is Map)
-        ? rawAltTitles['ja']?.toString()
+            ? romajiCandidate.trim()
+            : null;
+    final String parsedTitle = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String parsedRomaji = trimmedRomaji ?? trimmedEnglish ?? '??';
+    final String? parsedNative = (rawAltTitles is Map &&
+            rawAltTitles['ja'] != null &&
+            rawAltTitles['ja'].toString().trim().isNotEmpty)
+        ? rawAltTitles['ja'].toString().trim()
         : null;
 
     final dynamic rawMainPic = node['main_picture'];
@@ -517,6 +572,7 @@ class Media {
       id: node['id']?.toString() ?? '0',
       title: parsedTitle,
       romajiTitle: parsedRomaji,
+      englishTitle: trimmedEnglish,
       nativeTitle: parsedNative,
       description: node['synopsis']?.toString() ?? '??',
       poster: parsedPoster,
@@ -587,7 +643,7 @@ class Media {
     }
 
     String formatDate(String? rawDate) {
-      if (rawDate == null || rawDate.trim().isEmpty) return 'Unknown release';
+      if (rawDate == null || rawDate.trim().isEmpty) return Get.context!.l10n.unknownRelease;
       final cleanStr = rawDate.trim();
       final match = RegExp(r'^(\d{4})-(\d{2})-(\d{2})').firstMatch(cleanStr);
       if (match != null) {
@@ -845,6 +901,7 @@ class Media {
       }
     }
 
+    MediaTrailer? parsedTrailer;
     if (json['trailers'] is List) {
       for (final t in (json['trailers'] as List)) {
         if (t is Map &&
@@ -852,6 +909,11 @@ class Media {
             t['youtube'].toString().isNotEmpty) {
           final ytId = t['youtube'].toString();
           final tName = t['name']?.toString() ?? 'Trailer';
+          parsedTrailer ??= MediaTrailer(
+            id: ytId,
+            site: 'youtube',
+            thumbnail: 'https://img.youtube.com/vi/$ytId/hqdefault.jpg',
+          );
           linksList.add(ExternalLink(
             site: 'Trailer ($tName)',
             url: 'https://www.youtube.com/watch?v=$ytId',
@@ -870,7 +932,7 @@ class Media {
       id: '${json['ids']?['simkl_id']?.toString() ?? json['ids']?['simkl']?.toString()}*${isMovie ? "MOVIE" : "SERIES"}',
       title: parsedSimklTitle,
       romajiTitle: simklTitle,
-      description: json['overview'] ?? 'No description available.',
+      description: json['overview'] ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: json['poster'] != null
           ? 'https://wsrv.nl/?url=https://simkl.in/posters/${json['poster']}_m.jpg'
           : '',
@@ -903,6 +965,7 @@ class Media {
       tags: tagsList,
       relations: relationsList,
       externalLinks: linksList.isNotEmpty ? linksList : null,
+      trailer: parsedTrailer,
       nextAiringEpisode: parseNextAiringEpisode(),
       recommendations: (json['users_recommendations'] as List<dynamic>?)
               ?.map((e) {
@@ -1038,7 +1101,7 @@ class Media {
       title: parsedSimklSmallTitle,
       romajiTitle: simklSmallTitle,
       description:
-          json['overview'] ?? json['plot'] ?? 'No description available.',
+          json['overview'] ?? json['plot'] ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: posterUrl,
       largePoster: posterUrl,
       cover: json['fanart'] != null
@@ -1062,25 +1125,171 @@ class Media {
     );
   }
 
-  factory Media.froDMedia(DMedia manga, ItemType type) {
+  static String _mapExtensionStatus(int? status) {
+    switch (status) {
+      case 1:
+        return 'ONGOING';
+      case 2:
+        return 'COMPLETED';
+      case 3:
+        return 'LICENSED';
+      case 4:
+        return 'PUBLISHING_FINISHED';
+      case 5:
+        return 'CANCELLED';
+      case 6:
+        return 'HIATUS';
+      default:
+        return '??';
+    }
+  }
+
+  static bool? _isExtensionAdult(String? contentRating) {
+    if (contentRating == null || contentRating.trim().isEmpty) return null;
+    final lower = contentRating.trim().toLowerCase();
+    if (lower == 'pornographic' ||
+        lower == 'erotica' ||
+        lower == 'nsfw' ||
+        lower == 'adult' ||
+        lower == '18+' ||
+        lower == 'r18' ||
+        lower == 'explicit') {
+      return true;
+    }
+    if (lower == 'safe' || lower == 'suggestive' || lower == 'all') {
+      return false;
+    }
+    return null;
+  }
+
+  static String _mapExtensionRating(Map<String, dynamic>? rating) {
+    if (rating == null || rating.isEmpty) return '?';
+    final rawScore = rating['score'] ??
+        rating['value'] ??
+        rating['bayesian'] ??
+        rating['average'] ??
+        rating['mean'];
+    if (rawScore == null) return '?';
+    final numVal = num.tryParse(rawScore.toString());
+    if (numVal == null) return rawScore.toString();
+    final scale = num.tryParse(rating['scale']?.toString() ?? '');
+    if (scale != null && scale > 0 && scale != 10) {
+      return (numVal * (10 / scale)).toStringAsFixed(1);
+    }
+    return numVal.toStringAsFixed(1);
+  }
+
+  static List<ExternalLink>? _mapExtensionExternalLinks(
+      List<Map<String, dynamic>>? links) {
+    if (links == null || links.isEmpty) return null;
+    final mapped = <ExternalLink>[];
+    for (final item in links) {
+      final url = item['url']?.toString().trim() ?? '';
+      if (url.isEmpty) continue;
+      final site = item['name']?.toString().trim() ??
+          item['site']?.toString().trim() ??
+          item['label']?.toString().trim() ??
+          Uri.tryParse(url)?.host ??
+          'Link';
+      final icon = item['icon']?.toString().trim();
+      mapped.add(ExternalLink(
+        site: site,
+        url: url,
+        icon: (icon != null && icon.isNotEmpty) ? icon : null,
+      ));
+    }
+    return mapped.isEmpty ? null : mapped;
+  }
+
+  static void applyXMediaMetadata(Media target, XMedia manga) {
+    if (manga.description != null &&
+        manga.description!.isNotEmpty &&
+        manga.description != '??') {
+      target.description = manga.description!;
+    }
+    if (manga.cover != null && manga.cover!.isNotEmpty) {
+      target.poster = manga.cover!;
+      if (manga.banner == null || manga.banner!.isEmpty) {
+        target.cover = manga.cover;
+      }
+    }
+    if (manga.banner != null && manga.banner!.isNotEmpty) {
+      target.cover = manga.banner;
+    }
+    if (manga.genre != null && manga.genre!.isNotEmpty) {
+      target.genres = manga.genre!;
+    }
+    if (manga.altTitles != null && manga.altTitles!.isNotEmpty) {
+      target.synonyms = manga.altTitles!;
+    }
+    final mappedStatus = _mapExtensionStatus(manga.status);
+    if (mappedStatus != '??') {
+      target.status = mappedStatus;
+    }
+    if (manga.language != null && manga.language!.isNotEmpty) {
+      target.language = manga.language;
+    }
+    if (manga.originalLanguage != null && manga.originalLanguage!.isNotEmpty) {
+      target.originalLanguage = manga.originalLanguage;
+      if (target.countryOfOrigin == null || target.countryOfOrigin!.isEmpty) {
+        target.countryOfOrigin = manga.originalLanguage!.toUpperCase();
+      }
+    }
+    if (manga.contentRating != null && manga.contentRating!.isNotEmpty) {
+      target.contentRating = manga.contentRating;
+      final adult = _isExtensionAdult(manga.contentRating);
+      if (adult != null) target.isAdult = adult;
+    }
+    final mappedRating = _mapExtensionRating(manga.rating);
+    if (mappedRating != '?') {
+      target.rating = mappedRating;
+    }
+    final mappedLinks = _mapExtensionExternalLinks(manga.externalLinks);
+    if (mappedLinks != null) {
+      target.externalLinks = mappedLinks;
+    }
+    if (manga.extraInfo != null && manga.extraInfo!.isNotEmpty) {
+      target.extraInfo = manga.extraInfo;
+    }
+    if (manga.trackers != null && manga.trackers!.isNotEmpty) {
+      target.trackers = manga.trackers;
+    }
+    if (manga.stats != null && manga.stats!.isNotEmpty) {
+      target.sourceStats = manga.stats;
+    }
+    if (manga.readingMode != null && manga.readingMode!.isNotEmpty) {
+      target.readingMode = manga.readingMode;
+    }
+    if (manga.related != null && manga.related!.isNotEmpty) {
+      target.relatedMedia = manga.related!
+          .map((item) => Media.froXMedia(item, target.mediaType))
+          .toList();
+    }
+  }
+
+  factory Media.froXMedia(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
         ? manga.title!
         : '';
-    return Media(
+    final media = Media(
       id: manga.url ?? '',
       title: titleStr,
       romajiTitle: titleStr,
-      description: manga.description ?? "No description available.",
+      description:
+          manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: manga.cover ?? "",
-      cover: manga.cover,
+      cover: (manga.banner != null && manga.banner!.isNotEmpty)
+          ? manga.banner
+          : manga.cover,
       totalEpisodes: manga.episodes?.length.toString() ?? '??',
-      status: '??',
+      status: _mapExtensionStatus(manga.status),
       mediaType: type,
       aired: 'Unknown',
       totalChapters: manga.episodes?.length.toString(),
       genres: manga.genre ?? [],
+      synonyms: manga.altTitles ?? const [],
       studios: null,
       characters: [],
       relations: [],
@@ -1090,27 +1299,33 @@ class Media {
       mediaContent: manga.episodes,
       serviceType: ServicesType.extensions,
     );
+    applyXMediaMetadata(media, manga);
+    return media;
   }
 
-  factory Media.fromDManga(DMedia manga, ItemType type) {
+  factory Media.fromDManga(XMedia manga, ItemType type) {
     final titleStr = (manga.title != null &&
             manga.title!.isNotEmpty &&
             manga.title != 'Unknown Title')
         ? manga.title!
         : '';
-    return Media(
+    final media = Media(
       id: manga.url ?? '',
       title: titleStr,
       romajiTitle: titleStr,
-      description: manga.description ?? "No description available.",
+      description:
+          manga.description ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: manga.cover ?? "",
-      cover: manga.cover,
+      cover: (manga.banner != null && manga.banner!.isNotEmpty)
+          ? manga.banner
+          : manga.cover,
       totalEpisodes: manga.episodes?.length.toString() ?? '??',
-      status: '??',
+      status: _mapExtensionStatus(manga.status),
       mediaType: type,
       aired: 'Unknown',
       totalChapters: manga.episodes?.length.toString(),
       genres: manga.genre ?? [],
+      synonyms: manga.altTitles ?? const [],
       studios: null,
       characters: [],
       relations: [],
@@ -1121,6 +1336,8 @@ class Media {
           manga.episodes?.map((e) => e.toChapter()).toList().reversed.toList(),
       serviceType: ServicesType.extensions,
     );
+    applyXMediaMetadata(media, manga);
+    return media;
   }
 
   factory Media.fromJson(Map<String, dynamic> json,
@@ -1178,7 +1395,7 @@ class Media {
 
     final String? anilistTitleLang = (Get.isRegistered<AnilistAuth>() &&
             Get.find<AnilistAuth>().isLoggedIn.value)
-        ? Get.find<AnilistAuth>().cachedSettings?.titleLanguage?.toUpperCase()
+        ? Get.find<AnilistAuth>().cachedSettings?.titleLanguage.toUpperCase()
         : null;
 
     final String parsedEnglish =
@@ -1277,6 +1494,7 @@ class Media {
       status: (json['status']?.toString() ?? '?').replaceAll('_', ' '),
       rating: ((json['averageScore'] ?? 0) / 10).toString(),
       popularity: json['popularity']?.toString() ?? '6900',
+      countryOfOrigin: json['countryOfOrigin']?.toString() ?? json['country']?.toString(),
       format: formatFormatString(json['format']?.toString(), json['countryOfOrigin']?.toString()),
       sourceMaterial: json['source']?.toString() ?? '?',
       aired: _parseDateRange(json['startDate'], json['endDate']),
@@ -1325,6 +1543,14 @@ class Media {
           .toList();
     }
 
+    if (json['trailer'] is Map) {
+      final parsed = MediaTrailer.fromJson(
+          Map<String, dynamic>.from(json['trailer'] as Map));
+      if (parsed.id.isNotEmpty) {
+        media.trailer = parsed;
+      }
+    }
+
     if (pageJson != null) {
       media.friendsWatching = (pageJson['mediaList'] as List?)
           ?.map((e) => TrackedMedia.fromSocialJson(e))
@@ -1340,6 +1566,52 @@ class Media {
       staff = (mediaJson['staffPreview']['edges'] as List?)
           ?.map((e) => Staff.fromJson(e))
           .toList();
+    }
+
+    if (mediaJson['relations'] != null) {
+      final relationsVal = mediaJson['relations'];
+      if (relationsVal is Map && relationsVal['edges'] is List) {
+        relations = (relationsVal['edges'] as List)
+            .map((relation) => Relation.fromJson(relation))
+            .toList();
+      }
+    }
+
+    if (mediaJson['recommendations'] != null) {
+      final recsJson = mediaJson['recommendations'];
+      if (recsJson is Map) {
+        if (recsJson['nodes'] != null) {
+          recommendations = (recsJson['nodes'] as List)
+              .map((r) => Media.fromRecs(r))
+              .toList();
+        } else if (recsJson['edges'] != null) {
+          recommendations = (recsJson['edges'] as List)
+              .map((e) => Media.fromRecs(e['node'] ?? {}))
+              .where((m) => m.id.isNotEmpty && m.id != '')
+              .toList();
+        }
+      } else if (recsJson is List) {
+        recommendations = recsJson
+            .map((r) {
+              if (r is Map) {
+                final nodeData = r['node'] ?? r;
+                if (nodeData is Map) {
+                  return Media.fromMAL(Map<String, dynamic>.from(r));
+                }
+              }
+              return null;
+            })
+            .whereType<Media>()
+            .toList();
+      }
+    }
+
+    if (mediaJson['trailer'] is Map<String, dynamic>) {
+      final parsed = MediaTrailer.fromJson(
+          mediaJson['trailer'] as Map<String, dynamic>);
+      if (parsed.id.isNotEmpty) {
+        trailer = parsed;
+      }
     }
 
     if (pageJson != null) {
@@ -1366,7 +1638,7 @@ class Media {
 
     final String? anilistTitleLang = (Get.isRegistered<AnilistAuth>() &&
             Get.find<AnilistAuth>().isLoggedIn.value)
-        ? Get.find<AnilistAuth>().cachedSettings?.titleLanguage?.toUpperCase()
+        ? Get.find<AnilistAuth>().cachedSettings?.titleLanguage.toUpperCase()
         : null;
 
     final String parsedEnglish =
@@ -1435,6 +1707,7 @@ class Media {
         id: data.id!.toString(),
         romajiTitle: data.romajiTitle ?? data.title ?? '?',
         englishTitle: data.englishTitle ?? data.title ?? '?',
+        nativeTitle: data.nativeTitle,
         title: data.title ?? data.englishTitle ?? '?',
         poster: data.poster ?? '?',
         rating: data.extraData ?? '0.0',
@@ -1513,9 +1786,11 @@ class Media {
       nextAiringEpisode: null,
       rankings: const [],
       mediaType: type ?? offline.itemType,
-      serviceType: offline.serviceIndex != null
-          ? ServicesType.values[offline.serviceIndex!]
-          : ServicesType.anilist,
+      serviceType: LocalLibraryPaths.isLocalMediaId(offline.mediaId)
+          ? ServicesType.extensions
+          : (offline.serviceIndex != null
+              ? ServicesType.values[offline.serviceIndex!]
+              : ServicesType.anilist),
     );
   }
 
@@ -1526,7 +1801,7 @@ class Media {
       title: json['title'] ?? 'Unknown Title',
       romajiTitle: json['title'] ?? 'Unknown Title',
       description:
-          json['reason'] ?? json['description'] ?? 'No description available.',
+          json['reason'] ?? json['description'] ?? Get.context!.l10n.noDescriptionAvailable2,
       poster: json['cover'] ?? json['poster'] ?? '',
       cover: json['cover'] ?? json['banner'] ?? '',
       totalEpisodes: json['episodes']?.toString() ?? '?',
@@ -1623,16 +1898,36 @@ class NextAiringEpisode {
 class Ranking {
   final int rank;
   final String type;
-  final int year;
+  final int? year;
+  final bool? allTime;
+  final String? context;
 
-  Ranking({required this.rank, required this.type, required this.year});
+  Ranking({
+    required this.rank,
+    required this.type,
+    this.year,
+    this.allTime,
+    this.context,
+  });
 
   factory Ranking.fromJson(Map<String, dynamic> json) {
     return Ranking(
       rank: json['rank'] ?? 0,
       type: json['type'] ?? '?',
-      year: json['year'] ?? 0,
+      year: json['year'] is int ? json['year'] as int : int.tryParse(json['year']?.toString() ?? ''),
+      allTime: json['allTime'] is bool ? json['allTime'] as bool : null,
+      context: json['context']?.toString(),
     );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'rank': rank,
+      'type': type,
+      'year': year,
+      if (allTime != null) 'allTime': allTime,
+      if (context != null) 'context': context,
+    };
   }
 }
 
@@ -1725,4 +2020,35 @@ String formatSourceMaterial(String? source) {
         return word[0] + word.substring(1).toLowerCase();
       }).join(' ');
   }
+}
+
+class MediaTrailer {
+  final String id;
+  final String site;
+  final String? thumbnail;
+
+  const MediaTrailer({
+    required this.id,
+    required this.site,
+    this.thumbnail,
+  });
+
+  factory MediaTrailer.fromJson(Map<String, dynamic> json) {
+    return MediaTrailer(
+      id: json['id']?.toString() ?? '',
+      site: json['site']?.toString().toLowerCase() ?? '',
+      thumbnail: json['thumbnail']?.toString(),
+    );
+  }
+
+  bool get isYoutube => site == 'youtube' && id.isNotEmpty;
+
+  String get youtubeWatchUrl => 'https://www.youtube.com/watch?v=$id';
+
+  String get youtubeEmbedUrl =>
+      'https://www.youtube.com/embed/$id?playsinline=1&rel=0';
+
+  String get resolvedThumbnail => (thumbnail != null && thumbnail!.isNotEmpty)
+      ? thumbnail!
+      : 'https://img.youtube.com/vi/$id/hqdefault.jpg';
 }

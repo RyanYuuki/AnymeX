@@ -2,10 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show ImageFilter;
 
+import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/screens/anime/watch/chapters/models/playback_chapter.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/player_core_visual_settings.dart';
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -28,6 +32,8 @@ class MediaKitPlayer extends base.BasePlayer {
   final _subtitleController = StreamController<List<String>>.broadcast();
   final _heightController = StreamController<int?>.broadcast();
   final _completedController = StreamController<bool>.broadcast();
+  final _chaptersController = StreamController<List<PlaybackChapter>>.broadcast();
+  bool _chaptersWatched = false;
 
   base.PlayerState _state = base.PlayerState();
   final List<StreamSubscription> _subscriptions = [];
@@ -71,6 +77,9 @@ class MediaKitPlayer extends base.BasePlayer {
   Stream<bool> get completedStream => _completedController.stream;
 
   @override
+  Stream<List<PlaybackChapter>> get chaptersStream => _chaptersController.stream;
+
+  @override
   base.PlayerState get state => _state;
 
   @override
@@ -89,6 +98,11 @@ class MediaKitPlayer extends base.BasePlayer {
       configuration: PlayerConfiguration(
         bufferSize: bufferSize,
         libass: config.useLibass,
+        libassAndroidFont: Platform.isAndroid && config.useLibass
+            ? 'assets/fonts/Linotte-Regular.otf'
+            : null,
+        libassAndroidFontName:
+            Platform.isAndroid && config.useLibass ? 'Linotte-Regular' : null,
         vo: resolvedVo,
       ),
     );
@@ -99,7 +113,6 @@ class MediaKitPlayer extends base.BasePlayer {
         hwdec: config.hwdec,
         enableHardwareAcceleration: config.hwdec != 'no',
         androidAttachSurfaceAfterVideoParameters: true,
-        // enableAndroidSurfaceProducer: false,
       ),
     );
 
@@ -123,7 +136,12 @@ class MediaKitPlayer extends base.BasePlayer {
       await mpv.setProperty("framedrop", "no");
       await mpv.setProperty("cache-on-disk", "no");
       await mpv.setProperty("network-timeout", "30");
-      await mpv.setProperty("demuxer-readahead-secs", "30");
+      await mpv.setProperty("demuxer-readahead-secs", "20");
+      await mpv.setProperty("demuxer-max-bytes", "$bufferSize");
+      await mpv.setProperty(
+        "demuxer-max-back-bytes",
+        "${(bufferSize ~/ 3).clamp(8 * 1024 * 1024, 16 * 1024 * 1024)}",
+      );
       if (!Platform.isAndroid && !Platform.isIOS) {
         await mpv.setProperty("vd-lavc-threads", "4");
       }
@@ -225,6 +243,33 @@ class MediaKitPlayer extends base.BasePlayer {
     _subscriptions.add(_player.stream.completed.listen((completed) {
       _completedController.add(completed);
     }));
+
+    _watchContainerChapters();
+  }
+
+  void _watchContainerChapters() {
+    if (_chaptersWatched) return;
+    _chaptersWatched = true;
+    try {
+      final mpv = _player.platform as dynamic;
+      mpv.observeProperty('chapter-list/count', (value) async {
+        final count = int.tryParse('$value') ?? 0;
+        final list = <PlaybackChapter>[];
+        for (var i = 0; i < count; i++) {
+          try {
+            final title = await mpv.getProperty('chapter-list/$i/title');
+            final time = await mpv.getProperty('chapter-list/$i/time');
+            list.add(PlaybackChapter(
+              title: title?.toString() ?? 'Chapter ${i + 1}',
+              startSeconds: double.tryParse('$time') ?? 0.0,
+            ));
+          } catch (_) {}
+        }
+        if (!_isDisposed && !_chaptersController.isClosed) {
+          _chaptersController.add(list);
+        }
+      });
+    } catch (_) {}
   }
 
   @override
@@ -241,13 +286,22 @@ class MediaKitPlayer extends base.BasePlayer {
   }
 
   String _resolveMediaUrl(String url) {
-    final uri = Uri.tryParse(url);
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) return trimmed;
+    if (trimmed.startsWith('file://')) {
+      try {
+        return Uri.parse(trimmed).toFilePath();
+      } catch (_) {
+        return trimmed;
+      }
+    }
+    final uri = Uri.tryParse(trimmed);
     if (uri != null &&
         uri.hasScheme &&
-        !(Platform.isWindows && RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(url))) {
-      return url;
+        !(Platform.isWindows && RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(trimmed))) {
+      return trimmed;
     }
-    return Uri.file(url).toString();
+    return trimmed;
   }
 
   @override
@@ -446,15 +500,76 @@ class MediaKitPlayer extends base.BasePlayer {
   }) {
     if (_isDisposed) return const SizedBox.shrink();
 
-    return Video(
-      filterQuality: FilterQuality.low,
-      controls: null,
-      controller: _videoController,
-      fit: fit ?? BoxFit.contain,
-      resumeUponEnteringForegroundMode: true,
-      subtitleViewConfiguration:
-          SubtitleViewConfiguration(visible: config.useLibass),
-    );
+    return Obx(() {
+      final ambient = Get.isRegistered<Settings>() &&
+          Get.find<Settings>().ambientMode.value;
+
+      final primaryVideo = Video(
+        filterQuality: FilterQuality.low,
+        controls: null,
+        controller: _videoController,
+        fit: fit ?? BoxFit.contain,
+        fill: ambient ? Colors.transparent : Colors.black,
+        resumeUponEnteringForegroundMode: true,
+        subtitleViewConfiguration:
+            SubtitleViewConfiguration(visible: config.useLibass),
+      );
+
+      if (!ambient) return primaryVideo;
+
+      return ColoredBox(
+        color: Colors.black,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            IgnorePointer(
+              child: ClipRect(
+                child: ValueListenableBuilder<int?>(
+                  valueListenable: _videoController.id,
+                  builder: (context, textureId, _) {
+                    if (textureId == null) return const SizedBox.shrink();
+                    return ValueListenableBuilder<Rect?>(
+                      valueListenable: _videoController.rect,
+                      builder: (context, rect, _) {
+                        if (rect == null ||
+                            rect.width <= 0 ||
+                            rect.height <= 0) {
+                          return const SizedBox.shrink();
+                        }
+                        return RepaintBoundary(
+                          child: Opacity(
+                            opacity: 0.45,
+                            child: ImageFiltered(
+                              imageFilter: ImageFilter.blur(
+                                sigmaX: 24,
+                                sigmaY: 24,
+                                tileMode: TileMode.decal,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: rect.width,
+                                  height: rect.height,
+                                  child: Texture(
+                                    textureId: textureId,
+                                    filterQuality: FilterQuality.low,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ),
+            primaryVideo,
+          ],
+        ),
+      );
+    });
   }
 
   @override
@@ -492,6 +607,7 @@ class MediaKitPlayer extends base.BasePlayer {
       _subtitleController.close(),
       _heightController.close(),
       _completedController.close(),
+      _chaptersController.close(),
     ]);
   }
 
