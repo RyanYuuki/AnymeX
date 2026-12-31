@@ -1,0 +1,152 @@
+name: Build Windows
+on:
+  workflow_call:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            os: windows-latest
+          - arch: arm64
+            os: windows-11-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable Git longpaths
+        run: |
+          git config --global core.longpaths true
+          git config --system core.longpaths true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: ${{ matrix.arch == 'arm64' && '21' || '17' }}
+
+      - uses: ./.github/actions/setup-flutter-env
+        with:
+          platform: windows
+          arch: ${{ matrix.arch }}
+
+      - name: Setup Windows (Install Inno)
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $isccPath = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (Test-Path $isccPath) {
+            Write-Host "Inno Setup is already installed at: $isccPath"
+            exit 0
+          }
+          $installer = "$env:TEMP\innosetup.exe"
+          Invoke-WebRequest -Uri "https://jrsoftware.org/download.php/is.exe" -OutFile $installer -UseBasicParsing
+          Start-Process -FilePath $installer -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-" -Wait -NoNewWindow
+          Start-Sleep -Seconds 5
+          if (-not (Test-Path $isccPath)) {
+            Write-Error "Inno Setup installation failed"
+            exit 1
+          }
+
+      - name: Add Inno Setup to PATH
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          $innoPath = "${env:ProgramFiles(x86)}\Inno Setup 6"
+          if (-not (Test-Path $innoPath)) {
+            Write-Error "Inno Setup directory not found"
+            exit 1
+          }
+          echo "$innoPath" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - uses: ./.github/actions/setup-env
+        with:
+          secrets-json: ${{ toJSON(secrets) }}
+
+      - name: Build Firebase for ARM64
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $ver = "13.13.1"
+          git clone --depth 1 --branch "v$ver" https://github.com/firebase/firebase-cpp-sdk.git fb-src
+          python -m pip install absl-py
+          cmake -S fb-src -B fb-build -A ARM64 "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" -DFIREBASE_INCLUDE_LIBRARY_DEFAULT=OFF -DMSVC_RUNTIME_LIBRARY_STATIC=OFF
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          cmake --build fb-build --config Release --target firebase_app --parallel
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          Invoke-WebRequest "https://dl.google.com/firebase/sdk/cpp/firebase_cpp_sdk_windows_$ver.zip" -OutFile fb.zip -UseBasicParsing
+          Expand-Archive fb.zip -DestinationPath fb-sdk
+          $sdk = "$PWD\fb-sdk\firebase_cpp_sdk_windows"
+
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $lib = Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostarm64\arm64\lib.exe" | Select-Object -Last 1
+          $parts = (Get-ChildItem fb-build -Recurse -Filter *.lib | Where-Object FullName -match '\\Release\\').FullName
+          & $lib.FullName /OUT:firebase_app_arm64.lib $parts
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          # Firebase looks in the "x64" folder for any 64-bit build
+          foreach ($cfg in "Release","Debug") {
+            Copy-Item firebase_app_arm64.lib "$sdk\libs\windows\VS2019\MD\x64\$cfg\firebase_app.lib" -Force
+          }
+          "FIREBASE_CPP_SDK_DIR=$($sdk -replace '\\','/')" >> $env:GITHUB_ENV
+
+      - name: Build Windows
+        shell: pwsh
+        run: |
+          $pubGitDir = if ($env:PUB_CACHE) { "$env:PUB_CACHE\git" } else { "$HOME\.pub-cache\git" }
+          if (Test-Path $pubGitDir) { Remove-Item -Recurse -Force $pubGitDir }
+          flutter pub get
+          if ("${{ matrix.arch }}" -eq "arm64") {
+            # Workaround for flutter_qjs / quickjs missing alloca -> _alloca mapping on MSVC ARM64
+            $env:CL = "/Dalloca=_alloca $env:CL"
+            # Workaround for desktop_webview_window 0.3.2 bundling x64-only WebView2Loader.dll(.lib)
+            $dwwLibs = Get-ChildItem "$env:LOCALAPPDATA\Pub\Cache\hosted\pub.dev\desktop_webview_window-*\windows\libs\x64" -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($dwwLibs) {
+              $wv2Zip = "$env:TEMP\webview2.zip"
+              $wv2Dir = "$env:TEMP\webview2"
+              Invoke-WebRequest -Uri "https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.2903.40" -OutFile $wv2Zip -UseBasicParsing
+              Expand-Archive -Path $wv2Zip -DestinationPath $wv2Dir -Force
+              Copy-Item "$wv2Dir\build\native\arm64\WebView2Loader.dll" -Destination "$($dwwLibs.FullName)\WebView2Loader.dll" -Force
+              Copy-Item "$wv2Dir\build\native\arm64\WebView2Loader.dll.lib" -Destination "$($dwwLibs.FullName)\WebView2Loader.dll.lib" -Force
+              Write-Host "Replaced desktop_webview_window WebView2Loader with ARM64 build"
+            }
+            flutter build windows --release
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Flutter Windows arm64 build failed with exit code $LASTEXITCODE"
+              exit 1
+            }
+            $releaseDir = "build/windows/arm64/runner/Release"
+            if (-not (Test-Path $releaseDir)) { $releaseDir = "build/windows/x64/runner/Release" }
+            cd $releaseDir
+            Compress-Archive -Path * -DestinationPath AnymeX-Windows-arm64.zip
+          } else {
+            dart run inno_bundle --no-installer
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "inno_bundle failed with exit code $LASTEXITCODE"
+              exit 1
+            }
+            $issFile = "build\windows\x64\installer\Release\inno-script.iss"
+            if (-not (Test-Path $issFile)) {
+              Write-Error "ISS file not found: $issFile"
+              exit 1
+            }
+            $content = Get-Content $issFile -Raw
+            $content = $content -replace ' skipifsilent', ''
+            Set-Content $issFile -Value $content -NoNewline
+            & iscc $issFile
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Inno Setup compilation failed with exit code $LASTEXITCODE"
+              exit 1
+            }
+            cd build/windows/x64/runner/Release
+            Compress-Archive -Path * -DestinationPath AnymeX-Windows.zip
+          }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-${{ matrix.arch }}
+          path: |
+            build/windows/*/runner/Release/AnymeX-Windows*.zip
+            build/windows/x64/installer/Release/AnymeX-x86_64-*-Installer.exe

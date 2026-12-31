@@ -1,0 +1,18 @@
+### 🌟 Features
+-  apply repo confirm, auto-play next, AniSkip gating, decimal outline, and frame capture from #705 and #704 by @RyanYuuki
+-  apply home release, about desk link, and profile bio/hero fixes from #712 by @RyanYuuki
+
+### 🔧 Bug Fixes & Improvements
+-  transparent profile avatars and visible extension install errors (#694) by @Cosmicmaaw
+
+### 🎨 Style Changes
+-  fixed a spacing issue on player control by @RyanYuuki
+
+### 🧹 Chores & Documentation
+-  bump version to v3.2.4 (patch release) by @RyanYuuki
+-  add Trakt data handling and disconnection details to privacy policy by @RyanYuuki
+-  add Trakt notice and Privacy Policy link to README by @RyanYuuki
+-  apply dart fix across codebase by @RyanYuuki
+-  update sideloading source by @ghost
+
+ 

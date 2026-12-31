@@ -1,0 +1,256 @@
+name: Build and Release AnymeX
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    uses: ./.github/workflows/build-android.yml
+    secrets: inherit
+
+  ios:
+    uses: ./.github/workflows/build-ios.yml
+    secrets: inherit
+
+  linux:
+    uses: ./.github/workflows/build-linux.yml
+    secrets: inherit
+
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+    secrets: inherit
+
+  macos:
+    uses: ./.github/workflows/build-macos.yml
+    secrets: inherit
+
+  release:
+    needs: [android, ios, linux, windows, macos]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+
+      - uses: ncipollo/release-action@v1
+        with:
+          artifacts: "artifacts/**/*"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          allowUpdates: true
+          tag: ${{ github.ref_name }}
+
+  post-release:
+    needs: [release]
+    if: startsWith(github.ref, 'refs/tags/')
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [aur, scoop, chocolatey]
+    runs-on: ${{ matrix.job == 'chocolatey' && 'windows-latest' || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.job == 'chocolatey' && 'main' || github.ref }}
+
+      - name: Download Linux Artifact
+        if: matrix.job == 'aur'
+        uses: actions/download-artifact@v4
+        with:
+          name: linux-x64
+          path: .
+
+      - name: Generate PKGBUILD
+        if: matrix.job == 'aur'
+        env:
+          VERSION: ${{ github.ref_name }}
+        run: |
+          APPIMAGE_FILE=$(find . -name "AnymeX-Linux.AppImage" | head -n 1)
+          HASH=$(sha256sum "$APPIMAGE_FILE" | awk '{print $1}')
+          PKGVER="${VERSION#v}"
+          PKGVER="${PKGVER//-/_}"
+
+          cat > PKGBUILD << EOF
+          # Maintainer: jullanggit <jullanggit@proton.me>
+          _pkgname=anymex
+          _PkgName=AnymeX
+          pkgname=\${_pkgname}-bin
+          pkgver=${PKGVER}
+          pkgrel=1
+          arch=(x86_64)
+          pkgdesc='An Open Source app for Tracking Multi Service (AL, MAL, SIMKL)'
+          url="https://github.com/RyanYuuki/\${_PkgName}"
+          license=(MIT)
+          provides=(\${_pkgname}=\${pkgver})
+          depends=('libepoxy' 'gdk-pixbuf2' 'pango' 'webkit2gtk-4.1' 'harfbuzz' 'libsoup3' 'glibc' 'fontconfig' 'cairo' 'hicolor-icon-theme' 'glib2' 'gcc-libs' 'mpv' 'zlib-ng-compat' 'gtk3' 'at-spi2-core')
+          conflicts=(anymex)
+          _appimage="\${_PkgName}-\${pkgver}.AppImage"
+          source=("\${_appimage}::\${url}/releases/download/${VERSION}/\${_PkgName}-Linux.AppImage"
+                  "LICENSE-\${pkgver}.md::https://raw.githubusercontent.com/RyanYuuki/AnymeX/refs/tags/${VERSION}/LICENSE.md")
+          noextract=(\${_appimage})
+          sha256sums=('${HASH}' 'SKIP')
+
+          prepare() {
+              chmod +x "\${_appimage}"
+              ./"\${_appimage}" --appimage-extract >/dev/null
+          }
+
+          build() {
+              chmod -R a-x+rX squashfs-root/usr
+              chmod +x squashfs-root/usr/bin/anymex
+          }
+
+          package() {
+              install -dm755 "\${pkgdir}/usr/"
+              mv "\${srcdir}"/squashfs-root/usr/* "\${pkgdir}/usr/"
+              install -Dm644 "\${srcdir}/LICENSE-\${pkgver}.md" "\${pkgdir}/usr/share/licenses/\${pkgname}/LICENSE.md"
+              install -Dm644 /dev/stdin "\${pkgdir}/usr/share/applications/\${_pkgname}.desktop" <<DESKTOP
+          [Desktop Entry]
+          Version=\${pkgver}
+          Type=Application
+          Name=\${_PkgName}
+          GenericName=\${_PkgName}
+          Comment=\${pkgdesc}
+          Exec=\${_pkgname}
+          Icon=\${_pkgname}
+          Terminal=false
+          Categories=Utility;Application;
+          Keywords=\${_pkgname};anime
+          StartupNotify=true
+          DESKTOP
+          }
+          EOF
+          cat PKGBUILD
+
+      - name: Publish AUR package
+        if: matrix.job == 'aur'
+        continue-on-error: true
+        uses: KSXGitHub/github-actions-deploy-aur@v4.1.1
+        with:
+          pkgname: anymex-bin
+          pkgbuild: ./PKGBUILD
+          commit_username: jullang
+          commit_email: jullanggit@proton.me
+          ssh_private_key: ${{ secrets.AUR_SSH_PRIVATE_KEY }}
+          commit_message: "Update to ${{ github.ref_name }}"
+          ssh_keyscan_types: rsa,ecdsa,ed25519
+
+      - name: Update Scoop
+        if: matrix.job == 'scoop'
+        continue-on-error: true
+        env:
+          VERSION: ${{ github.ref_name }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          MAX_RETRIES=5
+          RETRY_COUNT=0
+          SLEEP_TIME=10
+          while [ $RETRY_COUNT -lt $MAX_RETRIES ]; do
+            if wget -q "https://github.com/RyanYuuki/AnymeX/releases/download/${VERSION}/AnymeX-Windows.zip"; then
+              break
+            else
+              RETRY_COUNT=$((RETRY_COUNT + 1))
+              if [ $RETRY_COUNT -lt $MAX_RETRIES ]; then
+                sleep $SLEEP_TIME
+                SLEEP_TIME=$((SLEEP_TIME * 2))
+              else
+                exit 1
+              fi
+            fi
+          done
+          HASH=$(sha256sum AnymeX-Windows.zip | awk '{print $1}')
+          sudo apt-get update -qq && sudo apt-get install -y -qq gh
+          echo "$GITHUB_TOKEN" | gh auth login --with-token
+          gh repo view "${{ github.actor }}/Main" >/dev/null 2>&1 || \
+            gh repo fork ScoopInstaller/Main --org "${{ github.actor }}" --clone=false
+          git clone https://x-access-token:${GITHUB_TOKEN}@github.com/${{ github.actor }}/Main.git scoop-fork
+          cd scoop-fork
+          git checkout -b update-anymex-$VERSION
+          mkdir -p bucket
+          cat > bucket/anymex.json << EOF
+          {
+              "version": "${VERSION#v}",
+              "description": "An Open Source app for Tracking Multi Service (AL, MAL, SIMKL)",
+              "homepage": "https://github.com/RyanYuuki/AnymeX",
+              "license": "MIT",
+              "architecture": {
+                  "64bit": {
+                      "url": "https://github.com/RyanYuuki/AnymeX/releases/download/${VERSION}/AnymeX-Windows.zip",
+                      "hash": "$HASH"
+                  }
+              },
+              "bin": "anymex.exe",
+              "shortcuts": [["anymex.exe", "AnymeX"]],
+              "checkver": {"github": "https://github.com/RyanYuuki/AnymeX"},
+              "autoupdate": {
+                  "architecture": {
+                      "64bit": {"url": "https://github.com/RyanYuuki/AnymeX/releases/download/v\$version/AnymeX-Windows.zip"}
+                  }
+              }
+          }
+          EOF
+          git config user.name "GitHub Actions" && git config user.email "actions@github.com"
+          git add bucket/anymex.json
+          git commit -m "Update anymex manifest to version ${VERSION#v}" || true
+          git push origin update-anymex-$VERSION
+          gh pr create --repo ScoopInstaller/Main \
+            --title "anymex@$VERSION: Update to version $VERSION" \
+            --body "Automated update of AnymeX manifest to version $VERSION. @ScoopInstaller/maintainers please review." \
+            --base main --head ${{ github.actor }}:update-anymex-$VERSION || true
+
+      - name: Update Chocolatey
+        if: matrix.job == 'chocolatey'
+        continue-on-error: true
+        env:
+          CHOCO_API_KEY: ${{ secrets.CHOCO_API_KEY }}
+        shell: pwsh
+        run: |
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/RyanYuuki/AnymeX/releases/latest"
+          $zip_asset = $release.assets | Where-Object { $_.name -match 'AnymeX-Windows\.zip' }
+          $version = $release.tag_name -replace '^v', ''
+          $zip_url = $zip_asset.browser_download_url
+          $tempFile = New-TemporaryFile
+          Invoke-WebRequest -Uri $zip_url -OutFile $tempFile.FullName
+          $zip_hash = (Get-FileHash -Path $tempFile.FullName -Algorithm SHA256).Hash
+          Remove-Item $tempFile.FullName
+          $nuspecContent = Get-Content chocolatey/anymex.nuspec -Raw
+          $nuspecContent = $nuspecContent -replace '<version>.*?</version>', "<version>$version</version>"
+          Set-Content chocolatey/anymex.nuspec -Value $nuspecContent
+          $installContent = Get-Content chocolatey/tools/chocolateyInstall.ps1 -Raw
+          $installContent = $installContent -replace '\$url\s*=\s*[''"].*?[''"]', "`$url = '$zip_url'"
+          $installContent = $installContent -replace '\$checksum\s*=\s*[''"].*?[''"]', "`$checksum = '$zip_hash'"
+          Set-Content chocolatey/tools/chocolateyInstall.ps1 -Value $installContent
+          git config --global user.name "GitHub Actions"
+          git config --global user.email "actions@github.com"
+          git add chocolatey/
+          git diff-index --quiet HEAD || (git commit -m "Update Chocolatey to $version" && git push)
+          Set-ExecutionPolicy Bypass -Scope Process -Force
+          [System.Net.ServicePointManager]::SecurityProtocol = 3072
+          iex ((New-Object System.Net.WebClient).DownloadString('https://community.chocolatey.org/install.ps1'))
+          choco pack chocolatey/anymex.nuspec --outputdirectory chocolatey
+          if ($env:CHOCO_API_KEY) {
+            choco apikey --key $env:CHOCO_API_KEY --source https://push.chocolatey.org/
+            choco push "chocolatey/com.ryan.anymex.$version.nupkg" --source https://push.chocolatey.org/
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.job == 'chocolatey'
+        with:
+          name: chocolatey-package
+          path: chocolatey/*.nupkg
+
+      - uses: ncipollo/release-action@v1
+        if: matrix.job == 'chocolatey'
+        with:
+          artifacts: "chocolatey/com.ryan.anymex.*.nupkg"
+          token: ${{ secrets.GITHUB_TOKEN }}
+          allowUpdates: true
+          tag: ${{ github.ref_name }}
