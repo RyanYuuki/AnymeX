@@ -73,7 +73,8 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
     for (final h in widget.history) {
       if (h.date > 0) {
         // AniList provides unix in sec
-        final day = DateTime.fromMillisecondsSinceEpoch(h.date * 1000);
+        final date = DateTime.fromMillisecondsSinceEpoch(h.date * 1000);
+        final day = DateTime.utc(date.year, date.month, date.day);
         final key = _dayKey(day);
         levelMap[key] = h.level;
         amountMap[key] = h.amount;
@@ -83,12 +84,14 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
       }
     }
 
+    // The grid adds and counts days, so its dates are in UTC. A local day has
+    // 23 or 25 hours when the clocks change, which moves all later cells.
     final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
+    final todayDate = DateTime.utc(today.year, today.month, today.day);
 
     // anilist 6 months from api
     final effectiveEarliest = earliestDate != null
-        ? DateTime(earliestDate.year, earliestDate.month, earliestDate.day)
+        ? DateTime.utc(earliestDate.year, earliestDate.month, earliestDate.day)
         : todayDate;
 
 
@@ -222,8 +225,8 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                               children: List.generate(7, (row) {
                                 final date = gridStart
                                     .add(Duration(days: col * 7 + row));
-                                final dateStrip =
-                                    DateTime(date.year, date.month, date.day);
+                                final dateStrip = DateTime.utc(
+                                    date.year, date.month, date.day);
                                 final key = _dayKey(dateStrip);
                                 final level = levelMap[key] ?? 0;
                                 final amount = amountMap[key] ?? 0;

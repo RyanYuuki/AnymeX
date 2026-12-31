@@ -544,7 +544,9 @@ class _UserStatsPageState extends State<UserStatsPage> {
 
     DateTime? earliestDate;
     for (final h in controller.dailyActivities) {
-      final day = DateTime(h.date.year, h.date.month, h.date.day);
+      // Saved as midnight UTC, but Isar returns it in local time.
+      final date = h.date.toUtc();
+      final day = DateTime.utc(date.year, date.month, date.day);
       final key = _dayKey(day);
       final totalMins = h.watchTimeMinutes + h.readTimeMinutes;
 
@@ -567,11 +569,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
       }
     }
 
+    // The grid adds and counts days, so its dates are in UTC. A local day has
+    // 23 or 25 hours when the clocks change, which moves all later cells.
     final today = DateTime.now();
-    final todayDate = DateTime(today.year, today.month, today.day);
+    final todayDate = DateTime.utc(today.year, today.month, today.day);
 
     final effectiveEarliest = earliestDate != null
-        ? DateTime(earliestDate.year, earliestDate.month, earliestDate.day)
+        ? DateTime.utc(earliestDate.year, earliestDate.month, earliestDate.day)
         : todayDate.subtract(const Duration(days: 180)); // default 6 months
 
     final daysFromSun = effectiveEarliest.weekday % 7;
@@ -700,7 +704,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                   children: List.generate(7, (row) {
                                     final date = gridStart
                                         .add(Duration(days: col * 7 + row));
-                                    final dateStrip = DateTime(
+                                    final dateStrip = DateTime.utc(
                                         date.year, date.month, date.day);
                                     final key = _dayKey(dateStrip);
                                     final level = levelMap[key] ?? 0;
