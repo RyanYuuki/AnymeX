@@ -102,6 +102,9 @@ class _AnymeXAnimatedLogoState extends State<AnymeXAnimatedLogo>
 
   LogoAnimationType _getStoredAnimationType() {
     try {
+      final storedName = ThemeKeys.logoAnimationTypeName.get<String>('');
+      final byName = LogoAnimationType.fromName(storedName);
+      if (byName != null) return byName;
       final index = ThemeKeys.logoAnimationType.get<int>(0);
       return LogoAnimationType.fromIndex(index);
     } catch (e) {

@@ -38,4 +38,12 @@ enum LogoAnimationType {
     }
     return LogoAnimationType.values[index];
   }
+
+  static LogoAnimationType? fromName(String? name) {
+    if (name == null || name.isEmpty) return null;
+    for (final value in LogoAnimationType.values) {
+      if (value.name == name) return value;
+    }
+    return null;
+  }
 }

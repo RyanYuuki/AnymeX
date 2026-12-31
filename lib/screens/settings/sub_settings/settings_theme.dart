@@ -103,6 +103,12 @@ class _SettingsThemeState extends State<SettingsTheme> {
   }
 
   void _initializeLogoAnimation() {
+    final storedName = ThemeKeys.logoAnimationTypeName.get<String>('');
+    final byName = LogoAnimationType.fromName(storedName);
+    if (byName != null) {
+      selectedLogoAnimation = byName;
+      return;
+    }
     final animationIndex = ThemeKeys.logoAnimationType.get<int>(0);
     selectedLogoAnimation = LogoAnimationType.fromIndex(animationIndex);
   }
@@ -119,6 +125,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
           setState(() {
             selectedLogoAnimation = animationType;
           });
+          ThemeKeys.logoAnimationTypeName.setAsync(animationType.name);
           ThemeKeys.logoAnimationType.setAsync(animationType.index);
         },
       ),
