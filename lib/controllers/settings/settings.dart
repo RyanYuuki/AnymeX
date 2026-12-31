@@ -734,6 +734,18 @@ class Settings extends GetxController {
     UISettingsKeys.carouselStyle.set(value);
   }
 
+  int get episodeChunkSize => UISettingsKeys.episodeChunkSize.get<int>(0);
+  set episodeChunkSize(int value) {
+    UISettingsKeys.episodeChunkSize.set(value);
+    uiSettings.refresh();
+  }
+
+  int get chapterChunkSize => UISettingsKeys.chapterChunkSize.get<int>(0);
+  set chapterChunkSize(int value) {
+    UISettingsKeys.chapterChunkSize.set(value);
+    uiSettings.refresh();
+  }
+
   bool get useArtworkFetcher => _getUISetting((s) => s.useArtworkFetcher);
   set useArtworkFetcher(bool value) {
     uiSettings.update((s) => s?.useArtworkFetcher = value);
@@ -993,9 +1005,20 @@ class Settings extends GetxController {
                             'Stats'
                           ])));
 
+    final extCustomHidden =
+        KvHelper.get<bool>('${_currentTabOrderKey}_ext_custom', defaultVal: false);
+
     List<String> filterTabs(List<String> tabs) {
-      if (!isMangaOnlyService) return tabs;
-      return tabs.where((tab) => tab != 'Anime' && tab != 'Discover').toList();
+      var result = isMangaOnlyService
+          ? tabs.where((tab) => tab != 'Anime' && tab != 'Discover').toList()
+          : List<String>.from(tabs);
+      if (isDesktop &&
+          !isOfflineService &&
+          !extCustomHidden &&
+          !result.contains('Extensions')) {
+        result.add('Extensions');
+      }
+      return result;
     }
 
     if (raw.isEmpty) {
@@ -1012,7 +1035,9 @@ class Settings extends GetxController {
   }
 
   set navigationTabOrder(List<String> order) {
-    KvHelper.set(_currentTabOrderKey, jsonEncode(order));
+    final key = _currentTabOrderKey;
+    KvHelper.set(key, jsonEncode(order));
+    KvHelper.set('${key}_ext_custom', !order.contains('Extensions'));
     uiSettings.refresh();
     update();
   }

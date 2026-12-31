@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
+import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/database/isar_models/chapter.dart';
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
@@ -420,8 +421,10 @@ List<Chapter> XEpisodeToChapter(List<XEpisode> chapters, String title) {
   }).toList();
 }
 
-int calculateChunkSize(List<Episode> episodes) {
-  final total = episodes.length;
+int _resolveChunkSize(int total, int configured) {
+  if (total <= 0) return 1;
+  if (configured == -1) return total;
+  if (configured > 0) return configured > total ? total : configured;
   if (total <= 12) {
     return total;
   } else if (total <= 50) {
@@ -433,6 +436,11 @@ int calculateChunkSize(List<Episode> episodes) {
   } else {
     return 75;
   }
+}
+
+int calculateChunkSize(List<Episode> episodes) {
+  final configured = UISettingsKeys.episodeChunkSize.get<int>(0);
+  return _resolveChunkSize(episodes.length, configured);
 }
 
 List<List<Episode>> chunkEpisodes(List<Episode> episodes, int chunkSize) {
@@ -457,18 +465,8 @@ List<List<Episode>> chunkEpisodes(List<Episode> episodes, int chunkSize) {
 }
 
 int calculateChapterChunkSize(List<Chapter> chapters) {
-  final total = chapters.length;
-  if (total <= 12) {
-    return total;
-  } else if (total <= 50) {
-    return 12;
-  } else if (total <= 250) {
-    return 25;
-  } else if (total <= 500) {
-    return 50;
-  } else {
-    return 75;
-  }
+  final configured = UISettingsKeys.chapterChunkSize.get<int>(0);
+  return _resolveChunkSize(chapters.length, configured);
 }
 
 List<List<Chapter>> chunkChapter(List<Chapter> chapters, int chunkSize) {
@@ -829,24 +827,7 @@ Future<void> navigate(dynamic page) async {
 }
 
 Future<void> navigateWithAnimation(dynamic page) async {
-  await Navigator.push(
-    Get.context!,
-    PageRouteBuilder(
-      pageBuilder: (context, animation, secondaryAnimation) => page(),
-      transitionDuration: const Duration(milliseconds: 260),
-      reverseTransitionDuration: const Duration(milliseconds: 220),
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final fadeAnim = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-        );
-        return FadeTransition(
-          opacity: fadeAnim,
-          child: child,
-        );
-      },
-    ),
-  );
+  await Navigator.push(Get.context!, MaterialPageRoute(builder: (c) => page()));
 }
 
 Future<void> navigateWithSlide(dynamic page) async {
