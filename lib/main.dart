@@ -304,6 +304,12 @@ void main(List<String> args) async {
 
     runApp(const MainApp());
   }, (error, stackTrace) async {
+    final errText = error.toString();
+    if (errText.contains('RhttpCancelException') ||
+        errText.contains('RhttpTimeoutException')) {
+      Logger.d('Transient network error: $errText');
+      return;
+    }
     Logger.e("CRASH: $error");
     Logger.e("STACK: $stackTrace");
   }, zoneSpecification: ZoneSpecification(

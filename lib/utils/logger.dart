@@ -8,6 +8,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
@@ -476,8 +477,16 @@ class Logger {
 
     if (fileToShare != null && await fileToShare.exists()) {
       if (Platform.isAndroid || Platform.isIOS) {
+        final ctx = Get.context;
+        final size = ctx != null ? MediaQuery.sizeOf(ctx) : const Size(1, 1);
+        final origin = Rect.fromCenter(
+          center: Offset(size.width / 2, size.height / 2),
+          width: 1,
+          height: 1,
+        );
         await SharePlus.instance.share(ShareParams(
           files: [XFile(fileToShare.path)],
+          sharePositionOrigin: origin,
         ));
       } else {
         await Clipboard.setData(ClipboardData(text: await fileToShare.readAsString()));
