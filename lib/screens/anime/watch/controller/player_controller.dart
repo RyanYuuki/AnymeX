@@ -1128,13 +1128,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
         if (targetOrientation != null) {
           physicalOrientation.value = targetOrientation;
-          if (!isOrientationLocked.value &&
-              currentOrientation.value != targetOrientation) {
-            currentOrientation.value = targetOrientation;
-            isLeftLandscaped =
-                targetOrientation != DeviceOrientation.landscapeRight;
-            SystemChrome.setPreferredOrientations([targetOrientation]);
-          }
         }
       });
     } catch (_) {}
@@ -3861,10 +3854,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       if (bytesToSave == null) return;
 
       try {
-        final dir = await _resolveSnapshotSaveDirectory();
-        if (!await dir.exists()) {
-          await dir.create(recursive: true);
-        }
         final cleanTitle = anilistData.title
             .replaceAll(RegExp(r'[^\w\s\-]'), '')
             .replaceAll(RegExp(r'\s+'), '_')
@@ -3876,8 +3865,35 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
             .trim();
         final ts = DateTime.now().millisecondsSinceEpoch;
         final safeTitle = cleanTitle.isEmpty ? 'AnymeX' : cleanTitle;
-        final file = File('${dir.path}/${safeTitle}_ep${cleanEp}_$ts.png');
+        final fileName = '${safeTitle}_ep${cleanEp}_$ts.png';
+
+        if (Platform.isAndroid) {
+          try {
+            await _orientationChannel.invokeMethod('saveImageToGallery', {
+              'bytes': bytesToSave!,
+              'name': fileName,
+            });
+            if (!context.mounted) return;
+            AnymeXToast.show(
+              message: context.l10n.savedToPicturesAnymex(fileName),
+              duration: const Duration(seconds: 3),
+            );
+            return;
+          } catch (_) {}
+        }
+
+        final dir = await _resolveSnapshotSaveDirectory();
+        if (!await dir.exists()) {
+          await dir.create(recursive: true);
+        }
+        final file = File('${dir.path}/$fileName');
         await file.writeAsBytes(bytesToSave!);
+
+        if (Platform.isAndroid) {
+          try {
+            await _orientationChannel.invokeMethod('scanFile', {'path': file.path});
+          } catch (_) {}
+        }
 
         if (!context.mounted) return;
         AnymeXToast.show(
