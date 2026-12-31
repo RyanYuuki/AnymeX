@@ -223,7 +223,8 @@ class _LibraryContent extends StatelessWidget {
           crossAxisSpacing: 10,
           mainAxisSpacing: 0,
           mainAxisExtent: getHistoryCardHeight(
-            HistoryCardStyle.values[settingsController.historyCardStyle],
+            HistoryCardStyle.values[settingsController.historyCardStyle
+                .clamp(0, HistoryCardStyle.values.length - 1)],
             context,
           ),
         ),
@@ -235,8 +236,9 @@ class _LibraryContent extends StatelessWidget {
             );
             return HistoryCardGate(
               data: historyModel,
-              cardStyle:
-                  HistoryCardStyle.values[settingsController.historyCardStyle],
+              cardStyle: HistoryCardStyle.values[settingsController
+                  .historyCardStyle
+                  .clamp(0, HistoryCardStyle.values.length - 1)],
             );
           },
           childCount: data.length,

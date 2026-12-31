@@ -38,8 +38,10 @@ double getHistoryCardHeight(HistoryCardStyle style, BuildContext context) {
 }
 
 void showHistoryCardStyleSelector(BuildContext context) {
-  final selectedStyle =
-      HistoryCardStyle.values[settingsController.historyCardStyle].obs;
+  final selectedStyle = HistoryCardStyle.values[settingsController
+          .historyCardStyle
+          .clamp(0, HistoryCardStyle.values.length - 1)]
+      .obs;
 
   showDialog(
     context: context,

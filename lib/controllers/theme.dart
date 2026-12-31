@@ -88,6 +88,9 @@ class ThemeController extends GetxController {
     _lightTheme = lightMode.copyWith(
       scaffoldBackgroundColor: isOled ? Colors.white : Colors.transparent,
       canvasColor: isOled ? Colors.white : lightSeed.surface,
+      splashFactory: isOled ? NoSplash.splashFactory : null,
+      splashColor: isOled ? Colors.transparent : null,
+      highlightColor: isOled ? Colors.transparent : null,
       colorScheme: lightSeed,
       textTheme: hasCustomFont
           ? (customFontFamily != null
@@ -104,6 +107,9 @@ class ThemeController extends GetxController {
     _darkTheme = darkMode.copyWith(
       scaffoldBackgroundColor: isOled ? Colors.black : Colors.transparent,
       canvasColor: isOled ? Colors.black : darkSeed.surface,
+      splashFactory: isOled ? NoSplash.splashFactory : null,
+      splashColor: isOled ? Colors.transparent : null,
+      highlightColor: isOled ? Colors.transparent : null,
       colorScheme: darkSeed,
       textTheme: hasCustomFont
           ? (customFontFamily != null

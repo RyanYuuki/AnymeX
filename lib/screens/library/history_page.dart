@@ -286,7 +286,9 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                       mainAxisSpacing: 16,
                       crossAxisSpacing: 16,
                       mainAxisExtent: getHistoryCardHeight(
-                        HistoryCardStyle.values[settingsController.historyCardStyle],
+                        HistoryCardStyle.values[settingsController
+                            .historyCardStyle
+                            .clamp(0, HistoryCardStyle.values.length - 1)],
                         context,
                       ),
                     ),
@@ -300,7 +302,9 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                             onLongPress: () => _deleteItem(item, currentType),
                             child: HistoryCardGate(
                               data: HistoryModel.fromOfflineMedia(item, currentType),
-                              cardStyle: HistoryCardStyle.values[settingsController.historyCardStyle],
+                              cardStyle: HistoryCardStyle.values[
+                                  settingsController.historyCardStyle.clamp(
+                                      0, HistoryCardStyle.values.length - 1)],
                             ),
                           ),
                         );
