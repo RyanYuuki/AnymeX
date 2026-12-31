@@ -275,11 +275,8 @@ class _OauthWebViewPageState extends State<OauthWebViewPage> {
       body: Stack(
         children: [
           Positioned.fill(
-            child: Padding(
-              padding: EdgeInsets.only(top: topPad + 64),
-              child: WebViewWidget(
-                controller: _controller,
-              ),
+            child: WebViewWidget(
+              controller: _controller,
             ),
           ),
           Positioned(

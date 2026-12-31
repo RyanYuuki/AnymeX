@@ -939,6 +939,14 @@ class MalService extends GetxController implements BaseService, OnlineService {
       Logger.i("Token refreshed successfully.");
       await fetchUserInfo(token: newToken);
     } else {
+      final bodyLower = response.body.toLowerCase();
+      if ((response.statusCode == 400 || response.statusCode == 401) &&
+          (bodyLower.contains('invalid_request') ||
+              bodyLower.contains('invalid_grant') ||
+              bodyLower.contains('revoked'))) {
+        AuthKeys.malAuthToken.delete();
+        AuthKeys.malRefreshToken.delete();
+      }
       throw Exception('Failed to refresh token: ${response.body}');
     }
   }
@@ -969,8 +977,8 @@ class MalService extends GetxController implements BaseService, OnlineService {
     final forceWebAuth = selectedMethod == 'browser_external';
     final useWebRedirect = selectedMethod == 'token';
 
-    String clientId = dotenv.env['MAL_CLIENT_ID'] ?? '';
-    String secret = dotenv.env['MAL_CLIENT_SECRET'] ?? '';
+    final clientId = dotenv.env['MAL_CLIENT_ID'] ?? '';
+    final secret = dotenv.env['MAL_CLIENT_SECRET'] ?? '';
     final secureRandom = Random.secure();
     final codeVerifierBytes =
         List<int>.generate(96, (_) => secureRandom.nextInt(256));
@@ -980,9 +988,10 @@ class MalService extends GetxController implements BaseService, OnlineService {
         .replaceAll('+', '-')
         .replaceAll('/', '_');
 
-    final redirectParam = useWebRedirect
-        ? '&redirect_uri=${Uri.encodeComponent(OauthHelper.webRedirectUri)}'
-        : '';
+    final activeRedirectUri =
+        useWebRedirect ? OauthHelper.webRedirectUri : 'anymex://callback';
+    final redirectParam =
+        '&redirect_uri=${Uri.encodeComponent(activeRedirectUri)}';
     final url =
         'https://myanimelist.net/v1/oauth2/authorize?response_type=code&client_id=$clientId&code_challenge=$codeChallenge$redirectParam';
 
@@ -999,7 +1008,7 @@ class MalService extends GetxController implements BaseService, OnlineService {
             clientId,
             codeChallenge,
             secret,
-            redirectUri: OauthHelper.webRedirectUri,
+            redirectUri: activeRedirectUri,
           );
           await _fetchAndStoreMalSessionId();
         }
@@ -1016,7 +1025,13 @@ class MalService extends GetxController implements BaseService, OnlineService {
       if (result != null) {
         final code = Uri.parse(result).queryParameters['code'];
         if (code != null) {
-          await _exchangeCodeForTokenMAL(code, clientId, codeChallenge, secret);
+          await _exchangeCodeForTokenMAL(
+            code,
+            clientId,
+            codeChallenge,
+            secret,
+            redirectUri: activeRedirectUri,
+          );
           await _fetchAndStoreMalSessionId();
         }
       }
