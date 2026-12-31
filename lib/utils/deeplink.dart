@@ -128,6 +128,16 @@ class Deeplink {
     }
 
     if (uri.scheme == 'http' || uri.scheme == 'https') {
+      final host = uri.host.toLowerCase();
+      if (host == 'aidoku.app' && uri.path.contains('add-source-list')) {
+        final repoUrl = uri.queryParameters['url']?.trim();
+        if (repoUrl != null && repoUrl.isNotEmpty && extensionManager != null) {
+          snackBar(Get.context!.l10n.addingRepoPleaseWait);
+          await extensionManager.addRepo(repoUrl, ItemType.manga, 'aidoku');
+          snackBar(Get.context!.l10n.addedRepoLinksSuccessfully);
+          return;
+        }
+      }
       final resolved = await _tryResolveExtensionUrl(uri);
       if (resolved) return;
     }
@@ -239,6 +249,11 @@ class Deeplink {
     if (_isThemeDeepLink(uri)) return true;
     if (_isWatchiumDeepLink(uri)) return true;
     if (_isAnimatchDeepLink(uri)) return true;
+    if (scheme == 'https' &&
+        uri.host.toLowerCase() == 'aidoku.app' &&
+        uri.path.contains('add-source-list')) {
+      return true;
+    }
     if (_parseMediaTarget(uri) != null) return true;
 
     final schemes = Get.isRegistered<ExtensionManager>()
