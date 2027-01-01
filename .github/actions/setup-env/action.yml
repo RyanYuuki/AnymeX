@@ -1,0 +1,39 @@
+name: Setup .env
+description: Single source of truth for generating .env from GitHub Secrets
+inputs:
+  secrets-json:
+    description: JSON-encoded secrets object from the caller workflow (toJSON(secrets))
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Write .env
+      shell: bash
+      env:
+        SECRETS_JSON: ${{ inputs.secrets-json }}
+      run: |
+        KEYS=(
+          AL_CLIENT_ID
+          AL_CLIENT_SECRET
+          SIMKL_CLIENT_ID
+          SIMKL_CLIENT_SECRET
+          MAL_CLIENT_ID
+          MAL_CLIENT_SECRET
+          CALLBACK_SCHEME
+          GOOGLE_BOOKS_API_KEY
+          GIT_CLIENT_ID
+          GIT_CLIENT_SECRET
+          GIT_CALLBACK_SCHEME
+          COMMENTS_BASE_URL
+          BOT_BASE_URL
+          BOT_API_SECRET
+          TMDB_API_KEY
+          WATCHIUM_SERVER_URL
+          WATCHIUM_API_TOKEN
+        )
+        : > .env
+        for KEY in "${KEYS[@]}"; do
+          VAL=$(echo "$SECRETS_JSON" | jq -r --arg k "$KEY" '.[$k] // ""')
+          echo "${KEY}=${VAL}" >> .env
+        done
