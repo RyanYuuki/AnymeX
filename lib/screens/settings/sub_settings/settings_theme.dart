@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/constants/contants.dart';
+import 'package:flutter/foundation.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/database/data_keys/keys.dart';
@@ -408,7 +411,8 @@ class _SettingsThemeState extends State<SettingsTheme> {
     return AnymeXSectionBuilder(
       title: context.l10n.miscellaneous,
       children: [
-        const AppIconSettingsTile(),
+        if (kDebugMode || Platform.isAndroid || Platform.isIOS)
+          const AppIconSettingsTile(),
         AnymeXTile(
           icon: HugeIcons.strokeRoundedPlayCircle,
           title: context.l10n.logoAnimation,

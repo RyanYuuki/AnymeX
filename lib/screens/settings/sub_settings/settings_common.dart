@@ -166,43 +166,47 @@ class _SettingsCommonState extends State<SettingsCommon> {
                 ],
               ),
               const SizedBox(height: 16),
-              Obx(
-                () => AnymeXSectionBuilder(
-                  title: 'Lists & Grouping',
-                  children: [
-                    AnymeXTile.pills<int>(
-                      icon: Icons.view_module_rounded,
-                      title: 'Episode Chunk Size',
-                      subtitle: 'How episodes are grouped into range tabs',
-                      value: settings.episodeChunkSize,
-                      options: const [0, 12, 25, 50, 75, 100, -1],
-                      optionLabelTransformer: (v) => switch (v) {
-                        0 => 'Auto',
-                        -1 => 'All',
-                        _ => '$v',
-                      },
-                      wrap: true,
-                      expand: false,
-                      onChanged: (v) => settings.episodeChunkSize = v,
-                    ),
-                    AnymeXTile.pills<int>(
-                      icon: Icons.view_module_outlined,
-                      title: 'Chapter Chunk Size',
-                      subtitle:
-                          'How manga & novel chapters are grouped into ranges',
-                      value: settings.chapterChunkSize,
-                      options: const [0, 12, 25, 50, 75, 100, -1],
-                      optionLabelTransformer: (v) => switch (v) {
-                        0 => 'Auto',
-                        -1 => 'All',
-                        _ => '$v',
-                      },
-                      wrap: true,
-                      expand: false,
-                      onChanged: (v) => settings.chapterChunkSize = v,
-                    ),
-                  ],
-                ),
+              AnymeXSectionBuilder(
+                title: 'Lists & Grouping',
+                children: [
+                  AnymeXTile.pills<int>(
+                    icon: Icons.view_module_rounded,
+                    title: 'Episode Chunk Size',
+                    subtitle: 'How episodes are grouped into range tabs',
+                    value: settings.episodeChunkSize,
+                    options: const [0, 12, 25, 50, 75, 100, -1],
+                    optionLabelTransformer: (v) => switch (v) {
+                      0 => 'Auto',
+                      -1 => 'All',
+                      _ => '$v',
+                    },
+                    wrap: true,
+                    expand: false,
+                    onChanged: (v) {
+                      settings.episodeChunkSize = v;
+                      setState(() {});
+                    },
+                  ),
+                  AnymeXTile.pills<int>(
+                    icon: Icons.view_module_outlined,
+                    title: 'Chapter Chunk Size',
+                    subtitle:
+                        'How manga & novel chapters are grouped into ranges',
+                    value: settings.chapterChunkSize,
+                    options: const [0, 12, 25, 50, 75, 100, -1],
+                    optionLabelTransformer: (v) => switch (v) {
+                      0 => 'Auto',
+                      -1 => 'All',
+                      _ => '$v',
+                    },
+                    wrap: true,
+                    expand: false,
+                    onChanged: (v) {
+                      settings.chapterChunkSize = v;
+                      setState(() {});
+                    },
+                  ),
+                ],
               ),
             ],
           ),

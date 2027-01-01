@@ -7,9 +7,10 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -92,6 +93,7 @@ class AppIconPickerSheet extends StatefulWidget {
         launcherSupported: launcherSupported,
       ),
       context,
+      showDragHandle: true,
     );
   }
 
@@ -102,7 +104,7 @@ class AppIconPickerSheet extends StatefulWidget {
 class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
   late AppIconOption _pending;
   late PageController _bgController;
-  int _selectedTab = 0; // 0 = Presets, 1 = Custom
+  int _selectedTab = 0;
   bool _isApplying = false;
 
   @override
@@ -185,115 +187,84 @@ class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.82;
     final hasChange = _pending.id != widget.currentIcon.id;
     final applyEnabled = hasChange && !_isApplying;
+    final colors = context.colors;
 
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maxHeight),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          _buildHeader(context),
-          const SizedBox(height: 16),
-          Flexible(
-            child: Stack(
-              children: [
-                ShaderMask(
-                  shaderCallback: (bounds) => const LinearGradient(
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _buildHeader(context),
+              const SizedBox(height: 12),
+              AnymeXSelectableGrid<int>(
+                columns: 2,
+                spacing: 6,
+                runSpacing: 6,
+                itemHeight: 46,
+                unselectedRadius: 14,
+                selectedRadius: 999,
+                selectedValue: _selectedTab,
+                onSelected: (index) {
+                  setState(() => _selectedTab = index);
+                  if (index == 1) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      _jumpCarouselTo(_pending.background);
+                    });
+                  }
+                },
+                items: const [
+                  AnymeXGridItem<int>(
+                    value: 0,
+                    label: 'Presets',
+                    icon: Icons.grid_view_rounded,
+                  ),
+                  AnymeXGridItem<int>(
+                    value: 1,
+                    label: 'Custom',
+                    icon: Icons.layers_rounded,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.only(bottom: 84),
+                  child: _selectedTab == 0
+                      ? _buildPresetsList(context)
+                      : _buildCustomBuilder(context),
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: IgnorePointer(
+              ignoring: !applyEnabled,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(0, 28, 0, 2),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: [0.0, 0.82, 0.96, 1.0],
+                    stops: const [0.0, 0.45, 1.0],
                     colors: [
-                      Colors.white,
-                      Colors.white,
-                      Color(0x55FFFFFF),
-                      Colors.transparent,
+                      colors.surfaceContainer.withValues(alpha: 0.0),
+                      colors.surfaceContainer.withValues(alpha: 0.72),
+                      colors.surfaceContainer.withValues(alpha: 0.96),
                     ],
-                  ).createShader(bounds),
-                  blendMode: BlendMode.dstIn,
-                  child: SingleChildScrollView(
-                    physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.only(bottom: 76),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GestureDetector(
-                          onHorizontalDragEnd: (details) {
-                            final velocity = details.primaryVelocity ?? 0;
-                            if (velocity.abs() < 120) return;
-                            final step = velocity < 0 ? 1 : -1;
-                            final next = (_pending.background.index + step)
-                                .clamp(0, AppIconBackground.values.length - 1);
-                            _selectBackground(next);
-                            _jumpCarouselTo(AppIconBackground.values[next]);
-                          },
-                          child: _LayeredAppIconPreview(
-                            background: _pending.background,
-                            mark: _pending.mark,
-                            size: 120,
-                            borderRadius: 30,
-                            showShadow: true,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        AnimatedSwitcher(
-                          duration: const Duration(milliseconds: 180),
-                          child: AnymeXText.semiBold(
-                            _pending.displayName,
-                            key: ValueKey(_pending.id),
-                            size: 15,
-                            color: colors.onSurface,
-                          ),
-                        ),
-                        if (!widget.launcherSupported) ...[
-                          const SizedBox(height: 4),
-                          AnymeXText(
-                            'Desktop keeps OS shortcut icons fixed; your choice is saved for preview.',
-                            size: 11.5,
-                            color: colors.onSurfaceVariant,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        AnymeXTabBar(
-                          selectTabs: const ['Presets', 'Custom'],
-                          icons: const [
-                            Icons.grid_view_rounded,
-                            Icons.layers_rounded,
-                          ],
-                          selectedIndex: _selectedTab,
-                          theme: AnymeXTabBarTheme.expandingCapsule,
-                          size: AnymeXTabBarSize.s,
-                          onTabSelected: (index) {
-                            setState(() => _selectedTab = index);
-                            if (index == 1) {
-                              WidgetsBinding.instance.addPostFrameCallback((_) {
-                                _jumpCarouselTo(_pending.background);
-                              });
-                            }
-                          },
-                        ),
-                        const SizedBox(height: 16),
-                        if (_selectedTab == 0)
-                          _buildPresetsGrid(context)
-                        else
-                          _buildCustomBuilder(context),
-                        const SizedBox(height: 12),
-                      ],
-                    ),
                   ),
                 ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _buildActionBar(context, applyEnabled: applyEnabled),
-                ),
-              ],
+                child: _buildActionBar(context, applyEnabled: applyEnabled),
+              ),
             ),
           ),
         ],
@@ -303,97 +274,52 @@ class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
 
   Widget _buildHeader(BuildContext context) {
     final colors = context.colors;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        _LayeredAppIconPreview(
-          background: _pending.background,
-          mark: _pending.mark,
-          size: 48,
-          borderRadius: 13,
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnymeXText(
-                'App icon',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                size: 17,
-                variant: TextVariant.bold,
-                color: colors.onSurface,
-              ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.primary.opaque(0.18, iReallyMeanIt: true),
-                      borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(12),
-                        right: Radius.circular(4),
-                      ),
-                    ),
-                    child: AnymeXText(
-                      _pending.background.label,
-                      size: 11.5,
-                      variant: TextVariant.bold,
-                      color: colors.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 2),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest
-                          .opaque(0.7, iReallyMeanIt: true),
-                      borderRadius: const BorderRadius.horizontal(
-                        left: Radius.circular(4),
-                        right: Radius.circular(12),
-                      ),
-                    ),
-                    child: AnymeXText(
-                      '${_pending.mark.label} mark',
-                      size: 11.5,
-                      variant: TextVariant.semiBold,
-                      color: colors.onSurface,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 10),
-        Material(
-          color:
-              colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
-          shape: const CircleBorder(),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            child: SizedBox(
-              width: 38,
-              height: 38,
-              child: Icon(
-                Icons.close_rounded,
-                size: 19,
-                color: colors.onSurface,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(2, 2, 2, 4),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: _LayeredAppIconPreview(
+                background: _pending.background,
+                mark: _pending.mark,
+                size: 32,
+                borderRadius: 10,
               ),
             ),
           ),
-        ),
-      ],
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const AnymeXText(
+                  'App Icon',
+                  size: 18,
+                  variant: TextVariant.bold,
+                ),
+                const SizedBox(height: 2),
+                AnymeXText(
+                  widget.launcherSupported
+                      ? '${_pending.displayName} • ${_pending.background.label} / ${_pending.mark.label}'
+                      : '${_pending.displayName} • Switching on Android & iOS',
+                  size: 12,
+                  color: colors.onSurfaceVariant,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -401,8 +327,9 @@ class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
     final colors = context.colors;
     return IgnorePointer(
       ignoring: !applyEnabled,
-      child: Opacity(
-        opacity: applyEnabled ? 1.0 : 0.48,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 180),
+        opacity: applyEnabled ? 1.0 : 0.45,
         child: SizedBox(
           width: double.infinity,
           height: 52,
@@ -441,63 +368,24 @@ class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
     );
   }
 
-  Widget _buildPresetsGrid(BuildContext context) {
-    final colors = context.colors;
+  Widget _buildPresetsList(BuildContext context) {
     final presets = AppIconOption.presets;
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: presets.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        mainAxisSpacing: 10,
-        crossAxisSpacing: 10,
-        childAspectRatio: 0.92,
+    return AnymeXTileBuilder<AppIconOption>(
+      items: presets,
+      selectedItem: _pending,
+      isRadio: true,
+      isSelection: true,
+      style: TileStyle.modern,
+      getTitle: (icon) => icon.displayName,
+      getSubtitle: (icon) => '${icon.background.label} • ${icon.mark.label} mark',
+      getLeading: (icon) => _LayeredAppIconPreview(
+        background: icon.background,
+        mark: icon.mark,
+        size: 42,
+        borderRadius: 12,
       ),
-      itemBuilder: (context, index) {
-        final icon = presets[index];
-        final isSelected = _pending.id == icon.id;
-        return AnymexOnTap(
-          margin: 0,
-          onTap: () => setState(() => _pending = icon),
-          child: AnymeXContainer(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-            color: isSelected
-                ? colors.primaryContainer.withValues(alpha: 0.65)
-                : colors.surfaceContainerHigh.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: isSelected
-                  ? colors.primary
-                  : colors.outlineVariant.withValues(alpha: 0.2),
-              width: isSelected ? 1.8 : 1,
-            ),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _LayeredAppIconPreview(
-                  background: icon.background,
-                  mark: icon.mark,
-                  size: 52,
-                  borderRadius: 15,
-                ),
-                const SizedBox(height: 8),
-                AnymeXText(
-                  icon.displayName,
-                  size: 11,
-                  variant: isSelected ? TextVariant.bold : TextVariant.semiBold,
-                  color: isSelected
-                      ? colors.onPrimaryContainer
-                      : colors.onSurface,
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      onItemPressed: (icon) => setState(() => _pending = icon),
     );
   }
 
