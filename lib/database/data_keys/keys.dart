@@ -388,6 +388,7 @@ enum UISettingsKeys {
   enableImmersiveMode,
   navBarStyle,
   navBarCollapseAnimation,
+  desktopVerticalNavBar,
   seasonalEffect,
   tileStyle,
   tileIconShape,

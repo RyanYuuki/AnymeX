@@ -35,6 +35,7 @@ class UISettings {
   bool enableImmersiveMode;
   int navBarStyle;
   bool navBarCollapseAnimation;
+  bool desktopVerticalNavBar;
   int seasonalEffect;
   int tileStyle;
   int tileIconShape;
@@ -84,6 +85,7 @@ class UISettings {
     this.enableImmersiveMode = false,
     this.navBarStyle = 1,
     this.navBarCollapseAnimation = true,
+    this.desktopVerticalNavBar = true,
     this.seasonalEffect = 1,
     this.tileStyle = 1,
     this.tileIconShape = 23,
@@ -245,6 +247,8 @@ class UISettings {
       navBarStyle: UISettingsKeys.navBarStyle.get<int>(uiDefaults.navBarStyle),
       navBarCollapseAnimation: UISettingsKeys.navBarCollapseAnimation
           .get<bool>(uiDefaults.navBarCollapseAnimation),
+      desktopVerticalNavBar: UISettingsKeys.desktopVerticalNavBar
+          .get<bool>(uiDefaults.desktopVerticalNavBar),
       seasonalEffect:
           UISettingsKeys.seasonalEffect.get<int>(uiDefaults.seasonalEffect),
       tileStyle: UISettingsKeys.tileStyle.get<int>(uiDefaults.tileStyle),

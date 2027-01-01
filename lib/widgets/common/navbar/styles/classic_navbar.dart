@@ -88,6 +88,9 @@ class _ClassicNavBarState extends State<_ClassicNavBar>
     );
   }
 
+  static const Curve _elasticCurve = Cubic(0.34, 1.4, 0.64, 1.0);
+  static const Duration _elasticDuration = Duration(milliseconds: 550);
+
   Widget _buildMobileRow(
     BuildContext context,
     ThemeData theme,
@@ -101,38 +104,34 @@ class _ClassicNavBarState extends State<_ClassicNavBar>
         builder: (context, constraints) {
           final totalWidth = constraints.maxWidth;
           final itemWidth = totalWidth / itemCount;
+          final safeIdx = currentIndex.clamp(0, itemCount - 1);
 
           return Stack(
             children: [
-              AnimatedBuilder(
-                animation: _indicatorPosition,
-                builder: (context, _) {
-                  final pos = _indicatorPosition.value;
-                  return Positioned(
-                    left: pos * itemWidth + 4,
-                    top: 4,
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 200),
-                      width: itemWidth - 8,
-                      height: 50,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(25.multiplyRadius()),
-                        color: theme.colorScheme.primary
-                            .opaque(0.14, iReallyMeanIt: true),
-                        border: Border.all(
-                          color: theme.colorScheme.primary
-                              .opaque(0.2, iReallyMeanIt: true),
-                          width: 0.6,
-                        ),
-                      ),
+              AnimatedPositioned(
+                duration: _elasticDuration,
+                curve: _elasticCurve,
+                left: safeIdx * itemWidth + 4,
+                top: 4,
+                width: itemWidth - 8,
+                height: 50,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25.multiplyRadius()),
+                    color: theme.colorScheme.primary
+                        .opaque(0.14, iReallyMeanIt: true),
+                    border: Border.all(
+                      color: theme.colorScheme.primary
+                          .opaque(0.2, iReallyMeanIt: true),
+                      width: 0.6,
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
               Row(
                 children: List.generate(itemCount, (index) {
                   final item = items[index];
-                  final isSelected = currentIndex == index;
+                  final isSelected = safeIdx == index;
                   return Expanded(
                     child: GestureDetector(
                       onTap: () => item.onTap(index),
