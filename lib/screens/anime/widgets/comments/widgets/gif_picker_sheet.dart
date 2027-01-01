@@ -30,6 +30,7 @@ class GifPickerSheet extends StatefulWidget {
     return AnymeXSheet.custom(
       GifPickerSheet(onGifSelected: onGifSelected),
       context,
+      showDragHandle: true,
     );
   }
 
@@ -298,318 +299,308 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
     final colorScheme = context.colors;
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
 
-    return AnymeXContainer(
-      height: MediaQuery.of(context).size.height * 0.72 + keyboardHeight,
-      decoration: BoxDecoration(
-        color: colorScheme.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 20,
-            offset: const Offset(0, -6),
+    final availableHeight = MediaQuery.sizeOf(context).height - keyboardHeight;
+
+    return SizedBox(
+      height: (availableHeight * 0.78)
+          .clamp(220.0, MediaQuery.sizeOf(context).height * 0.72),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                AnymeXText(
+                  context.l10n.gifSearch,
+                  size: 17,
+                  variant: TextVariant.bold,
+                  color: colorScheme.onSurface,
+                  maxLines: null,
+                ),
+                const Spacer(),
+                AnymexOnTap(
+                  margin: 0,
+                  onTap: () {
+                    setState(() => _showUrlTab = !_showUrlTab);
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          _showUrlTab
+                              ? Icons.grid_view_rounded
+                              : Icons.link_rounded,
+                          size: 16,
+                          color: colorScheme.primary,
+                        ),
+                        const SizedBox(width: 6),
+                        AnymeXText(
+                          _showUrlTab
+                              ? context.l10n.browseGifs
+                              : context.l10n.pasteLink,
+                          size: 12,
+                          variant: TextVariant.semiBold,
+                          color: colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Material(
+                  color: colorScheme.surfaceContainerHighest
+                      .opaque(0.6, iReallyMeanIt: true),
+                  shape: const CircleBorder(),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => Navigator.pop(context),
+                    child: SizedBox(
+                      width: 38,
+                      height: 38,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 19,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            Center(
+          if (!_showUrlTab)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 8),
               child: AnymeXContainer(
-                margin: const EdgeInsets.only(top: 10, bottom: 8),
-                width: 38,
-                height: 4,
-                color: colorScheme.outlineVariant.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(2),
+                height: 42,
+                color: colorScheme.surfaceContainer
+                    .opaque(0.45, iReallyMeanIt: true),
+                borderRadius: BorderRadius.circular(12),
+                child: TextField(
+                  controller: _searchController,
+                  onChanged: _onSearchChanged,
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: colorScheme.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: context.l10n.searchKlipy,
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      color:
+                          colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                    ),
+                    prefixIcon: Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    suffixIcon: _searchController.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              _searchController.clear();
+                              _selectCategory('');
+                            },
+                          )
+                        : null,
+                    border: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                ),
               ),
             ),
+          if (!_showUrlTab && _categories.isNotEmpty)
+            SizedBox(
+              height: 38,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _categories.length + 1,
+                separatorBuilder: (_, __) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return AnymeXChip(
+                      label: context.l10n.all,
+                      isSelected: _selectedQuery.isEmpty,
+                      showCheck: false,
+                      onSelected: (_) => _selectCategory(''),
+                    );
+                  }
+                  final category = _categories[index - 1];
+                  return AnymeXChip(
+                    label: category['category'] ?? '',
+                    isSelected: _selectedQuery == category['query'],
+                    showCheck: false,
+                    onSelected: (_) =>
+                        _selectCategory(category['query'] ?? ''),
+                    avatar: category['preview']?.isNotEmpty == true
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(12),
+                            child: AnymeXImage(
+                              imageUrl: category['preview']!,
+                              width: 20,
+                              height: 20,
+                              fit: BoxFit.cover,
+                              radius: 12,
+                            ),
+                          )
+                        : null,
+                  );
+                },
+              ),
+            ),
+          if (_showUrlTab)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              padding: const EdgeInsets.fromLTRB(0, 4, 0, 12),
               child: Row(
                 children: [
-                  AnymeXText(
-                    context.l10n.gifSearch,
-                    size: 16,
-                    variant: TextVariant.bold,
-                    color: colorScheme.onSurface,
-                    maxLines: null,
-                  ),
-                  const Spacer(),
-                  AnymexOnTap(
-                    margin: 0,
-                    onTap: () {
-                      setState(() => _showUrlTab = !_showUrlTab);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            _showUrlTab
-                                ? Icons.grid_view_rounded
-                                : Icons.link_rounded,
-                            size: 16,
-                            color: colorScheme.primary,
+                  Expanded(
+                    child: AnymeXContainer(
+                      height: 42,
+                      color: colorScheme.surfaceContainer
+                          .opaque(0.45, iReallyMeanIt: true),
+                      borderRadius: BorderRadius.circular(12),
+                      child: TextField(
+                        controller: _urlController,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: colorScheme.onSurface,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: context.l10n.pasteDirectGifOrImageUrl,
+                          hintStyle: TextStyle(
+                            fontSize: 12,
+                            color: colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.6),
                           ),
-                          const SizedBox(width: 6),
-                          AnymeXText(
-                            _showUrlTab
-                                ? context.l10n.browseGifs
-                                : context.l10n.pasteLink,
-                            size: 12,
-                            variant: TextVariant.semiBold,
-                            color: colorScheme.primary,
-                          ),
-                        ],
+                          border: InputBorder.none,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                        ),
                       ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  AnymeXButton(
+                    onTap: () {
+                      final val = _urlController.text.trim();
+                      if (val.isNotEmpty) _selectGif(val);
+                    },
+                    height: 42,
+                    borderRadius: BorderRadius.circular(12),
+                    backgroundColor: colorScheme.primary,
+                    foregroundColor: colorScheme.onPrimary,
+                    elevation: 0,
+                    child: AnymeXText(
+                      context.l10n.insert,
+                      variant: TextVariant.semiBold,
+                      color: colorScheme.onPrimary,
                     ),
                   ),
                 ],
               ),
             ),
-            if (!_showUrlTab)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                child: AnymeXContainer(
-                  height: 42,
-                  color: colorScheme.surfaceContainerHighest
-                      .withValues(alpha: 0.4),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.3),
-                  ),
-                  child: TextField(
-                    controller: _searchController,
-                    onChanged: _onSearchChanged,
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: colorScheme.onSurface,
+          const SizedBox(height: 4),
+          Expanded(
+            child: _isLoading
+                ? Center(
+                    child: AnymeXProgressIndicator(
+                      strokeWidth: 2.5,
+                      color: colorScheme.primary,
                     ),
-                    decoration: InputDecoration(
-                      hintText: context.l10n.searchKlipy,
-                      hintStyle: TextStyle(
-                        fontSize: 13,
-                        color: colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
-                      ),
-                      prefixIcon: Icon(
-                        Icons.search_rounded,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      suffixIcon: _searchController.text.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear_rounded, size: 18),
-                              onPressed: () {
-                                _searchController.clear();
-                                _selectCategory('');
-                              },
-                            )
-                          : null,
-                      border: InputBorder.none,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                    ),
-                  ),
-                ),
-              ),
-            if (!_showUrlTab && _categories.isNotEmpty)
-              SizedBox(
-                height: 38,
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  itemCount: _categories.length + 1,
-                  separatorBuilder: (_, __) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return AnymeXChip(
-                        label: context.l10n.all,
-                        isSelected: _selectedQuery.isEmpty,
-                        showCheck: false,
-                        onSelected: (_) => _selectCategory(''),
-                      );
-                    }
-                    final category = _categories[index - 1];
-                    return AnymeXChip(
-                      label: category['category'] ?? '',
-                      isSelected: _selectedQuery == category['query'],
-                      showCheck: false,
-                      onSelected: (_) =>
-                          _selectCategory(category['query'] ?? ''),
-                      avatar: category['preview']?.isNotEmpty == true
-                          ? ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: AnymeXImage(
-                                imageUrl: category['preview']!,
-                                width: 20,
-                                height: 20,
-                                fit: BoxFit.cover,
-                                radius: 12,
-                              ),
-                            )
-                          : null,
-                    );
-                  },
-                ),
-              ),
-            if (_showUrlTab)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: AnymeXContainer(
-                        height: 42,
-                        color: colorScheme.surfaceContainerHighest
-                            .withValues(alpha: 0.4),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .withValues(alpha: 0.3),
-                        ),
-                        child: TextField(
-                          controller: _urlController,
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: colorScheme.onSurface,
-                          ),
-                          decoration: InputDecoration(
-                            hintText: context.l10n.pasteDirectGifOrImageUrl,
-                            hintStyle: TextStyle(
-                              fontSize: 12,
+                  )
+                : _error != null
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.sentiment_dissatisfied_rounded,
+                              size: 40,
                               color: colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.6),
+                                  .withValues(alpha: 0.5),
                             ),
-                            border: InputBorder.none,
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AnymeXButton(
-                      onTap: () {
-                        final val = _urlController.text.trim();
-                        if (val.isNotEmpty) _selectGif(val);
-                      },
-                      height: 42,
-                      borderRadius: BorderRadius.circular(12),
-                      backgroundColor: colorScheme.primary,
-                      foregroundColor: colorScheme.onPrimary,
-                      elevation: 0,
-                      child: AnymeXText(
-                        context.l10n.insert,
-                        variant: TextVariant.semiBold,
-                        color: colorScheme.onPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            const SizedBox(height: 4),
-            Expanded(
-              child: _isLoading
-                  ? Center(
-                      child: AnymeXProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: colorScheme.primary,
-                      ),
-                    )
-                  : _error != null
-                      ? Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(
-                                Icons.sentiment_dissatisfied_rounded,
-                                size: 40,
-                                color: colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.5),
-                              ),
-                              const SizedBox(height: 8),
-                              AnymeXText(
-                                _error!,
-                                size: 13,
-                                color: colorScheme.onSurfaceVariant,
-                                maxLines: null,
-                              ),
-                              const SizedBox(height: 12),
-                              AnymeXButton(
-                                onTap: _fetchTrending,
-                                variant: ButtonVariant.outline,
-                                borderRadius: BorderRadius.circular(12),
-                                borderColor: colorScheme.outlineVariant,
-                                child: AnymeXText(
-                                  context.l10n.actionRetry,
-                                  color: colorScheme.primary,
-                                  variant: TextVariant.semiBold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      : _gifs.isEmpty
-                          ? Center(
+                            const SizedBox(height: 8),
+                            AnymeXText(
+                              _error!,
+                              size: 13,
+                              color: colorScheme.onSurfaceVariant,
+                              maxLines: null,
+                            ),
+                            const SizedBox(height: 12),
+                            AnymeXButton(
+                              onTap: _fetchTrending,
+                              variant: ButtonVariant.outline,
+                              borderRadius: BorderRadius.circular(12),
+                              borderColor: colorScheme.outlineVariant,
                               child: AnymeXText(
-                                context.l10n.noGifsFound,
-                                size: 13,
-                                color: colorScheme.onSurfaceVariant,
-                                maxLines: null,
+                                context.l10n.actionRetry,
+                                color: colorScheme.primary,
+                                variant: TextVariant.semiBold,
                               ),
-                            )
-                          : GridView.builder(
-                              controller: _scrollController,
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 6),
-                              physics: const BouncingScrollPhysics(),
-                              gridDelegate:
-                                  const SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: 8,
-                                mainAxisSpacing: 8,
-                                childAspectRatio: 1.35,
-                              ),
-                              itemCount:
-                                  _gifs.length + (_isLoadingMore ? 1 : 0),
-                              itemBuilder: (context, index) {
-                                if (index >= _gifs.length) {
-                                  return const Center(
-                                    child: AnymeXProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  );
-                                }
-                                final gif = _gifs[index];
-                                final url = gif['url'] ?? '';
-                                final preview = gif['preview'] ?? url;
-
-                                return GestureDetector(
-                                  onTap: () => _selectGif(url),
-                                  child: AnymeXImage(
-                                    imageUrl: preview,
-                                    fit: BoxFit.cover,
-                                    radius: 10,
+                            ),
+                          ],
+                        ),
+                      )
+                    : _gifs.isEmpty
+                        ? Center(
+                            child: AnymeXText(
+                              context.l10n.noGifsFound,
+                              size: 13,
+                              color: colorScheme.onSurfaceVariant,
+                              maxLines: null,
+                            ),
+                          )
+                        : GridView.builder(
+                            controller: _scrollController,
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            physics: const BouncingScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              crossAxisSpacing: 8,
+                              mainAxisSpacing: 8,
+                              childAspectRatio: 1.35,
+                            ),
+                            itemCount: _gifs.length + (_isLoadingMore ? 1 : 0),
+                            itemBuilder: (context, index) {
+                              if (index >= _gifs.length) {
+                                return const Center(
+                                  child: AnymeXProgressIndicator(
+                                    strokeWidth: 2,
                                   ),
                                 );
-                              },
-                            ),
-            ),
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Center(
-                child: AnymeXText(
-                  context.l10n.poweredByKlipy,
-                  size: 11,
-                  color: colorScheme.onSurfaceVariant,
-                ),
+                              }
+                              final gif = _gifs[index];
+                              final url = gif['url'] ?? '';
+                              final preview = gif['preview'] ?? url;
+
+                              return GestureDetector(
+                                onTap: () => _selectGif(url),
+                                child: AnymeXImage(
+                                  imageUrl: preview,
+                                  fit: BoxFit.cover,
+                                  radius: 10,
+                                ),
+                              );
+                            },
+                          ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Center(
+              child: AnymeXText(
+                context.l10n.poweredByKlipy,
+                size: 11,
+                color: colorScheme.onSurfaceVariant,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

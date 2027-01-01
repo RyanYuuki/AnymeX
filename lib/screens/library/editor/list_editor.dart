@@ -8,6 +8,7 @@ import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
@@ -198,11 +199,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
               color: theme.colorScheme.surfaceContainer
                   .opaque(0.45, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(18.multiplyRadius()),
-              border: Border.all(
-                color: theme.colorScheme.onSurface
-                    .opaque(0.08, iReallyMeanIt: true),
-                width: 0.8,
-              ),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(18.multiplyRadius()),
@@ -262,11 +258,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                                   color:
                                       theme.colorScheme.error.withValues(alpha: 0.12),
                                   borderRadius: leftRadius,
-                                  border: Border.all(
-                                    color: theme.colorScheme.error
-                                        .withValues(alpha: 0.2),
-                                    width: 0.8,
-                                  ),
                                 ),
                                 child: Icon(
                                   Iconsax.trash,
@@ -283,11 +274,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                                 color: theme.colorScheme.surfaceContainerHighest
                                     .opaque(0.4, iReallyMeanIt: true),
                                 borderRadius: rightRadius,
-                                border: Border.all(
-                                  color: theme.colorScheme.onSurface
-                                      .opaque(0.06, iReallyMeanIt: true),
-                                  width: 0.8,
-                                ),
                               ),
                               child: Icon(
                                 Icons.arrow_forward_ios_rounded,
@@ -357,11 +343,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
             decoration: BoxDecoration(
               color: theme.colorScheme.primary.opaque(0.12, iReallyMeanIt: true),
               borderRadius: leftRadius,
-              border: Border.all(
-                color:
-                    theme.colorScheme.primary.opaque(0.2, iReallyMeanIt: true),
-                width: 0.8,
-              ),
             ),
             child: Icon(
               Iconsax.edit,
@@ -394,13 +375,12 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                   : theme.colorScheme.surfaceContainerHighest
                       .opaque(0.4, iReallyMeanIt: true),
               borderRadius: middleRadius,
-              border: Border.all(
-                color: isHidden
-                    ? Colors.amber.opaque(0.35, iReallyMeanIt: true)
-                    : theme.colorScheme.onSurface
-                        .opaque(0.08, iReallyMeanIt: true),
-                width: 0.8,
-              ),
+              border: isHidden
+                  ? Border.all(
+                      color: Colors.amber.opaque(0.35, iReallyMeanIt: true),
+                      width: 0.8,
+                    )
+                  : null,
             ),
             child: Icon(
               isHidden ? Iconsax.eye_slash : Iconsax.eye,
@@ -421,10 +401,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
             decoration: BoxDecoration(
               color: theme.colorScheme.error.opaque(0.12, iReallyMeanIt: true),
               borderRadius: rightRadius,
-              border: Border.all(
-                color: theme.colorScheme.error.opaque(0.2, iReallyMeanIt: true),
-                width: 0.8,
-              ),
             ),
             child: Icon(
               Iconsax.trash,
@@ -500,12 +476,12 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
         color: theme.colorScheme.surfaceContainer
             .opaque(0.45, iReallyMeanIt: true),
         borderRadius: radius,
-        border: Border.all(
-          color: isHidden
-              ? Colors.amber.opaque(0.25, iReallyMeanIt: true)
-              : theme.colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
-          width: 0.8,
-        ),
+        border: isHidden
+            ? Border.all(
+                color: Colors.amber.opaque(0.25, iReallyMeanIt: true),
+                width: 0.8,
+              )
+            : null,
       ),
       child: ClipRRect(
         borderRadius: radius,
@@ -560,11 +536,6 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                                 color: Colors.amber
                                     .opaque(0.14, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: Colors.amber
-                                      .opaque(0.3, iReallyMeanIt: true),
-                                  width: 0.6,
-                                ),
                               ),
                               child: const AnymeXText(
                                 'Hidden',
@@ -973,13 +944,21 @@ class __ListMediaEditorBottomSheetState
                       ],
                     ),
                   ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: Icon(Icons.close_rounded, color: colors.onSurface),
-                    style: IconButton.styleFrom(
-                      backgroundColor: colors.surfaceContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
+                  Material(
+                    color: colors.surfaceContainerHighest
+                        .opaque(0.6, iReallyMeanIt: true),
+                    shape: const CircleBorder(),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => Navigator.of(context).pop(),
+                      child: SizedBox(
+                        width: 38,
+                        height: 38,
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 19,
+                          color: colors.onSurface,
+                        ),
                       ),
                     ),
                   ),
@@ -994,8 +973,9 @@ class __ListMediaEditorBottomSheetState
                       hintText: context.l10n.searchItemsInList,
                       height: 46,
                       borderRadius: 12,
-                      backgroundColor: colors.surfaceContainer.withValues(alpha: 0.4),
-                      borderColor: colors.outline.withValues(alpha: 0.1),
+                      backgroundColor: colors.surfaceContainer
+                          .opaque(0.45, iReallyMeanIt: true),
+                      borderColor: Colors.transparent,
                     ),
                   ),
                   const SizedBox(width: 2),
@@ -1011,9 +991,8 @@ class __ListMediaEditorBottomSheetState
                           width: 46,
                           height: 46,
                           decoration: BoxDecoration(
-                            border: Border.all(
-                                color: colors.outline.withValues(alpha: 0.1)),
-                            color: colors.surfaceContainer.withValues(alpha: 0.4),
+                            color: colors.surfaceContainer
+                                .opaque(0.45, iReallyMeanIt: true),
                             borderRadius: const BorderRadius.horizontal(
                                 right: Radius.circular(12),
                                 left: Radius.circular(5)),
@@ -1044,15 +1023,18 @@ class __ListMediaEditorBottomSheetState
                             margin: const EdgeInsets.only(bottom: 10),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? colors.primary.withValues(alpha: 0.08)
-                                  : colors.surfaceContainer.withValues(alpha: 0.4),
+                                  ? colors.primaryContainer
+                                      .opaque(0.35, iReallyMeanIt: true)
+                                  : colors.surfaceContainer
+                                      .opaque(0.45, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(
-                                color: isSelected
-                                    ? colors.primary.withValues(alpha: 0.4)
-                                    : colors.outline.withValues(alpha: 0.1),
-                                width: isSelected ? 1.5 : 1.0,
-                              ),
+                              border: isSelected
+                                  ? Border.all(
+                                      color: colors.primary
+                                          .withValues(alpha: 0.4),
+                                      width: 1.5,
+                                    )
+                                  : null,
                             ),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(20),
@@ -1190,9 +1172,8 @@ class __ListMediaEditorBottomSheetState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainer.withValues(alpha: 0.85),
-                      border:
-                          Border.all(color: colors.outline.withValues(alpha: 0.15)),
+                      color: colors.surfaceContainer
+                          .opaque(0.85, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Row(
@@ -1207,8 +1188,8 @@ class __ListMediaEditorBottomSheetState
                             ),
                           ),
                         ),
-                        TextButton(
-                          onPressed: () {
+                        AnymeXButton(
+                          onTap: () {
                             setState(() {
                               if (_selectedItemIndices.length ==
                                   allItems.length) {
@@ -1219,42 +1200,55 @@ class __ListMediaEditorBottomSheetState
                               }
                             });
                           },
+                          elevation: 0,
+                          height: 40,
+                          backgroundColor:
+                              colors.primary.withValues(alpha: 0.12),
+                          foregroundColor: colors.primary,
+                          borderRadius: BorderRadius.circular(14),
                           child: AnymeXText(
                             _selectedItemIndices.length == allItems.length
                                 ? 'Deselect All'
                                 : 'Select All',
-                            style: TextStyle(
-                              color: colors.primary,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
+                            variant: TextVariant.semiBold,
+                            size: 13,
+                            color: colors.primary,
                           ),
                         ),
                         const SizedBox(width: 8),
-                        ElevatedButton.icon(
-                          onPressed: _selectedItemIndices.isNotEmpty
+                        AnymeXButton(
+                          onTap: _selectedItemIndices.isNotEmpty
                               ? _deleteSelectedItems
                               : null,
-                          icon: Icon(Iconsax.trash,
-                              color: colors.onError, size: 16),
-                          label: AnymeXText(
-                            context.l10n.remove,
-                            style: TextStyle(
-                              color: colors.onError,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: _selectedItemIndices.isNotEmpty
-                                ? colors.error
-                                : colors.error.withValues(alpha: 0.3),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 10),
-                            elevation: 0,
+                          elevation: 0,
+                          height: 40,
+                          backgroundColor: colors.error,
+                          foregroundColor: colors.onError,
+                          disabledBackgroundColor:
+                              colors.error.withValues(alpha: 0.3),
+                          disabledForegroundColor:
+                              colors.onError.withValues(alpha: 0.7),
+                          borderRadius: BorderRadius.circular(14),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Iconsax.trash,
+                                color: _selectedItemIndices.isNotEmpty
+                                    ? colors.onError
+                                    : colors.onError.withValues(alpha: 0.7),
+                                size: 16,
+                              ),
+                              const SizedBox(width: 6),
+                              AnymeXText(
+                                context.l10n.remove,
+                                variant: TextVariant.semiBold,
+                                size: 13,
+                                color: _selectedItemIndices.isNotEmpty
+                                    ? colors.onError
+                                    : colors.onError.withValues(alpha: 0.7),
+                              ),
+                            ],
                           ),
                         ),
                       ],

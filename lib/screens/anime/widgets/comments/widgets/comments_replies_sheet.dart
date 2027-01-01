@@ -59,6 +59,7 @@ class CommentsRepliesSheet extends StatefulWidget {
         onShowContextMenu: onShowContextMenu,
       ),
       context,
+      showDragHandle: true,
     );
   }
 
@@ -514,88 +515,73 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
       height: MediaQuery.of(context).size.height * 0.85,
       child: Column(
         children: [
-                // Top Drag Handle & Title Bar
+                // Title Bar
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 12),
-                  child: Column(
+                  padding: const EdgeInsets.fromLTRB(0, 0, 0, 12),
+                  child: Row(
                     children: [
-                      Center(
-                        child: AnymeXContainer(
-                          width: 40,
-                          height: 4,
-                          color: colorScheme.outlineVariant.opaque(0.45),
-                          borderRadius: BorderRadius.circular(2),
+                      M3EShapeContainer(
+                        kind: getAppAccentShapeKind(),
+                        width: 44,
+                        height: 44,
+                        color: colorScheme.primaryContainer,
+                        child: Center(
+                          child: Icon(
+                            Icons.forum_rounded,
+                            size: 21,
+                            color: colorScheme.onPrimaryContainer,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          M3EShapeContainer(
-                            kind: getAppAccentShapeKind(),
-                            width: 44,
-                            height: 44,
-                            color: colorScheme.primaryContainer,
-                            child: Center(
-                              child: Icon(
-                                Icons.forum_rounded,
-                                size: 21,
-                                color: colorScheme.onPrimaryContainer,
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Obx(() {
+                          final currentParent = controller
+                                  .findCommentById(widget.rootComment.id) ??
+                              widget.rootComment;
+                          final count = _countReplies(currentParent);
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              AnymeXText(
+                                context.l10n.replies(count),
+                                size: 19,
+                                variant: TextVariant.bold,
+                                color: colorScheme.onSurface,
                               ),
+                              const SizedBox(height: 1),
+                              AnymeXText(
+                                currentParent.username,
+                                size: 12,
+                                color: colorScheme.onSurfaceVariant,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
+                      Material(
+                        color: colorScheme.surfaceContainerHighest
+                            .opaque(0.6, iReallyMeanIt: true),
+                        shape: const CircleBorder(),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => Navigator.pop(context),
+                          child: SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 19,
+                              color: colorScheme.onSurface,
                             ),
                           ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Obx(() {
-                              final currentParent = controller
-                                      .findCommentById(widget.rootComment.id) ??
-                                  widget.rootComment;
-                              final count = _countReplies(currentParent);
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  AnymeXText(
-                                    context.l10n.replies(count),
-                                    size: 19,
-                                    variant: TextVariant.bold,
-                                    color: colorScheme.onSurface,
-                                  ),
-                                  const SizedBox(height: 1),
-                                  AnymeXText(
-                                    currentParent.username,
-                                    size: 12,
-                                    color: colorScheme.onSurfaceVariant,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
-                              );
-                            }),
-                          ),
-                          Material(
-                            color: colorScheme.surfaceContainerHighest,
-                            shape: const CircleBorder(),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () => Navigator.pop(context),
-                              child: SizedBox(
-                                width: 38,
-                                height: 38,
-                                child: Icon(
-                                  Icons.close_rounded,
-                                  size: 19,
-                                  color: colorScheme.onSurface,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Divider(
-                    height: 1,
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.15)),
 
                 // Scrollable Area
                 Expanded(
@@ -607,18 +593,14 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
 
                     return ListView(
                       controller: _scrollController,
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      padding: const EdgeInsets.fromLTRB(0, 4, 0, 16),
                       children: [
                         // Pinned Original Comment Header Card
                         AnymeXContainer(
                           padding: const EdgeInsets.all(14),
-                          color: colorScheme.surfaceContainerHigh,
+                          color: colorScheme.surfaceContainer
+                              .opaque(0.45, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: colorScheme.outlineVariant
-                                .withValues(alpha: 0.25),
-                            width: 1,
-                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -712,13 +694,9 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                         alignment: Alignment.center,
                         padding: const EdgeInsets.symmetric(
                             horizontal: 16, vertical: 12),
-                        color: colorScheme.surfaceContainerHigh,
+                        color: colorScheme.surfaceContainer
+                            .opaque(0.45, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: colorScheme.outlineVariant
-                              .opaque(0.25, iReallyMeanIt: true),
-                          width: 1,
-                        ),
                         child: AnymeXText(
                           context.l10n.youNeedToBeLoggedIn2,
                           size: 13,

@@ -95,35 +95,53 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
         children: [
           Row(
             children: [
-              AnymeXContainer(
-                width: 38,
-                height: 38,
-                shape: BoxShape.circle,
-                color: colors.tertiary.withValues(alpha: 0.15),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.campaign_rounded,
-                  size: 22,
-                  color: colors.tertiary,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color:
+                      colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.campaign_rounded,
+                    size: 20,
+                    color: colors.tertiary,
+                  ),
                 ),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: AnymeXText(
                   context.l10n.announcement,
-                  size: 16,
-                  variant: TextVariant.semiBold,
+                  size: 17,
+                  variant: TextVariant.bold,
+                  color: colors.onSurface,
                 ),
               ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close_rounded),
-                padding: EdgeInsets.zero,
-                constraints: const BoxConstraints(),
+              const SizedBox(width: 10),
+              Material(
+                color: colors.surfaceContainerHighest
+                    .opaque(0.6, iReallyMeanIt: true),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<Announcement?>(
               future: _future,
@@ -217,7 +235,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
               ),
             ],
           ),
-          const Divider(height: 24, thickness: 1),
+          const SizedBox(height: 18),
           DiscordMarkdown(
             text: _normalizeAnnouncementMarkdown(announcement.fullContent),
             colorScheme: colors,
@@ -328,19 +346,23 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                     textAlign: TextAlign.center,
                   ),
                   if (_loadFailed) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 16),
                     AnymeXButton(
                       onTap: _retry,
-                      borderRadius: BorderRadius.circular(12),
+                      height: 48,
+                      elevation: 0,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      borderRadius: BorderRadius.circular(24),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(Icons.refresh_rounded,
                               size: 18, color: colors.onPrimary),
-                          const SizedBox(width: 6),
+                          const SizedBox(width: 8),
                           AnymeXText(
                             context.l10n.retry,
-                            size: 13,
+                            size: 14,
                             variant: TextVariant.semiBold,
                             color: colors.onPrimary,
                           ),

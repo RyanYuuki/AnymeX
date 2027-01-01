@@ -3404,217 +3404,207 @@ class _CommentSectionState extends State<CommentSection>
       CommentSectionController controller) {
     final colorScheme = context.colors;
     AnymeXSheet.custom(
-      DraggableScrollableSheet(
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          expand: false,
-          builder: (context, scrollController) {
-            return AnymeXContainer(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-              color: colorScheme.surfaceContainerLow,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
-              child: Column(
+      Builder(
+        builder: (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  Center(
-                    child: AnymeXContainer(
-                      width: 40,
-                      height: 4,
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                  AnymeXDecoratedAvatar(
+                    avatarUrl: comment.avatarUrl,
+                    decorationUrl: comment.avatarDecoration,
+                    size: 36,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      AnymeXDecoratedAvatar(
-                        avatarUrl: comment.avatarUrl,
-                        decorationUrl: comment.avatarDecoration,
-                        size: 36,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: AnymeXText(
-                          context.l10n.usersComments(comment.username),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                          maxLines: null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: FutureBuilder(
-                      future: controller.getUserHistoryFromDb(comment.userId),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(24),
-                              child: ExpressiveLoadingIndicator(),
-                            ),
-                          );
-                        }
-
-                        if (!snapshot.hasData || snapshot.data == null) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.error_outline,
-                                    size: 40, color: Colors.grey),
-                                const SizedBox(height: 8),
-                                AnymeXText(context.l10n.failedToLoadComments,
-                                    maxLines: null),
-                              ],
-                            ),
-                          );
-                        }
-
-                        final data = snapshot.data!;
-                        final history = data['history'] as List<dynamic>? ?? [];
-
-                        final comments = history.where((e) {
-                          final action = (e as Map<String, dynamic>)['action']
-                                  ?.toString() ??
-                              '';
-                          return action == 'comment';
-                        }).toList();
-
-                        if (comments.isEmpty) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.comment_outlined,
-                                    size: 40, color: Colors.grey),
-                                const SizedBox(height: 8),
-                                AnymeXText(context.l10n.noCommentsFound,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w500),
-                                    maxLines: null),
-                              ],
-                            ),
-                          );
-                        }
-
-                        return ListView.separated(
-                          controller: scrollController,
-                          padding: EdgeInsets.only(
-                            bottom: MediaQuery.of(context).viewInsets.bottom,
-                          ),
-                          itemCount: comments.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final entry =
-                                comments[index] as Map<String, dynamic>;
-                            final content = entry['content']?.toString() ?? '';
-                            final mediaTitle =
-                                entry['media_title']?.toString() ?? '';
-                            final timestamp =
-                                entry['created_at']?.toString() ?? '';
-                            final deleted = entry['deleted'] == true;
-
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      if (deleted)
-                                        AnymeXContainer(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          color: colorScheme.error
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          child: AnymeXText(
-                                              context.l10n.deleted2,
-                                              color: colorScheme.error,
-                                              size: 10,
-                                              variant: TextVariant.bold,
-                                              maxLines: null),
-                                        )
-                                      else
-                                        AnymeXContainer(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          color: colorScheme.primary
-                                              .withValues(alpha: 0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          child: AnymeXText(
-                                              context.l10n.comment,
-                                              color: colorScheme.primary,
-                                              size: 10,
-                                              variant: TextVariant.bold,
-                                              maxLines: null),
-                                        ),
-                                      const Spacer(),
-                                      if (timestamp.isNotEmpty)
-                                        AnymeXText(
-                                          _formatTimestamp(timestamp),
-                                          color: colorScheme.onSurfaceVariant,
-                                          size: 10,
-                                          maxLines: null,
-                                        ),
-                                    ],
-                                  ),
-                                  if (content.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    AnymeXText(
-                                      content,
-                                      size: 13,
-                                      color: deleted
-                                          ? colorScheme.onSurfaceVariant
-                                              .withValues(alpha: 0.5)
-                                          : colorScheme.onSurface,
-                                      maxLines: 4,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                  if (mediaTitle.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(Icons.movie_outlined,
-                                            size: 12,
-                                            color: colorScheme.primary),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: AnymeXText(
-                                            'On: $mediaTitle',
-                                            size: 11,
-                                            color: colorScheme.primary,
-                                            variant: TextVariant.semiBold,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      },
+                    child: AnymeXText(
+                      context.l10n.usersComments(comment.username),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                      maxLines: null,
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: context.colors.surfaceContainerHighest
+                          .opaque(0.6, iReallyMeanIt: true),
+                      shape: const CircleBorder(),
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 20),
                   ),
                 ],
               ),
-            );
-          },
+              const SizedBox(height: 12),
+              Flexible(
+                child: FutureBuilder(
+                  future: controller.getUserHistoryFromDb(comment.userId),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        heightFactor: 1,
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: ExpressiveLoadingIndicator(),
+                        ),
+                      );
+                    }
+
+                    if (!snapshot.hasData || snapshot.data == null) {
+                      return Center(
+                        heightFactor: 1,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.error_outline,
+                                size: 40, color: Colors.grey),
+                            const SizedBox(height: 8),
+                            AnymeXText(context.l10n.failedToLoadComments,
+                                maxLines: null),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final data = snapshot.data!;
+                    final history = data['history'] as List<dynamic>? ?? [];
+
+                    final comments = history.where((e) {
+                      final action =
+                          (e as Map<String, dynamic>)['action']?.toString() ??
+                              '';
+                      return action == 'comment';
+                    }).toList();
+
+                    if (comments.isEmpty) {
+                      return Center(
+                        heightFactor: 1,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.comment_outlined,
+                                size: 40, color: Colors.grey),
+                            const SizedBox(height: 8),
+                            AnymeXText(context.l10n.noCommentsFound,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w500),
+                                maxLines: null),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                      ),
+                      itemCount: comments.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 4),
+                      itemBuilder: (context, index) {
+                        final entry = comments[index] as Map<String, dynamic>;
+                        final content = entry['content']?.toString() ?? '';
+                        final mediaTitle =
+                            entry['media_title']?.toString() ?? '';
+                        final timestamp = entry['created_at']?.toString() ?? '';
+                        final deleted = entry['deleted'] == true;
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (deleted)
+                                    AnymeXContainer(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      color: colorScheme.error
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: AnymeXText(context.l10n.deleted2,
+                                          color: colorScheme.error,
+                                          size: 10,
+                                          variant: TextVariant.bold,
+                                          maxLines: null),
+                                    )
+                                  else
+                                    AnymeXContainer(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      color: colorScheme.primary
+                                          .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: AnymeXText(context.l10n.comment,
+                                          color: colorScheme.primary,
+                                          size: 10,
+                                          variant: TextVariant.bold,
+                                          maxLines: null),
+                                    ),
+                                  const Spacer(),
+                                  if (timestamp.isNotEmpty)
+                                    AnymeXText(
+                                      _formatTimestamp(timestamp),
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 10,
+                                      maxLines: null,
+                                    ),
+                                ],
+                              ),
+                              if (content.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                AnymeXText(
+                                  content,
+                                  size: 13,
+                                  color: deleted
+                                      ? colorScheme.onSurfaceVariant
+                                          .withValues(alpha: 0.5)
+                                      : colorScheme.onSurface,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                              if (mediaTitle.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Icons.movie_outlined,
+                                        size: 12, color: colorScheme.primary),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: AnymeXText(
+                                        'On: $mediaTitle',
+                                        size: 11,
+                                        color: colorScheme.primary,
+                                        variant: TextVariant.semiBold,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
+      ),
       context,
+      showDragHandle: true,
     );
   }
 

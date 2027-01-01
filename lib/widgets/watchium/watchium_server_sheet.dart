@@ -127,9 +127,8 @@ class _WatchiumServerSheetContent extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildHeader(context, theme),
-        const Divider(height: 1, thickness: 0.5),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: Column(
             children: servers
                 .map(
@@ -150,17 +149,23 @@ class _WatchiumServerSheetContent extends StatelessWidget {
 
   Widget _buildHeader(BuildContext context, ColorScheme theme) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 14),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(8),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: theme.primaryContainer.opaque(0.3),
-              borderRadius: BorderRadius.circular(10),
+              color: theme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+              shape: BoxShape.circle,
             ),
-            child: Icon(HugeIcons.strokeRoundedPlay,
-                size: 20, color: theme.primary),
+            child: Center(
+              child: Icon(
+                HugeIcons.strokeRoundedPlay,
+                size: 20,
+                color: theme.primary,
+              ),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -177,10 +182,24 @@ class _WatchiumServerSheetContent extends StatelessWidget {
               ],
             ),
           ),
-          AnymexOnTap(
-            onTap: () => Navigator.pop(context),
-            child:
-                Icon(Icons.close_rounded, color: theme.onSurface.opaque(0.5)),
+          const SizedBox(width: 10),
+          Material(
+            color: theme.surfaceContainerHighest
+                .opaque(0.6, iReallyMeanIt: true),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.pop(context),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 19,
+                  color: theme.onSurface,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -216,12 +235,8 @@ class _ServerTile extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: theme.surfaceContainer.opaque(0.3),
+              color: theme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: theme.outline.opaque(0.15),
-                width: 1,
-              ),
             ),
             child: Row(
               children: [
@@ -273,8 +288,6 @@ class _ServerTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.orange.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
-                      border:
-                          Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                     ),
                     child: const AnymeXText('HLS',
                         style: TextStyle(
@@ -289,8 +302,6 @@ class _ServerTile extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: Colors.green.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(6),
-                      border:
-                          Border.all(color: Colors.green.withValues(alpha: 0.3)),
                     ),
                     child: AnymeXText(context.l10n.direct,
                         style: const TextStyle(

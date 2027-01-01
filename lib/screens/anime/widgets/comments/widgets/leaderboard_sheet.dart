@@ -28,6 +28,7 @@ class LeaderboardSheet extends StatefulWidget {
     AnymeXSheet.custom(
       const LeaderboardSheet(),
       context,
+      showDragHandle: true,
     );
   }
 
@@ -93,16 +94,6 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       height: MediaQuery.of(context).size.height * 0.8,
       child: Column(
         children: [
-          const SizedBox(height: 6),
-          Center(
-            child: AnymeXContainer(
-              width: 40,
-              height: 4,
-              color: colorScheme.outlineVariant.withValues(alpha: 0.45),
-              radius: 2,
-            ),
-          ),
-          const SizedBox(height: 12),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4),
             child: Row(
@@ -141,7 +132,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                   ),
                 ),
                 Material(
-                  color: colorScheme.surfaceContainerHighest,
+                  color: colorScheme.surfaceContainerHighest
+                      .opaque(0.6, iReallyMeanIt: true),
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -159,7 +151,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                 ),
                 const SizedBox(width: 8),
                 Material(
-                  color: colorScheme.surfaceContainerHighest,
+                  color: colorScheme.surfaceContainerHighest
+                      .opaque(0.6, iReallyMeanIt: true),
                   shape: const CircleBorder(),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
@@ -429,7 +422,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
             decoration: BoxDecoration(
               color: isMyEntry
                   ? colorScheme.primary.withValues(alpha: 0.12)
-                  : colorScheme.surfaceContainerHigh.withValues(alpha: 0.65),
+                  : colorScheme.surfaceContainer
+                      .opaque(0.45, iReallyMeanIt: true),
               image: nameplateImg != null
                   ? DecorationImage(
                       image: CachedNetworkImageProvider(nameplateImg),
@@ -554,15 +548,15 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                             horizontal: 9, vertical: 5),
                         color: isTop3
                             ? rankColor.withValues(alpha: 0.12)
-                            : colorScheme.surface.withValues(alpha: 0.5),
+                            : colorScheme.surfaceContainer
+                                .opaque(0.45, iReallyMeanIt: true),
                         radius: 10,
-                        border: Border.all(
-                          color: isTop3
-                              ? rankColor.withValues(alpha: 0.3)
-                              : colorScheme.outlineVariant
-                                    .withValues(alpha: 0.15),
-                            width: 0.8,
-                          ),
+                        border: isTop3
+                            ? Border.all(
+                                color: rankColor.withValues(alpha: 0.3),
+                                width: 0.8,
+                              )
+                            : null,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [

@@ -256,23 +256,17 @@ class _ActivityCardState extends State<ActivityCard> {
     final activity = widget.activity;
     if (activity.likes.isEmpty) return;
 
-    final likeCount = activity.likes.length;
-    final contentHeight = 70.0 + (likeCount * 90.0) + 16.0;
-    final screenHeight = MediaQuery.of(context).size.height;
-    final initialFraction = (contentHeight / screenHeight).clamp(0.25, 0.9);
     AnymeXSheet.custom(
-      DraggableScrollableSheet(
-        initialChildSize: initialFraction,
-        minChildSize: 0.25,
-        maxChildSize: 0.9,
-        expand: false,
-        builder: (dragContext, scrollController) {
-          return Column(
+      Builder(
+        builder: (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const SizedBox(height: 16),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+                padding: EdgeInsets.zero,
                 child: Row(
                   children: [
                     const Icon(Icons.favorite, color: Colors.red, size: 20),
@@ -282,7 +276,7 @@ class _ActivityCardState extends State<ActivityCard> {
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: dragContext.colors.onSurface,
+                        color: context.colors.onSurface,
                       ),
                     ),
                     const Spacer(),
@@ -290,32 +284,37 @@ class _ActivityCardState extends State<ActivityCard> {
                       '${activity.likeCount}',
                       style: TextStyle(
                         fontSize: 14,
-                        color: dragContext.colors.onSurfaceVariant,
+                        color: context.colors.onSurfaceVariant,
                       ),
+                    ),
+                    const SizedBox(width: 10),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: IconButton.styleFrom(
+                        backgroundColor: context.colors.surfaceContainerHighest
+                            .opaque(0.6, iReallyMeanIt: true),
+                        shape: const CircleBorder(),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 20),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 12),
-              Divider(
-                height: 1,
-                color: dragContext.colors.outlineVariant
-                    .withValues(alpha: 0.3),
-              ),
-              Expanded(
+              Flexible(
                 child: ListView.builder(
-                  controller: scrollController,
+                  shrinkWrap: true,
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   itemCount: activity.likes.length,
                   itemBuilder: (_, index) {
                     final liker = activity.likes[index];
-                    return _buildLikerTile(dragContext, liker);
+                    return _buildLikerTile(context, liker);
                   },
                 ),
               ),
             ],
-          );
-        },
+          ),
+        ),
       ),
       context,
       showDragHandle: true,
@@ -325,7 +324,7 @@ class _ActivityCardState extends State<ActivityCard> {
 
   Widget _buildLikerTile(BuildContext context, ActivityLiker liker) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: GestureDetector(
         onTap: () {
           Navigator.of(context).pop();

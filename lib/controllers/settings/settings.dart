@@ -734,13 +734,15 @@ class Settings extends GetxController {
     UISettingsKeys.carouselStyle.set(value);
   }
 
-  int get episodeChunkSize => UISettingsKeys.episodeChunkSize.get<int>(0);
+  int get episodeChunkSize =>
+      _getUISetting((_) => UISettingsKeys.episodeChunkSize.get<int>(0));
   set episodeChunkSize(int value) {
     UISettingsKeys.episodeChunkSize.set(value);
     uiSettings.refresh();
   }
 
-  int get chapterChunkSize => UISettingsKeys.chapterChunkSize.get<int>(0);
+  int get chapterChunkSize =>
+      _getUISetting((_) => UISettingsKeys.chapterChunkSize.get<int>(0));
   set chapterChunkSize(int value) {
     UISettingsKeys.chapterChunkSize.set(value);
     uiSettings.refresh();

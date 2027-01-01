@@ -1,6 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io' show Platform;
-import 'dart:ui';
+import 'dart:math' as math;
 import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
@@ -8,13 +8,15 @@ import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
-
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class DynamicBottomSheet extends StatefulWidget {
   final String title;
@@ -22,6 +24,7 @@ class DynamicBottomSheet extends StatefulWidget {
   final int? selectedIndex;
   final Function(int)? onItemSelected;
   final Widget? customContent;
+  final double? maxHeight;
 
   const DynamicBottomSheet({
     super.key,
@@ -30,436 +33,151 @@ class DynamicBottomSheet extends StatefulWidget {
     this.selectedIndex,
     this.onItemSelected,
     this.customContent,
+    this.maxHeight,
   });
 
   @override
   State<DynamicBottomSheet> createState() => _DynamicBottomSheetState();
 }
 
-class _DynamicBottomSheetState extends State<DynamicBottomSheet>
-    with TickerProviderStateMixin {
-  late AnimationController _slideController;
-  late AnimationController _fadeController;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _fadeAnimation;
-
-  List<BottomSheetItem> _filteredItems = [];
-
-  @override
-  void initState() {
-    super.initState();
-    _filteredItems = widget.items;
-
-    _slideController = AnimationController(
-      duration: const Duration(milliseconds: 400),
-      vsync: this,
-    );
-
-    _fadeController = AnimationController(
-      duration: const Duration(milliseconds: 300),
-      vsync: this,
-    );
-
-    _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 1),
-      end: Offset.zero,
-    ).animate(CurvedAnimation(
-      parent: _slideController,
-      curve: Curves.easeOutCubic,
-    ));
-
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(CurvedAnimation(
-      parent: _fadeController,
-      curve: Curves.easeOut,
-    ));
-
-    _slideController.forward();
-    Future.delayed(const Duration(milliseconds: 100), () {
-      _fadeController.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _slideController.dispose();
-    _fadeController.dispose();
-    super.dispose();
-  }
-
-  void _closeBottomSheet() async {
-    await _fadeController.reverse();
-    await _slideController.reverse();
-    Get.back();
+class _DynamicBottomSheetState extends State<DynamicBottomSheet> {
+  void _closeBottomSheet() {
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: GestureDetector(
-        onTap: _closeBottomSheet,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          mainAxisAlignment: MainAxisAlignment.end,
-          children: [
-            SlideTransition(
-              position: _slideAnimation,
-              child: GestureDetector(
-                onTap: () {},
-                child: Builder(
-                  builder: (context) {
-                    final titleBarHeight = (Platform.isWindows &&
-                            !AnymeXTitleBar.isFullScreen.value)
-                        ? 40.0
-                        : 0.0;
-                    final topInset =
-                        MediaQuery.paddingOf(context).top + titleBarHeight;
-                    final maxHeight = (MediaQuery.sizeOf(context).height -
-                            topInset -
-                            20.0)
-                        .clamp(120.0, MediaQuery.sizeOf(context).height);
+    final colors = context.colors;
 
-                    return Container(
-                      width: double.infinity,
-                      constraints: BoxConstraints(maxHeight: maxHeight),
-                      decoration: BoxDecoration(
-                        color: context.colors.surfaceContainer
-                            .withValues(alpha: 0.82),
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(24),
-                          topRight: Radius.circular(24),
-                        ),
-                        border: Border.all(
-                          color: context.colors.outlineVariant
-                              .withValues(alpha: 0.2),
-                          width: 1,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: context.colors.shadow
-                                .withValues(alpha: 0.25),
-                            blurRadius: 24,
-                            offset: const Offset(0, -6),
-                          ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(24),
-                          topRight: Radius.circular(24),
-                        ),
-                        child: AnimatedBuilder(
-                          animation: _slideController,
-                          builder: (context, childWidget) {
-                            if (_slideController.status ==
-                                AnimationStatus.completed) {
-                              return BackdropFilter(
-                                filter: ImageFilter.blur(
-                                    sigmaX: 16.0, sigmaY: 16.0),
-                                child: childWidget,
-                              );
-                            }
-                            return childWidget!;
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                margin:
-                                    const EdgeInsets.only(top: 12, bottom: 8),
-                                width: 40,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: context.colors.outline
-                                      .withValues(alpha: 0.3),
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              FadeTransition(
-                                opacity: _fadeAnimation,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 20, vertical: 8),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: AnymeXText(
-                                          widget.title,
-                                          style: context
-                                              .theme.textTheme.titleLarge
-                                              ?.copyWith(
-                                            fontFamily: 'Linotte',
-                                            fontWeight: FontWeight.bold,
-                                            fontSize: 22,
-                                            color: context
-                                                .theme.colorScheme.onSurface,
-                                          ),
-                                        ),
-                                      ),
-                                      IconButton(
-                                        onPressed: _closeBottomSheet,
-                                        style: IconButton.styleFrom(
-                                          backgroundColor: context
-                                              .theme
-                                              .colorScheme
-                                              .surfaceContainerHigh,
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius:
-                                                BorderRadius.circular(12),
-                                          ),
-                                        ),
-                                        icon: Icon(
-                                          Icons.close_rounded,
-                                          color: context
-                                              .theme.colorScheme.onSurface,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Flexible(
-                                child:
-                                    widget.customContent ?? _buildItemsList(),
-                              ),
-                              SizedBox(
-                                  height:
-                                      MediaQuery.paddingOf(context).bottom + 16),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Expanded(
+              child: AnymeXText(
+                widget.title,
+                size: 18,
+                variant: TextVariant.bold,
+                color: colors.onSurface,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Material(
+              color:
+                  colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: _closeBottomSheet,
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 19,
+                    color: colors.onSurface,
+                  ),
                 ),
               ),
-            )
+            ),
           ],
         ),
-      ),
+        const SizedBox(height: 16),
+        Flexible(
+          child: widget.customContent ?? _buildItemsList(colors),
+        ),
+      ],
     );
+
+    if (widget.maxHeight != null) {
+      return ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: widget.maxHeight!),
+        child: content,
+      );
+    }
+    return content;
   }
 
-  Widget _buildItemsList() {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: ListView.builder(
-        shrinkWrap: true,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        itemCount: _filteredItems.length,
-        itemBuilder: (context, index) {
-          final item = _filteredItems[index];
-          final isSelected = widget.selectedIndex == widget.items.indexOf(item);
-
-          return TweenAnimationBuilder<double>(
-            duration: const Duration(milliseconds: 300),
-            tween: Tween(begin: 0.0, end: 1.0),
-            builder: (context, value, child) {
-              return Transform.translate(
-                offset: Offset(0, 20 * (1 - value)),
-                child: Opacity(
-                  opacity: value,
-                  child: child,
-                ),
+  Widget _buildItemsList(ColorScheme colors) {
+    return ListView.builder(
+      shrinkWrap: true,
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: widget.items.length,
+      itemBuilder: (context, index) {
+        final item = widget.items[index];
+        final isSelected = widget.selectedIndex == index;
+        final isFirst = index == 0;
+        final isLast = index == widget.items.length - 1;
+        final radius = isSelected
+            ? BorderRadius.circular(28)
+            : BorderRadius.vertical(
+                top: Radius.circular(isFirst ? 18 : 4),
+                bottom: Radius.circular(isLast ? 18 : 4),
               );
-            },
-            child: _BottomSheetListItem(
-              item: item,
-              isSelected: isSelected,
-              onTap: () {
-                if (widget.onItemSelected != null) {
-                  widget.onItemSelected!(widget.items.indexOf(item));
-                }
-                _closeBottomSheet();
-              },
+        final fgColor = isSelected ? colors.onPrimaryContainer : colors.onSurface;
+
+        return Padding(
+          padding: EdgeInsets.only(
+            top: isSelected && !isFirst ? 4 : 0,
+            bottom: isLast ? 0 : (isSelected ? 6 : 2),
+          ),
+          child: AnymeXTile(
+            style: TileStyle.modern,
+            borderRadius: radius,
+            backgroundColor: isSelected
+                ? colors.primaryContainer
+                : colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+            leading: item.icon != null
+                ? Icon(
+                    item.icon,
+                    size: 20,
+                    color: isSelected
+                        ? colors.onPrimaryContainer
+                        : colors.onSurface.opaque(0.75, iReallyMeanIt: true),
+                  )
+                : null,
+            title: item.title,
+            subtitle: item.subtitle,
+            titleStyle: TextStyle(
+              color: fgColor,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
             ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _BottomSheetListItem extends StatefulWidget {
-  final BottomSheetItem item;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _BottomSheetListItem({
-    required this.item,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  State<_BottomSheetListItem> createState() => _BottomSheetListItemState();
-}
-
-class _BottomSheetListItemState extends State<_BottomSheetListItem>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _hoverController;
-  late Animation<double> _scaleAnimation;
-  bool _isHovered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _hoverController = AnimationController(
-      duration: const Duration(milliseconds: 150),
-      vsync: this,
-    );
-    _scaleAnimation = Tween<double>(begin: 1.0, end: 0.98).animate(
-      CurvedAnimation(parent: _hoverController, curve: Curves.easeOut),
-    );
-  }
-
-  @override
-  void dispose() {
-    _hoverController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: MouseRegion(
-        onEnter: (_) {
-          setState(() => _isHovered = true);
-          _hoverController.forward();
-        },
-        onExit: (_) {
-          setState(() => _isHovered = false);
-          _hoverController.reverse();
-        },
-        child: GestureDetector(
-          onTapDown: (_) => _hoverController.forward(),
-          onTapUp: (_) => _hoverController.reverse(),
-          onTapCancel: () => _hoverController.reverse(),
-          onTap: widget.onTap,
-          child: AnimatedBuilder(
-            animation: _hoverController,
-            builder: (context, child) {
-              return Transform.scale(
-                scale: _scaleAnimation.value,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  curve: Curves.easeOutCubic,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: widget.isSelected
-                        ? context.colors.primary
-                            .opaque(0.12, iReallyMeanIt: true)
-                        : (_isHovered
-                            ? context.colors.primary
-                                .opaque(0.08, iReallyMeanIt: true)
-                            : Colors.transparent),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: widget.isSelected
-                          ? context.colors.primary
-                              .opaque(0.3, iReallyMeanIt: true)
-                          : (_isHovered
-                              ? context.colors.primary
-                                  .opaque(0.2, iReallyMeanIt: true)
-                              : Colors.transparent),
-                      width: widget.isSelected ? 1.0 : 0.5,
-                    ),
-                    boxShadow: widget.isSelected || _isHovered
-                        ? [
-                            BoxShadow(
-                              color: context.colors.primary.opaque(
-                                  widget.isSelected ? 0.2 : 0.1,
-                                  iReallyMeanIt: true),
-                              blurRadius: widget.isSelected ? 12 : 8,
-                              offset: const Offset(0, 2),
-                            ),
-                          ]
-                        : null,
-                  ),
-                  child: Row(
-                    children: [
-                      if (widget.item.icon != null)
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            color: widget.isSelected
-                                ? context.colors.primary
-                                    .opaque(0.15, iReallyMeanIt: true)
-                                : context.colors.surfaceContainerHighest
-                                    .opaque(0.3, iReallyMeanIt: true),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            widget.item.icon,
-                            size: 20,
-                            color: widget.isSelected
-                                ? context.colors.primary
-                                : context.colors.onSurface
-                                    .opaque(0.7, iReallyMeanIt: true),
-                          ),
+            subtitleStyle: TextStyle(
+              color: fgColor.opaque(0.7, iReallyMeanIt: true),
+            ),
+            showChevron: false,
+            trailing: item.trailing ??
+                (isSelected
+                    ? Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          color: colors.primary.opaque(0.18, iReallyMeanIt: true),
+                          shape: BoxShape.circle,
                         ),
-                      if (widget.item.icon != null) const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AnymeXText(
-                              widget.item.title,
-                              style:
-                                  context.theme.textTheme.bodyLarge?.copyWith(
-                                fontWeight: widget.isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                                color: widget.isSelected
-                                    ? context.colors.primary
-                                    : context.colors.onSurface,
-                              ),
-                            ),
-                            if (widget.item.subtitle != null)
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: AnymeXText(
-                                  widget.item.subtitle!,
-                                  style: context.theme.textTheme.bodySmall
-                                      ?.copyWith(
-                                    color: context.colors.onSurface
-                                        .opaque(0.6, iReallyMeanIt: true),
-                                  ),
-                                ),
-                              ),
-                          ],
+                        child: Icon(
+                          Icons.check_rounded,
+                          size: 16,
+                          color: fgColor,
                         ),
-                      ),
-                      if (widget.item.trailing != null)
-                        widget.item.trailing!
-                      else if (widget.isSelected)
-                        Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: context.colors.primary
-                                .opaque(0.15, iReallyMeanIt: true),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            size: 16,
-                            color: context.colors.primary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
+                      )
+                    : null),
+            onTap: () {
+              widget.onItemSelected?.call(index);
+              if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+                _closeBottomSheet();
+              }
             },
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -481,42 +199,52 @@ class BottomSheetItem {
 }
 
 class PlayerBottomSheets {
-  static Future<T?> show<T>(
-      {required BuildContext context,
-      required String title,
-      List<BottomSheetItem> items = const [],
-      int? selectedIndex,
-      Function(int)? onItemSelected,
-      Widget? customContent,
-      bool showSearch = false,
-      String? searchHint,
-      bool isDismissible = true,
-      bool isExpanded = false}) {
-    final sheet = DynamicBottomSheet(
-      title: title,
-      items: items,
-      selectedIndex: selectedIndex,
-      onItemSelected: onItemSelected,
-      customContent: customContent,
-    );
+  static double _computeSheetMaxHeight(BuildContext context) {
+    final titleBarHeight =
+        (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value) ? 40.0 : 0.0;
+    final topInset = MediaQuery.paddingOf(context).top + titleBarHeight;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final sheetCap = screenHeight *
+            (Theme.of(context).platform == TargetPlatform.iOS ? 0.90 : 0.88) -
+        58.0;
+    final windowCap = screenHeight - topInset - 78.0;
+    return math.min(sheetCap, windowCap).clamp(120.0, screenHeight);
+  }
+
+  static Future<T?> show<T>({
+    required BuildContext context,
+    required String title,
+    List<BottomSheetItem> items = const [],
+    int? selectedIndex,
+    Function(int)? onItemSelected,
+    Widget? customContent,
+    bool showSearch = false,
+    String? searchHint,
+    bool isDismissible = true,
+    bool isExpanded = false,
+  }) {
     return Get.find<PlayerController>().showSheetWithPause(
-      () => showModalBottomSheet<T>(
-        context: context,
-        isScrollControlled: true,
+      () => AnymeXSheet(
+        showDragHandle: true,
+        customWidget: Builder(
+          builder: (sheetContext) {
+            final maxHeight = _computeSheetMaxHeight(sheetContext);
+            final sheet = DynamicBottomSheet(
+              title: title,
+              items: items,
+              selectedIndex: selectedIndex,
+              onItemSelected: onItemSelected,
+              customContent: customContent,
+              maxHeight: maxHeight,
+            );
+            return !isExpanded
+                ? sheet
+                : SizedBox(height: maxHeight, child: sheet);
+          },
+        ),
+      ).show<T>(
+        context,
         isDismissible: isDismissible,
-        backgroundColor: Colors.transparent,
-        builder: (context) {
-          final titleBarHeight =
-              (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value)
-                  ? 40.0
-                  : 0.0;
-          final topInset = MediaQuery.paddingOf(context).top + titleBarHeight;
-          final availableHeight =
-              MediaQuery.sizeOf(context).height - topInset - 20.0;
-          return !isExpanded
-              ? sheet
-              : SizedBox(height: availableHeight, child: sheet);
-        },
       ),
     );
   }
@@ -537,7 +265,9 @@ class PlayerBottomSheets {
       searchHint: context.l10n.searchAudioTracksHint,
       items: [
         BottomSheetItem(
-            title: context.l10n.auto, subtitle: context.l10n.audioTrack, icon: Icons.audiotrack),
+            title: context.l10n.auto,
+            subtitle: context.l10n.audioTrack,
+            icon: Icons.audiotrack),
         ...tracks.where((e) => e.title != null).map((entry) {
           return BottomSheetItem(
             title: completeLanguageName(entry.language ?? '').toUpperCase(),
@@ -568,30 +298,25 @@ class PlayerBottomSheets {
     bool isExpanded = false,
     double expandedHeightFactor = 0.8,
   }) {
-    final sheet = DynamicBottomSheet(
-      title: title,
-      customContent: content,
-    );
     return Get.find<PlayerController>().showSheetWithPause(
-      () => showModalBottomSheet<T>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (context) {
-          final titleBarHeight =
-              (Platform.isWindows && !AnymeXTitleBar.isFullScreen.value)
-                  ? 40.0
-                  : 0.0;
-          final topInset = MediaQuery.paddingOf(context).top + titleBarHeight;
-          final availableHeight =
-              MediaQuery.sizeOf(context).height - topInset - 20.0;
-          return isExpanded
-              ? SizedBox(
-                  height: availableHeight * expandedHeightFactor,
-                  child: sheet)
-              : sheet;
-        },
-      ),
+      () => AnymeXSheet(
+        showDragHandle: true,
+        customWidget: Builder(
+          builder: (sheetContext) {
+            final maxHeight = _computeSheetMaxHeight(sheetContext);
+            final expandedHeight =
+                (maxHeight * expandedHeightFactor).clamp(120.0, maxHeight);
+            final sheet = DynamicBottomSheet(
+              title: title,
+              customContent: content,
+              maxHeight: isExpanded ? expandedHeight : maxHeight,
+            );
+            return isExpanded
+                ? SizedBox(height: expandedHeight, child: sheet)
+                : sheet;
+          },
+        ),
+      ).show<T>(context),
     );
   }
 
@@ -664,13 +389,18 @@ class PlayerBottomSheets {
         itemBuilder: (context, index) {
           final episode = episodes[index];
           final isSelected = episode.isSameEpisode(selectedEpisode.value);
-          final isWatched = (watchedEpisodes ?? []).any((e) => e.isSameEpisode(episode));
-          
+          final isWatched =
+              (watchedEpisodes ?? []).any((e) => e.isSameEpisode(episode));
+
           double progress = 0.0;
           if (watchedEpisodes != null) {
-            final matching = watchedEpisodes.firstWhereOrNull((e) => e.isSameEpisode(episode));
-            if (matching != null && matching.durationInMilliseconds != null && matching.durationInMilliseconds! > 0) {
-              progress = (matching.timeStampInMilliseconds ?? 0) / matching.durationInMilliseconds!;
+            final matching = watchedEpisodes
+                .firstWhereOrNull((e) => e.isSameEpisode(episode));
+            if (matching != null &&
+                matching.durationInMilliseconds != null &&
+                matching.durationInMilliseconds! > 0) {
+              progress = (matching.timeStampInMilliseconds ?? 0) /
+                  matching.durationInMilliseconds!;
             }
           }
 
@@ -695,57 +425,93 @@ class PlayerBottomSheets {
     VoidCallback? onSkip,
   }) {
     Get.bottomSheet(
-      PopScope(
-        canPop: false,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            width: double.infinity,
-            color: Get.theme.colorScheme.surface,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 32),
-                const ExpressiveLoadingIndicator(),
-                if (statusText != null) ...[
-                  const SizedBox(height: 16),
-                  Obx(() {
-                    final text = statusText.value;
-                    if (text.isEmpty) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 24),
-                      child: AnymeXText(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: Get.theme.textTheme.bodyMedium?.copyWith(
-                          color: Get.theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-                if (canSkip != null && onSkip != null)
-                  Obx(() {
-                    if (!canSkip.value) return const SizedBox.shrink();
-                    return Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: TextButton.icon(
-                        onPressed: onSkip,
-                        icon: const Icon(Icons.skip_next_rounded),
-                        label: const AnymeXText('Skip loading'),
-                      ),
-                    );
-                  }),
-                const SizedBox(height: 24),
-                const _LoaderContent(),
-                const SizedBox(height: 24),
-              ],
+      Builder(
+        builder: (context) {
+          final colors = context.colors;
+          return SafeArea(
+            top: false,
+            child: PopScope(
+              canPop: false,
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+                decoration: BoxDecoration(
+                  color: colors.surface,
+                  borderRadius: BorderRadius.circular(32),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.25),
+                      blurRadius: 30,
+                      offset: const Offset(0, 10),
+                      spreadRadius: -2,
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AnymeXProgressIndicator(),
+                    if (statusText != null) ...[
+                      const SizedBox(height: 16),
+                      Obx(() {
+                        final text = statusText.value;
+                        if (text.isEmpty) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: AnymeXText(
+                            text,
+                            textAlign: TextAlign.center,
+                            size: 14,
+                            color: colors.onSurfaceVariant,
+                          ),
+                        );
+                      }),
+                    ],
+                    if (canSkip != null && onSkip != null)
+                      Obx(() {
+                        if (!canSkip.value) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 14),
+                          child: AnymeXButton(
+                            onTap: onSkip,
+                            height: 44,
+                            elevation: 0,
+                            backgroundColor: colors.surfaceContainerHighest
+                                .opaque(0.6, iReallyMeanIt: true),
+                            foregroundColor: colors.onSurface,
+                            borderRadius: BorderRadius.circular(22),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.skip_next_rounded,
+                                  size: 18,
+                                  color: colors.onSurface,
+                                ),
+                                const SizedBox(width: 6),
+                                AnymeXText(
+                                  'Skip loading',
+                                  size: 13,
+                                  variant: TextVariant.semiBold,
+                                  color: colors.onSurface,
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    const _LoaderContent(),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
       isDismissible: false,
       enableDrag: false,
+      backgroundColor: Colors.transparent,
     );
   }
 
@@ -776,25 +542,51 @@ class _LoaderContentState extends State<_LoaderContent> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     return AnimatedSize(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
       child: _showWarning
-          ? Column(
-              children: [
-                AnymeXText(
-                  context.l10n.takingLongerThanExpected,
-                  style: Get.theme.textTheme.bodyMedium?.copyWith(
-                    color: Get.theme.colorScheme.onSurfaceVariant,
+          ? Padding(
+              padding: const EdgeInsets.only(top: 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnymeXText(
+                    context.l10n.takingLongerThanExpected,
+                    size: 13,
+                    color: colors.onSurfaceVariant,
+                    textAlign: TextAlign.center,
                   ),
-                ),
-                const SizedBox(height: 12),
-                TextButton.icon(
-                  onPressed: () => Get.back(),
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: AnymeXText(context.l10n.goBack),
-                ),
-              ],
+                  const SizedBox(height: 12),
+                  AnymeXButton(
+                    onTap: () => Get.back(),
+                    height: 44,
+                    elevation: 0,
+                    backgroundColor: colors.surfaceContainerHighest
+                        .opaque(0.6, iReallyMeanIt: true),
+                    foregroundColor: colors.onSurface,
+                    borderRadius: BorderRadius.circular(22),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.arrow_back_rounded,
+                          size: 18,
+                          color: colors.onSurface,
+                        ),
+                        const SizedBox(width: 6),
+                        AnymeXText(
+                          context.l10n.goBack,
+                          size: 13,
+                          variant: TextVariant.semiBold,
+                          color: colors.onSurface,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             )
           : const SizedBox.shrink(),
     );

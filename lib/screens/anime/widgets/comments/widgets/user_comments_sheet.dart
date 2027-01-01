@@ -46,6 +46,7 @@ class UserCommentsSheet {
         controller: controller,
       ),
       context,
+      showDragHandle: true,
     );
   }
 }
@@ -87,15 +88,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     final isSelf = widget.comment.userId == currentUserId;
     final canViewPrivate = isSelf || widget.controller.canModerate();
 
-    return AnymeXContainer(
+    return SizedBox(
       height: MediaQuery.of(context).size.height * 0.82,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-      color: colorScheme.surface,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-        width: 1,
-      ),
       child: FutureBuilder<List<dynamic>>(
         future: _dataFuture,
         builder: (context, snapshot) {
@@ -121,7 +115,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
               // 2. Scrollable Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
                   child: Column(
                     children: [
                       // Username, Badges & Nameplate
@@ -291,8 +285,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             right: 0,
             height: 115,
             child: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: BorderRadius.circular(20),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -343,17 +336,26 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             ),
           ),
 
-          // Floating Drag Handle
+          // Close Button
           Positioned(
             top: 10,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: AnymeXContainer(
-                width: 38,
-                height: 4.5,
-                radius: 3,
-                color: Colors.white.withValues(alpha: 0.65),
+            right: 10,
+            child: Material(
+              color: colorScheme.surfaceContainerHighest
+                  .opaque(0.6, iReallyMeanIt: true),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.pop(context),
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 19,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
               ),
             ),
           ),
@@ -655,11 +657,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
     return AnymeXContainer(
       radius: 16,
-      color: colorScheme.surfaceContainerLow,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-        width: 1,
-      ),
+      color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -711,11 +709,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
     return AnymeXContainer(
       radius: 16,
-      color: colorScheme.surfaceContainerLow,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
-        width: 1,
-      ),
+      color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -771,10 +765,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
         if (p.value > 0)
           AnymeXContainer(
             radius: 10,
-            color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.25),
-            ),
+            color: colorScheme.surfaceContainer
+                .opaque(0.45, iReallyMeanIt: true),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: AnymeXText(
               '${p.key} +${p.value}',

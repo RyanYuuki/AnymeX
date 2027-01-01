@@ -3,6 +3,7 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
@@ -598,9 +599,8 @@ class _RecommendSheetState extends State<RecommendSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: colors.primaryContainer.withValues(alpha: 0.3),
+                color: colors.primaryContainer.opaque(0.3, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,31 +635,61 @@ class _RecommendSheetState extends State<RecommendSheet> {
                     Row(
                       children: [
                         Expanded(
-                          child: OutlinedButton.icon(
-                            onPressed: () => _editReason(
+                          child: AnymeXButton(
+                            onTap: () => _editReason(
                                 userReason['text']?.toString() ?? ''),
-                            icon: const Icon(Icons.edit_rounded, size: 16),
-                            label: AnymeXText(context.l10n.editReason),
-                            style: OutlinedButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
+                            variant: ButtonVariant.outline,
+                            elevation: 0,
+                            width: double.infinity,
+                            height: 42,
+                            foregroundColor: colors.primary,
+                            borderColor: colors.primary.withValues(alpha: 0.35),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.edit_rounded,
+                                    size: 16, color: colors.primary),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: AnymeXText(
+                                    context.l10n.editReason,
+                                    variant: TextVariant.semiBold,
+                                    size: 13,
+                                    color: colors.primary,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: FilledButton.icon(
-                            onPressed: _deleteReason,
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                size: 16),
-                            label: AnymeXText(context.l10n.remove),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: colors.error,
-                              foregroundColor: colors.onError,
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10)),
+                          child: AnymeXButton(
+                            onTap: _deleteReason,
+                            elevation: 0,
+                            width: double.infinity,
+                            height: 42,
+                            backgroundColor: colors.error,
+                            foregroundColor: colors.onError,
+                            borderRadius: BorderRadius.circular(12),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.delete_outline_rounded,
+                                    size: 16, color: colors.onError),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: AnymeXText(
+                                    context.l10n.remove,
+                                    variant: TextVariant.semiBold,
+                                    size: 13,
+                                    color: colors.onError,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -706,10 +736,9 @@ class _RecommendSheetState extends State<RecommendSheet> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainerLow,
+                    color: colors.surfaceContainer
+                        .opaque(0.45, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: colors.outlineVariant.withValues(alpha: 0.5)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -815,9 +844,8 @@ class _RecommendSheetState extends State<RecommendSheet> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerLow,
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -844,14 +872,15 @@ class _RecommendSheetState extends State<RecommendSheet> {
               hintStyle:
                   TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               filled: true,
-              fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
+              fillColor: colors.surfaceContainerHighest
+                  .opaque(0.35, iReallyMeanIt: true),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: colors.outlineVariant),
+                borderSide: BorderSide.none,
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
-                borderSide: BorderSide(color: colors.outlineVariant),
+                borderSide: BorderSide.none,
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
@@ -863,25 +892,41 @@ class _RecommendSheetState extends State<RecommendSheet> {
             style: TextStyle(fontSize: 13, color: colors.onSurface),
           ),
           const SizedBox(height: 10),
-          SizedBox(
+          AnymeXButton(
+            onTap: _submitting ? null : _submit,
+            elevation: 0,
             width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _submitting ? null : _submit,
-              icon: _submitting
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: AnymeXProgressIndicator(
-                          strokeWidth: 2, color: colors.onPrimary))
-                  : const Icon(Icons.send_rounded, size: 16),
-              label: AnymeXText(_submitting
-                  ? context.l10n.submitting
-                  : context.l10n.addRecommendation),
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10)),
-              ),
+            height: 46,
+            backgroundColor: colors.primary,
+            foregroundColor: colors.onPrimary,
+            disabledBackgroundColor:
+                colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
+            disabledForegroundColor: colors.onSurfaceVariant,
+            borderRadius: BorderRadius.circular(14),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                _submitting
+                    ? SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: AnymeXProgressIndicator(
+                            strokeWidth: 2, color: colors.onPrimary))
+                    : Icon(Icons.send_rounded,
+                        size: 16, color: colors.onPrimary),
+                const SizedBox(width: 8),
+                AnymeXText(
+                  _submitting
+                      ? context.l10n.submitting
+                      : context.l10n.addRecommendation,
+                  variant: TextVariant.semiBold,
+                  size: 14,
+                  color: _submitting
+                      ? colors.onSurfaceVariant
+                      : colors.onPrimary,
+                ),
+              ],
             ),
           ),
         ],
@@ -925,14 +970,14 @@ class _RecommendSheetState extends State<RecommendSheet> {
             hintText: context.l10n.whyIsThisUnderratedMin30,
             hintStyle: TextStyle(color: colors.onSurfaceVariant, fontSize: 13),
             filled: true,
-            fillColor: colors.surfaceContainerLow,
+            fillColor: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colors.outlineVariant),
+              borderSide: BorderSide.none,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
-              borderSide: BorderSide(color: colors.outlineVariant),
+              borderSide: BorderSide.none,
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(12),
@@ -944,25 +989,38 @@ class _RecommendSheetState extends State<RecommendSheet> {
           style: TextStyle(fontSize: 13, color: colors.onSurface),
         ),
         const SizedBox(height: 16),
-        SizedBox(
+        AnymeXButton(
+          onTap: _submitting ? null : _submit,
+          elevation: 0,
           width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _submitting ? null : _submit,
-            icon: _submitting
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: AnymeXProgressIndicator(
-                        strokeWidth: 2, color: colors.onPrimary))
-                : const Icon(Icons.send_rounded, size: 18),
-            label: AnymeXText(_submitting
-                ? context.l10n.submitting
-                : context.l10n.submitRecommendation),
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12)),
-            ),
+          height: 48,
+          backgroundColor: colors.primary,
+          foregroundColor: colors.onPrimary,
+          disabledBackgroundColor:
+              colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
+          disabledForegroundColor: colors.onSurfaceVariant,
+          borderRadius: BorderRadius.circular(14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _submitting
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: AnymeXProgressIndicator(
+                          strokeWidth: 2, color: colors.onPrimary))
+                  : Icon(Icons.send_rounded, size: 18, color: colors.onPrimary),
+              const SizedBox(width: 8),
+              AnymeXText(
+                _submitting
+                    ? context.l10n.submitting
+                    : context.l10n.submitRecommendation,
+                variant: TextVariant.semiBold,
+                size: 14,
+                color: _submitting ? colors.onSurfaceVariant : colors.onPrimary,
+              ),
+            ],
           ),
         ),
       ],

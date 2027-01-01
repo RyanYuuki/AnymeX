@@ -228,11 +228,6 @@ class _CharacterStaffSheetContentState
                               child: Container(
                                 decoration: BoxDecoration(
                                   borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(
-                                    color: theme.outlineVariant
-                                        .opaque(0.25, iReallyMeanIt: true),
-                                    width: 1,
-                                  ),
                                   boxShadow: [
                                     BoxShadow(
                                       color: Colors.black
@@ -480,14 +475,9 @@ class _CharacterStaffSheetContentState
                               width: double.infinity,
                               padding: const EdgeInsets.all(14),
                               decoration: BoxDecoration(
-                                color: theme.surfaceContainerHigh
+                                color: theme.surfaceContainer
                                     .opaque(0.45, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(22),
-                                border: Border.all(
-                                  color: theme.outlineVariant
-                                      .opaque(0.18, iReallyMeanIt: true),
-                                  width: 1,
-                                ),
                               ),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -696,16 +686,11 @@ class _CharacterStaffSheetContentState
                                                 bottom: 10),
                                             padding: const EdgeInsets.all(14),
                                             decoration: BoxDecoration(
-                                              color: theme.surfaceContainerHigh
-                                                  .opaque(0.35,
+                                              color: theme.surfaceContainer
+                                                  .opaque(0.45,
                                                       iReallyMeanIt: true),
                                               borderRadius:
                                                   BorderRadius.circular(20),
-                                              border: Border.all(
-                                                color: theme.outlineVariant
-                                                    .opaque(0.15,
-                                                        iReallyMeanIt: true),
-                                              ),
                                             ),
                                             child: TranslatableSynopsis(
                                               text: displayDesc,
@@ -962,28 +947,31 @@ class _CharacterStaffSheetContentState
                                   children: [
                                     if (unknownYearMedia.isNotEmpty) ...[
                                       Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 4, vertical: 10),
+                                        padding: const EdgeInsets.fromLTRB(
+                                            4, 12, 4, 8),
                                         child: Row(
                                           children: [
-                                            Expanded(
-                                                child: Divider(
-                                                    color: theme.primary
-                                                        .withValues(alpha: 0.3))),
-                                            Padding(
+                                            Container(
                                               padding:
                                                   const EdgeInsets.symmetric(
-                                                      horizontal: 10),
-                                              child: AnymeXText(context.l10n.tba(unknownYearMedia.length.toString()),
+                                                      horizontal: 12,
+                                                      vertical: 5),
+                                              decoration: BoxDecoration(
+                                                color: theme.surfaceContainer
+                                                    .opaque(0.45,
+                                                        iReallyMeanIt: true),
+                                                borderRadius:
+                                                    BorderRadius.circular(999),
+                                              ),
+                                              child: AnymeXText(
+                                                context.l10n.tba(
+                                                    unknownYearMedia.length
+                                                        .toString()),
                                                 variant: TextVariant.bold,
-                                                size: 16,
+                                                size: 14,
                                                 color: theme.primary,
                                               ),
                                             ),
-                                            Expanded(
-                                                child: Divider(
-                                                    color: theme.primary
-                                                        .withValues(alpha: 0.3))),
                                           ],
                                         ),
                                       ),
@@ -998,28 +986,32 @@ class _CharacterStaffSheetContentState
                                             CrossAxisAlignment.start,
                                         children: [
                                           Padding(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 4, vertical: 10),
+                                            padding: const EdgeInsets.fromLTRB(
+                                                4, 12, 4, 8),
                                             child: Row(
                                               children: [
-                                                Expanded(
-                                                    child: Divider(
-                                                        color: theme.primary
-                                                            .withValues(alpha: 0.3))),
-                                                Padding(
+                                                Container(
                                                   padding: const EdgeInsets
                                                       .symmetric(
-                                                      horizontal: 10),
-                                                  child: AnymeXText("$year (${mediaList.length})",
+                                                      horizontal: 12,
+                                                      vertical: 5),
+                                                  decoration: BoxDecoration(
+                                                    color: theme
+                                                        .surfaceContainer
+                                                        .opaque(0.45,
+                                                            iReallyMeanIt:
+                                                                true),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                            999),
+                                                  ),
+                                                  child: AnymeXText(
+                                                    "$year (${mediaList.length})",
                                                     variant: TextVariant.bold,
-                                                    size: 16,
+                                                    size: 14,
                                                     color: theme.primary,
                                                   ),
                                                 ),
-                                                Expanded(
-                                                    child: Divider(
-                                                        color: theme.primary
-                                                            .withValues(alpha: 0.3))),
                                               ],
                                             ),
                                           ),
@@ -1490,7 +1482,7 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = context.colors;
 
     return GestureDetector(
       onTap: () {
@@ -1502,12 +1494,8 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
           ? Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color:
-                    theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+                color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
-                ),
               ),
               child: MarkdownBody(
                 data: widget.text.isNotEmpty ? widget.text : context.l10n.spoilers,
@@ -1515,11 +1503,11 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
                 styleSheet: MarkdownStyleSheet(
                   p: TextStyle(
                     fontSize: 14,
-                    color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
-                                      ),
+                    color: colors.onSurface.withValues(alpha: 0.8),
+                  ),
                   strong: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: theme.colorScheme.primary,
+                    color: colors.primary,
                   ),
                   blockSpacing: 10,
                 ),
@@ -1529,19 +1517,18 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
               margin: const EdgeInsets.symmetric(vertical: 4),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerHighest,
+                color: colors.surfaceContainerHighest,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Iconsax.eye_slash,
-                      size: 16, color: theme.colorScheme.primary),
+                  Icon(Iconsax.eye_slash, size: 16, color: colors.primary),
                   const SizedBox(width: 8),
                   AnymeXText(
                     context.l10n.spoiler,
                     style: TextStyle(
-                      color: theme.colorScheme.primary,
+                      color: colors.primary,
                       fontWeight: FontWeight.bold,
                       fontSize: 12,
                     ),

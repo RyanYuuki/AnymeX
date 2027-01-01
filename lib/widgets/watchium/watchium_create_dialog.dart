@@ -5,6 +5,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
@@ -54,13 +55,12 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildHeader(cs, animeTitle),
-        const Divider(height: 1, thickness: 0.5),
         ConstrainedBox(
           constraints: BoxConstraints(
             maxHeight: MediaQuery.of(context).size.height * 0.62,
           ),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -86,12 +86,15 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
+            width: 44,
+            height: 44,
             decoration: BoxDecoration(
-              color: cs.primaryContainer.opaque(0.3),
-              borderRadius: BorderRadius.circular(12),
+              color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+              shape: BoxShape.circle,
             ),
-            child: Icon(Icons.live_tv_rounded, size: 20, color: cs.primary),
+            child: Center(
+              child: Icon(Icons.live_tv_rounded, size: 20, color: cs.primary),
+            ),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -110,10 +113,24 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
               ],
             ),
           ),
-          AnymexOnTap(
-            onTap: () => Navigator.pop(context),
-            child:
-                Icon(Icons.close_rounded, color: cs.onSurface.opaque(0.5)),
+          const SizedBox(width: 10),
+          Material(
+            color:
+                cs.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
+            shape: const CircleBorder(),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => Navigator.pop(context),
+              child: SizedBox(
+                width: 38,
+                height: 38,
+                child: Icon(
+                  Icons.close_rounded,
+                  size: 19,
+                  color: cs.onSurface,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -163,31 +180,39 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
           onChanged: (v) => _joinPassword = v,
         ),
         const SizedBox(height: 16),
-        SizedBox(
+        AnymeXButton(
+          onTap: _isCreating ? null : _joinRoom,
+          elevation: 0,
           width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: _isCreating ? null : _joinRoom,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
+          height: 48,
+          backgroundColor: cs.primary,
+          foregroundColor: cs.onPrimary,
+          disabledBackgroundColor:
+              cs.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
+          disabledForegroundColor: cs.onSurface.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _isCreating
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: AnymeXProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
+                    )
+                  : Icon(Icons.login_rounded, size: 18, color: cs.onPrimary),
+              const SizedBox(width: 8),
+              AnymeXText(
+                _isCreating ? context.l10n.joining : context.l10n.joinRoom,
+                variant: TextVariant.semiBold,
+                size: 14,
+                color: cs.onPrimary,
               ),
-            ),
-            icon: _isCreating
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: AnymeXProgressIndicator(
-                      strokeWidth: 2,
-                      color: cs.onPrimary,
-                    ),
-                  )
-                : const Icon(Icons.login_rounded, size: 18),
-            label: AnymeXText(_isCreating ? context.l10n.joining : context.l10n.joinRoom,
-              variant: TextVariant.semiBold,
-              size: 14,
-              color: cs.onPrimary,
-            ),
+            ],
           ),
         ),
       ],
@@ -226,9 +251,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             padding: const EdgeInsets.all(12),
             margin: const EdgeInsets.only(bottom: 12),
             decoration: BoxDecoration(
-              color: cs.errorContainer.opaque(0.2),
+              color: cs.errorContainer.opaque(0.2, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: cs.error.opaque(0.3)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -310,9 +334,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: cs.surfaceContainerLow,
+              color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: cs.outline.opaque(0.2)),
             ),
             child: Row(
               children: [
@@ -367,9 +390,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
           AnymeXContainer(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: cs.primary.opaque(0.08),
+              color: cs.primary.opaque(0.08, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: cs.primary.opaque(0.15)),
             ),
             child: Row(
               children: [
@@ -386,41 +408,51 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             ),
           ),
         const SizedBox(height: 16),
-        SizedBox(
+        AnymeXButton(
+          onTap: (_isCreating || isLocalProxy) ? null : _createRoom,
+          elevation: 0,
           width: double.infinity,
-          child: FilledButton.icon(
-            onPressed: (_isCreating || isLocalProxy) ? null : _createRoom,
-            style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-              backgroundColor: isLocalProxy ? cs.surfaceContainerHighest : null,
-            ),
-            icon: _isCreating
-                ? SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: AnymeXProgressIndicator(
-                      strokeWidth: 2,
-                      color: cs.onPrimary,
-                    ),
-                  )
-                : Icon(
-                    isLocalProxy ? Icons.block_rounded : Icons.add_rounded,
-                    size: 18,
-                    color: isLocalProxy
-                        ? cs.onSurface.opaque(0.4)
-                        : cs.onPrimary,
-                  ),
-            label: AnymeXText(
+          height: 48,
+          backgroundColor: cs.primary,
+          foregroundColor: cs.onPrimary,
+          disabledBackgroundColor:
+              cs.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
+          disabledForegroundColor: cs.onSurface.withValues(alpha: 0.4),
+          borderRadius: BorderRadius.circular(14),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
               _isCreating
-                  ? context.l10n.creatingEllipsis
-                  : (isLocalProxy ? context.l10n.extensionUnsupported : context.l10n.createRoom),
-              variant: TextVariant.semiBold,
-              size: 14,
-              color: isLocalProxy ? cs.onSurface.opaque(0.4) : cs.onPrimary,
-            ),
+                  ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: AnymeXProgressIndicator(
+                        strokeWidth: 2,
+                        color: cs.onPrimary,
+                      ),
+                    )
+                  : Icon(
+                      isLocalProxy ? Icons.block_rounded : Icons.add_rounded,
+                      size: 18,
+                      color: isLocalProxy
+                          ? cs.onSurface.withValues(alpha: 0.4)
+                          : cs.onPrimary,
+                    ),
+              const SizedBox(width: 8),
+              AnymeXText(
+                _isCreating
+                    ? context.l10n.creatingEllipsis
+                    : (isLocalProxy
+                        ? context.l10n.extensionUnsupported
+                        : context.l10n.createRoom),
+                variant: TextVariant.semiBold,
+                size: 14,
+                color: isLocalProxy
+                    ? cs.onSurface.withValues(alpha: 0.4)
+                    : cs.onPrimary,
+              ),
+            ],
           ),
         ),
       ],
@@ -473,7 +505,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             : null,
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: cs.surfaceContainerLow,
+        fillColor: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
         border: OutlineInputBorder(
@@ -482,7 +514,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: cs.outlineVariant),
+          borderSide: BorderSide.none,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -700,8 +732,6 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     decoration: BoxDecoration(
                       color: Colors.orange.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
-                      border:
-                          Border.all(color: Colors.orange.withValues(alpha: 0.3)),
                     ),
                     child: const Row(
                       mainAxisSize: MainAxisSize.min,
@@ -732,9 +762,8 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(vertical: 16),
               decoration: BoxDecoration(
-                color: cs.surfaceContainerLow,
+                color: cs.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: cs.outline.opaque(0.15)),
               ),
               child: SelectableText(
                 code,
@@ -751,44 +780,64 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: () {
+                  child: AnymeXButton(
+                    onTap: () {
                       Clipboard.setData(ClipboardData(text: code));
                       successSnackBar(context.l10n.roomCodeCopiedToClipboard, title: context.l10n.copied);
                     },
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: cs.primary,
-                      side: BorderSide(color: cs.primary.opaque(0.4)),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.copy_rounded, size: 16),
-                    label: AnymeXText(context.l10n.copyCode,
-                      variant: TextVariant.semiBold,
-                      size: 13,
+                    variant: ButtonVariant.outline,
+                    elevation: 0,
+                    width: double.infinity,
+                    height: 44,
+                    foregroundColor: cs.primary,
+                    borderColor: cs.primary.withValues(alpha: 0.4),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.copy_rounded, size: 16, color: cs.primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: AnymeXText(
+                            context.l10n.copyCode,
+                            variant: TextVariant.semiBold,
+                            size: 13,
+                            color: cs.primary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: FilledButton.icon(
-                    onPressed: () {
+                  child: AnymeXButton(
+                    onTap: () {
                       Clipboard.setData(ClipboardData(text: shareUrl));
                       successSnackBar(context.l10n.inviteLinkCopied, title: context.l10n.copied);
                     },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.link_rounded, size: 16),
-                    label: AnymeXText(context.l10n.copyLink,
-                      variant: TextVariant.semiBold,
-                      size: 13,
-                      color: Colors.white,
+                    elevation: 0,
+                    width: double.infinity,
+                    height: 44,
+                    backgroundColor: cs.primary,
+                    foregroundColor: cs.onPrimary,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.link_rounded, size: 16, color: cs.onPrimary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: AnymeXText(
+                            context.l10n.copyLink,
+                            variant: TextVariant.semiBold,
+                            size: 13,
+                            color: cs.onPrimary,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
