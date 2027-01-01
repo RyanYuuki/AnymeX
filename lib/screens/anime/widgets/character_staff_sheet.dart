@@ -1,20 +1,22 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Media/character.dart';
 import 'package:anymex/models/Media/staff.dart';
+import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
+import 'package:anymex/screens/anime/details/widgets/media_characters_section.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/common/reusable_carousel.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
+import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
-import 'package:anymex/widgets/common/cards/card_components.dart';
-import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
 
 import 'package:anymex/screens/anime/details_page.dart';
@@ -776,22 +778,29 @@ class _CharacterStaffSheetContentState
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              _buildExpressiveCarousel(
-                                children: [
-                                  for (final actor in voiceActors)
-                                    _buildExpressiveSheetCard(
-                                      theme: theme,
+                              SizedBox(
+                                height: 105,
+                                child: ListView.builder(
+                                  scrollDirection: Axis.horizontal,
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  itemCount: voiceActors.length,
+                                  itemBuilder: (context, index) {
+                                    final actor = voiceActors[index];
+                                    return buildPeopleCard(
+                                      context: context,
+                                      name: actor.name ?? 'Unknown',
+                                      subtitle: actor.language ??
+                                          context.l10n.staff,
                                       imageUrl: actor.image ?? '',
-                                      title: actor.name ?? 'Unknown',
-                                      topRightPill: actor.language,
-                                      bottomRightIcon: Icons.mic_rounded,
                                       onTap: () => showCharacterStaffSheet(
                                         context,
                                         item: actor,
                                         isCharacter: false,
                                       ),
-                                    ),
-                                ],
+                                    );
+                                  },
+                                ),
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -807,24 +816,31 @@ class _CharacterStaffSheetContentState
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              _buildExpressiveCarousel(
-                                children: [
-                                  for (final character in voicedCharacters)
-                                    _buildExpressiveSheetCard(
-                                      theme: theme,
-                                      imageUrl: character.image ?? '',
-                                      title: character.name ?? '?',
-                                      bottomLeftPill:
+                              SizedBox(
+                                height: 105,
+                                child: ListView.builder(
+                                  scrollDirection: Axis.horizontal,
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 4),
+                                  itemCount: voicedCharacters.length,
+                                  itemBuilder: (context, index) {
+                                    final character = voicedCharacters[index];
+                                    return buildPeopleCard(
+                                      context: context,
+                                      name: character.name ?? '?',
+                                      subtitle:
                                           character.media?.firstOrNull?.title ??
-                                              character.role,
-                                      bottomRightIcon: Icons.person_rounded,
+                                              character.role ??
+                                              context.l10n.characters,
+                                      imageUrl: character.image ?? '',
                                       onTap: () => showCharacterStaffSheet(
                                         context,
                                         item: character,
                                         isCharacter: true,
                                       ),
-                                    ),
-                                ],
+                                    );
+                                  },
+                                ),
                               ),
                               const SizedBox(height: 16),
                             ],
@@ -1030,206 +1046,69 @@ class _CharacterStaffSheetContentState
     );
   }
 
-  Widget _buildExpressiveCarousel({required List<Widget> children}) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      physics: const BouncingScrollPhysics(),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (int i = 0; i < children.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            children[i],
-          ],
-        ],
-      ),
-    );
-  }
-
   Widget _buildMediaExpressiveCarousel(
     BuildContext context,
     List<Media> items,
     ColorScheme theme,
   ) {
-    return _buildExpressiveCarousel(
-      children: [
-        for (int i = 0; i < items.length; i++)
-          Builder(builder: (context) {
+    return Obx(() {
+      final isDesktop = getPlatform(context);
+      final cardHeight = getCardHeight(
+        settingsController.cardStyle,
+        isDesktop,
+      );
+      return SizedBox(
+        height: cardHeight + 8,
+        child: ListView.separated(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, i) {
             final item = items[i];
             final isManga = item.type.toUpperCase() == 'MANGA';
-            final parsedRating = double.tryParse(item.rating);
-            final scoreText = (parsedRating != null && parsedRating > 0)
-                ? (parsedRating % 1 == 0
-                    ? parsedRating.toInt().toString()
-                    : parsedRating.toStringAsFixed(1))
-                : null;
+            final itemType = isManga ? ItemType.manga : ItemType.anime;
             final tag =
                 '${item.id}-${widget.isCharacter ? 'char' : 'staff'}-$i';
-            return _buildExpressiveSheetCard(
-              theme: theme,
-              imageUrl: item.poster,
+            final extra = item.characterRole?.isNotEmpty == true
+                ? item.characterRole!.toUpperCase()
+                : (item.type.isNotEmpty ? item.type.toUpperCase() : '');
+            final carouselData = CarouselData(
+              id: item.id,
               title: item.title,
-              topLeftCloverText: scoreText,
-              topRightPill:
-                  item.type.isNotEmpty ? item.type.toUpperCase() : null,
-              bottomLeftPill: item.characterRole?.isNotEmpty == true
-                  ? item.characterRole!.toUpperCase()
-                  : null,
-              bottomRightIcon: isManga
-                  ? Icons.menu_book_rounded
-                  : Icons.play_arrow_rounded,
+              poster: item.poster,
+              extraData: extra,
+              rating: item.rating,
+              releasing: item.status == 'RELEASING',
+              servicesType: item.serviceType,
+            );
+            return GestureDetector(
               onTap: () => _openMediaDetails(context, item),
               onLongPress: () => MediaPeekPopup.showIfUntracked(
                 context,
                 item,
-                isManga ? ItemType.manga : ItemType.anime,
+                itemType,
                 tag,
               ),
-            );
-          }),
-      ],
-    );
-  }
-
-  Widget _buildExpressiveSheetCard({
-    required ColorScheme theme,
-    required String imageUrl,
-    required String title,
-    String? topLeftCloverText,
-    String? topRightPill,
-    String? bottomLeftPill,
-    required IconData bottomRightIcon,
-    required VoidCallback onTap,
-    VoidCallback? onLongPress,
-  }) {
-    const double cardW = 136.0;
-    const double posterH = 172.0;
-
-    return GestureDetector(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      onSecondaryTap: onLongPress,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: cardW,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: cardW,
-              height: posterH,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(18),
-                      topRight: Radius.circular(8),
-                      bottomLeft: Radius.circular(8),
-                      bottomRight: Radius.circular(18),
-                    ),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          color: theme.outlineVariant
-                              .opaque(0.25, iReallyMeanIt: true),
-                          width: 0.8,
-                        ),
-                      ),
-                      child: AnymeXImage(
-                        imageUrl: imageUrl,
-                        width: cardW,
-                        height: posterH,
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                  if (topLeftCloverText != null &&
-                      topLeftCloverText.isNotEmpty)
-                    Positioned(
-                      top: 6,
-                      left: 6,
-                      child: M3EShapeContainer(
-                        kind: getAppAccentShapeKind(),
-                        width: 28,
-                        height: 28,
-                        color: theme.primary,
-                        child: Center(
-                          child: AnymeXText(
-                            topLeftCloverText,
-                            size: 9.5,
-                            variant: TextVariant.bold,
-                            color: theme.onPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (topRightPill != null && topRightPill.isNotEmpty)
-                    Positioned(
-                      top: 6,
-                      right: 6,
-                      child: CardOverlayPill(
-                        text: topRightPill,
-                        fontSize: 9,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 7, vertical: 3),
-                        backgroundColor: theme.surfaceContainerHighest
-                            .opaque(0.88, iReallyMeanIt: true),
-                        textColor: theme.onSurface,
-                      ),
-                    ),
-                  if (bottomLeftPill != null && bottomLeftPill.isNotEmpty)
-                    Positioned(
-                      bottom: 6,
-                      left: 6,
-                      right: 36,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: CardOverlayPill(
-                          text: bottomLeftPill,
-                          fontSize: 8.5,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 3),
-                          backgroundColor: theme.secondaryContainer
-                              .opaque(0.92, iReallyMeanIt: true),
-                          textColor: theme.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  Positioned(
-                    bottom: 6,
-                    right: 6,
-                    child: M3EShapeContainer(
-                      kind: getAppAccentShapeKind(),
-                      width: 26,
-                      height: 26,
-                      color: theme.surfaceContainerLowest
-                          .opaque(0.92, iReallyMeanIt: true),
-                      child: Center(
-                        child: Icon(
-                          bottomRightIcon,
-                          size: 14,
-                          color: theme.primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+              onSecondaryTap: () => MediaPeekPopup.showIfUntracked(
+                context,
+                item,
+                itemType,
+                tag,
               ),
-            ),
-            const SizedBox(height: 6),
-            AnymeXText(
-              title,
-              size: 11.5,
-              variant: TextVariant.bold,
-              maxLines: 4,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
+              behavior: HitTestBehavior.opaque,
+              child: MediaCardGate(
+                itemData: carouselData,
+                tag: tag,
+                variant: DataVariant.regular,
+                type: itemType,
+              ),
+            );
+          },
         ),
-      ),
-    );
+      );
+    });
   }
 
   void _openMediaDetails(BuildContext context, Media item) {

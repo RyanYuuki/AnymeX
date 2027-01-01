@@ -1,13 +1,12 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/services/anilist/anilist_data.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/Media/media.dart';
-import 'package:anymex/screens/anime/details_page.dart';
-import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/media_items/media_peek_popup.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
-import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
+import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/media_items/media_item.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
@@ -384,14 +383,31 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                   Container(
                     width: double.infinity,
                     padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Wrap(
-                      spacing: 15,
-                      runSpacing: 15,
-                      alignment: WrapAlignment.start,
-                      children: mediaList.map((media) {
-                        return _buildMediaCard(context, media);
-                      }).toList(),
-                    ),
+                    child: Obx(() {
+                      final isDesktop = getPlatform(context);
+                      final cardHeight = getCardHeight(
+                        settingsController.cardStyle,
+                        isDesktop,
+                      );
+                      final cardWidth = isDesktop ? 150.0 : 112.0;
+                      return Wrap(
+                        spacing: 12,
+                        runSpacing: 15,
+                        alignment: WrapAlignment.start,
+                        children: mediaList.map((media) {
+                          return SizedBox(
+                            width: cardWidth,
+                            height: cardHeight,
+                            child: GridAnimeCard(
+                              data: media,
+                              isManga: false,
+                              variant: CardVariant.search,
+                              tagPrefix: 'studio',
+                            ),
+                          );
+                        }).toList(),
+                      );
+                    }),
                   ),
                   const SizedBox(height: 30),
                 ],
@@ -400,114 +416,5 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
         ],
       );
     });
-  }
-
-  Widget _buildMediaCard(BuildContext context, Media media) {
-    final colorScheme = context.colors;
-
-    return SizedBox(
-      width: 120,
-      child: GestureDetector(
-        onSecondaryTap: () {
-          MediaPeekPopup.showIfUntracked(
-            context,
-            media,
-            ItemType.anime,
-            media.id.toString(),
-          );
-        },
-        onLongPress: () {
-          MediaPeekPopup.showIfUntracked(
-            context,
-            media,
-            ItemType.anime,
-            media.id.toString(),
-          );
-        },
-        onTap: () {
-          navigate(
-            () => AnimeDetailsPage(
-              media: media,
-              tag: media.id.toString(),
-            ),
-          );
-        },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Cover Image
-            AspectRatio(
-              aspectRatio: 0.7,
-              child: Hero(
-                tag: media.id.toString(),
-                transitionOnUserGestures: true,
-                flightShuttleBuilder: AnymeXImage.heroFlightShuttleBuilder,
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    color: Theme.of(context).cardColor,
-                  ),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        AnymeXImage(
-                          imageUrl: media.poster,
-                          fit: BoxFit.cover,
-                          radius: 12,
-                          fadeInDuration: Duration.zero,
-                          fadeOutDuration: Duration.zero,
-                        ),
-                        // Rating badge
-                        if (media.rating != '0.0' && media.rating != '0')
-                          Positioned(
-                            top: 6,
-                            left: 6,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 6,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.7),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    Icons.star_rounded,
-                                    size: 12,
-                                    color: colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  AnymeXText(media.rating,
-                                    variant: TextVariant.bold,
-                                    size: 10,
-                                    color: Colors.white,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-            // Title
-            AnymeXText(media.title,
-              variant: TextVariant.semiBold,
-              size: 12,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

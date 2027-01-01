@@ -6,16 +6,22 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/calendar_data.dart';
 import 'package:anymex/controllers/services/simkl/calendar_data.dart';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/anime/misc/dub_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
+import 'package:anymex/widgets/media_items/media_peek_popup.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -506,19 +512,22 @@ class _CalendarState extends State<Calendar>
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: getResponsiveCrossAxisVal(
                             MediaQuery.sizeOf(context).width,
-                            itemWidth: isGrid ? 120 : 400),
-                        mainAxisExtent: getResponsiveSize(context,
-                            mobileSize: isGrid ? 280 : 150,
-                            desktopSize: isGrid ? 280 : 180),
+                            itemWidth: isGrid ? 130 : 400),
+                        mainAxisExtent: isGrid
+                            ? (getCardHeight(settingsController.cardStyle,
+                                    getPlatform(context)) +
+                                ((isDubMode.value && isAnilist) ? 62 : 42))
+                            : getResponsiveSize(context,
+                                mobileSize: 150, desktopSize: 180),
                         crossAxisSpacing: 10,
-                        mainAxisSpacing: 25),
+                        mainAxisSpacing: 20),
                     itemBuilder: (context, index) {
                       final data = filteredList[index];
                       final dubInfo = isDubMode.value && isAnilist
                           ? _getDubInfo(data)
                           : null;
                       return isGrid
-                          ? GridAnimeCard(
+                          ? CalendarGridCard(
                               data: data,
                               dubInfo: dubInfo,
                               isDubMode: isDubMode.value && isAnilist)
@@ -587,8 +596,8 @@ class _CalendarState extends State<Calendar>
   }
 }
 
-class GridAnimeCard extends StatefulWidget {
-  const GridAnimeCard({
+class CalendarGridCard extends StatefulWidget {
+  const CalendarGridCard({
     super.key,
     required this.data,
     this.dubInfo,
@@ -599,15 +608,12 @@ class GridAnimeCard extends StatefulWidget {
   final bool isDubMode;
 
   @override
-  State<GridAnimeCard> createState() => _GridAnimeCardState();
+  State<CalendarGridCard> createState() => _CalendarGridCardState();
 }
 
-class _GridAnimeCardState extends State<GridAnimeCard> {
-  static const double cardWidth = 108;
-  static const double cardHeight = 280;
-
+class _CalendarGridCardState extends State<CalendarGridCard> {
   final serviceHandler = Get.find<ServiceHandler>();
-  
+
   bool get isAnilist => serviceHandler.serviceType.value == ServicesType.anilist;
   bool get isSimkl => serviceHandler.serviceType.value == ServicesType.simkl;
 
@@ -637,64 +643,93 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
   @override
   Widget build(BuildContext context) {
     final streams = widget.dubInfo?.streams ?? [];
+    final epNum = widget.data.nextAiringEpisode?.episode;
+    final tag = 'calendar-${widget.data.id}-${widget.data.title}';
+    final carouselData = CarouselData(
+      id: widget.data.id,
+      title: widget.data.title,
+      romajiTitle: widget.data.romajiTitle,
+      englishTitle: widget.data.title,
+      poster: widget.data.poster,
+      extraData: epNum != null
+          ? 'EP $epNum'
+          : (widget.data.totalEpisodes != '?' ? widget.data.totalEpisodes : ''),
+      rating: widget.data.rating,
+      releasing: widget.data.status == 'RELEASING',
+      servicesType: widget.data.serviceType,
+    );
 
-    return SizedBox(
-      width: cardWidth,
-      height: cardHeight,
-      child: Column(
+    return Obx(() {
+      final isDesktop = getPlatform(context);
+      final gateHeight = getCardHeight(
+        settingsController.cardStyle,
+        isDesktop,
+      );
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Stack(
-            children: [
-              AnymexOnTap(
-                margin: 0,
-                onTap: () {
-                  navigate(() => AnimeDetailsPage(
-                      media: widget.data, tag: widget.data.title));
-                },
-                child: Hero(
-                  tag: widget.data.title,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnymeXImage(
-                      radius: 12,
-                      imageUrl: widget.data.poster,
-                      width: cardWidth,
-                      height: 160,
-                      errorImage:
-                          'https://s4.anilist.co/file/anilistcdn/character/large/default.jpg',
+          SizedBox(
+            height: gateHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GestureDetector(
+                  onLongPress: () => MediaPeekPopup.showIfUntracked(
+                    context,
+                    widget.data,
+                    ItemType.anime,
+                    tag,
+                  ),
+                  onSecondaryTap: () => MediaPeekPopup.showIfUntracked(
+                    context,
+                    widget.data,
+                    ItemType.anime,
+                    tag,
+                  ),
+                  child: AnymexOnTap(
+                    margin: 0,
+                    onTap: () {
+                      navigate(() => AnimeDetailsPage(
+                          media: widget.data, tag: tag));
+                    },
+                    child: MediaCardGate(
+                      itemData: carouselData,
+                      tag: tag,
+                      variant: DataVariant.regular,
+                      type: ItemType.anime,
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: _buildEpisodeChip(widget.data),
-              ),
-              if (widget.isDubMode)
-                Positioned(
-                    top: 5,
-                    right: 5,
+                if (widget.isDubMode)
+                  Positioned(
+                    top: 6,
+                    right: 6,
                     child: CircleAvatar(
-                        radius: 10,
-                        backgroundColor: Colors.black54,
-                        child: Icon(HugeIcons.strokeRoundedMic01,
-                            size: 12,
-                            color: context.colors.primary))),
-            ],
+                      radius: 10,
+                      backgroundColor: Colors.black54,
+                      child: Icon(
+                        HugeIcons.strokeRoundedMic01,
+                        size: 12,
+                        color: context.colors.primary,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           if (widget.isDubMode && widget.dubInfo != null) ...[
             SizedBox(
-              height: 25,
+              height: 22,
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(Icons.schedule,
-                      color: context.colors.primary, size: 14),
+                      color: context.colors.primary, size: 13),
                   const SizedBox(width: 4),
-                  AnymeXText(context.l10n.ep((widget.dubInfo!.episode).toString()),
+                  AnymeXText(
+                    context.l10n.ep((widget.dubInfo!.episode).toString()),
                     size: 11,
                     variant: TextVariant.bold,
                     color: context.colors.primary,
@@ -704,30 +739,27 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .opaque(0.2),
+                      color: context.colors.primary.opaque(0.2),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Builder(
                       builder: (context) {
-                       
                         if (widget.data.nextAiringEpisode != null) {
-                           final nextEp = widget.data.nextAiringEpisode!;
-                           final airDate = DateTime.fromMillisecondsSinceEpoch(nextEp.airingAt * 1000);
-                           return AnymeXText(_formatAirTime(airDate),
-                              size: 10,
-                              color: context.colors.primary,
-                           );
+                          final nextEp = widget.data.nextAiringEpisode!;
+                          final airDate = DateTime.fromMillisecondsSinceEpoch(
+                              nextEp.airingAt * 1000);
+                          return AnymeXText(
+                            _formatAirTime(airDate),
+                            size: 10,
+                            color: context.colors.primary,
+                          );
                         }
-                        
-                        
-                        return AnymeXText(_formatAirTime(widget.dubInfo!.airDateTime),
+                        return AnymeXText(
+                          _formatAirTime(widget.dubInfo!.airDateTime),
                           size: 10,
                           color: context.colors.primary,
                         );
-                      }
+                      },
                     ),
                   ),
                 ],
@@ -735,7 +767,7 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
             ),
             if (widget.dubInfo!.streams.isNotEmpty)
               SizedBox(
-                height: 25,
+                height: 24,
                 child: Center(
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -751,8 +783,7 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                               child: (s.icon.isEmpty)
                                   ? Icon(Icons.link,
                                       size: 12,
-                                      color:
-                                          context.colors.primary)
+                                      color: context.colors.primary)
                                   : ClipRRect(
                                       borderRadius: BorderRadius.circular(50),
                                       child: s.name
@@ -770,7 +801,8 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                                               height: 20,
                                               width: 20,
                                               fit: BoxFit.contain,
-                                            )),
+                                            ),
+                                    ),
                             ),
                           ),
                         );
@@ -778,10 +810,10 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                     ),
                   ),
                 ),
-              )
+              ),
           ] else if (widget.isDubMode && streams.isNotEmpty) ...[
             SizedBox(
-              height: 25,
+              height: 24,
               child: Center(
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -794,19 +826,20 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                           onTap: () => _launchUrl(s.url),
                           child: Tooltip(
                             message: s.name,
-                            child: CircleAvatar(
-                              radius: 10,
-                              backgroundColor: Colors.white10,
-                              backgroundImage: (s.icon.isNotEmpty)
-                                  ? NetworkImage(s.icon)
-                                  : null,
-                              child: (s.icon.isEmpty)
-                                  ? Icon(Icons.link,
+                            child: s.icon.isNotEmpty
+                                ? AnymeXDecoratedAvatar(
+                                    avatarUrl: s.icon,
+                                    size: 20,
+                                  )
+                                : CircleAvatar(
+                                    radius: 10,
+                                    backgroundColor: Colors.white10,
+                                    child: Icon(
+                                      Icons.link,
                                       size: 12,
-                                      color:
-                                          context.colors.primary)
-                                  : null,
-                            ),
+                                      color: context.colors.primary,
+                                    ),
+                                  ),
                           ),
                         ),
                       );
@@ -815,81 +848,42 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
                 ),
               ),
             ),
-            const SizedBox(height: 5),
           ] else ...[
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Icon(
-                  isSimkl ? Icons.movie_filter_rounded : Icons.movie_filter_rounded,
-                  color: Colors.grey, 
-                  size: 16
+                  Icons.movie_filter_rounded,
+                  color: context.colors.onSurfaceVariant,
+                  size: 15,
                 ),
-                if (isAnilist && widget.data.nextAiringEpisode?.episode != null) ...[
-                  const SizedBox(width: 5),
-                  AnymeXText(context.l10n.episode8((widget.data.nextAiringEpisode!.episode).toString()),
-                    maxLines: 1,
-                    variant: TextVariant.regular,
-                    fontStyle: FontStyle.italic,
-                    color: Colors.grey,
-                    size: 12,
+                if (isAnilist && epNum != null) ...[
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: AnymeXText(
+                      context.l10n.episode8(epNum.toString()),
+                      maxLines: 1,
+                      variant: TextVariant.regular,
+                      fontStyle: FontStyle.italic,
+                      color: context.colors.onSurfaceVariant,
+                      size: 11.5,
+                    ),
                   ),
-                ]
+                ],
               ],
             ),
-          ],
-          const SizedBox(height: 5),
-          SizedBox(
-            width: cardWidth,
-            child: AnymeXText(widget.data.title,
-              maxLines: 2,
-              size: 14,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          if (isAnilist && !widget.isDubMode &&
-              widget.data.nextAiringEpisode?.episode != null)
-            SizedBox(
-              width: cardWidth,
-              child: AnymeXText('~ | ${widget.data.nextAiringEpisode!.episode - 1} |  ~',
+            if (isAnilist && !widget.isDubMode && epNum != null)
+              AnymeXText(
+                '~ | ${epNum - 1} | ~',
                 maxLines: 1,
-                size: 12,
-                color: Colors.grey,
+                size: 11,
+                color: context.colors.onSurfaceVariant,
                 textAlign: TextAlign.center,
               ),
-            ),
+          ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildEpisodeChip(Media media) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.colors.primary,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          bottomRight: Radius.circular(8),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Iconsax.star5,
-            size: 16,
-            color: context.colors.onPrimary,
-          ),
-          const SizedBox(width: 4),
-          AnymeXText(media.rating,
-            color: context.colors.onPrimary,
-            size: 12,
-            variant: TextVariant.bold,
-          ),
-        ],
-      ),
-    );
+      );
+    });
   }
 }
 

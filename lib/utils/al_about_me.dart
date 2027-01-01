@@ -11,7 +11,9 @@ import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/utils/al_about_me_helpers.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/anilist_about_preprocess.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -387,7 +389,8 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
         final data = snapshot.data;
         final isDesktop = MediaQuery.sizeOf(context).width > 600;
 
-        return GestureDetector(
+        return AnymexOnTap(
+          margin: 0,
           onTap: () {
             final tag =
                 'card-${widget.type}-${widget.id}-${DateTime.now().microsecondsSinceEpoch}';
@@ -404,28 +407,24 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                   widget.centered ? Alignment.center : Alignment.centerLeft,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
-                child: Container(
+                child: AnymeXContainer(
                   height: isDesktop ? 120 : 100,
-                  decoration: BoxDecoration(
-                    color: context.colors.surfaceContainerHighest
-                        .withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: context.colors.outlineVariant
-                          .withValues(alpha: 0.3),
-                    ),
+                  radius: 12,
+                  color: context.colors.surfaceContainerHighest
+                      .withValues(alpha: 0.5),
+                  border: Border.all(
+                    color: context.colors.outlineVariant
+                        .withValues(alpha: 0.3),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(12)),
-                        child: AnymeXImage(
-                          imageUrl: data.poster ?? '',
-                          width: isDesktop ? 85 : 75,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                      AnymeXImage(
+                        imageUrl: data.poster ?? '',
+                        width: isDesktop ? 85 : 75,
+                        height: double.infinity,
+                        radius: 0,
+                        fit: BoxFit.cover,
                       ),
                       Expanded(
                         child: Padding(
@@ -441,23 +440,18 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                                     : (data.romajiTitle ?? 'Unknown'),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: isDesktop ? 16 : 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.colors.primary,
-                                ),
+                                size: isDesktop ? 16 : 14,
+                                variant: TextVariant.semiBold,
+                                color: context.colors.primary,
                               ),
                               const SizedBox(height: 6),
                               AnymeXText(
                                 '${widget.type.capitalizeFirst} \u2022 ${data.status ?? "Unknown"}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: isDesktop ? 13 : 12,
-                                  color: context
-                                      .theme.colorScheme.onSurfaceVariant
-                                      .withValues(alpha: 0.8),
-                                ),
+                                size: isDesktop ? 13 : 12,
+                                color: context.colors.onSurfaceVariant
+                                    .withValues(alpha: 0.8),
                               ),
                             ],
                           ),

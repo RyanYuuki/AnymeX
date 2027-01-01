@@ -4,11 +4,14 @@ import 'dart:ui' as ui;
 
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/compatibility_controller.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:get/get.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/models/Anilist/social_user.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
+import 'package:anymex/screens/anime/details/widgets/media_characters_section.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/anime/studio_details_page.dart';
 import 'package:anymex/screens/anime/widgets/character_staff_sheet.dart';
@@ -29,7 +32,9 @@ import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
+import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/scroll_wrapper.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -1615,22 +1620,28 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
       return Center(
           child: _buildEmptyPlaceholder(context, context.l10n.nothingInCommon));
     }
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items
-              .map((item) => Padding(
-                    padding: const EdgeInsets.only(right: 12),
-                    child: _buildMediaPosterItem(context, item,
-                        isManga: isManga, isPerfect: isPerfect),
-                  ))
-              .toList(),
+    return Obx(() {
+      final isDesktop = getPlatform(context);
+      final cardHeight = getCardHeight(
+        settingsController.cardStyle,
+        isDesktop,
+      );
+      return SizedBox(
+        height: cardHeight + 8,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          itemCount: items.length,
+          separatorBuilder: (_, __) => const SizedBox(width: 10),
+          itemBuilder: (context, index) => _buildMediaPosterItem(
+            context,
+            items[index],
+            isManga: isManga,
+            isPerfect: isPerfect,
+          ),
         ),
-      ),
-    );
+      );
+    });
   }
 
   Widget _buildMediaPosterItem(
@@ -1639,11 +1650,11 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
     required bool isManga,
     bool isPerfect = false,
   }) {
-    final c = context.colors;
     final id = item.id ?? '';
     final title = item.title ?? context.l10n.mediaLabel;
     final cover = item.cover ?? '';
     final tag = 'compat_${isManga ? 'manga' : 'anime'}_${id}_$title';
+    final itemType = isManga ? ItemType.manga : ItemType.anime;
 
     final media = Media(
       id: id,
@@ -1652,80 +1663,43 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
       poster: cover,
       description: '',
       serviceType: ServicesType.anilist,
+      mediaType: itemType,
     );
 
-    return Container(
-      width: 104,
-      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: GestureDetector(
-        onSecondaryTap: () {
-          MediaPeekPopup.showIfUntracked(
-            context,
-            media,
-            isManga ? ItemType.manga : ItemType.anime,
-            tag,
-          );
-        },
-        onLongPress: () {
-          MediaPeekPopup.showIfUntracked(
-            context,
-            media,
-            isManga ? ItemType.manga : ItemType.anime,
-            tag,
-          );
-        },
-        onTap: () {
-          HapticFeedback.lightImpact();
-          if (id.isNotEmpty) {
-            if (isManga) {
-              navigateWithAnimation(
-                  () => MangaDetailsPage(media: media, tag: tag));
-            } else {
-              navigateWithAnimation(
-                  () => AnimeDetailsPage(media: media, tag: tag));
-            }
+    final carouselData = CarouselData(
+      id: id,
+      title: title,
+      poster: cover,
+      releasing: false,
+      servicesType: ServicesType.anilist,
+    );
+
+    return GestureDetector(
+      onSecondaryTap: () {
+        MediaPeekPopup.showIfUntracked(context, media, itemType, tag);
+      },
+      onLongPress: () {
+        MediaPeekPopup.showIfUntracked(context, media, itemType, tag);
+      },
+      onTap: () {
+        HapticFeedback.lightImpact();
+        if (id.isNotEmpty) {
+          if (isManga) {
+            navigateWithAnimation(
+                () => MangaDetailsPage(media: media, tag: tag));
+          } else {
+            navigateWithAnimation(
+                () => AnimeDetailsPage(media: media, tag: tag));
           }
-        },
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Hero(
-                tag: tag,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: (cover.isNotEmpty)
-                      ? AnymeXImage(
-                          imageUrl: cover,
-                          width: 104,
-                          height: 144,
-                          fit: BoxFit.cover,
-                        )
-                      : Container(
-                          width: 104,
-                          height: 144,
-                          color: c.surfaceContainerHigh,
-                        ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 18,
-                width: 104,
-                child: MarqueeText(
-                  title,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: c.onSurface,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
+        }
+      },
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: MediaCardGate(
+          itemData: carouselData,
+          tag: tag,
+          variant: DataVariant.regular,
+          type: itemType,
         ),
       ),
     );
@@ -2062,117 +2036,35 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
       return Center(
           child: _buildEmptyPlaceholder(context, context.l10n.nothingInCommon));
     }
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: SingleChildScrollView(
+    return SizedBox(
+      height: 105,
+      child: ListView.builder(
         scrollDirection: Axis.horizontal,
         physics: const BouncingScrollPhysics(),
-        child: Row(
-          children: items.map((item) {
-            return Padding(
-              padding: const EdgeInsets.only(right: 14),
-              child: _buildPersonCircleItem(
-                context,
-                id: getId(item),
-                name: getName(item),
-                imageUrl: getImage(item),
-                isCharacter: isCharacter,
-              ),
-            );
-          }).toList(),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPersonCircleItem(
-    BuildContext context, {
-    required String? id,
-    required String? name,
-    required String? imageUrl,
-    required bool isCharacter,
-  }) {
-    final c = context.colors;
-    final tag = 'compat_${isCharacter ? "char" : "staff"}_${id ?? name}';
-
-    return Container(
-      width: 78,
-      margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          if (id != null && id.isNotEmpty) {
-            showCharacterStaffSheet(
-              context,
-              item: PersonItem(id: id, name: name, image: imageUrl),
-              isCharacter: isCharacter,
-              heroTag: tag,
-            );
-          }
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final id = getId(item);
+          final name = getName(item);
+          final imageUrl = getImage(item);
+          return buildPeopleCard(
+            context: context,
+            name: name ?? context.l10n.unknown,
+            subtitle:
+                isCharacter ? context.l10n.characters : context.l10n.staff,
+            imageUrl: imageUrl ?? '',
+            onTap: () {
+              HapticFeedback.lightImpact();
+              if (id != null && id.isNotEmpty) {
+                showCharacterStaffSheet(
+                  context,
+                  item: PersonItem(id: id, name: name, image: imageUrl),
+                  isCharacter: isCharacter,
+                );
+              }
+            },
+          );
         },
-        child: MouseRegion(
-          cursor: (id != null && id.isNotEmpty)
-              ? SystemMouseCursors.click
-              : SystemMouseCursors.basic,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Hero(
-                tag: tag,
-                child: Container(
-                  width: 70,
-                  height: 70,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: c.primary.opaque(0.6),
-                      width: 1.5,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: c.primary.withValues(alpha: 0.12),
-                        blurRadius: 8,
-                        spreadRadius: 1,
-                      ),
-                    ],
-                  ),
-                  child: ClipOval(
-                    child: (imageUrl != null && imageUrl.isNotEmpty)
-                        ? AnymeXImage(
-                            imageUrl: imageUrl,
-                            width: 70,
-                            height: 70,
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            width: 70,
-                            height: 70,
-                            color: c.surfaceContainerHigh,
-                            alignment: Alignment.center,
-                            child: const Icon(Icons.person, size: 28),
-                          ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              SizedBox(
-                height: 18,
-                width: 78,
-                child: MarqueeText(
-                  name ?? '',
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w500,
-                    color: c.onSurface,
-                  ),
-                  maxLines: 1,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
