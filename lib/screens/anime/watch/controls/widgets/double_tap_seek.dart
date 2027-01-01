@@ -919,10 +919,13 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     _rightTapTimer?.cancel();
   }
 
-  void _onLeftTap(TapDownDetails details) {
+  void _onLeftTap(TapUpDetails details) {
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
+      return;
+    }
+    if (_isDragging || _isHorizontalDragging || _isHolding || _longPressStarted) {
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -944,10 +947,13 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     }
   }
 
-  void _onRightTap(TapDownDetails details) {
+  void _onRightTap(TapUpDetails details) {
     if (widget.controller.playerSettings.seekDuration == 0 ||
         widget.controller.isLocked.value) {
       _handleSingleTap();
+      return;
+    }
+    if (_isDragging || _isHorizontalDragging || _isHolding || _longPressStarted) {
       return;
     }
     final now = DateTime.now().millisecondsSinceEpoch;
@@ -1140,7 +1146,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                     flex: (brightnessWidth * 100).round(),
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onTapDown: _onLeftTap,
+                      onTapUp: _onLeftTap,
                       child: Container(color: Colors.transparent),
                     ),
                   ),
@@ -1156,7 +1162,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                     flex: (volumeWidth * 100).round(),
                     child: GestureDetector(
                       behavior: HitTestBehavior.translucent,
-                      onTapDown: _onRightTap,
+                      onTapUp: _onRightTap,
                       child: Container(color: Colors.transparent),
                     ),
                   ),
@@ -1211,7 +1217,12 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
               ? SystemMouseCursors.basic
               : SystemMouseCursors.none,
           onHover: (_) {
-            if (!Platform.isAndroid && !Platform.isIOS) {
+            if (!Platform.isAndroid &&
+                !Platform.isIOS &&
+                !_isHolding &&
+                !_longPressStarted &&
+                !_isHorizontalDragging &&
+                !_isDragging) {
               widget.controller.toggleControls(val: true);
             }
           },

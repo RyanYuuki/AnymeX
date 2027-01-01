@@ -141,7 +141,11 @@ class AnymeXSliderM3 extends StatelessWidget {
         activeTrackColor: resolvedTheme.activeColor,
         inactiveTrackColor: resolvedTheme.inactiveColor,
         secondaryActiveTrackColor: resolvedTheme.secondaryActiveColor,
+        disabledActiveTrackColor: resolvedTheme.activeColor,
+        disabledInactiveTrackColor: resolvedTheme.inactiveColor,
+        disabledSecondaryActiveTrackColor: resolvedTheme.secondaryActiveColor,
         thumbColor: resolvedTheme.activeColor,
+        disabledThumbColor: resolvedTheme.activeColor,
         overlayShape: SliderComponentShape.noOverlay,
         showValueIndicator: showValueIndicator
             ? ShowValueIndicator.always
