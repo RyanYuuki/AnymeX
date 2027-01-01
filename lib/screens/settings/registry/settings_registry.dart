@@ -158,15 +158,17 @@ abstract final class SettingsRegistry {
       destination: () => const SettingsUi(),
       items: [
         SettingItem(
-          title: 'UI Components',
+          title: 'Nav Bar',
           category: 'Interface & Layout',
           section: 'Styling',
-          icon: HugeIcons.strokeRoundedShapes,
+          icon: Icons.navigation_rounded,
           searchTags: [
-            'cards',
-            'carousel',
-            'history',
             'navbar',
+            'navigation',
+            'tabs',
+            'reorder',
+            'translucent',
+            'margin',
             'styles',
             'preview'
           ],

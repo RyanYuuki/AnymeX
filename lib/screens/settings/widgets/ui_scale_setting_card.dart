@@ -12,7 +12,16 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 class UiScaleSettingCard extends StatefulWidget {
-  const UiScaleSettingCard({super.key});
+  final BorderRadius? borderRadius;
+  final bool useIosBorder;
+  final Color? backgroundColor;
+
+  const UiScaleSettingCard({
+    super.key,
+    this.borderRadius,
+    this.useIosBorder = true,
+    this.backgroundColor,
+  });
 
   @override
   State<UiScaleSettingCard> createState() => _UiScaleSettingCardState();
@@ -41,9 +50,10 @@ class _UiScaleSettingCardState extends State<UiScaleSettingCard> {
             (appliedScale - kUiScaleDefault).abs() > 0.001;
 
         return AnymeXContainer(
-          useIosBorder: true,
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.3),
-          borderRadius: BorderRadius.circular(18),
+          useIosBorder: widget.useIosBorder,
+          color: widget.backgroundColor ??
+              colors.surfaceContainerHighest.withValues(alpha: 0.3),
+          borderRadius: widget.borderRadius ?? BorderRadius.circular(18),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
