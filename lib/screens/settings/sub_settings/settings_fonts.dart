@@ -8,6 +8,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
+import 'package:anymex/screens/settings/widgets/ui_scale_setting_card.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -250,6 +251,13 @@ class _SettingsFontsState extends State<SettingsFonts> {
             ],
           ),
         ),
+        AnymeXTile.toggle(
+          icon: Icons.text_fields_rounded,
+          title: 'Ignore system font size',
+          subtitle: 'Use only AnymeX font and interface scale settings',
+          value: themeProvider.ignoreSystemFontScale,
+          onChanged: (value) => themeProvider.setIgnoreSystemFontScale(value),
+        ),
       ],
     );
   }
@@ -391,6 +399,8 @@ class _SettingsFontsState extends State<SettingsFonts> {
             children: [
               _buildPreviewCard(),
               const SizedBox(height: 16),
+              const UiScaleSettingCard(),
+              const SizedBox(height: 16),
               _buildScaleSection(),
               const SizedBox(height: 16),
               _buildFontLibrarySection(),
@@ -416,6 +426,8 @@ class _SettingsFontsState extends State<SettingsFonts> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildPreviewCard(),
+                    const SizedBox(height: 16),
+                    const UiScaleSettingCard(),
                     const SizedBox(height: 16),
                     _buildScaleSection(),
                     const SizedBox(height: 16),

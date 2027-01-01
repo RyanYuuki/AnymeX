@@ -7,6 +7,7 @@ import 'package:anymex/screens/settings/sub_settings/card_customizer_page.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_blur.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_components.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_details.dart';
+import 'package:anymex/screens/settings/widgets/ui_scale_setting_card.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
@@ -103,6 +104,9 @@ class _SettingsUiState extends State<SettingsUi> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
+                      const UiScaleSettingCard(),
+                      const SizedBox(height: 12),
                       AnymeXSectionBuilder(
                         title: context.l10n.navigationHomeLayout,
                         children: [

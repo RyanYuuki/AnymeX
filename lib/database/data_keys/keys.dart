@@ -67,6 +67,7 @@ enum ThemeKeys {
   customHexColor,
   customLogos,
   selectedCustomLogoId,
+  selectedAppIcon,
 }
 
 enum PlayerKeys {
@@ -393,6 +394,8 @@ enum UISettingsKeys {
   nestedHeaderBackOutside,
   appFontFamily,
   appFontScale,
+  uiScale,
+  ignoreSystemFontScale,
   bottomNavBarMargin,
   useLegacyNavbar,
   defaultHomeTab,

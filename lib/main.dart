@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
+import 'package:anymex/widgets/common/ui_scale_viewport.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
@@ -527,19 +528,14 @@ class _MainAppState extends State<MainApp> {
             if (child == null) return const SizedBox.shrink();
             final isDesktop = AnymeXTitleBar.isSupported;
             final userScale = themeCtrl.fontScale;
-            final isDefaultScale = (userScale - 1.0).abs() < 0.001;
+            final uiScale = themeCtrl.uiScale;
+            final ignoreSystemFontScale = themeCtrl.ignoreSystemFontScale;
 
             if (PlatformDispatcher.instance.views.length > 1) {
-              if (isDefaultScale) return child;
-              final mediaQuery = MediaQuery.of(context);
-              final clampedMediaQuery = mediaQuery.copyWith(
-                textScaler: TextScaler.linear(
-                  (mediaQuery.textScaler.scale(1.0) * userScale)
-                      .clamp(0.70, 1.80),
-                ),
-              );
-              return MediaQuery(
-                data: clampedMediaQuery,
+              return UiScaleViewport(
+                scale: uiScale,
+                fontScale: userScale,
+                ignoreSystemFontScale: ignoreSystemFontScale,
                 child: child,
               );
             }
@@ -557,7 +553,12 @@ class _MainAppState extends State<MainApp> {
                                 top: isFullScreen ? 0.0 : 40.0,
                               ),
                             ),
-                            child: bodyChild!,
+                            child: UiScaleViewport(
+                              scale: uiScale,
+                              fontScale: userScale,
+                              ignoreSystemFontScale: ignoreSystemFontScale,
+                              child: bodyChild!,
+                            ),
                           );
                         },
                         child: RepaintBoundary(child: child),
@@ -573,26 +574,17 @@ class _MainAppState extends State<MainApp> {
                   )
                 : Stack(
                     children: [
-                      child,
+                      UiScaleViewport(
+                        scale: uiScale,
+                        fontScale: userScale,
+                        ignoreSystemFontScale: ignoreSystemFontScale,
+                        child: child,
+                      ),
                       const FpsMeter(),
                     ],
                   );
 
-            if (isDefaultScale) {
-              return content;
-            }
-
-            final mediaQuery = MediaQuery.of(context);
-            final clampedMediaQuery = mediaQuery.copyWith(
-              textScaler: TextScaler.linear(
-                (mediaQuery.textScaler.scale(1.0) * userScale)
-                    .clamp(0.70, 1.80),
-              ),
-            );
-            return MediaQuery(
-              data: clampedMediaQuery,
-              child: content,
-            );
+            return content;
           },
           enableLog: true,
           logWriterCallback: (text, {isError = false}) async {

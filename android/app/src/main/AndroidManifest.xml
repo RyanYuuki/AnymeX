@@ -58,13 +58,6 @@
             <meta-data android:name="io.flutter.embedding.android.NormalTheme" 
                 android:resource="@style/NormalTheme"/>
 
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN"/>
-                <category android:name="android.intent.category.LAUNCHER"/>
-                <!-- Add LEANBACK_LAUNCHER for TV -->
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
-            </intent-filter>
-
         <intent-filter android:label="Open Media">
             <action android:name="android.intent.action.VIEW" />
             <category android:name="android.intent.category.DEFAULT" />
@@ -205,6 +198,291 @@
         </intent-filter>
         
         </activity>
+
+        <activity-alias
+            android:name=".MainActivity_Default"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_rounded_launcher"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Default_Violet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_default_violet"
+            android:roundIcon="@mipmap/ic_anymex_default_violet"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Dark_Slate"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_dark_slate"
+            android:roundIcon="@mipmap/ic_anymex_dark_slate"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Dark_Slate_Violet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_dark_slate_violet"
+            android:roundIcon="@mipmap/ic_anymex_dark_slate_violet"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Light"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_light"
+            android:roundIcon="@mipmap/ic_anymex_light"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Light_Violet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_light_violet"
+            android:roundIcon="@mipmap/ic_anymex_light_violet"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Indigo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_indigo"
+            android:roundIcon="@mipmap/ic_anymex_indigo"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Indigo_Black"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_indigo_black"
+            android:roundIcon="@mipmap/ic_anymex_indigo_black"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Crimson"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_crimson"
+            android:roundIcon="@mipmap/ic_anymex_crimson"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Crimson_Black"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_crimson_black"
+            android:roundIcon="@mipmap/ic_anymex_crimson_black"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Ocean"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_ocean"
+            android:roundIcon="@mipmap/ic_anymex_ocean"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Ocean_Black"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_ocean_black"
+            android:roundIcon="@mipmap/ic_anymex_ocean_black"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Emerald"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_emerald"
+            android:roundIcon="@mipmap/ic_anymex_emerald"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Emerald_Black"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_emerald_black"
+            android:roundIcon="@mipmap/ic_anymex_emerald_black"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Sunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_sunset"
+            android:roundIcon="@mipmap/ic_anymex_sunset"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Sunset_Black"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_sunset_black"
+            android:roundIcon="@mipmap/ic_anymex_sunset_black"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Sakura"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_sakura"
+            android:roundIcon="@mipmap/ic_anymex_sakura"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Sakura_White"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_sakura_white"
+            android:roundIcon="@mipmap/ic_anymex_sakura_white"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainActivity_Sakura_Violet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_anymex_sakura_violet"
+            android:roundIcon="@mipmap/ic_anymex_sakura_violet"
+            android:banner="@mipmap/tv_banner"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>
+            </intent-filter>
+        </activity-alias>
 
         <activity android:name="com.linusu.flutter_web_auth_2.CallbackActivity" 
             android:exported="true">
