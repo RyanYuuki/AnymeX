@@ -18,6 +18,7 @@ class AnymeXDialog extends StatefulWidget {
   final bool enableV2;
   final EdgeInsets padding;
   final bool showCancelButton;
+  final bool showConfirmButton;
   final String confirmText;
   final bool translucent;
   final dynamic Function()? confirmResultGetter;
@@ -38,6 +39,7 @@ class AnymeXDialog extends StatefulWidget {
     this.enableV2 = false,
     this.padding = const EdgeInsets.all(24),
     this.showCancelButton = true,
+    this.showConfirmButton = true,
     this.confirmText = '',
     this.translucent = true,
     this.confirmResultGetter,
@@ -62,6 +64,7 @@ class AnymeXDialog extends StatefulWidget {
         enableV2: enableV2,
         translucent: translucent,
         showCancelButton: showCancelButton,
+        showConfirmButton: showConfirmButton,
         confirmText: confirmText,
         forceAction: forceAction,
         isConfirmEnabled: isConfirmEnabled,
@@ -197,96 +200,101 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                   : (widget.contentWidget ?? const SizedBox.shrink()),
             ),
           ),
-          const SizedBox(height: 24),
-          Row(
-            children: [
-              if (widget.showCancelButton) ...[
-                Expanded(
-                  child: AnymexOnTap(
-                    onTap: () {
-                      final result = widget.cancelResultGetter?.call();
-                      Get.back(result: result);
-                      widget.onCancel?.call();
-                    },
-                    scale: 0.95,
-                    child: Container(
-                      height: 48,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: context.colors.surfaceContainerHighest,
-                        borderRadius: BorderRadius.horizontal(
-                          right: const Radius.circular(2),
-                          left: Radius.circular(buttonRadius),
+          if (widget.showCancelButton || widget.showConfirmButton) ...[
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                if (widget.showCancelButton) ...[
+                  Expanded(
+                    child: AnymexOnTap(
+                      onTap: () {
+                        final result = widget.cancelResultGetter?.call();
+                        Get.back(result: result);
+                        widget.onCancel?.call();
+                      },
+                      scale: 0.95,
+                      child: Container(
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: context.colors.surfaceContainerHighest,
+                          borderRadius: BorderRadius.horizontal(
+                            right: Radius.circular(
+                                widget.showConfirmButton ? 2 : buttonRadius),
+                            left: Radius.circular(buttonRadius),
+                          ),
+                          border: Border.all(
+                            color: context.colors.onSurface.withOpacity(0.04),
+                            width: 1,
+                          ),
                         ),
-                        border: Border.all(
-                          color: context.colors.onSurface.withOpacity(0.04),
-                          width: 1,
+                        child: AnymeXText(
+                          widget.cancelText.isEmpty
+                              ? context.l10n.cancel
+                              : widget.cancelText,
+                          size: 14,
+                          color: context.colors.onSurface,
+                          variant: TextVariant.bold,
                         ),
-                      ),
-                      child: AnymeXText(
-                        widget.cancelText.isEmpty
-                            ? context.l10n.cancel
-                            : widget.cancelText,
-                        size: 14,
-                        color: context.colors.onSurface,
-                        variant: TextVariant.bold,
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
+                  if (widget.showConfirmButton) const SizedBox(width: 4),
+                ],
+                if (widget.showConfirmButton)
+                  Expanded(
+                    child: AnymexOnTap(
+                      onTap: widget.isConfirmEnabled
+                          ? () {
+                              if (widget.autoDismiss) {
+                                final result =
+                                    widget.confirmResultGetter?.call();
+                                Get.back(result: result);
+                              }
+                              widget.onConfirm.call();
+                            }
+                          : () {},
+                      scale: 0.95,
+                      child: Container(
+                        height: 48,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: widget.isConfirmEnabled
+                              ? context.colors.primary
+                              : context.colors.surfaceContainerHighest
+                                  .withOpacity(0.4),
+                          borderRadius: BorderRadius.horizontal(
+                            left: Radius.circular(
+                                widget.showCancelButton ? 2 : buttonRadius),
+                            right: Radius.circular(buttonRadius),
+                          ),
+                          boxShadow: widget.isConfirmEnabled
+                              ? [
+                                  BoxShadow(
+                                    color: context.colors.primary
+                                        .withOpacity(0.15),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: AnymeXText(
+                          widget.confirmText.isEmpty
+                              ? context.l10n.confirm
+                              : widget.confirmText,
+                          size: 14,
+                          color: widget.isConfirmEnabled
+                              ? context.colors.onPrimary
+                              : context.colors.onSurface.withOpacity(0.4),
+                          variant: TextVariant.bold,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
-              Expanded(
-                child: AnymexOnTap(
-                  onTap: widget.isConfirmEnabled
-                      ? () {
-                          if (widget.autoDismiss) {
-                            final result = widget.confirmResultGetter?.call();
-                            Get.back(result: result);
-                          }
-                          widget.onConfirm.call();
-                        }
-                      : () {},
-                  scale: 0.95,
-                  child: Container(
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: widget.isConfirmEnabled
-                          ? context.colors.primary
-                          : context.colors.surfaceContainerHighest
-                              .withOpacity(0.4),
-                      borderRadius: BorderRadius.horizontal(
-                        left: Radius.circular(
-                            widget.showCancelButton ? 2 : buttonRadius),
-                        right: Radius.circular(buttonRadius),
-                      ),
-                      boxShadow: widget.isConfirmEnabled
-                          ? [
-                              BoxShadow(
-                                color:
-                                    context.colors.primary.withOpacity(0.15),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: AnymeXText(
-                      widget.confirmText.isEmpty
-                          ? context.l10n.confirm
-                          : widget.confirmText,
-                      size: 14,
-                      color: widget.isConfirmEnabled
-                          ? context.colors.onPrimary
-                          : context.colors.onSurface.withOpacity(0.4),
-                      variant: TextVariant.bold,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ],
       ),
     );

@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:anymex/controllers/local_library/local_library_controller.dart';
+import 'package:anymex/screens/extensions/widgets/cs_uitree_dialog.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
@@ -44,8 +47,10 @@ class ChapterSection extends StatelessWidget {
 
   void openSourcePreferences(BuildContext context, Source active) async {
     if (active is CloudStreamSource) {
-      if (active.hasSettings) {
+      if (Platform.isAndroid && active.hasSettings) {
         await CloudStreamSourceMethods(active).openNativeSettings();
+      } else if (!Platform.isAndroid) {
+        await showCsUiTreeSettings(context, active);
       }
       return;
     }
