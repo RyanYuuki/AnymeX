@@ -151,7 +151,7 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                       _isCardView
                           ? Icons.view_list_rounded
                           : Icons.grid_view_rounded,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: context.colors.primary,
                       size: 20,
                     ),
                     tooltip: _isCardView
@@ -167,7 +167,7 @@ class _WrongTitleModalState extends State<WrongTitleModal> {
                     child: AnymeXText(
                       searchStatus.value,
                       variant: TextVariant.semiBold,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: context.colors.primary,
                     ),
                   )
                 : const SizedBox.shrink()),

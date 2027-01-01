@@ -102,6 +102,7 @@ import 'package:anymex/l10n/app_localizations.dart';
 import 'package:anymex/l10n/english_framework_delegates.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/l10n/locale_controller.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 late Isar isar;
 final appLinks = AppLinks();
@@ -1135,7 +1136,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                 return AnymeXBadge(
                                   label: unread > 99 ? '99+' : '$unread',
                                   backgroundColor:
-                                      Theme.of(context).colorScheme.error,
+                                      context.colors.error,
                                   offset: const Offset(-4, -4),
                                   child: avatar,
                                 );

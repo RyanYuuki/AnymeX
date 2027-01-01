@@ -5,14 +5,18 @@ import 'package:anymex/screens/profile/compatibility/compatibility_input_page.da
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher_string.dart';
@@ -79,13 +83,7 @@ void showPublicProfileOptionsSheet(
         Navigator.pop(context);
         await Clipboard.setData(ClipboardData(text: user.id.toString()));
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: AnymeXText(context.l10n.userIdCopiedToClipboard),
-              backgroundColor: colors.surfaceContainerHighest,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          snackBar(context.l10n.userIdCopiedToClipboard);
         }
       },
     ),
@@ -116,9 +114,12 @@ void showPublicProfileOptionsSheet(
 
   AnymeXSheet(
     showDragHandle: true,
-    headerIcon: CircleAvatar(
-      radius: 22,
-      backgroundColor: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+    headerIcon: AnymeXContainer(
+      width: 44,
+      height: 44,
+      shape: BoxShape.circle,
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      alignment: Alignment.center,
       child: Icon(Icons.more_horiz_rounded, color: colors.primary, size: 22),
     ),
     heroTitle: context.l10n.moreOptions,
@@ -156,27 +157,21 @@ class PlaceholderTab extends StatelessWidget {
             Icon(
               icon,
               size: 48,
-              color:
-                  context.theme.colorScheme.onSurfaceVariant.withOpacity(0.3),
+              color: context.colors.onSurfaceVariant.withValues(alpha: 0.3),
             ),
             const SizedBox(height: 16),
             AnymeXText(
               title,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w700,
-                color: context.theme.colorScheme.onSurface,
-              ),
+              variant: TextVariant.bold,
+              size: 18,
+              color: context.colors.onSurface,
             ),
             const SizedBox(height: 6),
             AnymeXText(
               subtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color:
-                    context.theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
-              ),
+              size: 13,
+              color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
             ),
           ],
         ),
@@ -203,36 +198,30 @@ class StatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
+        AnymeXContainer(
           padding: EdgeInsets.all(compact ? 7 : 8),
-          decoration: BoxDecoration(
-            color: context.theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(compact ? 7 : 8),
-          ),
+          color: context.colors.surface,
+          radius: compact ? 7 : 8,
           child: Icon(
             icon,
             size: compact ? 15 : 16,
-            color: context.theme.colorScheme.onSurfaceVariant,
+            color: context.colors.onSurfaceVariant,
           ),
         ),
         SizedBox(width: compact ? 12 : 15),
         Expanded(
           child: AnymeXText(
             label,
-            style: TextStyle(
-              fontSize: compact ? 12.5 : 14,
-              color: context.theme.colorScheme.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
-            ),
+            variant: TextVariant.semiBold,
+            size: compact ? 12.5 : 14,
+            color: context.colors.onSurfaceVariant,
           ),
         ),
         AnymeXText(
           value,
-          style: TextStyle(
-            fontSize: compact ? 14 : 15,
-            fontWeight: FontWeight.bold,
-            color: context.theme.colorScheme.onSurface,
-          ),
+          variant: TextVariant.bold,
+          size: compact ? 14 : 15,
+          color: context.colors.onSurface,
         ),
       ],
     );
@@ -256,9 +245,12 @@ void showActivityFilterSheet(
 
   AnymeXSheet(
     showDragHandle: true,
-    headerIcon: CircleAvatar(
-      radius: 22,
-      backgroundColor: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+    headerIcon: AnymeXContainer(
+      width: 44,
+      height: 44,
+      shape: BoxShape.circle,
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      alignment: Alignment.center,
       child: Icon(Icons.filter_list_rounded, color: colors.primary, size: 22),
     ),
     heroTitle: context.l10n.filterActivity,
@@ -284,23 +276,18 @@ void showActivityFilterSheet(
               },
             ),
             const SizedBox(height: 12),
-            SizedBox(
+            AnymeXButton(
               width: double.infinity,
-              child: FilledButton(
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onApply();
-                },
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: AnymeXText(
-                  context.l10n.applyFilters,
-                  variant: TextVariant.bold,
-                ),
+              height: 48,
+              borderRadius: BorderRadius.circular(14),
+              onTap: () {
+                Navigator.pop(ctx);
+                onApply();
+              },
+              child: AnymeXText(
+                context.l10n.applyFilters,
+                variant: TextVariant.bold,
+                color: colors.onPrimary,
               ),
             ),
           ],
@@ -331,54 +318,12 @@ class ProfileDesktopTabs extends StatelessWidget {
     );
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: isDesktop ? 40.0 : 20.0),
-      child: Container(
-        width: double.infinity,
-        decoration: BoxDecoration(
-          border: Border(
-            bottom: BorderSide(
-              color: context.theme.colorScheme.outlineVariant.withOpacity(0.3),
-            ),
-          ),
-        ),
-        child: SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: labels.asMap().entries.map((entry) {
-              final isSelected = selectedIndex == entry.key;
-              return InkWell(
-                onTap: () => onTabSelected(entry.key),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 24,
-                    vertical: 12,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border(
-                      bottom: BorderSide(
-                        color: isSelected
-                            ? context.theme.colorScheme.primary
-                            : Colors.transparent,
-                        width: 2,
-                      ),
-                    ),
-                  ),
-                  child: AnymeXText(
-                    entry.value,
-                    style: TextStyle(
-                      fontFamily: 'Linotte',
-                      fontSize: 14,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w600,
-                      color: isSelected
-                          ? context.theme.colorScheme.primary
-                          : context.theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ),
+      child: AnymeXTabBar(
+        selectTabs: labels,
+        selectedIndex: selectedIndex,
+        onTabSelected: onTabSelected,
+        theme: AnymeXTabBarTheme.shapeMorph,
+        minTabWidth: 96,
       ),
     );
   }

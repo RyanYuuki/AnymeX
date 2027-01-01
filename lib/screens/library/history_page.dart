@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_spring_transition.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
@@ -153,7 +154,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
   }
 
   Widget _buildSettingsButton(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return GestureDetector(
       onTap: () => navigate(
         () => CustomListsEditor(type: _mediaModeController.mode),
@@ -217,8 +218,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
         isDesktop ? 20.0 : (MediaQuery.paddingOf(context).bottom + 120.0);
     final settingsController = Get.find<Settings>();
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
+    return AnymeXScaffold(
       body: Stack(
         children: [
           Obx(() {
@@ -248,7 +248,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                           Icon(
                             IconlyLight.activity,
                             size: 64,
-                            color: theme.colorScheme.onSurface.withOpacity(0.2),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.2),
                           ),
                           const SizedBox(height: 16),
                           AnymeXText(
@@ -257,7 +257,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
                                 : context.l10n.noHistoryFound,
                             size: 16,
                             variant: TextVariant.semiBold,
-                            color: theme.colorScheme.onSurface.withOpacity(0.4),
+                            color: theme.colorScheme.onSurface.withValues(alpha: 0.4),
                           ),
                         ],
                       ),

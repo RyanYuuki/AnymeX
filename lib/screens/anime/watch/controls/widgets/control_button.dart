@@ -103,19 +103,19 @@ class _ControlButtonState extends State<ControlButton>
                   color: widget.isPrimary
                       ? (isDark
                           ? (_isHovered
-                              ? context.theme.colorScheme.primary.opaque(0.15)
-                              : context.theme.colorScheme.primary.opaque(0.08))
+                              ? context.colors.primary.opaque(0.15)
+                              : context.colors.primary.opaque(0.08))
                           : (_isHovered
-                              ? context.theme.colorScheme.primaryContainer
+                              ? context.colors.primaryContainer
                               : context
                                   .theme.colorScheme.surfaceContainerHighest))
                       : (isDark
                           ? (_isHovered
-                              ? context.theme.colorScheme.primary.opaque(0.1)
-                              : context.theme.colorScheme.surfaceVariant
+                              ? context.colors.primary.opaque(0.1)
+                              : context.colors.surfaceContainerHighest
                                   .opaque(0.05))
                           : (_isHovered
-                              ? context.theme.colorScheme.surfaceContainerHigh
+                              ? context.colors.surfaceContainerHigh
                               : context
                                   .theme.colorScheme.surfaceContainerHighest)),
                   borderRadius: BorderRadius.circular(
@@ -124,19 +124,19 @@ class _ControlButtonState extends State<ControlButton>
                     color: widget.isPrimary
                         ? (isDark
                             ? (_isHovered
-                                ? context.theme.colorScheme.primary.opaque(0.4)
-                                : context.theme.colorScheme.primary.opaque(0.2))
+                                ? context.colors.primary.opaque(0.4)
+                                : context.colors.primary.opaque(0.2))
                             : (_isHovered
-                                ? context.theme.colorScheme.primary.opaque(0.5)
-                                : context.theme.colorScheme.outline
+                                ? context.colors.primary.opaque(0.5)
+                                : context.colors.outline
                                     .opaque(0.3)))
                         : (isDark
                             ? (_isHovered
-                                ? context.theme.colorScheme.primary.opaque(0.3)
-                                : context.theme.colorScheme.outline.opaque(0.1))
+                                ? context.colors.primary.opaque(0.3)
+                                : context.colors.outline.opaque(0.1))
                             : (_isHovered
-                                ? context.theme.colorScheme.outline.opaque(0.4)
-                                : context.theme.colorScheme.outline
+                                ? context.colors.outline.opaque(0.4)
+                                : context.colors.outline
                                     .opaque(0.3))),
                     width: _isHovered ? 1.0 : 0.5,
                   ),
@@ -144,9 +144,9 @@ class _ControlButtonState extends State<ControlButton>
                       ? [
                           BoxShadow(
                             color: widget.isPrimary
-                                ? context.theme.colorScheme.primary
+                                ? context.colors.primary
                                     .opaque(isDark ? 0.3 : 0.2)
-                                : context.theme.colorScheme.primary
+                                : context.colors.primary
                                     .opaque(isDark ? 0.2 : 0.15),
                             blurRadius: widget.isPrimary ? 12 : 8,
                             offset: const Offset(0, 2),
@@ -167,15 +167,15 @@ class _ControlButtonState extends State<ControlButton>
                                   color: enabled
                                       ? (widget.isPrimary
                                           ? (isDark
-                                              ? context.theme.colorScheme.primary
+                                              ? context.colors.primary
                                               : context
                                                   .theme.colorScheme.onPrimaryContainer)
                                           : (isDark
                                               ? (_isHovered
-                                                  ? context.theme.colorScheme.primary
-                                                  : context.theme.colorScheme.onSurface)
-                                              : context.theme.colorScheme.onSurface))
-                                      : context.theme.colorScheme.onSurface.opaque(0.5),
+                                                  ? context.colors.primary
+                                                  : context.colors.onSurface)
+                                              : context.colors.onSurface))
+                                      : context.colors.onSurface.opaque(0.5),
                                 ),
                               )
                             : Icon(
@@ -184,15 +184,15 @@ class _ControlButtonState extends State<ControlButton>
                                 color: enabled
                                     ? (widget.isPrimary
                                         ? (isDark
-                                            ? context.theme.colorScheme.primary
+                                            ? context.colors.primary
                                             : context
                                                 .theme.colorScheme.onPrimaryContainer)
                                         : (isDark
                                             ? (_isHovered
-                                                ? context.theme.colorScheme.primary
-                                                : context.theme.colorScheme.onSurface)
-                                            : context.theme.colorScheme.onSurface))
-                                    : context.theme.colorScheme.onSurface.opaque(0.5),
+                                                ? context.colors.primary
+                                                : context.colors.onSurface)
+                                            : context.colors.onSurface))
+                                    : context.colors.onSurface.opaque(0.5),
                               )),
                   ),
                 ),
@@ -208,11 +208,11 @@ class _ControlButtonState extends State<ControlButton>
         message: widget.tooltip!,
         preferBelow: true,
         decoration: BoxDecoration(
-          color: context.theme.colorScheme.inverseSurface,
+          color: context.colors.inverseSurface,
           borderRadius: BorderRadius.circular(8),
         ),
         textStyle: context.theme.textTheme.bodySmall?.copyWith(
-          color: context.theme.colorScheme.onInverseSurface,
+          color: context.colors.onInverseSurface,
         ),
         child: button,
       );

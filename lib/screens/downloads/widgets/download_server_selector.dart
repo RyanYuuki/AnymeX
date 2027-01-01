@@ -6,12 +6,13 @@ import 'package:anymex/database/isar_models/episode.dart';
 import 'package:anymex/database/isar_models/video.dart' as hive;
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/database/isar_models/offline_media.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/screens/downloads/widgets/download_permission_dialog.dart';
@@ -20,6 +21,7 @@ import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/widgets/non_widgets/torrent_server_overlay.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:hugeicons/hugeicons.dart';
+import 'package:anymex/utils/logger.dart';
 
 class DownloadServerSelector extends StatefulWidget {
   final List<Episode> episodes;
@@ -156,7 +158,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
       }
     } catch (e, s) {
       _errorMsg.value = e.toString();
-      print('Error fetching servers: $e - $s');
+      Logger.i('Error fetching servers: $e - $s');
       _isLoading.value = false;
     }
   }
@@ -304,7 +306,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const ExpressiveLoadingIndicator(),
+              const AnymeXProgressIndicator(),
               const SizedBox(height: 16),
               AnymeXText(context.l10n.fetchingAvailableServers,
                   style: const TextStyle(fontSize: 14, color: Colors.grey)),
@@ -388,7 +390,7 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                     const SizedBox(
                         width: 16,
                         height: 16,
-                        child: ExpressiveLoadingIndicator()),
+                        child: AnymeXProgressIndicator()),
                     const SizedBox(width: 8),
                     AnymeXText(context.l10n.scanningForMoreServers,
                         size: 12,
@@ -466,10 +468,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: theme.primary.withOpacity(0.12),
+                                          color: theme.primary.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                              color: theme.primary.withOpacity(0.3)),
+                                              color: theme.primary.withValues(alpha: 0.3)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -498,10 +500,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: Colors.purple.withOpacity(0.12),
+                                          color: Colors.purple.withValues(alpha: 0.12),
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                              color: Colors.purple.withOpacity(0.3)),
+                                              color: Colors.purple.withValues(alpha: 0.3)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -541,10 +543,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.orange.withOpacity(0.12),
+                                        color: Colors.orange.withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                            color: Colors.orange.withOpacity(0.3)),
+                                            color: Colors.orange.withValues(alpha: 0.3)),
                                       ),
                                       child: AnymeXText(context.l10n.hls,
                                           style: const TextStyle(
@@ -557,10 +559,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.withOpacity(0.12),
+                                        color: Colors.green.withValues(alpha: 0.12),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                            color: Colors.green.withOpacity(0.3)),
+                                            color: Colors.green.withValues(alpha: 0.3)),
                                       ),
                                       child: AnymeXText(context.l10n.direct,
                                           style: const TextStyle(
@@ -607,13 +609,9 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                     children: [
                       for (var i = 0; i < audios.length; i++) ...[
                         if (i > 0) const SizedBox(width: 6),
-                        FilterChip(
-                          label: AnymeXText(
-                            audios[i].label ?? 'Track ${i + 1}',
-                            size: 12,
-                            variant: TextVariant.semiBold,
-                          ),
-                          selected: _selectedAudioIndices.contains(i),
+                        AnymeXChip(
+                          label: audios[i].label ?? 'Track ${i + 1}',
+                          isSelected: _selectedAudioIndices.contains(i),
                           onSelected: (selected) {
                             if (selected) {
                               _selectedAudioIndices.add(i);

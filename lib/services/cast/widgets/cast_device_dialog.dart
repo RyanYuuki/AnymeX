@@ -257,7 +257,7 @@ class _CastDevicePaneState extends State<CastDevicePane> {
                     return const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     );
                   }
                   if (castService.connectedDevice.value?.id == device.id && castService.isCasting.value) {
@@ -362,7 +362,7 @@ class _CastDevicePaneState extends State<CastDevicePane> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     )
                   : IconButton(
                       tooltip: Get.context!.l10n.refreshDevices,

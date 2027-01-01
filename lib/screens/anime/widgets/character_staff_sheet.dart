@@ -915,7 +915,7 @@ class _CharacterStaffSheetContentState
                                             ? context.l10n.noMediaFoundOnYourList
                                             : context.l10n.noMediaFound,
                                         variant: TextVariant.semiBold,
-                                        color: theme.onSurface.withOpacity(0.5),
+                                        color: theme.onSurface.withValues(alpha: 0.5),
                                       ),
                                     ),
                                   );
@@ -953,7 +953,7 @@ class _CharacterStaffSheetContentState
                                             Expanded(
                                                 child: Divider(
                                                     color: theme.primary
-                                                        .withOpacity(0.3))),
+                                                        .withValues(alpha: 0.3))),
                                             Padding(
                                               padding:
                                                   const EdgeInsets.symmetric(
@@ -967,7 +967,7 @@ class _CharacterStaffSheetContentState
                                             Expanded(
                                                 child: Divider(
                                                     color: theme.primary
-                                                        .withOpacity(0.3))),
+                                                        .withValues(alpha: 0.3))),
                                           ],
                                         ),
                                       ),
@@ -989,7 +989,7 @@ class _CharacterStaffSheetContentState
                                                 Expanded(
                                                     child: Divider(
                                                         color: theme.primary
-                                                            .withOpacity(0.3))),
+                                                            .withValues(alpha: 0.3))),
                                                 Padding(
                                                   padding: const EdgeInsets
                                                       .symmetric(
@@ -1003,7 +1003,7 @@ class _CharacterStaffSheetContentState
                                                 Expanded(
                                                     child: Divider(
                                                         color: theme.primary
-                                                            .withOpacity(0.3))),
+                                                            .withValues(alpha: 0.3))),
                                               ],
                                             ),
                                           ),
@@ -1295,7 +1295,7 @@ class _CharacterStaffSheetContentState
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withOpacity(0.9),
+                              Colors.black.withValues(alpha: 0.9),
                             ],
                           ),
                           borderRadius: const BorderRadius.vertical(
@@ -1419,7 +1419,7 @@ class _CharacterStaffSheetContentState
                                 gradient: LinearGradient(
                                   colors: [
                                     Colors.transparent,
-                                    Colors.black.withOpacity(0.8),
+                                    Colors.black.withValues(alpha: 0.8),
                                     Colors.black,
                                   ],
                                   begin: Alignment.topCenter,
@@ -1436,13 +1436,12 @@ class _CharacterStaffSheetContentState
                                   color: theme.primary,
                                   fontSize: 8,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'Linotte',
-                                  letterSpacing: 0.5,
+                                                                    letterSpacing: 0.5,
                                   shadows: [
                                     Shadow(
                                       offset: const Offset(0, 1),
                                       blurRadius: 3.0,
-                                      color: Colors.black.withOpacity(0.8),
+                                      color: Colors.black.withValues(alpha: 0.8),
                                     ),
                                   ],
                                 ),
@@ -1458,7 +1457,7 @@ class _CharacterStaffSheetContentState
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.black.withOpacity(0.6),
+                              color: Colors.black.withValues(alpha: 0.6),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -1499,8 +1498,7 @@ class _CharacterStaffSheetContentState
                                   color: Colors.white,
                                   fontSize: 8,
                                   fontWeight: FontWeight.w900,
-                                  fontFamily: 'Linotte',
-                                  letterSpacing: 0.5,
+                                                                    letterSpacing: 0.5,
                                 ),
                               ),
                             ),
@@ -1547,9 +1545,8 @@ class _CharacterStaffSheetContentState
           styleSheet: MarkdownStyleSheet(
             p: TextStyle(
               fontSize: 14,
-              color: theme.onSurface.withOpacity(0.8),
-              fontFamily: 'Linotte',
-            ),
+              color: theme.onSurface.withValues(alpha: 0.8),
+                          ),
             strong: TextStyle(
               fontWeight: FontWeight.bold,
               color: theme.primary,
@@ -1577,9 +1574,8 @@ class _CharacterStaffSheetContentState
         styleSheet: MarkdownStyleSheet(
           p: TextStyle(
             fontSize: 14,
-            color: theme.onSurface.withOpacity(0.8),
-            fontFamily: 'Linotte',
-          ),
+            color: theme.onSurface.withValues(alpha: 0.8),
+                      ),
           strong: TextStyle(
             fontWeight: FontWeight.bold,
             color: theme.primary,
@@ -1628,10 +1624,10 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
                 color:
-                    theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
+                    theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                  color: theme.colorScheme.outline.withOpacity(0.1),
+                  color: theme.colorScheme.outline.withValues(alpha: 0.1),
                 ),
               ),
               child: MarkdownBody(
@@ -1640,9 +1636,8 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
                 styleSheet: MarkdownStyleSheet(
                   p: TextStyle(
                     fontSize: 14,
-                    color: theme.colorScheme.onSurface.withOpacity(0.8),
-                    fontFamily: 'Linotte',
-                  ),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
+                                      ),
                   strong: TextStyle(
                     fontWeight: FontWeight.bold,
                     color: theme.colorScheme.primary,
@@ -1721,7 +1716,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
                 label,
                 size: 13,
                 variant: TextVariant.semiBold,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 10),
@@ -1731,7 +1726,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
                 size: 13,
                 maxLines: 10,
                 variant: TextVariant.semiBold,
-                color: Theme.of(context).colorScheme.onSurface,
+                color: context.colors.onSurface,
               ),
             ),
           ],
@@ -1750,7 +1745,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
               child: AnymeXText("$label:",
                 size: 14,
                 variant: TextVariant.bold,
-                color: Theme.of(context).colorScheme.primary,
+                color: context.colors.primary,
               ),
             ),
             const SizedBox(width: 10),
@@ -1769,9 +1764,8 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
                 styleSheet: MarkdownStyleSheet(
                   p: TextStyle(
                     fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurface,
-                    fontFamily: 'Linotte',
-                  ),
+                    color: context.colors.onSurface,
+                                      ),
                   blockSpacing: 0,
                 ),
               ),
@@ -1789,7 +1783,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
         widgets.add(AnymeXText(before,
           size: 14,
           variant: TextVariant.semiBold,
-          color: Theme.of(context).colorScheme.onSurface,
+          color: context.colors.onSurface,
         ));
       }
       widgets.add(SpoilerWidget(text: match.group(1)?.trim() ?? ''));
@@ -1800,7 +1794,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
       widgets.add(AnymeXText(remaining,
         size: 14,
         variant: TextVariant.semiBold,
-        color: Theme.of(context).colorScheme.onSurface,
+        color: context.colors.onSurface,
       ));
     }
 
@@ -1814,7 +1808,7 @@ extension _CharacterStaffSheetExtension on _CharacterStaffSheetContentState {
             child: AnymeXText("$label:",
               size: 14,
               variant: TextVariant.bold,
-              color: Theme.of(context).colorScheme.primary,
+              color: context.colors.primary,
             ),
           ),
           const SizedBox(width: 10),

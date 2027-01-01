@@ -1,5 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
+import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/track/track_binding_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
@@ -21,7 +22,10 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
@@ -30,6 +34,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/source_selector.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -176,7 +181,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
         ),
         if (_isCheckingPermissions)
           const Expanded(
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AnymeXProgressIndicator()),
           )
         else if (!_isPermissionsGranted)
           Expanded(child: _buildPermissionRoadblock(theme))
@@ -206,7 +211,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
           ),
           const SizedBox(height: 12),
           Expanded(
-            child: IndexedStack(
+            child: LazyIndexedStack(
               index: _currentTab,
               children: [
                 _buildMyDownloadsTab(context),
@@ -241,23 +246,23 @@ class _DownloadScreenState extends State<DownloadScreen> {
               color: theme.onSurface.opaque(0.7),
             ),
             const SizedBox(height: 32),
-            SizedBox(
+            AnymeXButton(
               width: double.infinity,
-              child: ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.primary,
-                  foregroundColor: theme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              height: 52,
+              backgroundColor: theme.primary,
+              borderRadius: BorderRadius.circular(12.multiplyRadius()),
+              onTap: _pickDownloadDirectory,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.folder_open_rounded, color: theme.onPrimary),
+                  const SizedBox(width: 8),
+                  AnymeXText(
+                    context.l10n.selectFolder,
+                    variant: TextVariant.semiBold,
+                    color: theme.onPrimary,
                   ),
-                ),
-                onPressed: _pickDownloadDirectory,
-                icon: const Icon(Icons.folder_open_rounded),
-                label: AnymeXText(
-                  context.l10n.selectFolder,
-                  variant: TextVariant.semiBold,
-                ),
+                ],
               ),
             ),
           ],
@@ -288,19 +293,16 @@ class _DownloadScreenState extends State<DownloadScreen> {
               color: theme.onSurface.opaque(0.7),
             ),
             const SizedBox(height: 32),
-            SizedBox(
+            AnymeXButton(
               width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: theme.primary,
-                  foregroundColor: theme.onPrimary,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12)),
-                ),
-                onPressed: _checkPermissions,
-                child: AnymeXText(context.l10n.grantPermissions,
-                    variant: TextVariant.semiBold),
+              height: 52,
+              backgroundColor: theme.primary,
+              borderRadius: BorderRadius.circular(12.multiplyRadius()),
+              onTap: _checkPermissions,
+              child: AnymeXText(
+                context.l10n.grantPermissions,
+                variant: TextVariant.semiBold,
+                color: theme.onPrimary,
               ),
             ),
           ],
@@ -314,7 +316,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       future: NovelDownloader.listDownloadedNovels(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const Center(child: AnymeXProgressIndicator());
         }
         final novels = snapshot.data ?? const [];
         if (novels.isEmpty) {
@@ -493,28 +495,32 @@ class _DownloadScreenState extends State<DownloadScreen> {
   }) {
     final theme = context.colors;
     final isManga = meta.mediaType == 'Manga';
+    final trackCtrl = Get.find<TrackBindingController>();
+    final cardRadius = 16.multiplyRadius();
     return AnymexOnTap(
       onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          color: theme.surfaceContainer.opaque(0.3),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.outline.opaque(0.15)),
-        ),
+      child: AnymeXContainer(
+        radius: 16,
+        color: theme.surfaceContainer.opaque(0.3),
+        border: Border.all(color: theme.outline.opaque(0.15)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
+              child: Obx(() {
+                trackCtrl.bindingsVersion.value;
+                final bound = trackCtrl.bindingCount(meta.folderName);
+                return AnymeXBadge(
+                  label: bound > 0 ? '$bound' : '',
+                  offset: const Offset(6, 6),
+                  child: ClipRRect(
                     borderRadius:
-                        const BorderRadius.vertical(top: Radius.circular(16)),
+                        BorderRadius.vertical(top: Radius.circular(cardRadius)),
                     child: meta.poster != null && meta.poster!.isNotEmpty
                         ? AnymeXImage(
                             imageUrl: meta.poster!,
                             width: double.infinity,
+                            height: double.infinity,
                             fit: BoxFit.cover,
                             radius: 0,
                           )
@@ -530,13 +536,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
                             ),
                           ),
                   ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: _buildTrackBadge(meta.folderName),
-                  ),
-                ],
-              ),
+                );
+              }),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
@@ -558,13 +559,11 @@ class _DownloadScreenState extends State<DownloadScreen> {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Container(
+                  AnymeXContainer(
+                    radius: 8,
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: theme.primary.opaque(0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
+                    color: theme.primary.opaque(0.1),
                     child: isManga
                         ? FutureBuilder<DownloadedMangaMeta?>(
                             future: Get.find<DownloadController>().getMangaMeta(
@@ -596,40 +595,6 @@ class _DownloadScreenState extends State<DownloadScreen> {
         ),
       ),
     );
-  }
-
-  Widget _buildTrackBadge(String folderName) {
-    final trackCtrl = Get.find<TrackBindingController>();
-    return Obx(() {
-      trackCtrl.bindingsVersion.value;
-      final bound = trackCtrl.bindingCount(folderName);
-      if (bound == 0) return const SizedBox.shrink();
-
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.55),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: Colors.white.withOpacity(0.15)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.track_changes_rounded,
-                size: 10, color: Colors.white),
-            const SizedBox(width: 3),
-            AnymeXText(
-              '$bound',
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 10,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ],
-        ),
-      );
-    });
   }
 
   Widget _buildNewDownloadTab(BuildContext context) {
@@ -1529,23 +1494,16 @@ class _DownloadScreenState extends State<DownloadScreen> {
             }),
           ),
           const SizedBox(height: 16),
-          SizedBox(
+          AnymeXButton(
             width: double.infinity,
-            child: ElevatedButton(
-              onPressed: () => Navigator.pop(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.primary,
-                foregroundColor: theme.onPrimary,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-              child: AnymeXText(
-                context.l10n.done2,
-                variant: TextVariant.bold,
-              ),
+            height: 52,
+            backgroundColor: theme.primary,
+            borderRadius: BorderRadius.circular(16.multiplyRadius()),
+            onTap: () => Navigator.pop(context),
+            child: AnymeXText(
+              context.l10n.done2,
+              variant: TextVariant.bold,
+              color: theme.onPrimary,
             ),
           ),
         ],
@@ -1675,7 +1633,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
           fontWeight: FontWeight.w500,
         ),
         filled: true,
-        fillColor: theme.surfaceVariant.opaque(0.4),
+        fillColor: theme.surfaceContainerHighest.opaque(0.4),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 16,
           vertical: 14,

@@ -26,6 +26,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/marquee_text.dart';
@@ -100,7 +101,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
               ? const SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                  child: AnymeXProgressIndicator(strokeWidth: 2),
                 )
               : const Icon(Icons.share_rounded),
           onPressed: _isSharing
@@ -354,7 +355,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 14, vertical: 4),
                             decoration: BoxDecoration(
-                              color: rankColor.withOpacity(0.18),
+                              color: rankColor.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: rankColor,
@@ -431,7 +432,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: borderColor.withOpacity(0.2),
+                    color: borderColor.withValues(alpha: 0.2),
                     blurRadius: 12,
                     spreadRadius: 2,
                   ),
@@ -450,10 +451,10 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                         height: 72,
                         color: c.surfaceContainerHigh,
                         alignment: Alignment.center,
-                        child: Text(
+                        child: AnymeXText(
                           name.isNotEmpty ? name[0].toUpperCase() : '?',
-                          style: const TextStyle(
-                              fontSize: 26, fontWeight: FontWeight.bold),
+                          size: 26,
+                          variant: TextVariant.bold,
                         ),
                       ),
               ),
@@ -1261,10 +1262,10 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(6),
                 border:
-                    Border.all(color: Colors.black.withOpacity(0.5), width: 1),
+                    Border.all(color: Colors.black.withValues(alpha: 0.5), width: 1),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.35),
+                    color: Colors.black.withValues(alpha: 0.35),
                     blurRadius: 4,
                     offset: const Offset(1, 1),
                   ),
@@ -1808,7 +1809,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                               border: Border.all(color: c.primary, width: 1.5),
                               boxShadow: [
                                 BoxShadow(
-                                  color: c.primary.withOpacity(0.2),
+                                  color: c.primary.withValues(alpha: 0.2),
                                   blurRadius: 8,
                                   offset: const Offset(0, 2),
                                 ),
@@ -2129,7 +2130,7 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: c.primary.withOpacity(0.12),
+                        color: c.primary.withValues(alpha: 0.12),
                         blurRadius: 8,
                         spreadRadius: 1,
                       ),
@@ -2675,10 +2676,10 @@ class _CompatibilityResultPageState extends State<CompatibilityResultPage> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 7, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: rankColor.withOpacity(0.16),
+                                  color: rankColor.withValues(alpha: 0.16),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
-                                    color: rankColor.withOpacity(0.4),
+                                    color: rankColor.withValues(alpha: 0.4),
                                     width: 1,
                                   ),
                                 ),
@@ -2915,15 +2916,13 @@ class _BikeMeterSweepGaugeState extends State<_BikeMeterSweepGauge>
             SizedBox(
               width: widget.size,
               height: widget.size,
-              child: CircularProgressIndicator(
+              child: AnymeXProgressIndicator(
                 value: currentVal.clamp(0.0, 1.0),
                 strokeWidth: widget.strokeWidth,
                 backgroundColor: widget.backgroundColor,
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  widget.targetPercentage > 30
-                      ? widget.primaryColor
-                      : widget.secondaryColor,
-                ),
+                color: widget.targetPercentage > 30
+                    ? widget.primaryColor
+                    : widget.secondaryColor,
               ),
             ),
             AnymeXText(

@@ -3,6 +3,7 @@ import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/utils/external_font_loader.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -143,8 +144,10 @@ class _SettingsFontsState extends State<SettingsFonts> {
             ],
           ),
           const SizedBox(height: 14),
-          Text(
+          AnymeXText(
             context.l10n.theQuickBrownFox,
+            maxLines: null,
+            overflow: TextOverflow.visible,
             style: TextStyle(
               fontFamily: currentFont,
               fontSize: 22,
@@ -153,8 +156,10 @@ class _SettingsFontsState extends State<SettingsFonts> {
             ),
           ),
           const SizedBox(height: 6),
-          Text(
+          AnymeXText(
             context.l10n.fontPreviewParagraph,
+            maxLines: null,
+            overflow: TextOverflow.visible,
             style: TextStyle(
               fontFamily: currentFont,
               fontSize: 13.5,
@@ -163,8 +168,10 @@ class _SettingsFontsState extends State<SettingsFonts> {
             ),
           ),
           const SizedBox(height: 12),
-          Text(
+          AnymeXText(
             '1234567890 • EP 24 • 1080p • 60 FPS • \$49.99',
+            maxLines: null,
+            overflow: TextOverflow.visible,
             style: TextStyle(
               fontFamily: currentFont,
               fontSize: 12,
@@ -266,7 +273,6 @@ class _SettingsFontsState extends State<SettingsFonts> {
           title: context.l10n.linotte,
           subtitle: context.l10n.defaultGeometricRoundedFontDesignedFor,
           titleStyle: const TextStyle(
-            fontFamily: 'Linotte',
             fontWeight: FontWeight.bold,
           ),
           trailing: current.isEmpty
@@ -292,7 +298,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
             trailing = const SizedBox(
               width: 20,
               height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: AnymeXProgressIndicator(strokeWidth: 2),
             );
           } else if (isDownloaded) {
             trailing = isSelected
@@ -383,7 +389,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
           if (_isLoading) {
             return const Padding(
               padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AnymeXProgressIndicator()),
             );
           }
           return Column(
@@ -407,7 +413,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
             builder: (ctx) {
               final headerHeight = AnymeXHeaderScope.of(ctx);
               if (_isLoading) {
-                return const Center(child: CircularProgressIndicator());
+                return const Center(child: AnymeXProgressIndicator());
               }
 
               return SingleChildScrollView(

@@ -4,6 +4,7 @@ import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/library/widgets/history_model.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -32,14 +33,14 @@ class UnifiedHistoryCard extends StatelessWidget {
             color: colorScheme.primary.opaque(0.3, iReallyMeanIt: true),
             width: 2,
           ),
-          borderRadius: BorderRadius.circular(16)),
+          borderRadius: BorderRadius.circular(16.multiplyRadius())),
       color: context.colors.secondaryContainer.withAlpha(120),
       child: AnymexOnTap(
         onTap: media.onTap,
         child: SizedBox(
           height: getResponsiveSize(context, mobileSize: 140, desktopSize: 180),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(16.multiplyRadius()),
             child: Stack(children: [
               Positioned.fill(
                 child: AnymeXImage(
@@ -157,9 +158,9 @@ class UnifiedHistoryCard extends StatelessWidget {
                                 const SizedBox(height: 4),
                                 ClipRRect(
                                   borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
+                                  child: AnymeXLinearIndicator(
                                     value: media.calculatedProgress,
-                                    backgroundColor: colorScheme.surfaceVariant,
+                                    backgroundColor: colorScheme.surfaceContainerHighest,
                                     color: colorScheme.primary,
                                     minHeight: 5,
                                   ),
@@ -250,7 +251,7 @@ class UnifiedHistoryCardV3 extends StatelessWidget {
                         decoration: BoxDecoration(
                           borderRadius:
                               BorderRadius.circular(8.multiplyRadius()),
-                          color: colorScheme.surfaceVariant,
+                          color: colorScheme.surfaceContainerHighest,
                         ),
                         child: AnymeXText(media.date!,
                           size: 12,
@@ -287,9 +288,9 @@ class UnifiedHistoryCardV3 extends StatelessWidget {
                           flex: 3,
                           child: ClipRRect(
                             borderRadius: BorderRadius.circular(4),
-                            child: LinearProgressIndicator(
+                            child: AnymeXLinearIndicator(
                               value: media.calculatedProgress,
-                              backgroundColor: colorScheme.surfaceVariant,
+                              backgroundColor: colorScheme.surfaceContainerHighest,
                               color: colorScheme.primary,
                               minHeight: 6,
                             ),
@@ -328,7 +329,7 @@ class UnifiedHistoryCardV2 extends StatelessWidget {
             color: colorScheme.primary.opaque(0.3, iReallyMeanIt: true),
             width: 2,
           ),
-          borderRadius: BorderRadius.circular(16)),
+          borderRadius: BorderRadius.circular(16.multiplyRadius())),
       color: context.colors.secondaryContainer.withAlpha(120),
       child: AnymexOnTap(
         onTap: media.onTap,
@@ -426,14 +427,12 @@ class UnifiedHistoryCardV2 extends StatelessWidget {
                               ],
                             ),
                             const SizedBox(height: 4),
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(4),
-                              child: LinearProgressIndicator(
-                                value: media.calculatedProgress,
-                                backgroundColor: colorScheme.surfaceVariant,
-                                color: colorScheme.primary,
-                                minHeight: 5,
-                              ),
+                            AnymeXLinearIndicator(
+                              value: media.calculatedProgress,
+                              backgroundColor:
+                                  colorScheme.surfaceContainerHighest,
+                              color: colorScheme.primary,
+                              minHeight: 5,
                             ),
                           ],
                         ),

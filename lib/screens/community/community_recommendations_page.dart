@@ -6,10 +6,13 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/community/user_recommendations_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
-import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
@@ -17,10 +20,10 @@ import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex/widgets/non_widgets/reasons_sheet.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -271,7 +274,7 @@ class _CommunityRecommendationsPageState
     return AnymeXScaffold(
         body: Column(
       children: [
-        NestedHeader(
+        AnymeXHeader(
           title: context.l10n.communityRecommendations,
           action: Row(children: [
             IconButton(
@@ -311,10 +314,10 @@ class _CommunityRecommendationsPageState
                     Icon(Icons.filter_list_off_rounded,
                         size: 48,
                         color:
-                            context.colors.onSurfaceVariant.withOpacity(0.5)),
+                            context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
                     const SizedBox(height: 12),
                     AnymeXText(context.l10n.noRecommendationsFound,
-                      color: context.colors.onSurfaceVariant.withOpacity(0.7),
+                      color: context.colors.onSurfaceVariant.withValues(alpha: 0.7),
                       variant: TextVariant.semiBold,
                     ),
                   ],
@@ -447,7 +450,7 @@ class _SeeAllCard extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Expanded(
-          child: GestureDetector(
+          child: AnymexOnTap(
             onTap: _navigateToDetails,
             onLongPress: () => _showPeekPopup(context),
             child: Stack(
@@ -523,57 +526,53 @@ class _AuthorBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    final colors = context.colors;
+    return AnymexOnTap(
       onTap: _navigateToAuthor,
       onLongPress: userProfile != null ? _navigateToUserRecs : null,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
+      child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 100),
-        padding: const EdgeInsets.only(left: 3, right: 10, top: 3, bottom: 3),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.secondaryContainer.withOpacity(0.85),
-          borderRadius: BorderRadius.circular(50),
+        child: AnymeXContainer(
+          padding: const EdgeInsets.only(left: 3, right: 10, top: 3, bottom: 3),
+          color: colors.secondaryContainer.withValues(alpha: 0.85),
+          radius: 50,
           border: Border.all(
-            color: theme.colorScheme.outline.withOpacity(0.15),
+            color: colors.outline.withValues(alpha: 0.15),
             width: 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.1),
-              blurRadius: 6,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipOval(
-              child: _AuthorAvatar(
-                  avatarUrl: avatarUrl, fallbackLabel: author, size: 24),
-            ),
-            const SizedBox(width: 3),
-            Flexible(
-              child: AutoSizeText(
-                author,
-                maxLines: 1,
-                minFontSize: 6,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 10,
-                  fontFamily: 'Linotte',
-                  color: theme.colorScheme.onSecondaryContainer,
-                  letterSpacing: 0.2,
+          shadow: BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnymeXDecoratedAvatar(
+                avatarUrl: avatarUrl,
+                size: 24,
+              ),
+              const SizedBox(width: 3),
+              Flexible(
+                child: AnymeXText(
+                  author,
+                  maxLines: 1,
+                  autoResize: true,
+                  minFontSize: 6,
+                  overflow: TextOverflow.ellipsis,
+                  size: 10,
+                  color: colors.onSecondaryContainer,
+                  style: const TextStyle(letterSpacing: 0.2),
                 ),
               ),
-            ),
-            if (isAdmin)
-              Padding(
-                padding: const EdgeInsets.only(left: 2),
-                child: Icon(Icons.verified_rounded,
-                    size: 11, color: theme.colorScheme.onSecondaryContainer),
-              ),
-          ],
+              if (isAdmin)
+                Padding(
+                  padding: const EdgeInsets.only(left: 2),
+                  child: Icon(Icons.verified_rounded,
+                      size: 11, color: colors.onSecondaryContainer),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -595,25 +594,22 @@ class _VoteBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     return Container(
       height: 34,
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest.opaque(0.6),
         border: Border(
-          top: BorderSide(color: colors.outline.withOpacity(0.08)),
+          top: BorderSide(color: colors.outline.withValues(alpha: 0.08)),
         ),
       ),
       child: isLoading
-          ? Center(
+          ? const Center(
               child: SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                  strokeWidth: 1.5,
-                  color: colors.primary,
-                ),
+                width: 16,
+                height: 16,
+                child: AnymeXProgressIndicator(),
               ),
             )
           : Padding(
@@ -632,7 +628,7 @@ class _VoteBar extends StatelessWidget {
                   Container(
                     width: 1,
                     height: 14,
-                    color: colors.outline.withOpacity(0.12),
+                    color: colors.outline.withValues(alpha: 0.12),
                   ),
                   Expanded(
                     child: _VoteBtn(
@@ -667,99 +663,48 @@ class _VoteBtn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     final activeColor = isUpvote ? colors.primary : colors.error;
     final activeBgColor = isUpvote
         ? colors.primary.opaque(0.12, iReallyMeanIt: true)
         : colors.error.opaque(0.12, iReallyMeanIt: true);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeInOut,
-          padding: const EdgeInsets.symmetric(vertical: 3),
-          decoration: BoxDecoration(
-            color: active ? activeBgColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AnimatedScale(
-                scale: active ? 1.15 : 1.0,
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOutBack,
-                child: Icon(
-                  icon,
-                  size: 13,
-                  color: active ? activeColor : colors.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 3),
-              AnymeXText(
-                '$count',
-                style: TextStyle(
-                  fontSize: 10,
-                  color: active ? activeColor : colors.onSurfaceVariant,
-                  fontFamily: 'Linotte',
-                ),
-              ),
-            ],
-          ),
+    return AnymexOnTap(
+      onTap: onTap,
+      inkWell: true,
+      borderRadius: BorderRadius.circular(8),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeInOut,
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        decoration: BoxDecoration(
+          color: active ? activeBgColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
-      ),
-    );
-  }
-}
-
-class _AuthorAvatar extends StatelessWidget {
-  final String? avatarUrl;
-  final String? fallbackLabel;
-  final double size;
-
-  const _AuthorAvatar(
-      {required this.avatarUrl,
-      required this.fallbackLabel,
-      required this.size});
-
-  @override
-  Widget build(BuildContext context) {
-    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Theme.of(context).colorScheme.primaryContainer,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasAvatar
-          ? AnymeXImage(
-              imageUrl: avatarUrl!,
-              width: size,
-              height: size,
-              radius: size / 2,
-            )
-          : Center(
-              child: AnymeXText(
-                (fallbackLabel?.trim().isNotEmpty == true
-                        ? fallbackLabel!.trim()[0]
-                        : '?')
-                    .toUpperCase(),
-                style: TextStyle(
-                  fontSize: size * 0.52,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedScale(
+              scale: active ? 1.15 : 1.0,
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOutBack,
+              child: Icon(
+                icon,
+                size: 13,
+                color: active ? activeColor : colors.onSurfaceVariant,
               ),
             ),
+            const SizedBox(width: 3),
+            AnymeXText(
+              '$count',
+              size: 10,
+              color: active ? activeColor : colors.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -770,39 +715,32 @@ class _ReasonCountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Container(
+    final colors = context.colors;
+    return AnymeXContainer(
       padding: const EdgeInsets.only(left: 4, right: 8, top: 4, bottom: 4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer.withOpacity(0.9),
-        borderRadius: BorderRadius.circular(50),
-        border: Border.all(
-          color: theme.colorScheme.outline.withOpacity(0.15),
-          width: 1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+      color: colors.tertiaryContainer.withValues(alpha: 0.9),
+      radius: 50,
+      border: Border.all(
+        color: colors.outline.withValues(alpha: 0.15),
+        width: 1,
+      ),
+      shadow: BoxShadow(
+        color: Colors.black.withValues(alpha: 0.1),
+        blurRadius: 6,
+        offset: const Offset(0, 2),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.people_rounded,
-              size: 12, color: theme.colorScheme.onTertiaryContainer),
+              size: 12, color: colors.onTertiaryContainer),
           const SizedBox(width: 3),
           Flexible(
             child: AnymeXText(
               '$count',
               maxLines: 1,
-              style: TextStyle(
-                fontSize: 10,
-                fontFamily: 'Linotte',
-                color: theme.colorScheme.onTertiaryContainer,
-              ),
+              size: 10,
+              color: colors.onTertiaryContainer,
             ),
           ),
         ],
@@ -888,17 +826,15 @@ class _SeeAllListTile extends StatelessWidget {
     final serviceType = Get.find<ServiceHandler>().serviceType.value;
     final author = item.usernameFor(serviceType);
     final avatarUrl = item.avatarFor(serviceType);
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
-    return GestureDetector(
+    return AnymexOnTap(
       onTap: _navigateToDetails,
       onLongPress: () => _showPeekPopup(context),
-      child: Container(
+      child: AnymeXContainer(
         margin: const EdgeInsets.only(bottom: 10),
-        decoration: BoxDecoration(
-          color: colors.surfaceContainer.opaque(0.4),
-          borderRadius: BorderRadius.circular(12),
-        ),
+        color: colors.surfaceContainer.opaque(0.4),
+        radius: 12,
         child: Row(
           children: [
             Hero(
@@ -927,14 +863,16 @@ class _SeeAllListTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AnymeXText(item.displayTitle,
+                    AnymeXText(
+                      item.displayTitle,
                       variant: TextVariant.semiBold,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                     ),
                     if (item.reason != null && item.reason!.isNotEmpty) ...[
                       const SizedBox(height: 4),
-                      AnymeXText(item.reason!,
+                      AnymeXText(
+                        item.reason!,
                         variant: TextVariant.regular,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -943,22 +881,20 @@ class _SeeAllListTile extends StatelessWidget {
                     ],
                     if (author != null && author.isNotEmpty) ...[
                       const SizedBox(height: 6),
-                      GestureDetector(
+                      AnymexOnTap(
                         onTap: _navigateToAuthor,
                         onLongPress: item.firstReason?.user != null
                             ? _navigateToUserRecs
                             : null,
-                        behavior: HitTestBehavior.opaque,
                         child: Row(
                           children: [
-                            ClipOval(
-                              child: _AuthorAvatar(
-                                  avatarUrl: avatarUrl,
-                                  fallbackLabel: author,
-                                  size: 18),
+                            AnymeXDecoratedAvatar(
+                              avatarUrl: avatarUrl,
+                              size: 18,
                             ),
                             const SizedBox(width: 4),
-                            AnymeXText(author,
+                            AnymeXText(
+                              author,
                               variant: TextVariant.semiBold,
                               color: colors.primary,
                             ),
@@ -973,7 +909,7 @@ class _SeeAllListTile extends StatelessWidget {
                     ],
                     if (item.hasMultipleReasons) ...[
                       const SizedBox(height: 6),
-                      GestureDetector(
+                      AnymexOnTap(
                         onTap: () => ReasonsSheet.show(
                           context,
                           item: item,
@@ -981,20 +917,20 @@ class _SeeAllListTile extends StatelessWidget {
                           voteMediaType: _mediaType,
                           voteMediaId: _mediaId,
                         ),
-                        child: Container(
+                        child: AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: colors.secondaryContainer.withOpacity(0.7),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
+                          color: colors.secondaryContainer.withValues(alpha: 0.7),
+                          radius: 12,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(Icons.people_rounded,
                                   size: 12, color: colors.onSecondaryContainer),
                               const SizedBox(width: 4),
-                              AnymeXText(context.l10n.recommendations(item.reasonCount.toString()),
+                              AnymeXText(
+                                context.l10n.recommendations(
+                                    item.reasonCount.toString()),
                                 size: 11,
                                 color: colors.onSecondaryContainer,
                                 variant: TextVariant.semiBold,

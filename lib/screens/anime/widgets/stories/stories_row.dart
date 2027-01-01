@@ -15,8 +15,8 @@ class StoriesRow extends StatelessWidget {
   Widget _buildPlaceholder(BuildContext context) {
     final theme = Theme.of(context);
     return Shimmer.fromColors(
-      baseColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.3),
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withOpacity(0.6),
+      baseColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+      highlightColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
       child: Row(
         children: List.generate(
           5,

@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:anymex/controllers/services/backup_restore/backup_restore_service.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_extension_manager.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/backup_and_restore_widgets.dart';
+import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -280,7 +282,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
         confirmText: context.l10n.goToRuntimeManager,
         cancelText: context.l10n.later,
         onConfirm: () {
-          Get.to(() => const SettingsExtensionManager());
+          navigate(() => const SettingsExtensionManager());
         },
         contentWidget: Column(
           mainAxisSize: MainAxisSize.min,
@@ -290,7 +292,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               children: [
                 Icon(
                   Icons.warning_amber_rounded,
-                  color: Theme.of(ctx).colorScheme.error,
+                  color: ctx.colors.error,
                   size: 28,
                 ),
                 const SizedBox(width: 8),
@@ -300,7 +302,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
-                      color: Theme.of(ctx).colorScheme.error,
+                      color: ctx.colors.error,
                     ),
                   ),
                 ),
@@ -310,7 +312,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
             AnymeXText(
               "Extensions have been restored to your app, but no runtime host is installed or active on this device.\n\nTo run your extensions properly, please install the runtime host in the Runtime Manager.",
               style: TextStyle(
-                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                color: ctx.colors.onSurfaceVariant,
                 fontSize: 13,
                 height: 1.4,
               ),
@@ -377,10 +379,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
+                            child: AnymeXProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                  theme.colorScheme.onPrimary),
+                              color: theme.colorScheme.onPrimary,
                             ),
                           )
                         else ...[
@@ -480,7 +481,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                 if (_isLoadingFile)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 24),
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: AnymeXProgressIndicator()),
                   )
                 else
                   Padding(
@@ -548,7 +549,7 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
               if (_isLoadingFile)
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 32),
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: AnymeXProgressIndicator()),
                 )
               else ...[
               AnymeXTile(
@@ -789,10 +790,9 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
                           SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
+                            child: AnymeXProgressIndicator(
                               strokeWidth: 2,
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                  theme.colorScheme.onPrimary),
+                              color: theme.colorScheme.onPrimary,
                             ),
                           )
                         else ...[
@@ -833,102 +833,91 @@ class _BackupRestorePageState extends State<BackupRestorePage> {
     required String Function(T) itemLabel,
     required ValueChanged<T> onChanged,
   }) async {
-    final selected = await showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetCtx) {
-        final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(
-                    color: context.colors.outline.opaque(0.45),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: AnymeXText(
-                    title,
-                    style: TextStyle(
-                      color: context.colors.onSurface,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
+    final selected = await AnymeXSheet.custom<T>(
+      Builder(
+        builder: (sheetCtx) {
+          final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnymeXText(
+                      title,
+                      style: TextStyle(
+                        color: sheetCtx.colors.onSurface,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxHeight: (maxH - 90).clamp(120.0, 560.0),
-                  ),
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    primary: false,
-                    itemCount: items.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 8),
-                    itemBuilder: (_, index) {
-                      final item = items[index];
-                      final sel = item == value;
-                      return Material(
-                        color: sel
-                            ? context.colors.primary.opaque(0.16)
-                            : context.colors.surfaceContainer.opaque(0.72),
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
+                  const SizedBox(height: 12),
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: (maxH - 90).clamp(120.0, 560.0),
+                    ),
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      primary: false,
+                      itemCount: items.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final item = items[index];
+                        final sel = item == value;
+                        return Material(
+                          color: sel
+                              ? sheetCtx.colors.primary.opaque(0.16)
+                              : sheetCtx.colors.surfaceContainer.opaque(0.72),
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => Navigator.pop(sheetCtx, item),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 13),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: AnymeXText(
-                                    itemLabel(item),
-                                    style: TextStyle(
-                                      color: context.colors.onSurface,
-                                      fontSize: 15,
-                                      fontWeight: sel
-                                          ? FontWeight.w700
-                                          : FontWeight.w500,
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(14),
+                            onTap: () => Navigator.pop(sheetCtx, item),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 13),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: AnymeXText(
+                                      itemLabel(item),
+                                      style: TextStyle(
+                                        color: sheetCtx.colors.onSurface,
+                                        fontSize: 15,
+                                        fontWeight: sel
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                Icon(
-                                  sel
-                                      ? Icons.check_circle_rounded
-                                      : Icons.circle_outlined,
-                                  size: 19,
-                                  color: sel
-                                      ? context.colors.primary
-                                      : context.colors.onSurface.opaque(0.5),
-                                ),
-                              ],
+                                  Icon(
+                                    sel
+                                        ? Icons.check_circle_rounded
+                                        : Icons.circle_outlined,
+                                    size: 19,
+                                    color: sel
+                                        ? sheetCtx.colors.primary
+                                        : sheetCtx.colors.onSurface.opaque(0.5),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
+      context,
+      showDragHandle: true,
     );
     if (selected != null) onChanged(selected);
   }

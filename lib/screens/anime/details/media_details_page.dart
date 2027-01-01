@@ -42,6 +42,7 @@ import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -1117,7 +1118,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   Widget _buildCommentsTab(BuildContext context) {
     final commentCtrl = _commentController;
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final media = controller.media.value;
 
     final formatName = StringExtensions(media.mediaType.name).capitalize();
@@ -1458,16 +1459,10 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                                 height: 34,
                                 child: Center(
                                   child: commentCtrl.isRefreshing.value
-                                      ? SizedBox(
+                                      ? const SizedBox(
                                           width: 15,
                                           height: 15,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                              colorScheme.primary,
-                                            ),
-                                          ),
+                                          child: AnymeXProgressIndicator(),
                                         )
                                       : Icon(
                                           Icons.refresh_rounded,

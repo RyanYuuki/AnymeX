@@ -307,7 +307,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
               AnymeXText(
                 context.l10n.removeRepoMessage(_readableRepoName(repo.url)),
                 size: 14,
-                color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                color: ctx.colors.onSurfaceVariant,
                 textAlign: TextAlign.center,
                 maxLines: 100,
               ),
@@ -319,7 +319,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
                   context.l10n.dontAskAgain,
                   size: 14,
                   variant: TextVariant.semiBold,
-                  color: Theme.of(ctx).colorScheme.onSurfaceVariant,
+                  color: ctx.colors.onSurfaceVariant,
                 ),
                 value: dontAskAgain,
                 onChanged: (v) => setState(() => dontAskAgain = v ?? false),

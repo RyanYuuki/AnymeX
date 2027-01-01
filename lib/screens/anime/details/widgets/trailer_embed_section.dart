@@ -5,6 +5,9 @@ import 'package:anymex/models/Media/media.dart' show MediaTrailer;
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/utils/youtube_trailer_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -60,9 +63,6 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
   }
 
   String get _hqPoster => widget.trailer.resolvedThumbnail;
-
-  String get _maxResPoster =>
-      'https://img.youtube.com/vi/$_safeVideoId/maxresdefault.jpg';
 
   String _buildPlayerHtml(String safeId) {
     return '''
@@ -379,21 +379,17 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.network(
-            _maxResPoster,
+          AnymeXImage(
+            imageUrl: _hqPoster,
             fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => Image.network(
-              _hqPoster,
-              fit: BoxFit.cover,
-              errorBuilder: (_, __, ___) => Container(color: Colors.black),
-            ),
+            radius: 0,
           ),
           Container(
             color: Colors.black.withValues(alpha: showLoader ? 0.55 : 0.35),
           ),
           Center(
             child: showLoader
-                ? CircularProgressIndicator(color: colors.primary)
+                ? const AnymeXProgressIndicator()
                 : Container(
                     width: 56,
                     height: 56,
@@ -474,20 +470,18 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
           children: [
             if (_mode == _TrailerViewMode.nativePlayer &&
                 _streams.length > 1) ...[
-              PopupMenuButton<int>(
-                initialValue: _selectedStreamIndex,
-                onSelected: _switchQuality,
-                itemBuilder: (_) => [
+              AnymeXPopupMenuButton<int>(
+                onSelected: (index) {
+                  if (index != null) _switchQuality(index);
+                },
+                items: [
                   for (var i = 0; i < _streams.length; i++)
-                    PopupMenuItem(
+                    AnymeXMenuItem<int>(
                       value: i,
-                      child: AnymeXText(
-                        _streams[i].qualityLabel,
-                        size: 12,
-                        variant: i == _selectedStreamIndex
-                            ? TextVariant.bold
-                            : TextVariant.regular,
-                      ),
+                      title: _streams[i].qualityLabel,
+                      trailingIcon: i == _selectedStreamIndex
+                          ? Icons.check_rounded
+                          : null,
                     ),
                 ],
                 child: Padding(

@@ -15,6 +15,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/screens/library/editor/history_editor.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/controllers/settings/methods.dart';
@@ -216,7 +217,7 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: theme.colorScheme.primary.withOpacity(0.12),
+                          color: theme.colorScheme.primary.withValues(alpha: 0.12),
                           borderRadius:
                               BorderRadius.circular(12.multiplyRadius()),
                         ),
@@ -259,11 +260,11 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
                                     horizontal: 10, vertical: 8),
                                 decoration: BoxDecoration(
                                   color:
-                                      theme.colorScheme.error.withOpacity(0.12),
+                                      theme.colorScheme.error.withValues(alpha: 0.12),
                                   borderRadius: leftRadius,
                                   border: Border.all(
                                     color: theme.colorScheme.error
-                                        .withOpacity(0.2),
+                                        .withValues(alpha: 0.2),
                                     width: 0.8,
                                   ),
                                 ),
@@ -601,7 +602,7 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
         width: 42,
         height: 42,
         decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withOpacity(0.1),
+          color: theme.colorScheme.primary.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10.multiplyRadius()),
         ),
         child: Icon(
@@ -630,7 +631,7 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
           Container(
             padding: const EdgeInsets.all(32),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainer.withOpacity(0.5),
+              color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -735,7 +736,7 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
             borderSide: BorderSide(color: theme.colorScheme.primary),
           ),
           filled: true,
-          fillColor: theme.colorScheme.surfaceContainer.withOpacity(0.3),
+          fillColor: theme.colorScheme.surfaceContainer.withValues(alpha: 0.3),
         ),
       ),
       confirmText: context.l10n.rename,
@@ -799,7 +800,7 @@ class _CustomListsEditorState extends State<CustomListsEditor> {
             borderSide: BorderSide(color: theme.colorScheme.primary),
           ),
           filled: true,
-          fillColor: theme.colorScheme.surfaceContainer.withOpacity(0.3),
+          fillColor: theme.colorScheme.surfaceContainer.withValues(alpha: 0.3),
         ),
       ),
       confirmText: context.l10n.create,
@@ -909,7 +910,7 @@ class __ListMediaEditorBottomSheetState
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
           color:
-              isSelected ? colors.primary : colors.onSurface.withOpacity(0.24),
+              isSelected ? colors.primary : colors.onSurface.withValues(alpha: 0.24),
           width: 2,
         ),
         color: isSelected ? colors.primary : Colors.transparent,
@@ -964,7 +965,7 @@ class __ListMediaEditorBottomSheetState
                         AnymeXText(
                           context.l10n.itemsTotal(allItems.length),
                           style: TextStyle(
-                            color: colors.onSurface.withOpacity(0.5),
+                            color: colors.onSurface.withValues(alpha: 0.5),
                             fontSize: 13,
                             fontWeight: FontWeight.w500,
                           ),
@@ -988,51 +989,13 @@ class __ListMediaEditorBottomSheetState
               Row(
                 children: [
                   Expanded(
-                    child: Container(
+                    child: AnymeXSearchBar(
+                      controller: _searchController,
+                      hintText: context.l10n.searchItemsInList,
                       height: 46,
-                      decoration: BoxDecoration(
-                        color: colors.surfaceContainer.withOpacity(0.4),
-                        borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(12),
-                            right: Radius.circular(5)),
-                        border:
-                            Border.all(color: colors.outline.withOpacity(0.1)),
-                      ),
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: Row(
-                        children: [
-                          Icon(Iconsax.search_normal_1,
-                              color: colors.onSurface.withOpacity(0.5),
-                              size: 18),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              controller: _searchController,
-                              style: TextStyle(
-                                color: colors.onSurface,
-                                fontSize: 14,
-                              ),
-                              decoration: InputDecoration(
-                                hintText: context.l10n.searchItemsInList,
-                                hintStyle: TextStyle(
-                                  color: colors.onSurface.withOpacity(0.4),
-                                  fontSize: 14,
-                                ),
-                                filled: false,
-                                border: InputBorder.none,
-                                isDense: true,
-                              ),
-                            ),
-                          ),
-                          if (_searchQuery.isNotEmpty)
-                            GestureDetector(
-                              onTap: () => _searchController.clear(),
-                              child: Icon(Icons.close_rounded,
-                                  color: colors.onSurface.withOpacity(0.6),
-                                  size: 18),
-                            ),
-                        ],
-                      ),
+                      borderRadius: 12,
+                      backgroundColor: colors.surfaceContainer.withValues(alpha: 0.4),
+                      borderColor: colors.outline.withValues(alpha: 0.1),
                     ),
                   ),
                   const SizedBox(width: 2),
@@ -1049,8 +1012,8 @@ class __ListMediaEditorBottomSheetState
                           height: 46,
                           decoration: BoxDecoration(
                             border: Border.all(
-                                color: colors.outline.withOpacity(0.1)),
-                            color: colors.surfaceContainer.withOpacity(0.4),
+                                color: colors.outline.withValues(alpha: 0.1)),
+                            color: colors.surfaceContainer.withValues(alpha: 0.4),
                             borderRadius: const BorderRadius.horizontal(
                                 right: Radius.circular(12),
                                 left: Radius.circular(5)),
@@ -1081,13 +1044,13 @@ class __ListMediaEditorBottomSheetState
                             margin: const EdgeInsets.only(bottom: 10),
                             decoration: BoxDecoration(
                               color: isSelected
-                                  ? colors.primary.withOpacity(0.08)
-                                  : colors.surfaceContainer.withOpacity(0.4),
+                                  ? colors.primary.withValues(alpha: 0.08)
+                                  : colors.surfaceContainer.withValues(alpha: 0.4),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
                                 color: isSelected
-                                    ? colors.primary.withOpacity(0.4)
-                                    : colors.outline.withOpacity(0.1),
+                                    ? colors.primary.withValues(alpha: 0.4)
+                                    : colors.outline.withValues(alpha: 0.1),
                                 width: isSelected ? 1.5 : 1.0,
                               ),
                             ),
@@ -1172,7 +1135,7 @@ class __ListMediaEditorBottomSheetState
                                                       vertical: 3),
                                               decoration: BoxDecoration(
                                                 color: colors.primary
-                                                    .withOpacity(0.12),
+                                                    .withValues(alpha: 0.12),
                                                 borderRadius:
                                                     BorderRadius.circular(8),
                                               ),
@@ -1197,7 +1160,7 @@ class __ListMediaEditorBottomSheetState
                                             color: colors.error, size: 18),
                                         style: IconButton.styleFrom(
                                           backgroundColor:
-                                              colors.error.withOpacity(0.1),
+                                              colors.error.withValues(alpha: 0.1),
                                           shape: RoundedRectangleBorder(
                                             borderRadius:
                                                 BorderRadius.circular(12),
@@ -1227,9 +1190,9 @@ class __ListMediaEditorBottomSheetState
                     padding: const EdgeInsets.symmetric(
                         horizontal: 20, vertical: 12),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainer.withOpacity(0.85),
+                      color: colors.surfaceContainer.withValues(alpha: 0.85),
                       border:
-                          Border.all(color: colors.outline.withOpacity(0.15)),
+                          Border.all(color: colors.outline.withValues(alpha: 0.15)),
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Row(
@@ -1285,7 +1248,7 @@ class __ListMediaEditorBottomSheetState
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _selectedItemIndices.isNotEmpty
                                 ? colors.error
-                                : colors.error.withOpacity(0.3),
+                                : colors.error.withValues(alpha: 0.3),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -1314,7 +1277,7 @@ class __ListMediaEditorBottomSheetState
           Icon(
             Iconsax.folder_open5,
             size: 64,
-            color: theme.colorScheme.onSurface.withOpacity(0.3),
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
           ),
           const SizedBox(height: 16),
           AnymeXText(
@@ -1333,7 +1296,7 @@ class __ListMediaEditorBottomSheetState
                 ? context.l10n.tryCheckingSpellingKeywords
                 : context.l10n.browseMediaAddToList,
             style: TextStyle(
-              color: theme.colorScheme.onSurface.withOpacity(0.5),
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
               fontSize: 13,
             ),
             textAlign: TextAlign.center,

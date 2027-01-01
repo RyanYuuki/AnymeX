@@ -6,6 +6,7 @@ import 'package:anymex/widgets/non_widgets/recommend_sheet.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class RecommendIconButton extends StatelessWidget {
   final Media media;
@@ -24,25 +25,11 @@ class RecommendIconButton extends StatelessWidget {
   });
 
   void _openSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: MediaQuery.of(ctx).viewInsets,
-          child: SingleChildScrollView(
-            child: RecommendSheet(
-              media: media,
-              mediaItemType: mediaItemType,
-              existingEntry: existingEntry,
-            ),
-          ),
-        );
-      },
+    RecommendSheet.show(
+      context,
+      media,
+      mediaItemType,
+      existingEntry: existingEntry,
     );
   }
 
@@ -56,7 +43,7 @@ class RecommendIconButton extends StatelessWidget {
     final icon = Icon(
       Icons.recommend_rounded,
       size: 20,
-      color: Theme.of(context).colorScheme.onSurface,
+      color: context.colors.onSurface,
     );
 
     if (buttonBuilder != null) {

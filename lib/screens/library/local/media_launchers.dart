@@ -19,7 +19,9 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -251,37 +253,34 @@ void showPlayUrlHeadersSheet(
 
         Future<void> openPasteDialog() async {
           final pasteCtrl = TextEditingController();
-          await showDialog(
-            context: sheetCtx,
-            builder: (dlgCtx) => AnymeXDialog(
-              title: sheetCtx.l10n.pasteJsonOrCurlHeaders,
-              confirmText: sheetCtx.l10n.addHeader,
-              onConfirm: () {
-                final parsed = _parsePastedHeaders(pasteCtrl.text);
-                if (parsed.isEmpty) return;
-                setSheetState(() {
-                  headerRows.removeWhere((r) =>
-                      r.key.text.trim().isEmpty && r.value.text.trim().isEmpty);
-                  parsed.forEach((k, v) {
-                    headerRows.add((
-                      key: TextEditingController(text: k),
-                      value: TextEditingController(text: v),
-                    ));
-                  });
+          await AnymeXDialog(
+            title: sheetCtx.l10n.pasteJsonOrCurlHeaders,
+            confirmText: sheetCtx.l10n.addHeader,
+            onConfirm: () {
+              final parsed = _parsePastedHeaders(pasteCtrl.text);
+              if (parsed.isEmpty) return;
+              setSheetState(() {
+                headerRows.removeWhere((r) =>
+                    r.key.text.trim().isEmpty && r.value.text.trim().isEmpty);
+                parsed.forEach((k, v) {
+                  headerRows.add((
+                    key: TextEditingController(text: k),
+                    value: TextEditingController(text: v),
+                  ));
                 });
-              },
-              contentWidget: TextField(
-                controller: pasteCtrl,
-                maxLines: 5,
-                decoration: InputDecoration(
-                  hintText: '{"Referer": "https://..."}',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
+              });
+            },
+            contentWidget: TextField(
+              controller: pasteCtrl,
+              maxLines: 5,
+              decoration: InputDecoration(
+                hintText: '{"Referer": "https://..."}',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
                 ),
               ),
             ),
-          );
+          ).show(sheetCtx);
           pasteCtrl.dispose();
         }
 
@@ -397,9 +396,11 @@ void showPlayUrlHeadersSheet(
                   runSpacing: 6,
                   children: presets
                       .map(
-                        (preset) => ActionChip(
-                          label: AnymeXText(preset, size: 12),
-                          onPressed: () => addHeaderRow(preset),
+                        (preset) => AnymeXChip(
+                          label: preset,
+                          isSelected: false,
+                          showCheck: false,
+                          onSelected: (_) => addHeaderRow(preset),
                         ),
                       )
                       .toList(),
@@ -660,13 +661,10 @@ void showPlayMagnetSheet(BuildContext context) {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       if (isLoading)
-                        SizedBox(
+                        const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: colors.onPrimary,
-                          ),
+                          child: AnymeXProgressIndicator(strokeWidth: 2),
                         )
                       else
                         Icon(Icons.play_arrow_rounded, color: colors.onPrimary),

@@ -563,7 +563,7 @@ class _CalendarState extends State<Calendar>
               errorMessage ?? context.l10n.failedToLoadCalendarData,
               textAlign: TextAlign.center,
               size: 14,
-              color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
+              color: context.colors.onSurface.opaque(0.7),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(

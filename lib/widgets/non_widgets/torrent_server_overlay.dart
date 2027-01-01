@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex_extension_runtime_bridge/Engines/TorrentEngine/TorrServerAddon.dart';
 import 'package:flutter/material.dart';
@@ -194,13 +195,13 @@ class _TorrentServerOverlayWidgetState
     return ClipRRect(
       borderRadius: BorderRadius.circular(4),
       child: isDownloading
-          ? LinearProgressIndicator(
+          ? AnymeXLinearIndicator(
               value: progress > 0 ? progress : null,
               backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
               color: theme.primary,
               minHeight: 4,
             )
-          : LinearProgressIndicator(
+          : AnymeXLinearIndicator(
               backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
               color: theme.primary,
               minHeight: 4,

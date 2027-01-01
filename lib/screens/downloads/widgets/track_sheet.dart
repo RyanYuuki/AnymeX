@@ -12,8 +12,13 @@ import 'package:anymex/screens/settings/sub_settings/settings_accounts.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -138,9 +143,7 @@ class _TrackSheetState extends State<_TrackSheet> {
       if (mounted) setState(() => _searchResults = results);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: AnymeXText(context.l10n.searchFailed2(e.toString()))),
-        );
+        errorSnackBar(context.l10n.searchFailed2(e.toString()));
       }
     } finally {
       if (mounted) setState(() => _searching = false);
@@ -238,7 +241,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: theme.onSurface.withOpacity(0.5),
+                            color: theme.onSurface.withValues(alpha: 0.5),
                             fontSize: 11,
                           ),
                         ),
@@ -259,7 +262,7 @@ class _TrackSheetState extends State<_TrackSheet> {
             ),
             Divider(
                 height: 1,
-                color: theme.outlineVariant.withOpacity(0.2)),
+                color: theme.outlineVariant.withValues(alpha: 0.2)),
             if (loggedTrackers.isEmpty)
               _buildNoTrackersState(theme)
             else if (_searchingTracker != null)
@@ -285,7 +288,7 @@ class _TrackSheetState extends State<_TrackSheet> {
             AnymeXText(
               context.l10n.loggedInTrackingServices,
               style: TextStyle(
-                color: theme.onSurface.withOpacity(0.5),
+                color: theme.onSurface.withValues(alpha: 0.5),
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 0.4,
@@ -307,7 +310,7 @@ class _TrackSheetState extends State<_TrackSheet> {
               'A single media can be tracked on all logged-in services at once. '
               '${context.l10n.progressPushedParallel}',
               style: TextStyle(
-                color: theme.onSurface.withOpacity(0.4),
+                color: theme.onSurface.withValues(alpha: 0.4),
                 fontSize: 11,
                 height: 1.4,
               ),
@@ -330,12 +333,12 @@ class _TrackSheetState extends State<_TrackSheet> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.3),
+        color: theme.surfaceContainer.withValues(alpha: 0.3),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: bound
-              ? Color(tracker.color).withOpacity(0.4)
-              : theme.outlineVariant.withOpacity(0.2),
+              ? Color(tracker.color).withValues(alpha: 0.4)
+              : theme.outlineVariant.withValues(alpha: 0.2),
         ),
       ),
       child: Row(
@@ -381,14 +384,14 @@ class _TrackSheetState extends State<_TrackSheet> {
                             const SizedBox(width: 6),
                             Icon(Icons.edit_rounded,
                                 size: 11,
-                                color: theme.onSurface.withOpacity(0.3)),
+                                color: theme.onSurface.withValues(alpha: 0.3)),
                           ],
                         ),
                         const SizedBox(height: 2),
                         AnymeXText(
                           _formatBindingSummary(b),
                           style: TextStyle(
-                            color: theme.onSurface.withOpacity(0.55),
+                            color: theme.onSurface.withValues(alpha: 0.55),
                             fontSize: 11,
                           ),
                         ),
@@ -410,7 +413,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                       AnymeXText(
                         context.l10n.notTracked,
                         style: TextStyle(
-                          color: theme.onSurface.withOpacity(0.4),
+                          color: theme.onSurface.withValues(alpha: 0.4),
                           fontSize: 11,
                         ),
                       ),
@@ -424,13 +427,13 @@ class _TrackSheetState extends State<_TrackSheet> {
                 IconButton(
                   tooltip: context.l10n.edit,
                   icon: Icon(Icons.edit_rounded,
-                      size: 18, color: theme.primary.withOpacity(0.8)),
+                      size: 18, color: theme.primary.withValues(alpha: 0.8)),
                   onPressed: () => _showEditDialog(context, theme, tracker, b),
                 ),
                 IconButton(
                   tooltip: context.l10n.unbind,
                   icon: Icon(Icons.link_off_rounded,
-                      size: 18, color: theme.error.withOpacity(0.7)),
+                      size: 18, color: theme.error.withValues(alpha: 0.7)),
                   onPressed: () => _unbind(b),
                 ),
               ],
@@ -450,7 +453,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                 IconButton(
                   tooltip: context.l10n.search,
                   icon: Icon(Icons.search_rounded,
-                      size: 18, color: theme.onSurface.withOpacity(0.6)),
+                      size: 18, color: theme.onSurface.withValues(alpha: 0.6)),
                   onPressed: () {
                     setState(() {
                       _searchingTracker = tracker;
@@ -575,10 +578,10 @@ class _TrackSheetState extends State<_TrackSheet> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
               decoration: BoxDecoration(
-                color: theme.surfaceContainer.withOpacity(0.3),
+                color: theme.surfaceContainer.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                    color: theme.outlineVariant.withOpacity(0.15)),
+                    color: theme.outlineVariant.withValues(alpha: 0.15)),
               ),
               child: Row(
                 children: categories.map((c) {
@@ -599,12 +602,12 @@ class _TrackSheetState extends State<_TrackSheet> {
                             horizontal: 8, vertical: 7),
                         decoration: BoxDecoration(
                           color: selected
-                              ? Color(tracker.color).withOpacity(0.18)
+                              ? Color(tracker.color).withValues(alpha: 0.18)
                               : Colors.transparent,
                           borderRadius: BorderRadius.circular(7),
                           border: Border.all(
                             color: selected
-                                ? Color(tracker.color).withOpacity(0.4)
+                                ? Color(tracker.color).withValues(alpha: 0.4)
                                 : Colors.transparent,
                           ),
                         ),
@@ -616,7 +619,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                                 size: 12,
                                 color: selected
                                     ? Color(tracker.color)
-                                    : theme.onSurface.withOpacity(0.5)),
+                                    : theme.onSurface.withValues(alpha: 0.5)),
                             const SizedBox(width: 5),
                             Flexible(
                               child: AnymeXText(
@@ -626,7 +629,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                                   fontWeight: FontWeight.w700,
                                   color: selected
                                       ? Color(tracker.color)
-                                      : theme.onSurface.withOpacity(0.6),
+                                      : theme.onSurface.withValues(alpha: 0.6),
                                 ),
                                 overflow: TextOverflow.ellipsis,
                               ),
@@ -655,25 +658,13 @@ class _TrackSheetState extends State<_TrackSheet> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: TextField(
+            child: AnymeXSearchBar(
               controller: _searchCtrl,
-              autofocus: true,
-              textInputAction: TextInputAction.search,
+              autoFocus: true,
+              hintText: context.l10n.searchFor(
+                  tracker.label.toString(), widget.title.toString()),
               onSubmitted: (q) => _runSearch(tracker, q),
-              decoration: InputDecoration(
-                hintText: context.l10n.searchFor(tracker.label.toString(), widget.title.toString()),
-                hintStyle: TextStyle(
-                    color: theme.onSurface.withOpacity(0.4), fontSize: 13),
-                prefixIcon: Icon(Icons.search_rounded,
-                    size: 20, color: theme.onSurface.withOpacity(0.5)),
-                filled: true,
-                fillColor: theme.surfaceContainer.withOpacity(0.4),
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              borderRadius: 12,
             ),
           ),
           if (isSimkl) _buildSimklCategoryTabs(context, theme, tracker),
@@ -682,38 +673,20 @@ class _TrackSheetState extends State<_TrackSheet> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Row(
                 children: [
-                  FilterChip(
-                    label: const AnymeXText('18+',
-                        style: TextStyle(
-                            fontSize: 11, fontWeight: FontWeight.w700)),
-                    selected: _showAdult,
-                    selectedColor: theme.error.withOpacity(0.25),
-                    checkmarkColor: theme.error,
-                    labelStyle: TextStyle(
-                      color: _showAdult
-                          ? theme.error
-                          : theme.onSurface.withOpacity(0.6),
-                    ),
-                    backgroundColor: theme.surfaceContainer.withOpacity(0.3),
-                    side: BorderSide(
-                      color: _showAdult
-                          ? theme.error.withOpacity(0.4)
-                          : theme.outlineVariant.withOpacity(0.2),
-                    ),
-                    showCheckmark: false,
+                  AnymeXChip(
+                    label: '18+',
+                    isSelected: _showAdult,
+                    showCheck: false,
                     avatar: Icon(
                       _showAdult
                           ? Icons.visibility_rounded
                           : Icons.visibility_off_rounded,
                       size: 13,
                       color: _showAdult
-                          ? theme.error
-                          : theme.onSurface.withOpacity(0.4),
+                          ? theme.onPrimary
+                          : theme.onSurfaceVariant,
                     ),
                     onSelected: (_) => _toggleAdult(tracker),
-                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                    visualDensity: VisualDensity.compact,
-                    padding: EdgeInsets.zero,
                   ),
                   const SizedBox(width: 8),
                   AnymeXText(
@@ -721,7 +694,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                         ? context.l10n.showingAllTitles18Plus
                         : context.l10n.hiding18PlusContent,
                     style: TextStyle(
-                      color: theme.onSurface.withOpacity(0.4),
+                      color: theme.onSurface.withValues(alpha: 0.4),
                       fontSize: 11,
                     ),
                   ),
@@ -730,9 +703,8 @@ class _TrackSheetState extends State<_TrackSheet> {
             ),
           Expanded(
             child: _searching
-                ? Center(
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: theme.primary),
+                ? const Center(
+                    child: AnymeXProgressIndicator(strokeWidth: 2),
                   )
                 : _searchResults.isEmpty
                     ? Center(
@@ -742,7 +714,7 @@ class _TrackSheetState extends State<_TrackSheet> {
                             context.l10n.noResultsTrySearchingByTitle,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: theme.onSurface.withOpacity(0.4),
+                              color: theme.onSurface.withValues(alpha: 0.4),
                               fontSize: 12,
                             ),
                           ),
@@ -810,13 +782,14 @@ class _TrackSheetState extends State<_TrackSheet> {
   ) {
     return Container(
       decoration: BoxDecoration(
-        color: theme.surfaceContainer.withOpacity(0.25),
+        color: theme.surfaceContainer.withValues(alpha: 0.25),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.outlineVariant.withOpacity(0.15)),
+        border: Border.all(color: theme.outlineVariant.withValues(alpha: 0.15)),
       ),
-      child: ListTile(
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: AnymeXTile(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+        showChevron: false,
+        maxLines: 2,
         leading: ClipRRect(
           borderRadius: BorderRadius.circular(8),
           child: (r.poster.isNotEmpty && r.poster != '?')
@@ -830,32 +803,24 @@ class _TrackSheetState extends State<_TrackSheet> {
               : Container(
                   width: 44,
                   height: 62,
-                  color: theme.surfaceContainer.withOpacity(0.5),
+                  color: theme.surfaceContainer.withValues(alpha: 0.5),
                   child: Icon(Icons.movie_outlined,
-                      size: 20, color: theme.onSurface.withOpacity(0.3)),
+                      size: 20, color: theme.onSurface.withValues(alpha: 0.3)),
                 ),
         ),
-        title: AnymeXText(
-          r.title,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            color: theme.onSurface,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
+        title: r.title,
+        titleStyle: TextStyle(
+          color: theme.onSurface,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
         ),
-        subtitle: AnymeXText(
-          _formatSearchResultSubtitle(r, tracker),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-              color: theme.onSurface.withOpacity(0.5), fontSize: 11),
-        ),
+        subtitle: _formatSearchResultSubtitle(r, tracker),
+        subtitleStyle: TextStyle(
+            color: theme.onSurface.withValues(alpha: 0.5), fontSize: 11),
         trailing: FilledButton.tonal(
           onPressed: () => _pickResult(tracker, r),
           style: FilledButton.styleFrom(
-            backgroundColor: Color(tracker.color).withOpacity(0.15),
+            backgroundColor: Color(tracker.color).withValues(alpha: 0.15),
             foregroundColor: Color(tracker.color),
             padding: const EdgeInsets.symmetric(horizontal: 12),
             minimumSize: const Size(0, 34),
@@ -873,7 +838,7 @@ class _TrackSheetState extends State<_TrackSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           Icon(Icons.login_rounded,
-              size: 36, color: theme.onSurface.withOpacity(0.3)),
+              size: 36, color: theme.onSurface.withValues(alpha: 0.3)),
           const SizedBox(height: 14),
           AnymeXText(
             context.l10n.noTrackingServiceConnected,
@@ -888,7 +853,7 @@ class _TrackSheetState extends State<_TrackSheet> {
             context.l10n.loginTrackersHint,
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: theme.onSurface.withOpacity(0.5),
+              color: theme.onSurface.withValues(alpha: 0.5),
               fontSize: 12,
               height: 1.4,
             ),

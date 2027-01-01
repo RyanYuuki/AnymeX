@@ -16,6 +16,8 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_animated_logo.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -346,13 +348,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   Widget _buildCard({required Widget child, EdgeInsetsGeometry? padding}) {
     final colors = context.colors;
-    return Container(
+    return AnymeXContainer(
       width: double.infinity,
       padding: padding ?? const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
-        borderRadius: BorderRadius.circular(24),
-      ),
+      color: colors.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
+      radius: 24,
       child: child,
     );
   }
@@ -767,13 +767,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                           vertical: 10,
                         ),
                         child: _isSigningIn
-                            ? SizedBox(
+                            ? const SizedBox(
                                 width: 16,
                                 height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: colors.onPrimary,
-                                ),
+                                child: AnymeXProgressIndicator(),
                               )
                             : AnymeXText(
                                 context.l10n.signIn,

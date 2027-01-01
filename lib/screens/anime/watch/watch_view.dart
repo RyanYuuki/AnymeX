@@ -33,6 +33,7 @@ import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class _WatchiumOverlays extends StatelessWidget {
   const _WatchiumOverlays();
@@ -197,7 +198,7 @@ class _WatchScreenState extends State<WatchScreen> {
         },
         child: Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: posterScheme ?? Theme.of(context).colorScheme,
+            colorScheme: posterScheme ?? context.colors,
             focusColor: Colors.transparent,
             highlightColor: Colors.transparent,
           ),

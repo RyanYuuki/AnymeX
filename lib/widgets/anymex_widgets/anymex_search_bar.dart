@@ -1,6 +1,10 @@
+import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:get/get.dart';
 
 class AnymeXSearchBar extends StatefulWidget {
   final TextEditingController? controller;
@@ -61,6 +65,9 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
   void didUpdateWidget(AnymeXSearchBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.controller != oldWidget.controller) {
+      if (oldWidget.controller == null) {
+        _effectiveController.dispose();
+      }
       _effectiveController = widget.controller ?? TextEditingController();
     }
   }
@@ -73,9 +80,18 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
     super.dispose();
   }
 
+  String? _resolveFontFamily() {
+    final customFamily = Get.isRegistered<ThemeController>()
+        ? Get.find<ThemeController>().appFontFamily
+        : (Get.isRegistered<Settings>() ? settingsController.appFontFamily : '');
+    if (customFamily.isEmpty) return 'Linotte';
+    return customFamily == 'System' ? null : customFamily;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
+    final fontFamily = _resolveFontFamily();
 
     return Padding(
       padding: widget.padding ?? EdgeInsets.zero,
@@ -99,7 +115,7 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
                 icon: Icon(
                   Icons.cancel_rounded,
                   size: 18,
-                  color: colors.onSurface.withOpacity(0.5),
+                  color: colors.onSurface.withValues(alpha: 0.5),
                 ),
               );
             }
@@ -129,25 +145,25 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
               onSubmitted: widget.onSubmitted,
               style: TextStyle(
                 fontSize: 14,
-                fontFamily: 'Linotte',
+                fontFamily: fontFamily,
                 fontWeight: FontWeight.w500,
                 color: colors.onSurface,
               ),
               decoration: InputDecoration(
                 filled: true,
                 fillColor: widget.backgroundColor ??
-                    colors.surfaceContainerHighest.withOpacity(0.35),
+                    colors.surfaceContainerHighest.withValues(alpha: 0.35),
                 hintText: widget.hintText ?? context.l10n.searchEllipsis,
                 hintStyle: TextStyle(
                   fontSize: 13,
-                  fontFamily: 'Linotte',
-                  color: colors.onSurface.withOpacity(0.45),
+                  fontFamily: fontFamily,
+                  color: colors.onSurface.withValues(alpha: 0.45),
                 ),
                 prefixIcon: widget.prefixIcon ??
                     Icon(
                       IconlyLight.search,
                       size: 18,
-                      color: colors.onSurface.withOpacity(0.5),
+                      color: colors.onSurface.withValues(alpha: 0.5),
                     ),
                 suffixIcon: effectiveSuffix,
                 contentPadding: widget.contentPadding ??
@@ -156,14 +172,14 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
                   borderRadius: BorderRadius.circular(widget.borderRadius),
                   borderSide: BorderSide(
                     color: widget.borderColor ??
-                        colors.onSurface.withOpacity(0.08),
+                        colors.onSurface.withValues(alpha: 0.08),
                     width: 0.5,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(widget.borderRadius),
                   borderSide: BorderSide(
-                    color: colors.primary.withOpacity(0.4),
+                    color: colors.primary.withValues(alpha: 0.4),
                     width: 1.2,
                   ),
                 ),

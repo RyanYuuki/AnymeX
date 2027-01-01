@@ -185,7 +185,7 @@ class AnymeXPills extends StatelessWidget {
     required BorderRadius selectedBorderRadius,
     bool isExpanded = false,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final activeRadius = item.isSelected ? selectedBorderRadius : borderRadius;
     const springCurve = Cubic(0.34, 1.56, 0.64, 1.0);
     bool isPressed = false;

@@ -13,16 +13,18 @@ import 'package:anymex/widgets/common/big_carousel_gate.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/common/future_reusable_carousel.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:auto_size_text/auto_size_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/ui_labels.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 Widget buildSection(String title, dynamic data,
     {DataVariant variant = DataVariant.regular,
@@ -76,19 +78,19 @@ Widget buildLoader(String title) {
   );
 }
 
-Container buildChip(String label) {
-  return Container(
+Widget buildChip(String label) {
+  final colors = Get.context?.colors ?? Get.theme.colorScheme;
+  return AnymeXContainer(
     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
     margin: const EdgeInsets.symmetric(vertical: 2, horizontal: 10),
-    decoration: BoxDecoration(
-      color: Get.theme.colorScheme.primary,
-      borderRadius: BorderRadius.circular(10),
-    ),
+    color: colors.primary,
+    radius: 10,
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: AnymeXText(label,
+      child: AnymeXText(
+        label,
         variant: TextVariant.bold,
-        color: Get.theme.colorScheme.onPrimary,
+        color: colors.onPrimary,
         size: 14,
       ),
     ),
@@ -158,7 +160,7 @@ class _UnderratedCarousel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final colors = context.colors;
 
     if (data.isEmpty) return const SizedBox.shrink();
 
@@ -174,30 +176,26 @@ class _UnderratedCarousel extends StatelessWidget {
               children: [
                 AnymeXText(
                   uiLabel(context.l10n, title),
-                  style: TextStyle(
-                    fontFamily: 'Linotte',
-                    fontSize: 17,
-                    color: theme.colorScheme.primary,
-                  ),
+                  variant: TextVariant.regular,
+                  size: 17,
+                  color: colors.primary,
                 ),
                 if (onSeeAll != null)
-                  GestureDetector(
+                  AnymexOnTap(
                     onTap: onSeeAll,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         AnymeXText(
-                          Get.context!.l10n.homeSeeAll,
-                          style: TextStyle(
-                            fontFamily: 'Linotte',
-                            fontSize: 13,
-                            color: theme.colorScheme.primary.withOpacity(0.7),
-                          ),
+                          context.l10n.homeSeeAll,
+                          variant: TextVariant.regular,
+                          size: 13,
+                          color: colors.primary.withValues(alpha: 0.7),
                         ),
                         Icon(
                           Icons.arrow_forward_ios_rounded,
                           size: 13,
-                          color: theme.colorScheme.primary.withOpacity(0.7),
+                          color: colors.primary.withValues(alpha: 0.7),
                         ),
                       ],
                     ),
@@ -255,11 +253,10 @@ class _UnderratedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final carouselData = item.toCarouselData(isManga: type == ItemType.manga);
     final tag = 'underrated-${carouselData.id}';
 
-    return GestureDetector(
+    return AnymexOnTap(
       onTap: () => _navigateToDetails(context),
       onLongPress: () => _showPeekPopup(context),
       child: Stack(
@@ -274,14 +271,15 @@ class _UnderratedCard extends StatelessWidget {
             Positioned(
               top: 6,
               left: 6,
-              child: _buildAuthorBadge(context, theme),
+              child: _buildAuthorBadge(context),
             ),
         ],
       ),
     );
   }
 
-  Widget _buildAuthorBadge(BuildContext context, ThemeData theme) {
+  Widget _buildAuthorBadge(BuildContext context) {
+    final colors = context.colors;
     final serviceHandler = Get.find<ServiceHandler>();
     final serviceType = serviceHandler.serviceType.value;
     final isAnilist = serviceType == ServicesType.anilist;
@@ -290,62 +288,58 @@ class _UnderratedCard extends StatelessWidget {
     final hasAuthor = author != null && author.isNotEmpty;
     final isAdmin = item.isFirstReasonAdmin;
 
-    final badge = Container(
+    final badge = ConstrainedBox(
       constraints: BoxConstraints(maxWidth: isAdmin ? 115 : 100),
-      padding: const EdgeInsets.only(
-        left: 3,
-        right: 10,
-        top: 3,
-        bottom: 3,
-      ),
-      margin: const EdgeInsets.only(left: 5),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.secondaryContainer.withOpacity(0.85),
-        borderRadius: BorderRadius.circular(50),
+      child: AnymeXContainer(
+        padding: const EdgeInsets.only(
+          left: 3,
+          right: 10,
+          top: 3,
+          bottom: 3,
+        ),
+        margin: const EdgeInsets.only(left: 5),
+        color: colors.secondaryContainer.withValues(alpha: 0.85),
+        radius: 50,
         border: Border.all(
-          color: theme.colorScheme.outline.withOpacity(0.15),
+          color: colors.outline.withValues(alpha: 0.15),
           width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.1),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipOval(
-            child: _AuthorAvatar(
+        shadow: BoxShadow(
+          color: Colors.black.withValues(alpha: 0.1),
+          blurRadius: 6,
+          offset: const Offset(0, 2),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnymeXDecoratedAvatar(
               avatarUrl: avatarUrl,
-              fallbackLabel: author,
               size: 24,
             ),
-          ),
-          const SizedBox(width: 3),
-          Flexible(
-            child: AutoSizeText(
-              author ?? 'Unknown',
-              maxLines: 1,
-              minFontSize: 6,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10,
-                fontFamily: 'Linotte',
-                color: theme.colorScheme.onSecondaryContainer,
-                letterSpacing: 0.2,
+            const SizedBox(width: 3),
+            Flexible(
+              child: AnymeXText(
+                author ?? 'Unknown',
+                maxLines: 1,
+                autoResize: true,
+                minFontSize: 6,
+                overflow: TextOverflow.ellipsis,
+                size: 10,
+                color: colors.onSecondaryContainer,
+                style: const TextStyle(letterSpacing: 0.2),
               ),
             ),
-          ),
-          if (isAdmin)
-            Padding(
-              padding: const EdgeInsets.only(left: 2),
-              child: Icon(Icons.verified_rounded,
-                  size: 11, color: theme.colorScheme.onSecondaryContainer),
-            ),
-        ],
+            if (isAdmin)
+              Padding(
+                padding: const EdgeInsets.only(left: 2),
+                child: Icon(
+                  Icons.verified_rounded,
+                  size: 11,
+                  color: colors.onSecondaryContainer,
+                ),
+              ),
+          ],
+        ),
       ),
     );
 
@@ -353,10 +347,9 @@ class _UnderratedCard extends StatelessWidget {
 
     final hasValidProfile = item.firstReason?.user != null;
 
-    return GestureDetector(
+    return AnymexOnTap(
       onTap: () => _navigateToAuthorProfile(context, isAnilist),
       onLongPress: hasValidProfile ? _navigateToUserRecs : null,
-      behavior: HitTestBehavior.opaque,
       child: badge,
     );
   }
@@ -406,53 +399,6 @@ class _UnderratedCard extends StatelessWidget {
     } else {
       navigateWithAnimation(() => AnimeDetailsPage(media: media, tag: tag));
     }
-  }
-}
-
-class _AuthorAvatar extends StatelessWidget {
-  final String? avatarUrl;
-  final String? fallbackLabel;
-  final double size;
-
-  const _AuthorAvatar({
-    required this.avatarUrl,
-    required this.fallbackLabel,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Theme.of(context).colorScheme.primaryContainer,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasAvatar
-          ? AnymeXImage(
-              imageUrl: avatarUrl!,
-              width: size,
-              height: size,
-              radius: size / 2,
-            )
-          : Center(
-              child: AnymeXText(
-                (fallbackLabel?.trim().isNotEmpty == true
-                        ? fallbackLabel!.trim()[0]
-                        : '?')
-                    .toUpperCase(),
-                style: TextStyle(
-                  fontSize: size * 0.52,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-    );
   }
 }
 

@@ -16,6 +16,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -354,11 +355,10 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        _previewAnimeImage,
+                      AnymeXImage(
+                        imageUrl: _previewAnimeImage,
+                        radius: 0,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            Container(color: const Color(0xFF0E131D)),
                       ),
                       Positioned(
                         left: 12,
@@ -586,11 +586,10 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
-                      Image.network(
-                        _previewAnimeImage,
+                      AnymeXImage(
+                        imageUrl: _previewAnimeImage,
+                        radius: 0,
                         fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) =>
-                            Container(color: const Color(0xFF0E131D)),
                       ),
                       IgnorePointer(
                         child: themeObj.buildIndicator(
@@ -732,11 +731,10 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
                       return Stack(
                         fit: StackFit.expand,
                         children: [
-                          Image.network(
-                            _previewAnimeImage,
+                          const AnymeXImage(
+                            imageUrl: _previewAnimeImage,
+                            radius: 0,
                             fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) =>
-                                Container(color: const Color(0xFF0E131D)),
                           ),
                           Row(
                             children: [
@@ -926,7 +924,7 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
   }
 
   Widget _buildDefaultOnlyNote() {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 8, 16, 10),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),

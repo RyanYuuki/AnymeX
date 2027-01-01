@@ -339,7 +339,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
     String? user2Avatar, {
     bool isLargeScreen = false,
   }) {
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final hasUser1 = user1Name != null && user1Name.trim().isNotEmpty;
     final hasUser2 = user2Name.trim().isNotEmpty;
     final isMatched = hasUser1 && hasUser2;
@@ -737,7 +737,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
   }
 
   Widget _buildDesktopFeatureInfoCard(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -959,7 +959,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
-                        color: Colors.black.withOpacity(0.35),
+                        color: Colors.black.withValues(alpha: 0.35),
                         child: const Center(
                           child: AnymeXProgressIndicator(),
                         ),

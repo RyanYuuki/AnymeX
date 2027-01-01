@@ -6,6 +6,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 enum SeasonalEffectMode {
   off('Off'),
@@ -107,7 +108,7 @@ class _SeasonalEffectsOverlayState extends State<SeasonalEffectsOverlay>
       if (!visible) return const SizedBox.shrink();
 
       _field.mode = mode;
-      final tint = Theme.of(context).colorScheme.tertiary;
+      final tint = context.colors.tertiary;
       return IgnorePointer(
         child: RepaintBoundary(
           child: CustomPaint(

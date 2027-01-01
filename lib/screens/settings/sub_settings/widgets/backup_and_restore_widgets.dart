@@ -193,10 +193,10 @@ class LibraryDashboard extends StatelessWidget {
     return Expanded(
       child: Container(
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainer.opaque(0.4),
+          color: context.colors.surfaceContainer.opaque(0.4),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
-              color: Theme.of(context).colorScheme.outlineVariant.opaque(0.5)),
+              color: context.colors.outlineVariant.opaque(0.5)),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),

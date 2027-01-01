@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnymeXLinearIndicator extends StatelessWidget {
   final double? value;
@@ -29,9 +30,9 @@ class AnymeXLinearIndicator extends StatelessWidget {
   Widget build(BuildContext context) {
     final stroke =
         minHeight != null ? (minHeight! > 5.0 ? 4.0 : minHeight!) : 4.0;
-    final activeColor = color ?? Theme.of(context).colorScheme.primary;
+    final activeColor = color ?? context.colors.primary;
     final track = backgroundColor ??
-        Theme.of(context).colorScheme.surfaceContainerHighest;
+        context.colors.surfaceContainerHighest;
     final progress = value?.clamp(0.0, 1.0);
     final secondaryProgress = secondaryValue?.clamp(0.0, 1.0);
     final secondaryTrack =

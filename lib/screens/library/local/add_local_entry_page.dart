@@ -5,6 +5,8 @@ import 'package:anymex/controllers/local_library/local_library_controller.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -75,14 +77,13 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
     required IconData prefixIcon,
     Widget? suffixIcon,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return InputDecoration(
       filled: true,
       fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.35),
       hintText: hintText,
       hintStyle: TextStyle(
         fontSize: 13,
-        fontFamily: 'Linotte',
         color: colors.onSurface.withValues(alpha: 0.45),
       ),
       prefixIcon: Icon(
@@ -296,9 +297,8 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
       maxLines: maxLines,
       style: TextStyle(
         fontSize: 14,
-        fontFamily: 'Linotte',
         fontWeight: FontWeight.w500,
-        color: Theme.of(context).colorScheme.onSurface,
+        color: context.colors.onSurface,
       ),
       decoration: _inputDecoration(
         context,
@@ -332,7 +332,13 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
           fit: StackFit.expand,
           children: [
             if (hasCover)
-              Image.file(File(_coverPath!), fit: BoxFit.cover)
+              AnymeXImage(
+                imageUrl: _coverPath!,
+                width: 118,
+                height: 172,
+                radius: 0,
+                fit: BoxFit.cover,
+              )
             else
               Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -429,13 +435,10 @@ class _AddLocalEntryPageState extends State<AddLocalEntryPage> {
         tooltip: context.l10n.save,
         onPressed: _isSaving ? null : _saveEntry,
         icon: _isSaving
-            ? SizedBox(
+            ? const SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colors.primary,
-                ),
+                child: AnymeXProgressIndicator(strokeWidth: 2),
               )
             : Icon(Icons.check_rounded, color: colors.primary),
       ),

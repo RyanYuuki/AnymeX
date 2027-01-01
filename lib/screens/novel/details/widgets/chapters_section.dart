@@ -313,7 +313,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
             sliver: DecoratedSliver(
               decoration: BoxDecoration(
                 color:
-                    Theme.of(context).colorScheme.surfaceContainer.opaque(0.3),
+                    context.colors.surfaceContainer.opaque(0.3),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
                   color:
@@ -450,7 +450,7 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
                     child: AnymeXText(context.l10n.wrongTitle,
                       size: 12,
                       variant: TextVariant.semiBold,
-                      color: Theme.of(context).colorScheme.primary,
+                      color: context.colors.primary,
                     ),
                   ),
                 ),

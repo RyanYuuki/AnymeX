@@ -3388,10 +3388,10 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         content = await response.transform(utf8.decoder).join();
         client.close();
       } else {
-        print('[SUBS] Attempting to load local subtitle from path: $url');
+        Logger.i('[SUBS] Attempting to load local subtitle from path: $url');
         final file =
             File(url.replaceFirst('file://', '').replaceAll('%20', ' '));
-        print('[SUBS] file exists? ${await file.exists()}');
+        Logger.i('[SUBS] file exists? ${await file.exists()}');
         if (await file.exists()) {
           final bytes = await file.readAsBytes();
           content = utf8.decode(bytes, allowMalformed: true);

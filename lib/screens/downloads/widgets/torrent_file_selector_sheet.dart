@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -209,7 +210,7 @@ class _TorrentFileSelectorSheetState extends State<TorrentFileSelectorSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(),
+              const AnymeXProgressIndicator(),
               const SizedBox(height: 16),
               AnymeXText(
                 context.l10n.fetchingTorrentFileList,

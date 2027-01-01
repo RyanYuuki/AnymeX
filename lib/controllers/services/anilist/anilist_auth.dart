@@ -4,6 +4,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 import 'package:anymex/utils/oauth_helper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 
 import 'package:anymex/controllers/offline/offline_storage_controller.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
@@ -276,113 +277,68 @@ class AnilistAuth extends GetxController {
     await launchUrlString(url);
     if (!context.mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: theme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        title: AnymeXText(
-          context.l10n.loginWithToken,
-          style: TextStyle(
-            fontFamily: 'Linotte',
-            fontWeight: FontWeight.bold,
-            color: theme.onSurface,
+    AnymeXDialog(
+      title: context.l10n.loginWithToken,
+      confirmText: context.l10n.login,
+      cancelText: context.l10n.actionCancel,
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AnymeXText(
+            context.l10n.pleasePasteTheTokenFrom,
+            color: theme.onSurface.opaque(0.7),
+            maxLines: 5,
           ),
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AnymeXText(
-              context.l10n.pleasePasteTheTokenFrom,
-              style: TextStyle(
-                fontFamily: 'Linotte',
-                color: theme.onSurface.opaque(0.7),
+          const SizedBox(height: 16),
+          TextField(
+            controller: tokenController,
+            decoration: InputDecoration(
+              hintText: context.l10n.enterTokenHere,
+              hintStyle: TextStyle(
+                color: theme.onSurface.opaque(0.5),
               ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: tokenController,
-              decoration: InputDecoration(
-                hintText: context.l10n.enterTokenHere,
-                hintStyle: TextStyle(
-                  fontFamily: 'Linotte',
-                  color: theme.onSurface.opaque(0.5),
-                ),
-                filled: true,
-                fillColor: theme.surfaceVariant,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-              ),
-              style: TextStyle(
-                fontFamily: 'Linotte',
-                color: theme.onSurface,
-              ),
-              maxLines: 3,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: AnymeXText(
-              context.l10n.actionCancel,
-              style: TextStyle(
-                fontFamily: 'Linotte',
-                color: theme.onSurface.opaque(0.7),
-              ),
-            ),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final token = tokenController.text.trim();
-              if (token.isNotEmpty) {
-                Navigator.pop(context);
-                try {
-                  AuthKeys.authToken.set(token);
-                  await fetchUserProfile();
-                  await fetchUserAnimeList();
-                  await fetchUserMangaList();
-                  try {
-                    final commentumService = Get.find<CommentumService>();
-                    await commentumService.getUserRole();
-                  } catch (e) {
-                    Logger.i('Error checking Commentum role: $e');
-                  }
-                  if (Get.isRegistered<NotificationController>()) {
-                    Get.find<NotificationController>().loadAnilistNotifications();
-                  }
-                } catch (e) {
-                  Logger.i('Error saving token: $e');
-                }
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: theme.primaryContainer,
-              shape: RoundedRectangleBorder(
+              filled: true,
+              fillColor: theme.surfaceContainerHighest,
+              border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide.none,
+              ),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 14,
               ),
             ),
-            child: AnymeXText(
-              context.l10n.login,
-              style: TextStyle(
-                fontFamily: 'Linotte',
-                fontWeight: FontWeight.bold,
-                color: theme.onPrimaryContainer,
-              ),
+            style: TextStyle(
+              color: theme.onSurface,
             ),
+            maxLines: 3,
           ),
         ],
       ),
-    );
+      onConfirm: () async {
+        final token = tokenController.text.trim();
+        if (token.isNotEmpty) {
+          try {
+            AuthKeys.authToken.set(token);
+            await fetchUserProfile();
+            await fetchUserAnimeList();
+            await fetchUserMangaList();
+            try {
+              final commentumService = Get.find<CommentumService>();
+              await commentumService.getUserRole();
+            } catch (e) {
+              Logger.i('Error checking Commentum role: $e');
+            }
+            if (Get.isRegistered<NotificationController>()) {
+              Get.find<NotificationController>().loadAnilistNotifications();
+            }
+          } catch (e) {
+            Logger.i('Error saving token: $e');
+          }
+        }
+      },
+    ).show(context);
   }
 
   Future<void> _exchangeCodeForToken(

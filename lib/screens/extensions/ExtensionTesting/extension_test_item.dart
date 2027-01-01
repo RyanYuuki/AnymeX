@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -225,7 +226,6 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 child: AnymeXText(
                   widget.source.name ?? 'Unknown',
                   style: TextStyle(
-                    fontFamily: 'Linotte',
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                     color: theme.onSurface,
@@ -236,7 +236,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
+                  child: AnymeXProgressIndicator(
                     strokeWidth: 2,
                     color: theme.primary,
                   ),
@@ -325,7 +325,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
             margin: const EdgeInsets.only(top: 2),
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
+            child: AnymeXProgressIndicator(
               strokeWidth: 2,
               color: theme.primary,
             ),
@@ -344,7 +344,6 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
               AnymeXText(
                 label,
                 style: TextStyle(
-                  fontFamily: 'Linotte',
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
                   color: theme.onSurface.withValues(alpha: 0.7),
@@ -356,7 +355,6 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 style: TextStyle(
                   fontSize: 14,
                   color: theme.onSurface,
-                  fontFamily: 'Linotte',
                 ),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,

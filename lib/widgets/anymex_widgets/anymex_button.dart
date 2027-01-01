@@ -10,10 +10,14 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 enum ButtonVariant { simple, outline }
 
 class AnymeXButton extends StatelessWidget {
-  final Function() onTap;
+  final VoidCallback? onTap;
   final BorderRadius? borderRadius;
   final Color? backgroundColor;
+  final Color? foregroundColor;
+  final Color? disabledBackgroundColor;
+  final Color? disabledForegroundColor;
   final Color? borderColor;
+  final double? elevation;
   final Widget child;
   final ButtonVariant variant;
   final double? width;
@@ -25,7 +29,11 @@ class AnymeXButton extends StatelessWidget {
     required this.onTap,
     this.borderRadius,
     this.backgroundColor,
+    this.foregroundColor,
+    this.disabledBackgroundColor,
+    this.disabledForegroundColor,
     this.borderColor,
+    this.elevation,
     this.variant = ButtonVariant.simple,
     this.width,
     this.height,
@@ -61,6 +69,10 @@ class AnymeXButton extends StatelessWidget {
               backgroundColor: isOutline
                   ? Colors.transparent
                   : (backgroundColor ?? theme.colorScheme.primary),
+              foregroundColor: foregroundColor,
+              disabledBackgroundColor: disabledBackgroundColor,
+              disabledForegroundColor: disabledForegroundColor,
+              elevation: elevation,
               side: isOutline
                   ? BorderSide(
                       color: borderColor ?? theme.colorScheme.primary,

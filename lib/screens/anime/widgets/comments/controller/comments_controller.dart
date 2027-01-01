@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/utils/logger.dart';
 
 class CommentSectionController extends GetxController
     with GetTickerProviderStateMixin {
@@ -373,7 +374,7 @@ class CommentSectionController extends GetxController
         loadMoreComments();
       }
     } catch (e) {
-      print('Error loading comments: $e');
+      Logger.i('Error loading comments: $e');
       snackBar(Get.context!.l10n.failedToLoadCommentsPleaseTry);
     } finally {
       isLoading.value = false;
@@ -425,7 +426,7 @@ class CommentSectionController extends GetxController
           sort: currentSort.value);
       comments.assignAll(organized);
     } catch (e) {
-      print('Error loading more comments: $e');
+      Logger.i('Error loading more comments: $e');
     } finally {
       isLoadingMore.value = false;
     }
@@ -466,7 +467,7 @@ class CommentSectionController extends GetxController
         snackBar(Get.context!.l10n.commentsLoaded(totalCommentsCount.value.toString()));
       }
     } catch (e) {
-      print('Error refreshing comments: $e');
+      Logger.i('Error refreshing comments: $e');
       if (!silent) {
         snackBar(Get.context!.l10n.failedToRefreshCommentsPleaseTry);
       }
@@ -499,7 +500,7 @@ class CommentSectionController extends GetxController
           sort: currentSort.value);
       comments.assignAll(organized);
     } catch (e) {
-      print('Error in background refresh: $e');
+      Logger.i('Error in background refresh: $e');
     }
   }
 
@@ -1000,7 +1001,7 @@ class CommentSectionController extends GetxController
 
       loadComments();
 
-      print('Media changed to: ${newMedia.uniqueId}, refreshing comments');
+      Logger.i('Media changed to: ${newMedia.uniqueId}, refreshing comments');
     }
   }
 

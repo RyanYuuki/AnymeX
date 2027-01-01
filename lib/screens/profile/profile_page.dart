@@ -23,6 +23,8 @@ import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:anymex/screens/profile/widgets/widgets.dart';
 import 'dart:developer';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -32,6 +34,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anime/media_header.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/profile/widgets/closet_page.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 
@@ -202,13 +205,7 @@ class _ProfilePageState extends State<ProfilePage>
     Get.find<ServiceHandler>().refresh();
     if (!mounted || !showMessage) return;
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: AnymeXText(context.l10n.activityRefreshed),
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
+    snackBar(context.l10n.activityRefreshed, duration: 1200);
   }
 
   void _loadMoreActivities() {
@@ -331,7 +328,7 @@ class _ProfilePageState extends State<ProfilePage>
                                       handler.onlineService.animeList.length
                                           .toString(),
                                   icon: IconlyBold.video,
-                                  color: context.theme.colorScheme.primary,
+                                  color: context.colors.primary,
                                   onTap: () {
                                     final userId =
                                         int.tryParse(user.id ?? '') ?? 0;
@@ -360,7 +357,7 @@ class _ProfilePageState extends State<ProfilePage>
                                       handler.onlineService.mangaList.length
                                           .toString(),
                                   icon: IconlyBold.document,
-                                  color: context.theme.colorScheme.secondary,
+                                  color: context.colors.secondary,
                                   onTap: () {
                                     final userId =
                                         int.tryParse(user.id ?? '') ?? 0;
@@ -703,31 +700,24 @@ class _ProfilePageState extends State<ProfilePage>
 
   void _showCreateActivitySheet(BuildContext context) {
     final composerKey = GlobalKey<ActivityComposerSheetState>();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: context.theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return WillPopScope(
-          onWillPop: () => confirmDiscardComposer(
-            context,
-            composerKey: composerKey,
-            discardTitle: context.l10n.discardStatus,
-            discardMessage:
-                context.l10n.youHaveUnsentTextClosingNowWillLose,
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-              left: 16,
-              right: 16,
-              top: 20,
-            ),
+    AnymeXSheet(
+      customWidget: Builder(
+        builder: (context) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              final discard = await confirmDiscardComposer(
+                context,
+                composerKey: composerKey,
+                discardTitle: context.l10n.discardStatus,
+                discardMessage:
+                    context.l10n.youHaveUnsentTextClosingNowWillLose,
+              );
+              if (discard && context.mounted) {
+                Navigator.pop(context);
+              }
+            },
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -740,7 +730,7 @@ class _ProfilePageState extends State<ProfilePage>
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: context.theme.colorScheme.onSurface,
+                        color: context.colors.onSurface,
                       ),
                     ),
                     IconButton(
@@ -769,7 +759,7 @@ class _ProfilePageState extends State<ProfilePage>
                     bottom: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: context.theme.colorScheme.surfaceContainer,
+                    color: context.colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: ActivityComposerSheet(
@@ -781,12 +771,7 @@ class _ProfilePageState extends State<ProfilePage>
                       try {
                         await anilistAuth.createActivity(text);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: AnymeXText(context.l10n.statusPostedSuccessfully),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
+                          successSnackBar(context.l10n.statusPostedSuccessfully);
                           _fetchActivities(); // refresh listt
                         }
                         return true;
@@ -799,24 +784,23 @@ class _ProfilePageState extends State<ProfilePage>
                             errorMessage =
                                 'Failed: ${errStr.split('"text":[').last.split(']').first.replaceAll('"', '')}';
                           }
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: AnymeXText(errorMessage),
-                              backgroundColor: context.theme.colorScheme.error,
-                            ),
-                          );
+                          errorSnackBar(errorMessage);
                         }
                         return false;
                       }
                     },
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 8),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
+    ).show(
+      context,
+      isDismissible: false,
+      enableDrag: false,
     );
   }
 
@@ -890,7 +874,7 @@ class _ProfilePageState extends State<ProfilePage>
         const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 40),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            child: Center(child: AnymeXProgressIndicator(strokeWidth: 2)),
           ),
         ),
       ];
@@ -1072,7 +1056,7 @@ class _ProfilePageState extends State<ProfilePage>
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AnymeXProgressIndicator(strokeWidth: 2),
                       ),
                     ),
                   if (!_hasMoreActivities && _activities.isNotEmpty)
@@ -1112,13 +1096,7 @@ class _ProfilePageState extends State<ProfilePage>
     setState(() {
       _activities.removeWhere((a) => a.id == activity.id);
     });
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: AnymeXText(context.l10n.activityDeleted),
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
+    snackBar(context.l10n.activityDeleted, duration: 1200);
   }
 
   Widget _buildOverviewTab(BuildContext context, Profile user) {
@@ -1344,10 +1322,10 @@ class _ProfilePageState extends State<ProfilePage>
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Container(
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
+              color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: context.theme.colorScheme.outlineVariant.withOpacity(
+                color: context.colors.outlineVariant.withValues(alpha: 
                   0.3,
                 ),
               ),

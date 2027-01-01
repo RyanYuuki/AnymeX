@@ -1,12 +1,12 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:photo_view/photo_view.dart';
-import 'package:photo_view/photo_view_gallery.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // ---------------------------------------------------------------------------
@@ -651,167 +651,22 @@ Widget _buildImageThumbnail(
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => _FullScreenImageViewer(
-                  imageUrls: [image.url],
-                  initialIndex: 0,
+                builder: (_) => AnymeXFullscreenImageViewer(
+                  imageUrl: image.url,
+                  tag: image.url,
                 ),
               ),
             );
           },
-          child: CachedNetworkImage(
+          child: AnymeXImage(
             imageUrl: image.url,
             fit: BoxFit.contain,
-            placeholder: (context, url) => Container(
-              height: 90,
-              width: 130,
-              decoration: BoxDecoration(
-                color:
-                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  ),
-                ),
-              ),
-            ),
-            errorWidget: (context, url, error) => Container(
-              height: 60,
-              width: 120,
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.broken_image_outlined,
-                  color: colorScheme.error.withValues(alpha: 0.6),
-                  size: 22,
-                ),
-              ),
-            ),
+            radius: 10,
           ),
         ),
       ),
     ),
   );
-}
-
-// ---------------------------------------------------------------------------
-// _FullScreenImageViewer – photo_view powered gallery
-// ---------------------------------------------------------------------------
-
-class _FullScreenImageViewer extends StatefulWidget {
-  const _FullScreenImageViewer({
-    required this.imageUrls,
-    required this.initialIndex,
-  });
-
-  final List<String> imageUrls;
-  final int initialIndex;
-
-  @override
-  State<_FullScreenImageViewer> createState() => _FullScreenImageViewerState();
-}
-
-class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
-  late int _currentIndex;
-  late PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: widget.imageUrls.length > 1
-            ? Text(
-                '${_currentIndex + 1} / ${widget.imageUrls.length}',
-                style: const TextStyle(fontSize: 14),
-              )
-            : null,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.launch_outlined, size: 20),
-            tooltip: context.l10n.openInBrowser2,
-            onPressed: () async {
-              final uri = Uri.parse(widget.imageUrls[_currentIndex]);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-          ),
-        ],
-      ),
-      extendBodyBehindAppBar: true,
-      body: GestureDetector(
-        onVerticalDragEnd: (details) {
-          if (details.primaryVelocity != null &&
-              details.primaryVelocity! > 300) {
-            Navigator.of(context).pop();
-          }
-        },
-        child: PhotoViewGallery.builder(
-          pageController: _pageController,
-          itemCount: widget.imageUrls.length,
-          onPageChanged: (index) {
-            setState(() => _currentIndex = index);
-          },
-          builder: (context, index) {
-            return PhotoViewGalleryPageOptions(
-              imageProvider:
-                  CachedNetworkImageProvider(widget.imageUrls[index]),
-              minScale: PhotoViewComputedScale.contained,
-              maxScale: PhotoViewComputedScale.covered * 3,
-              initialScale: PhotoViewComputedScale.contained,
-              heroAttributes:
-                  PhotoViewHeroAttributes(tag: widget.imageUrls[index]),
-              errorBuilder: (_, __, ___) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white.withValues(alpha: 0.6),
-                      size: 48,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.l10n.failedToLoadImage,
-                      style:
-                          TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-          scrollPhysics: const BouncingScrollPhysics(),
-          backgroundDecoration: const BoxDecoration(color: Colors.black),
-        ),
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -848,7 +703,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.bold,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('**', '**'),
-              child: Text(
+              child: AnymeXText(
                 'B',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
@@ -862,7 +717,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.italic,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('*', '*'),
-              child: Text(
+              child: AnymeXText(
                 'I',
                 style: TextStyle(
                   fontStyle: FontStyle.italic,
@@ -876,7 +731,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.strikethrough,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('~~', '~~'),
-              child: Text(
+              child: AnymeXText(
                 'S',
                 style: TextStyle(
                   decoration: TextDecoration.lineThrough,
@@ -892,7 +747,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.code,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('`', '`'),
-              child: Text(
+              child: AnymeXText(
                 '< >',
                 style: TextStyle(
                   fontFamily: 'monospace',
@@ -906,7 +761,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.spoiler,
               colorScheme: colorScheme,
               onTap: onSpoilerTap ?? () => _wrapSelection('||', '||'),
-              child: Text(
+              child: AnymeXText(
                 '||S||',
                 style: TextStyle(
                   fontSize: 12,
@@ -920,7 +775,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.quote,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('> ', ''),
-              child: Text(
+              child: AnymeXText(
                 '“ ”',
                 style: TextStyle(
                   fontSize: 14,
@@ -963,7 +818,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                     color: colorScheme.primary.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Text(
+                  child: AnymeXText(
                     'GIF',
                     style: TextStyle(
                       fontSize: 11,

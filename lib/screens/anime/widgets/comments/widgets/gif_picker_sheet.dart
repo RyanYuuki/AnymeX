@@ -1,9 +1,11 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,11 +24,9 @@ class GifPickerSheet extends StatefulWidget {
     BuildContext context, {
     required Function(String gifUrl) onGifSelected,
   }) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => GifPickerSheet(onGifSelected: onGifSelected),
+    return AnymeXSheet.custom(
+      GifPickerSheet(onGifSelected: onGifSelected),
+      context,
     );
   }
 
@@ -498,11 +498,9 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
             Expanded(
               child: _isLoading
                   ? Center(
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                         strokeWidth: 2.5,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          colorScheme.primary,
-                        ),
+                        color: colorScheme.primary,
                       ),
                     )
                   : _error != null
@@ -557,7 +555,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                               itemBuilder: (context, index) {
                                 if (index >= _gifs.length) {
                                   return const Center(
-                                    child: CircularProgressIndicator(
+                                    child: AnymeXProgressIndicator(
                                       strokeWidth: 2,
                                     ),
                                   );

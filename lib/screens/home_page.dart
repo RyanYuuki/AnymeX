@@ -383,7 +383,7 @@ class _HomePageState extends State<HomePage> {
                                 color: Theme.of(context)
                                     .colorScheme
                                     .inverseSurface
-                                    .withOpacity(0.8),
+                                    .withValues(alpha: 0.8),
                               ),
                               textAlign: textAlignment,
                             ),

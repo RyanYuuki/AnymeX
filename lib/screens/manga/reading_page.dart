@@ -17,6 +17,7 @@ import 'package:anymex/widgets/common/reader_chapters_panel.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ReadingPage extends StatefulWidget {
   final Media anilistData;
@@ -212,7 +213,7 @@ class _ReadingPageState extends State<ReadingPage> {
 
     return Theme(
       data: Theme.of(context).copyWith(
-        colorScheme: posterScheme ?? Theme.of(context).colorScheme,
+        colorScheme: posterScheme ?? context.colors,
       ),
       child: Builder(
         builder: (themedCtx) => Focus(

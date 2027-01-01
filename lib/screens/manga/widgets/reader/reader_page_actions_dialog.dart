@@ -10,6 +10,7 @@ import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 Future<void> showReaderPageActionsDialog(
@@ -24,13 +25,12 @@ Future<void> showReaderPageActionsDialog(
 
   if (page == null) return Future.value();
 
-  return showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _ReaderPageActionsSheet(
+  return AnymeXSheet.custom(
+    _ReaderPageActionsSheet(
       pageUrl: page.url,
       headers: getPageImageHeaders(page.headers),
     ),
+    context,
   );
 }
 
@@ -59,7 +59,7 @@ class _ReaderPageActionsSheet extends StatelessWidget {
             height: 4,
             margin: const EdgeInsets.only(bottom: 16),
             decoration: BoxDecoration(
-              color: context.colors.onSurface.withOpacity(0.2),
+              color: context.colors.onSurface.withValues(alpha: 0.2),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -235,9 +235,9 @@ class _ActionButton extends StatelessWidget {
         width: 90,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: context.colors.surfaceContainerHighest.withOpacity(0.5),
+          color: context.colors.surfaceContainerHighest.withValues(alpha: 0.5),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.colors.outline.withOpacity(0.2)),
+          border: Border.all(color: context.colors.outline.withValues(alpha: 0.2)),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,

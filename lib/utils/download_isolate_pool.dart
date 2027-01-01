@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as path;
 import 'package:pointycastle/export.dart';
+import 'package:anymex/utils/logger.dart';
 
 class _WorkerHttpOverrides extends HttpOverrides {
   @override
@@ -511,7 +512,7 @@ Future<void> _processFileDownload(
 
       if (pass > 1) {
         if (kDebugMode) {
-          print('[DownloadIsolate] Pass ${pass - 1} finished with ${failedPages.length} failed pages. Retrying Pass $pass...');
+          Logger.i('[DownloadIsolate] Pass ${pass - 1} finished with ${failedPages.length} failed pages. Retrying Pass $pass...');
         }
         await Future.delayed(const Duration(seconds: 1));
         queue.addAll(failedPages);
@@ -551,7 +552,7 @@ Future<void> _processFileDownload(
             }
           }).catchError((error) {
             if (kDebugMode) {
-              print('[DownloadIsolate] Page ${pageUrl.fileName} deferred to retry queue (Pass $pass): $error');
+              Logger.i('[DownloadIsolate] Page ${pageUrl.fileName} deferred to retry queue (Pass $pass): $error');
             }
             failedPages.add(pageUrl);
           });
@@ -703,7 +704,7 @@ Future<void> _processM3u8Download(
 
       if (pass > 1) {
         if (kDebugMode) {
-          print('[DownloadIsolate] Pass ${pass - 1} finished with ${failedSegments.length} failed segments. Cooling down 2s before Pass $pass...');
+          Logger.i('[DownloadIsolate] Pass ${pass - 1} finished with ${failedSegments.length} failed segments. Cooling down 2s before Pass $pass...');
         }
         await Future.delayed(const Duration(seconds: 2));
         queue.addAll(failedSegments);
@@ -733,7 +734,7 @@ Future<void> _processM3u8Download(
             );
           }).catchError((error) {
             if (kDebugMode) {
-              print('[DownloadIsolate] Segment ${segment.name} deferred to retry queue (Pass $pass): $error');
+              Logger.i('[DownloadIsolate] Segment ${segment.name} deferred to retry queue (Pass $pass): $error');
             }
             failedSegments.add(segment);
           });
@@ -775,7 +776,7 @@ Future<int> _downloadSegment(
     final file = File(path.join(params.tempDir, '${ts.name}.ts'));
     if (file.existsSync() && file.lengthSync() > 0) {
       if (kDebugMode) {
-        print('[DownloadIsolate] Skipped ${ts.name} (already downloaded)');
+        Logger.i('[DownloadIsolate] Skipped ${ts.name} (already downloaded)');
       }
       return file.lengthSync();
     }
@@ -786,7 +787,7 @@ Future<int> _downloadSegment(
         throw DownloadPoolException('Cancelled');
       }
       if (kDebugMode) {
-        print('[DownloadIsolate] Downloading ${ts.name} (attempt $attempt) -> ${ts.url}');
+        Logger.i('[DownloadIsolate] Downloading ${ts.name} (attempt $attempt) -> ${ts.url}');
       }
       final request = http.Request('GET', Uri.parse(ts.url));
       if (params.headers != null) {
@@ -827,12 +828,12 @@ Future<int> _downloadSegment(
       await file.writeAsBytes(decrypted);
     }
     if (kDebugMode) {
-      print('[DownloadIsolate] Successfully downloaded ${ts.name}');
+      Logger.i('[DownloadIsolate] Successfully downloaded ${ts.name}');
     }
     return file.existsSync() ? file.lengthSync() : 0;
   } catch (e) {
     if (kDebugMode) {
-      print('[DownloadIsolate] Error downloading segment ${ts.name}: $e');
+      Logger.i('[DownloadIsolate] Error downloading segment ${ts.name}: $e');
     }
     throw DownloadPoolException('Failed to process segment: ${ts.name}', e);
   }
@@ -880,7 +881,7 @@ Future<T> _withRetry<T>(
       return await operation(attempts);
     } catch (e) {
       if (kDebugMode && tag != null) {
-        print('[DownloadIsolate] Attempt $attempts/$maxRetries failed for $tag: $e');
+        Logger.i('[DownloadIsolate] Attempt $attempts/$maxRetries failed for $tag: $e');
       }
       if (attempts >= maxRetries) {
         throw DownloadPoolException(

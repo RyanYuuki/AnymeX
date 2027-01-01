@@ -2,6 +2,7 @@ import 'package:anymex/controllers/custom_logo/custom_logo_service.dart';
 import 'package:anymex/models/custom_logo_model.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_animated_logo.dart';
 import 'package:flutter/material.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnymeXSplashScreen extends StatefulWidget {
   final VoidCallback? onAnimationComplete;
@@ -44,7 +45,7 @@ class _AnymeXSplashScreenState extends State<AnymeXSplashScreen> {
     }
 
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: context.colors.surface,
       body: Center(
         child: ConstrainedBox(
           constraints: BoxConstraints(

@@ -328,7 +328,7 @@ class MediaBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isBlurred
-            ? context.colors.surfaceContainer.withOpacity(0.6)
+            ? context.colors.surfaceContainer.withValues(alpha: 0.6)
             : theme.colorScheme.primary,
         borderRadius: BorderRadius.circular(20),
       ),
@@ -756,7 +756,7 @@ class CardProgressText extends StatelessWidget {
     }
 
     final parts = text.split(' | ');
-    final effectiveColor = color ?? Theme.of(context).colorScheme.onSurface;
+    final effectiveColor = color ?? context.colors.onSurface;
     final align = switch (textAlign) {
       TextAlign.center => MainAxisAlignment.center,
       TextAlign.right || TextAlign.end => MainAxisAlignment.end,
@@ -1386,7 +1386,7 @@ class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final blockColor = colors.surfaceContainerHighest
         .opaque(isDark ? 0.34 : 0.45, iReallyMeanIt: true);

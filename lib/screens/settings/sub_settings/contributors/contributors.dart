@@ -1,17 +1,19 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:convert';
 
-import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/screens/settings/sub_settings/contributors/models/contributor_model.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/animation/staggered_animations.dart';
+import 'package:anymex/widgets/animation/widget_animations.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 const Set<String> _excludedGithubIds = {
   '198982749',
@@ -410,7 +412,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Divider(
-                color: colors.outlineVariant.withOpacity(0.45),
+                color: colors.outlineVariant.withValues(alpha: 0.45),
                 thickness: 1,
               ),
             ),
@@ -466,7 +468,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                 subtitle,
                 style: TextStyle(
                   fontSize: 12,
-                  color: colors.onSurface.withOpacity(0.45),
+                  color: colors.onSurface.withValues(alpha: 0.45),
                 ),
               ),
             ),
@@ -495,9 +497,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
   }) {
     final colors = context.colors;
 
-    return StaggeredFadeScale(
-      index: index,
-      child: GestureDetector(
+    return GestureDetector(
         onTap: () => _openExternalLink(contributor.profileUrl),
         child: Container(
           width: 155,
@@ -506,12 +506,12 @@ class _ContributorsPageState extends State<ContributorsPage> {
             borderRadius: BorderRadius.circular(20),
             color: colors.surfaceContainerHighest.opaque(0.4),
             border: Border.all(
-              color: colors.outlineVariant.withOpacity(0.45),
+              color: colors.outlineVariant.withValues(alpha: 0.45),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: colors.shadow.withOpacity(0.15),
+                color: colors.shadow.withValues(alpha: 0.15),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -527,11 +527,10 @@ class _ContributorsPageState extends State<ContributorsPage> {
                   fit: StackFit.expand,
                   children: [
                     if ((contributor.bannerUrl ?? '').isNotEmpty)
-                      CachedNetworkImage(
+                      AnymeXImage(
                         imageUrl: contributor.bannerUrl!,
+                        radius: 0,
                         fit: BoxFit.cover,
-                        errorWidget: (_, __, ___) =>
-                            Container(color: colors.primaryContainer),
                       )
                     else
                       Container(color: colors.primaryContainer),
@@ -542,7 +541,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            colors.surfaceContainerHighest.withOpacity(0.45),
+                            colors.surfaceContainerHighest.withValues(alpha: 0.45),
                           ],
                         ),
                       ),
@@ -562,24 +561,13 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           shape: BoxShape.circle,
                           color: colors.surfaceContainerHighest,
                           border: Border.all(
-                            color: colors.primary.withOpacity(0.45),
+                            color: colors.primary.withValues(alpha: 0.45),
                             width: 2,
                           ),
                         ),
-                        child: CircleAvatar(
-                          radius: 24,
-                          backgroundImage: contributor.avatarUrl.isNotEmpty
-                              ? CachedNetworkImageProvider(
-                                  contributor.avatarUrl)
-                              : null,
-                          backgroundColor: colors.primaryContainer,
-                          child: contributor.avatarUrl.isEmpty
-                              ? Icon(
-                                  Icons.person_rounded,
-                                  size: 22,
-                                  color: colors.onPrimaryContainer,
-                                )
-                              : null,
+                        child: AnymeXDecoratedAvatar(
+                          avatarUrl: contributor.avatarUrl,
+                          size: 48,
                         ),
                       ),
                     ],
@@ -609,7 +597,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.4,
-                          color: colors.onSurface.withOpacity(0.7),
+                          color: colors.onSurface.withValues(alpha: 0.7),
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -621,7 +609,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: colors.primary.withOpacity(0.2),
+                            color: colors.primary.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: AnymeXText(
@@ -645,8 +633,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
             ],
           ),
         ),
-      ),
-    );
+      ).animateScale(index: index);
   }
 
   Widget _buildContributorsList(
@@ -675,9 +662,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
   }) {
     final colors = context.colors;
 
-    return StaggeredFadeSlide(
-      index: index,
-      child: Padding(
+    return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
           color: Colors.transparent,
@@ -690,7 +675,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                 borderRadius: BorderRadius.circular(14),
                 color: colors.surfaceContainerLow.opaque(0.5),
                 border: Border.all(
-                  color: colors.outlineVariant.withOpacity(0.35),
+                  color: colors.outlineVariant.withValues(alpha: 0.35),
                   width: 1,
                 ),
               ),
@@ -711,19 +696,9 @@ class _ContributorsPageState extends State<ContributorsPage> {
                     ),
                   ),
                   const SizedBox(width: 4),
-                  CircleAvatar(
-                    radius: 20,
-                    backgroundImage: contributor.avatarUrl.isNotEmpty
-                        ? CachedNetworkImageProvider(contributor.avatarUrl)
-                        : null,
-                    backgroundColor: colors.primaryContainer,
-                    child: contributor.avatarUrl.isEmpty
-                        ? Icon(
-                            Icons.person_rounded,
-                            size: 18,
-                            color: colors.onPrimaryContainer,
-                          )
-                        : null,
+                  AnymeXDecoratedAvatar(
+                    avatarUrl: contributor.avatarUrl,
+                    size: 40,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -762,7 +737,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: colors.primary.withOpacity(0.15),
+                        color: colors.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
@@ -781,7 +756,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: colors.primary.withOpacity(0.15),
+                        color: colors.primary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
@@ -798,15 +773,14 @@ class _ContributorsPageState extends State<ContributorsPage> {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: colors.onSurface.withOpacity(0.35),
+                    color: colors.onSurface.withValues(alpha: 0.35),
                   ),
                 ],
               ),
             ),
           ),
         ),
-      ),
-    );
+      ).animateFadeUp(index: index);
   }
 
   Widget _buildStaffSection(BuildContext context) {
@@ -821,9 +795,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
         delegate: SliverChildBuilderDelegate(
           (context, index) {
             final member = staff[index];
-            return StaggeredFadeSlide(
-              index: index,
-              child: Padding(
+            return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Material(
                   color: Colors.transparent,
@@ -837,22 +809,15 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         borderRadius: BorderRadius.circular(14),
                         color: colors.surfaceContainerLow.opaque(0.5),
                         border: Border.all(
-                          color: colors.outlineVariant.withOpacity(0.35),
+                          color: colors.outlineVariant.withValues(alpha: 0.35),
                           width: 1,
                         ),
                       ),
                       child: Row(
                         children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundImage: member.avatarUrl.isNotEmpty
-                                ? CachedNetworkImageProvider(member.avatarUrl)
-                                : null,
-                            backgroundColor: colors.primaryContainer,
-                            child: member.avatarUrl.isEmpty
-                                ? Icon(Icons.person_rounded,
-                                    size: 18, color: colors.onPrimaryContainer)
-                                : null,
+                          AnymeXDecoratedAvatar(
+                            avatarUrl: member.avatarUrl,
+                            size: 40,
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -873,7 +838,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                                   member.role,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: colors.onSurface.withOpacity(0.6),
+                                    color: colors.onSurface.withValues(alpha: 0.6),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -884,15 +849,14 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           Icon(
                             Icons.chevron_right_rounded,
                             size: 18,
-                            color: colors.onSurface.withOpacity(0.35),
+                            color: colors.onSurface.withValues(alpha: 0.35),
                           ),
                         ],
                       ),
                     ),
                   ),
                 ),
-              ),
-            );
+              ).animateFadeUp(index: index);
           },
           childCount: staff.length,
         ),
@@ -909,10 +873,10 @@ class _ContributorsPageState extends State<ContributorsPage> {
           () => CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
-                  child: NestedHeader(title: context.l10n.contributors)),
+                  child: AnymeXHeader(title: context.l10n.contributors)),
               if (isLoading.value)
                 const SliverFillRemaining(
-                  child: Center(child: CircularProgressIndicator()),
+                  child: Center(child: AnymeXProgressIndicator()),
                 )
               else if (errorMessage.value.isNotEmpty)
                 SliverFillRemaining(

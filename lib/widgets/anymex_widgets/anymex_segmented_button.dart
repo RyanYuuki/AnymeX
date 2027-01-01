@@ -179,12 +179,12 @@ class AnymeXSegmentedButtonGroup<T> extends StatelessWidget {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(items[i].title),
+                        AnymeXText(items[i].title),
                         const SizedBox(width: 6),
                         badge,
                       ],
                     )
-                  : Text(items[i].title),
+                  : AnymeXText(items[i].title),
             );
           }(),
       ],

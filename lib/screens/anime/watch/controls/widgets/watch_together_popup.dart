@@ -179,7 +179,7 @@ class _WatchTogetherPopupContentState
 
   Widget _buildSuccessView(
       BuildContext context, String code, String shareUrl) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -382,7 +382,7 @@ class _WatchTogetherPopupContentState
   }
 
   Widget _buildCreateFields(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = context.colors;
     final isLocalProxy = _hasLocalProxyStreams();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -583,7 +583,7 @@ class _WatchTogetherPopupContentState
   }
 
   Widget _buildErrorBox(BuildContext context, String message) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = context.colors;
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(

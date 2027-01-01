@@ -14,27 +14,27 @@ import 'package:get/get.dart';
 import 'package:anymex/models/Anilist/anilist_activity.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/widgets/non_widgets/activity_card.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
 import 'package:anymex/screens/profile/widgets/profile_common.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 Future<void> showActivityDetailsSheet(
     BuildContext context, AnilistActivity activity) {
-  return showModalBottomSheet<void>(
-    context: context,
+  return AnymeXSheet(
+    customWidget: ActivityDetailsSheet(activity: activity),
+  ).show<void>(
+    context,
     useRootNavigator: true,
-    isScrollControlled: true,
     isDismissible: false,
     enableDrag: false,
-    backgroundColor: Colors.transparent,
-    builder: (context) {
-      return ActivityDetailsSheet(activity: activity);
-    },
   );
 }
 
@@ -76,12 +76,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
 
   Future<bool> _postReply(String text) async {
     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AnymeXText(context.l10n.pleaseLoginFirst),
-          duration: const Duration(milliseconds: 1500),
-        ),
-      );
+      infoSnackBar(context.l10n.pleaseLoginFirst, duration: 1500);
       return false;
     }
 
@@ -113,12 +108,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
 
   void _toggleReplyLike(ActivityReply reply) async {
     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AnymeXText(context.l10n.pleaseLoginFirst),
-          duration: const Duration(milliseconds: 1500),
-        ),
-      );
+      infoSnackBar(context.l10n.pleaseLoginFirst, duration: 1500);
       return;
     }
 
@@ -204,7 +194,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     final replyList = replies;
 
     return PopScope(
@@ -216,14 +206,10 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
           Navigator.pop(context);
         }
       },
-      child: Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-        child: DraggableScrollableSheet(
-          initialChildSize: 0.9,
-          maxChildSize: 0.95,
-          minChildSize: 0.5,
-          builder: (context, scrollController) {
+      child: SizedBox(
+        height: MediaQuery.sizeOf(context).height * 0.80,
+        child: Builder(
+          builder: (context) {
             return Container(
               decoration: BoxDecoration(
                 color: colors.surface,
@@ -274,7 +260,6 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                     child: RefreshIndicator(
                       onRefresh: _fetchReplies,
                       child: ListView(
-                        controller: scrollController,
                         padding: const EdgeInsets.fromLTRB(16, 2, 16, 16),
                         physics: const AlwaysScrollableScrollPhysics(
                             parent: BouncingScrollPhysics()),
@@ -357,12 +342,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   Future<void> _toggleActivityLike() async {
     final anilistAuth = Get.find<AnilistAuth>();
     if (!anilistAuth.isLoggedIn.value) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AnymeXText(context.l10n.pleaseLoginFirst),
-          duration: const Duration(milliseconds: 1500),
-        ),
-      );
+      infoSnackBar(context.l10n.pleaseLoginFirst, duration: 1500);
       return;
     }
 
@@ -420,7 +400,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
 
   Widget _buildHeroCard(BuildContext context) {
     final activity = widget.activity;
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final isListActivity =
         activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
     final subtleText = colorScheme.onSurface.withValues(alpha: 0.65);
@@ -469,11 +449,12 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(20.multiplyRadius()),
                 child: activity.mediaCoverUrl != null
-                    ? CachedNetworkImage(
+                    ? AnymeXImage(
                         imageUrl: activity.mediaCoverUrl!,
                         width: 92,
                         height: 132,
                         fit: BoxFit.cover,
+                        radius: 0,
                       )
                     : Container(
                         width: 92,
@@ -599,7 +580,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     required int index,
     required int total,
   }) {
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
     final currentUserId =
         Get.find<AnilistAuth>().profileData.value.id.toString();
@@ -744,92 +725,63 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
   void _showReplyLikedBySheet(BuildContext context, ActivityReply reply) {
     if (reply.likes.isEmpty) return;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet.custom(
+      Builder(
+        builder: (sheetContext) {
+          final likeCount = reply.likes.length;
+          final contentHeight = 70.0 + (likeCount * 90.0) + 16.0;
+          final screenHeight = MediaQuery.sizeOf(sheetContext).height;
+          final sheetHeight = contentHeight.clamp(220.0, screenHeight * 0.72);
+          return SizedBox(
+            height: sheetHeight,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    const Icon(Icons.favorite, color: Colors.red, size: 20),
+                    const SizedBox(width: 8),
+                    AnymeXText(
+                      context.l10n.likedBy,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: sheetContext.theme.colorScheme.onSurface,
+                      ),
+                    ),
+                    const Spacer(),
+                    AnymeXText(
+                      '${reply.likeCount}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: sheetContext.theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Divider(
+                  height: 1,
+                  color: sheetContext.theme.colorScheme.outlineVariant
+                      .withValues(alpha: 0.3),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: reply.likes.length,
+                    itemBuilder: (_, index) {
+                      final liker = reply.likes[index];
+                      return _buildLikerTile(sheetContext, liker);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
       ),
-      builder: (sheetContext) {
-        final likeCount = reply.likes.length;
-        final contentHeight = 70.0 + (likeCount * 90.0) + 16.0;
-        final screenHeight = MediaQuery.of(sheetContext).size.height;
-        final initialFraction = (contentHeight / screenHeight).clamp(0.25, 0.9);
-        return DraggableScrollableSheet(
-          initialChildSize: initialFraction,
-          minChildSize: 0.25,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (dragContext, scrollController) {
-            return Container(
-              decoration: BoxDecoration(
-                color: dragContext.theme.colorScheme.surfaceContainer,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 8),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.favorite, color: Colors.red, size: 20),
-                        const SizedBox(width: 8),
-                        AnymeXText(
-                          context.l10n.likedBy,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: dragContext.theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const Spacer(),
-                        AnymeXText(
-                          '${reply.likeCount}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color:
-                                dragContext.theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Divider(
-                    height: 1,
-                    color: dragContext.theme.colorScheme.outlineVariant
-                        .withOpacity(0.3),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      controller: scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: reply.likes.length,
-                      itemBuilder: (_, index) {
-                        final liker = reply.likes[index];
-                        return _buildLikerTile(dragContext, liker);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -855,16 +807,14 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
               fit: StackFit.expand,
               children: [
                 if (liker.bannerImage != null)
-                  CachedNetworkImage(
+                  AnymeXImage(
                     imageUrl: liker.bannerImage!,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(
-                      color: context.theme.colorScheme.surfaceContainerHigh,
-                    ),
+                    radius: 0,
                   )
                 else
                   Container(
-                    color: context.theme.colorScheme.surfaceContainerHigh,
+                    color: context.colors.surfaceContainerHigh,
                   ),
                 Container(
                   decoration: BoxDecoration(
@@ -872,10 +822,10 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        context.theme.colorScheme.surfaceContainer
-                            .withOpacity(0.95),
-                        context.theme.colorScheme.surfaceContainer
-                            .withOpacity(0.8),
+                        context.colors.surfaceContainer
+                            .withValues(alpha: 0.95),
+                        context.colors.surfaceContainer
+                            .withValues(alpha: 0.8),
                         Colors.transparent,
                       ],
                       stops: const [0.0, 0.5, 1.0],
@@ -897,7 +847,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                           liker.name,
                           size: 16,
                           variant: TextVariant.bold,
-                          color: context.theme.colorScheme.onSurface,
+                          color: context.colors.onSurface,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           isMarquee: true,

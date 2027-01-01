@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:isolate';
 import 'package:ffi/ffi.dart';
 import 'package:flutter/foundation.dart';
+import 'package:anymex/utils/logger.dart';
 
 /// Required parameters to decode an image region
 class DecodeParams {
@@ -98,8 +99,8 @@ class FfiImageDecoder {
     if (_isRunning) return;
     _startFuture ??= _initCIsolate().catchError((e, stackTrace) async {
       if (kDebugMode) {
-        print('Error starting FFI isolate: $e');
-        print(stackTrace);
+        Logger.i('Error starting FFI isolate: $e');
+        Logger.p(stackTrace);
       }
       await stop();
       _startFuture = null;
@@ -344,7 +345,7 @@ class FfiImageDecoder {
     await start();
     if (_sendPort == null) {
       if (kDebugMode) {
-        print('FfiImageDecoder isolate is not running');
+        Logger.i('FfiImageDecoder isolate is not running');
       }
       return null;
     }
@@ -370,7 +371,7 @@ class FfiImageDecoder {
     await start();
     if (_sendPort == null) {
       if (kDebugMode) {
-        print('FfiImageDecoder isolate is not running');
+        Logger.i('FfiImageDecoder isolate is not running');
       }
       return null;
     }
@@ -428,7 +429,7 @@ class FfiImageDecoder {
             }
           } else {
             if (kDebugMode) {
-              print('Image job failed: ${response['error']}');
+              Logger.e('Image job failed: ${response['error']}');
             }
             if (job.action == 'getDimensions') {
               job.completer.complete(null);

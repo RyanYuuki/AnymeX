@@ -4,6 +4,7 @@ import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 export 'package:anymex/utils/function.dart'
     show formatEpisodeNumberLabel, parseEpisodeInfo, EpisodeInfo;
@@ -70,7 +71,7 @@ class EpisodeSortKeySelector extends StatelessWidget {
             style: TextStyle(
               fontFamily: 'Linotte',
               fontWeight: FontWeight.w700,
-              color: Theme.of(context).colorScheme.onSurface,
+              color: context.colors.onSurface,
             ),
           ),
         ),

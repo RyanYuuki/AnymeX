@@ -186,7 +186,7 @@ class _BigCarouselPortraitState
     required VoidCallback onLongPress,
     required VoidCallback onDescriptionTap,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final rating = media.rating.toString();
     final cleanDescription = media.description
         .replaceAll(RegExp(r'<[^>]*>'), '')

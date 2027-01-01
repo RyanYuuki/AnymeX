@@ -3,6 +3,7 @@ import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ActivityHeatmap extends StatefulWidget {
   final List<ActivityHistory> history;
@@ -60,11 +61,11 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
 
   @override
   Widget build(BuildContext context) {
-    final primary = context.theme.colorScheme.primary;
+    final primary = context.colors.primary;
     final emptyColor =
-        context.theme.colorScheme.surfaceContainerHighest.withOpacity(0.3);
+        context.colors.surfaceContainerHighest.withValues(alpha: 0.3);
     final subtleText =
-        context.theme.colorScheme.onSurfaceVariant.withOpacity(0.5);
+        context.colors.onSurfaceVariant.withValues(alpha: 0.5);
 
     
     final Map<int, int> levelMap = {};
@@ -154,10 +155,10 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
+        color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: context.theme.colorScheme.outlineVariant.withOpacity(0.3),
+          color: context.colors.outlineVariant.withValues(alpha: 0.3),
         ),
       ),
       padding: const EdgeInsets.all(14),
@@ -237,7 +238,7 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                                   cellColor = emptyColor;
                                 } else {
                                   final opacity = 0.15 + (level / 10.0) * 0.85;
-                                  cellColor = primary.withOpacity(opacity);
+                                  cellColor = primary.withValues(alpha: opacity);
                                 }
 
                                 final tooltipText =
@@ -253,20 +254,20 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                                       preferBelow: false,
                                       verticalOffset: 14,
                                       decoration: BoxDecoration(
-                                        color: context.theme.colorScheme
+                                        color: context.colors
                                             .surfaceContainerHighest,
                                         borderRadius: BorderRadius.circular(8),
                                         border: Border.all(
                                           color: context
                                               .theme.colorScheme.outlineVariant
-                                              .withOpacity(0.3),
+                                              .withValues(alpha: 0.3),
                                         ),
                                       ),
                                       textStyle: TextStyle(
                                         fontSize: 11,
                                         fontWeight: FontWeight.w500,
                                         color:
-                                            context.theme.colorScheme.onSurface,
+                                            context.colors.onSurface,
                                       ),
                                       triggerMode: TooltipTriggerMode.tap,
                                       child: Container(

@@ -1,3 +1,4 @@
+import 'package:anymex/utils/logger.dart';
 String completeLanguageName(String lang) {
   lang = lang.toLowerCase();
   for (var element in sortedLanguagesMap.entries) {
@@ -437,7 +438,7 @@ final subtitleLangMap = {
 };
 
 String completeSubtitleLanguageName(String code) {
-  print('completeSubtitleLanguageName called with code: $code');
+  Logger.i('completeSubtitleLanguageName called with code: $code');
   code = code.toLowerCase();
   for (var entry in subtitleLangMap.entries) {
     if (entry.value.toLowerCase() == code) {

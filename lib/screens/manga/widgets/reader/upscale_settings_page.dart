@@ -205,10 +205,10 @@ class _UpscaleSettingsPageState extends State<UpscaleSettingsPage> {
                   height: h,
                   width: w,
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withOpacity(0.35),
+                    color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: colors.outline.withOpacity(0.12),
+                      color: colors.outline.withValues(alpha: 0.12),
                     ),
                   ),
                   child: Stack(
@@ -228,7 +228,7 @@ class _UpscaleSettingsPageState extends State<UpscaleSettingsPage> {
                           child: Icon(
                             Icons.image_outlined,
                             size: 48,
-                            color: colors.onSurface.withOpacity(0.3),
+                            color: colors.onSurface.withValues(alpha: 0.3),
                           ),
                         ),
                       if (imageUrl.isNotEmpty)
@@ -304,7 +304,7 @@ class _UpscaleSettingsPageState extends State<UpscaleSettingsPage> {
                               shape: BoxShape.circle,
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.35),
+                                  color: Colors.black.withValues(alpha: 0.35),
                                   blurRadius: 6,
                                   offset: const Offset(0, 2),
                                 ),
@@ -327,7 +327,7 @@ class _UpscaleSettingsPageState extends State<UpscaleSettingsPage> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.black.withOpacity(0.65),
+                            color: Colors.black.withValues(alpha: 0.65),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: AnymeXText(context.l10n.original,
@@ -346,7 +346,7 @@ class _UpscaleSettingsPageState extends State<UpscaleSettingsPage> {
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
-                            color: colors.primary.withOpacity(0.85),
+                            color: colors.primary.withValues(alpha: 0.85),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Obx(() {

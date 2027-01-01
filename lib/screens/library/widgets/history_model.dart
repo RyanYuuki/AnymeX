@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 typedef _LogFn = void Function(String message);
 
@@ -816,7 +817,7 @@ class _LoaderLogSession {
           onConfirm: cancel,
           contentWidget: Builder(
             builder: (dialogCtx) {
-              final colors = Theme.of(dialogCtx).colorScheme;
+              final colors = dialogCtx.colors;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

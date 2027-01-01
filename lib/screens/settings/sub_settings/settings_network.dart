@@ -10,6 +10,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -220,7 +221,6 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
               minLines: minLines,
               style: TextStyle(
                 fontSize: 14,
-                fontFamily: 'Linotte',
                 color: colors.onSurface,
               ),
               decoration: InputDecoration(
@@ -230,7 +230,6 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                 hintStyle: TextStyle(
                   color: colors.onSurface.opaque(0.45),
                   fontSize: 13.5,
-                  fontFamily: 'Linotte',
                 ),
                 border: InputBorder.none,
                 isDense: true,
@@ -252,7 +251,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     bool isDestructive = false,
     double height = 44,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     Color bg;
     Color textCol;
     BoxBorder? border;
@@ -326,7 +325,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                   child: AnymeXText(
                     context.l10n.resetToDefault2,
                     size: 13,
-                    color: Theme.of(context).colorScheme.primary,
+                    color: context.colors.primary,
                     variant: TextVariant.semiBold,
                   ),
                 ),
@@ -354,7 +353,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     AnymeXSheet.custom(
       StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final colors = Theme.of(ctx).colorScheme;
+          final colors = ctx.colors;
           return Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.viewInsetsOf(ctx).bottom,
@@ -511,7 +510,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                                   SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(
+                                    child: AnymeXProgressIndicator(
                                       strokeWidth: 2,
                                       color: colors.primary,
                                     ),
@@ -609,7 +608,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
     AnymeXSheet.custom(
       StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final colors = Theme.of(ctx).colorScheme;
+          final colors = ctx.colors;
           return Padding(
             padding: EdgeInsets.only(
               bottom: MediaQuery.viewInsetsOf(ctx).bottom,
@@ -833,7 +832,7 @@ class _SettingsNetworkState extends State<SettingsNetwork> {
                                   SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(
+                                    child: AnymeXProgressIndicator(
                                       strokeWidth: 2,
                                       color: colors.primary,
                                     ),

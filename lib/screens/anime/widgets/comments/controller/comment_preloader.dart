@@ -1,6 +1,7 @@
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/logger.dart';
 
 class CommentPreloader extends GetxService {
   static CommentPreloader get to => Get.find();
@@ -14,7 +15,7 @@ class CommentPreloader extends GetxService {
       return;
     }
 
-    print('Preloading comments for media: ${media.uniqueId}');
+    Logger.i('Preloading comments for media: ${media.uniqueId}');
 
     try {
       final controller = Get.put(
@@ -25,9 +26,9 @@ class CommentPreloader extends GetxService {
 
       _preloadedControllers[media.uniqueId] = controller;
 
-      print('Started preloading comments for media: ${media.uniqueId}');
+      Logger.i('Started preloading comments for media: ${media.uniqueId}');
     } catch (e) {
-      print('Error preloading comments for media ${media.uniqueId}: $e');
+      Logger.i('Error preloading comments for media ${media.uniqueId}: $e');
     }
   }
 
@@ -40,9 +41,9 @@ class CommentPreloader extends GetxService {
 
     try {
       Get.delete<CommentSectionController>(tag: mediaId);
-      print('Removed preloaded controller for media: $mediaId');
+      Logger.i('Removed preloaded controller for media: $mediaId');
     } catch (e) {
-      print('Error removing controller for media $mediaId: $e');
+      Logger.i('Error removing controller for media $mediaId: $e');
     }
   }
 
@@ -51,7 +52,7 @@ class CommentPreloader extends GetxService {
       controller.onClose();
     }
     _preloadedControllers.clear();
-    print('Cleared all preloaded comment controllers');
+    Logger.i('Cleared all preloaded comment controllers');
   }
 
   bool isPreloaded(String mediaId) {

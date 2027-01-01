@@ -847,7 +847,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
                         boxShadow: [
                           BoxShadow(
                             color: (isValid ? previewColor : Colors.grey)
-                                .withOpacity(0.4),
+                                .withValues(alpha: 0.4),
                             blurRadius: 12,
                             spreadRadius: 2,
                           ),

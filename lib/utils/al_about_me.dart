@@ -20,6 +20,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnilistAboutMe extends StatefulWidget {
   final String about;
@@ -65,7 +66,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
         widget.about,
         style: TextStyle(
           fontSize: 13.5,
-          color: context.theme.colorScheme.onSurfaceVariant,
+          color: context.colors.onSurfaceVariant,
         ),
       );
     }
@@ -91,7 +92,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
               textStyle: TextStyle(
                 fontSize: 13.5,
                 height: 1.6,
-                color: context.theme.colorScheme.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
                 fontFamily: 'Linotte',
                 fontFamilyFallback: const [
                   'Apple Color Emoji',
@@ -129,13 +130,13 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
                       'padding': '8px 12px',
                       'margin': '4px 0',
                       'background-color': _toRgba(
-                        context.theme.colorScheme.primary.withOpacity(0.07),
+                        context.colors.primary.withValues(alpha: 0.07),
                       ),
                     },
                   'hr' => {
                       'border': 'none',
                       'border-bottom':
-                          '1px solid ${_toRgba(context.theme.colorScheme.outlineVariant.withOpacity(0.5))}',
+                          '1px solid ${_toRgba(context.colors.outlineVariant.withValues(alpha: 0.5))}',
                       'margin': '12px 0',
                     },
                   _ => const {},
@@ -209,7 +210,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
                     return AnilistExternalTile(
                       url: src,
                       icon: Icons.open_in_new_rounded,
-                      color: context.theme.colorScheme.primary,
+                      color: context.colors.primary,
                       title: context.l10n.embeddedContent,
                       subtitle: context.l10n.tapToOpen,
                     );
@@ -406,12 +407,12 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                 child: Container(
                   height: isDesktop ? 120 : 100,
                   decoration: BoxDecoration(
-                    color: context.theme.colorScheme.surfaceContainerHighest
-                        .withOpacity(0.5),
+                    color: context.colors.surfaceContainerHighest
+                        .withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: context.theme.colorScheme.outlineVariant
-                          .withOpacity(0.3),
+                      color: context.colors.outlineVariant
+                          .withValues(alpha: 0.3),
                     ),
                   ),
                   child: Row(
@@ -443,7 +444,7 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                                 style: TextStyle(
                                   fontSize: isDesktop ? 16 : 14,
                                   fontWeight: FontWeight.w600,
-                                  color: context.theme.colorScheme.primary,
+                                  color: context.colors.primary,
                                 ),
                               ),
                               const SizedBox(height: 6),
@@ -455,7 +456,7 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                                   fontSize: isDesktop ? 13 : 12,
                                   color: context
                                       .theme.colorScheme.onSurfaceVariant
-                                      .withOpacity(0.8),
+                                      .withValues(alpha: 0.8),
                                 ),
                               ),
                             ],
@@ -582,7 +583,7 @@ class _SmartImageWidgetState extends State<_SmartImageWidget> {
       return AnilistExternalTile(
         url: widget.url,
         icon: Icons.open_in_new_rounded,
-        color: context.theme.colorScheme.primary,
+        color: context.colors.primary,
         title: context.l10n.dynamicWidget,
         subtitle: context.l10n.tapToViewInBrowser,
       );

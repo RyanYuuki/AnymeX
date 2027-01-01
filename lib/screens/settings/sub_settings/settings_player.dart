@@ -148,7 +148,6 @@ class _SettingsPlayerState extends State<SettingsPlayer> {
                 child: AnymeXText(
                   context.l10n.playerSettings,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontFamily: 'Linotte',
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
                     color: cs.onSurface,

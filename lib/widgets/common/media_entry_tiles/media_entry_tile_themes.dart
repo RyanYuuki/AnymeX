@@ -1,6 +1,7 @@
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.dart';
@@ -522,9 +523,8 @@ Widget _buildTicketTile(
                         if (mode != MediaEntryTileMode.minimal &&
                             data.progress > 0) ...[
                           const SizedBox(height: 8),
-                          LinearProgressIndicator(
+                          AnymeXLinearIndicator(
                             value: data.progress.clamp(0.0, 1.0),
-                            year2023: false,
                             minHeight: 4,
                             color: data.isCurrent
                                 ? colors.tertiary

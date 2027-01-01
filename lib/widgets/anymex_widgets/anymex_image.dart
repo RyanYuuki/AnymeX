@@ -421,7 +421,7 @@ class _AnymeXImageState extends State<AnymeXImage> {
     return Container(
       width: widget.width,
       height: widget.height,
-      color: Theme.of(context).colorScheme.surfaceContainerHighest.opaque(0.2),
+      color: context.colors.surfaceContainerHighest.opaque(0.2),
     );
   }
 
@@ -434,7 +434,7 @@ class _AnymeXImageState extends State<AnymeXImage> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Theme.of(context).colorScheme.surfaceContainerHighest.opaque(0.3),
+            context.colors.surfaceContainerHighest.opaque(0.3),
             context.colors.surfaceContainer.opaque(0.5),
           ],
         ),
@@ -444,7 +444,7 @@ class _AnymeXImageState extends State<AnymeXImage> {
           '(╥﹏╥)',
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                 color:
-                    Theme.of(context).colorScheme.onSurfaceVariant.opaque(0.3),
+                    context.colors.onSurfaceVariant.opaque(0.3),
               ),
         ),
       ),

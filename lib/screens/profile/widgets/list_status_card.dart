@@ -1,13 +1,17 @@
-import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
+import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/screens/library/online/anime_list.dart';
 import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 ///
 class ListStatusCard extends StatelessWidget {
@@ -28,6 +32,7 @@ class ListStatusCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final isDesktop =
         getResponsiveValue(context, mobileValue: false, desktopValue: true);
     final order = ['CURRENT', 'COMPLETED', 'PAUSED', 'DROPPED', 'PLANNING'];
@@ -35,22 +40,20 @@ class ListStatusCard extends StatelessWidget {
     final statusConfig = {
       'CURRENT': {
         'label': title == 'ANIME LIST' ? 'Watching' : 'Reading',
-        'color': Colors.blue.shade400,
+        'color': colors.primary,
       },
-      'COMPLETED': {'label': 'Completed', 'color': Colors.green.shade400},
-      'PAUSED': {'label': 'On Hold', 'color': Colors.amber.shade400},
-      'DROPPED': {'label': 'Dropped', 'color': Colors.red.shade400},
-      'PLANNING': {'label': 'Planning', 'color': Colors.grey.shade400},
+      'COMPLETED': {'label': 'Completed', 'color': colors.secondary},
+      'PAUSED': {'label': 'On Hold', 'color': colors.tertiary},
+      'DROPPED': {'label': 'Dropped', 'color': colors.error},
+      'PLANNING': {'label': 'Planning', 'color': colors.onSurfaceVariant},
     };
 
-    return Container(
+    return AnymeXContainer(
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
-        borderRadius: BorderRadius.circular(isDesktop ? 16 : 12),
-        border: Border.all(
-          color: context.theme.colorScheme.outlineVariant.withOpacity(0.3),
-        ),
+      color: colors.surfaceContainerLow.withValues(alpha: 0.35),
+      radius: isDesktop ? 16 : 12,
+      border: Border.all(
+        color: colors.outlineVariant.withValues(alpha: 0.3),
       ),
       padding: EdgeInsets.all(isDesktop ? 20 : 12),
       child: Column(
@@ -58,13 +61,10 @@ class ListStatusCard extends StatelessWidget {
         children: [
           AnymeXText(
             title,
-            style: TextStyle(
-              fontSize: isDesktop ? 12 : 10.5,
-              fontFamily: 'Linotte',
-              fontWeight: FontWeight.bold,
-              letterSpacing: 1.5,
-              color: context.theme.colorScheme.onSurfaceVariant,
-            ),
+            variant: TextVariant.bold,
+            size: isDesktop ? 12 : 10.5,
+            color: colors.onSurfaceVariant,
+            style: const TextStyle(letterSpacing: 1.5),
           ),
           SizedBox(height: isDesktop ? 16 : 8),
           ...List.generate(order.length, (index) {
@@ -85,14 +85,14 @@ class ListStatusCard extends StatelessWidget {
                     : typeStr;
             final canOpen = count > 0;
 
-            return InkWell(
+            return AnymexOnTap(
               onTap: canOpen
                   ? () async {
                       showDialog(
                         context: context,
                         barrierDismissible: false,
                         builder: (_) =>
-                            const Center(child: CircularProgressIndicator()),
+                            const Center(child: AnymeXProgressIndicator()),
                       );
 
                       final auth = Get.find<AnilistAuth>();
@@ -128,19 +128,15 @@ class ListStatusCard extends StatelessWidget {
                       children: [
                         AnymeXText(
                           label,
-                          style: TextStyle(
-                            fontSize: isDesktop ? 14 : 12,
-                            color: context.theme.colorScheme.onSurfaceVariant,
-                          ),
+                          size: isDesktop ? 14 : 12,
+                          color: colors.onSurfaceVariant,
                         ),
                         AnymeXText(
                           count.toString(),
-                          style: TextStyle(
-                            fontSize: isDesktop ? 15 : 13,
-                            fontFamily: 'Linotte',
-                            fontWeight: FontWeight.bold,
-                            color: count > 0 ? color : color.withOpacity(0.5),
-                          ),
+                          variant: TextVariant.bold,
+                          size: isDesktop ? 15 : 13,
+                          color:
+                              count > 0 ? color : color.withValues(alpha: 0.5),
                         ),
                       ],
                     ),
@@ -148,8 +144,7 @@ class ListStatusCard extends StatelessWidget {
                       Divider(
                         height: isDesktop ? 24 : 14,
                         thickness: 0.5,
-                        color: context.theme.colorScheme.outlineVariant
-                            .withOpacity(0.2),
+                        color: colors.outlineVariant.withValues(alpha: 0.2),
                       ),
                   ],
                 ),

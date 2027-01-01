@@ -17,7 +17,7 @@ import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/utils/color_extractor.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -209,8 +209,8 @@ class _NovelReaderState extends State<NovelReader>
                     child: AnymeXShape(
                       size: isDesktop ? 48 : 54,
                       color: isActive
-                          ? Theme.of(context).colorScheme.primaryContainer
-                          : Theme.of(context).colorScheme.surfaceContainerHigh,
+                          ? context.colors.primaryContainer
+                          : context.colors.surfaceContainerHigh,
                       onTap: controller.toggleComments,
                       child: Center(
                         child: Icon(
@@ -220,7 +220,7 @@ class _NovelReaderState extends State<NovelReader>
                               ? Theme.of(context)
                                   .colorScheme
                                   .onPrimaryContainer
-                              : Theme.of(context).colorScheme.onSurface,
+                              : context.colors.onSurface,
                         ),
                       ),
                     ),
@@ -259,7 +259,7 @@ class _NovelReaderState extends State<NovelReader>
                     width: paneWidth,
                     child: Material(
                       elevation: 8,
-                      color: Theme.of(context).colorScheme.surfaceContainerLow,
+                      color: context.colors.surfaceContainerLow,
                       child: SafeArea(
                         left: false,
                         bottom: false,
@@ -305,7 +305,7 @@ class _NovelReaderState extends State<NovelReader>
             : '';
         return Theme(
           data: Theme.of(context).copyWith(
-            colorScheme: posterScheme ?? Theme.of(context).colorScheme,
+            colorScheme: posterScheme ?? context.colors,
           ),
           child: AnymeXScaffold(
             color: seedHex,
@@ -508,7 +508,7 @@ class _NovelReaderState extends State<NovelReader>
                     SizedBox(
                       width: 40,
                       height: 40,
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                         value: 1.0,
                         strokeWidth: 8,
                         backgroundColor: context.colors.surfaceContainer,
@@ -518,7 +518,7 @@ class _NovelReaderState extends State<NovelReader>
                     SizedBox(
                       width: 40,
                       height: 40,
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                         value: progress,
                         strokeWidth: 8,
                         backgroundColor: Colors.transparent,

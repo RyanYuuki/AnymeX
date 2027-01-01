@@ -69,7 +69,7 @@ abstract class BaseBigCarouselState<T extends BaseBigCarousel>
         .replaceAll(RegExp(r'<[^>]*>'), '')
         .replaceAll(RegExp(r'\n\s*\n'), '\n')
         .trim();
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     AnymeXSheet.custom(
       SizedBox(

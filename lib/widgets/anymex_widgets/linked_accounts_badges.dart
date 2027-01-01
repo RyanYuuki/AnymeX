@@ -122,7 +122,7 @@ class LinkedAccountsBadges extends StatelessWidget {
         color: colors.surfaceContainerHighest.opaque(0.5),
         borderRadius: BorderRadius.circular(5),
         border: Border.all(
-          color: colors.outline.withOpacity(0.25),
+          color: colors.outline.withValues(alpha: 0.25),
           width: 0.8,
         ),
       ),

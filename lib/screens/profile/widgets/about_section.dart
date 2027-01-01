@@ -1,10 +1,12 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/profile/widgets/stats_overview_cards.dart';
-import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/services/translation_service.dart';
+import 'package:anymex/utils/al_about_me.dart';
+import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/common/translatable_text.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
 import 'package:flutter_iconly/flutter_iconly.dart';
 
 class AboutSection extends StatelessWidget {
@@ -36,10 +38,11 @@ class AboutSection extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: SectionHeader(title: context.l10n.about, icon: IconlyLight.profile),
+                child: SectionHeader(
+                    title: context.l10n.about, icon: IconlyLight.profile),
               ),
               if (!isDesktop && onToggle != null)
-                InkWell(
+                AnymexOnTap(
                   onTap: onToggle,
                   borderRadius: BorderRadius.circular(999),
                   child: Padding(
@@ -51,7 +54,7 @@ class AboutSection extends StatelessWidget {
                       child: Icon(
                         Icons.keyboard_arrow_down_rounded,
                         size: 24,
-                        color: context.theme.colorScheme.primary,
+                        color: context.colors.primary,
                       ),
                     ),
                   ),
@@ -64,16 +67,13 @@ class AboutSection extends StatelessWidget {
           padding: needsPadding
               ? const EdgeInsets.symmetric(horizontal: 20.0)
               : EdgeInsets.zero,
-          child: Container(
+          child: AnymeXContainer(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color:
-                    context.theme.colorScheme.outlineVariant.withOpacity(0.3),
-              ),
+            color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
+            radius: 16,
+            border: Border.all(
+              color: context.colors.outlineVariant.withValues(alpha: 0.3),
             ),
             child: AnimatedSize(
               duration: const Duration(milliseconds: 220),

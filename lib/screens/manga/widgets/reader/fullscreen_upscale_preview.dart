@@ -116,7 +116,7 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
   Widget _buildTopBar(ColorScheme colors, int totalPages) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      color: Colors.black.withOpacity(0.8),
+      color: Colors.black.withValues(alpha: 0.8),
       child: Row(
         children: [
           IconButton(
@@ -150,7 +150,7 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.15),
+                color: Colors.white.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: AnymeXText(
@@ -215,7 +215,7 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
                   child: Icon(
                     Icons.image_outlined,
                     size: 64,
-                    color: Colors.white.withOpacity(0.3),
+                    color: Colors.white.withValues(alpha: 0.3),
                   ),
                 ),
               if (imageUrl.isNotEmpty)
@@ -302,10 +302,10 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.65),
+                    color: Colors.black.withValues(alpha: 0.65),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: Colors.white.withOpacity(0.2),
+                      color: Colors.white.withValues(alpha: 0.2),
                     ),
                   ),
                   child: const AnymeXText(
@@ -330,7 +330,7 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: colors.primary.withOpacity(0.85),
+                      color: colors.primary.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(12),
                       boxShadow: const [
                         BoxShadow(
@@ -357,7 +357,7 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
 
   Widget _buildBottomControls(ColorScheme colors) {
     return Container(
-      color: Colors.black.withOpacity(0.85),
+      color: Colors.black.withValues(alpha: 0.85),
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -425,8 +425,8 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                     decoration: BoxDecoration(
                       color: denoise
-                          ? colors.primary.withOpacity(0.2)
-                          : Colors.white.withOpacity(0.08),
+                          ? colors.primary.withValues(alpha: 0.2)
+                          : Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: denoise ? colors.primary : Colors.transparent,
@@ -487,12 +487,12 @@ class _FullscreenUpscalePreviewState extends State<FullscreenUpscalePreview> {
                         decoration: BoxDecoration(
                           color: isSelected
                               ? colors.primary
-                              : Colors.white.withOpacity(0.08),
+                              : Colors.white.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
                                 ? colors.primary
-                                : Colors.white.withOpacity(0.12),
+                                : Colors.white.withValues(alpha: 0.12),
                           ),
                         ),
                         child: Row(

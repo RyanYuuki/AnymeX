@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher_string.dart';
+import 'package:anymex/utils/logger.dart';
 
 class ExternalPlayer {
   static const MethodChannel _channel = MethodChannel('com.ryan.anymex/utils');
@@ -16,7 +17,7 @@ class ExternalPlayer {
         });
         return success;
       } on PlatformException catch (e) {
-        print("ExternalPlayer failed: $e");
+        Logger.i("ExternalPlayer failed: $e");
         return false;
       }
     } else {
@@ -26,7 +27,7 @@ class ExternalPlayer {
         }
         return false;
       } catch (e) {
-        print("ExternalPlayer url_launcher failed: $e");
+        Logger.i("ExternalPlayer url_launcher failed: $e");
         return false;
       }
     }

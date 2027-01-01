@@ -6,6 +6,7 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -176,7 +177,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                 ? SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(
+                    child: AnymeXProgressIndicator(
                       strokeWidth: 2,
                       color: cs.onPrimary,
                     ),
@@ -400,7 +401,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                 ? SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(
+                    child: AnymeXProgressIndicator(
                       strokeWidth: 2,
                       color: cs.onPrimary,
                     ),
@@ -666,7 +667,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
   void _showCodeSheet(String code) {
     final watchium = Get.find<WatchiumService>();
     final shareUrl = '${watchium.serverUrl}/join/$code?anymex';
-    final cs = Theme.of(Get.context!).colorScheme;
+    final cs = Get.context!.colors;
 
     AnymeXSheet.custom(
       Padding(

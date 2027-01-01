@@ -776,7 +776,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       );
     }
 
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     final size = MediaQuery.sizeOf(context);
     final isDesktop = _isDesktopLayout;
     final panelWidth = size.width * (isDesktop ? 0.4 : 0.6);
@@ -918,7 +918,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   }
 
   Widget _buildDesktopLayout() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
 
     return Column(
       children: [
@@ -1105,7 +1105,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   }
 
   Widget _buildMobileLandscapeLayout() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     const tabIds = ['shaders', 'presets', 'custom', 'visual'];
     return Column(
       children: [
@@ -1786,19 +1786,19 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       }
     }
     return Container(
-      color: context.theme.colorScheme.surfaceContainerHighest,
+      color: context.colors.surfaceContainerHighest,
       alignment: Alignment.center,
       child: Icon(
         Icons.movie_filter_rounded,
         size: 24,
         color:
-            context.theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            context.colors.onSurfaceVariant.withValues(alpha: 0.5),
       ),
     );
   }
 
   Widget _buildPresetsTab() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

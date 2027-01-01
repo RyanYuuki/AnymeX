@@ -8,6 +8,7 @@ import 'package:webview_all/webview_all.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnilistSpoilerWidget extends StatefulWidget {
   final Widget child;
@@ -25,10 +26,10 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 8),
       decoration: BoxDecoration(
-        color: context.theme.colorScheme.surfaceContainer,
+        color: context.colors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: context.theme.colorScheme.outlineVariant.withOpacity(0.4),
+          color: context.colors.outlineVariant.withValues(alpha: 0.4),
         ),
       ),
       clipBehavior: Clip.hardEdge,
@@ -48,8 +49,8 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
           children: [
             Icon(Icons.visibility_off_rounded,
                 size: 16,
-                color: context.theme.colorScheme.onSurfaceVariant
-                    .withOpacity(0.7)),
+                color: context.colors.onSurfaceVariant
+                    .withValues(alpha: 0.7)),
             const SizedBox(width: 8),
             AnymeXText(
               context.l10n.spoilerU2014TapToReveal,
@@ -57,7 +58,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color:
-                    context.theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                    context.colors.onSurfaceVariant.withValues(alpha: 0.7),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -79,7 +80,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
           right: 0,
           child: IconButton(
             icon: Icon(Icons.close_rounded,
-                size: 20, color: context.theme.colorScheme.onSurfaceVariant),
+                size: 20, color: context.colors.onSurfaceVariant),
             onPressed: () => setState(() => _open = false),
           ),
         ),
@@ -246,9 +247,9 @@ class AnilistExternalTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
+          color: color.withValues(alpha: 0.1),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withOpacity(0.3)),
+          border: Border.all(color: color.withValues(alpha: 0.3)),
         ),
         child: Row(
           children: [
@@ -262,14 +263,14 @@ class AnilistExternalTile extends StatelessWidget {
                     title,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
-                      color: context.theme.colorScheme.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                   AnymeXText(
                     subtitle,
                     style: TextStyle(
                       fontSize: 12,
-                      color: context.theme.colorScheme.onSurfaceVariant,
+                      color: context.colors.onSurfaceVariant,
                     ),
                   ),
                 ],
@@ -370,7 +371,7 @@ class _AnilistWebmPlayerState extends State<AnilistWebmPlayer> {
       return AnilistExternalTile(
         url: widget.url,
         icon: Icons.videocam_rounded,
-        color: context.theme.colorScheme.primary,
+        color: context.colors.primary,
         title: context.l10n.webmVideo,
         subtitle: context.l10n.tapToOpenInBrowser,
       );

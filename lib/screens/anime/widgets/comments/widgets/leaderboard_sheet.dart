@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class LeaderboardSheet extends StatefulWidget {
   const LeaderboardSheet({super.key});
@@ -388,7 +389,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
     int index,
     int total,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final isTop3 = index < 3;
     final tileRadius = _tileRadiusFor(index, total);
 
@@ -447,7 +448,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
             child: AnymeXContainer(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               color: nameplateImg != null
-                  ? Colors.black.withOpacity(0.52)
+                  ? Colors.black.withValues(alpha: 0.52)
                   : Colors.transparent,
               child: Row(
                 children: [

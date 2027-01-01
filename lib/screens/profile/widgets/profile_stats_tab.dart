@@ -12,7 +12,10 @@ import 'package:anymex/screens/library/online/manga_list.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_icon_wrapper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_selectable_grid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
@@ -328,102 +331,29 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
     ];
   }
 
-  Widget _segmentBtn(String label, bool selected, VoidCallback onTap) {
-    final c = context.colors;
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          decoration: BoxDecoration(
-            color: selected ? c.primary : Colors.transparent,
-            borderRadius: BorderRadius.circular(21),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                      color: c.primary.withOpacity(0.3),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    )
-                  ]
-                : null,
-          ),
-          alignment: Alignment.center,
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 200),
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              fontFamily: 'Linotte',
-              color:
-                  selected ? c.onPrimary : c.onSurfaceVariant.withOpacity(0.7),
-            ),
-            child: AnymeXText(label),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _metricPill(String label, _StatMetric metric) {
-    final c = context.colors;
-    final selected = _metric == metric;
-    return GestureDetector(
-      onTap: () => setState(() => _metric = metric),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(
-          color: selected
-              ? c.primary.opaque(0.15, iReallyMeanIt: true)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                selected ? c.primary.opaque(0.3) : c.outlineVariant.opaque(0.3),
-          ),
-        ),
-        child: AnymeXText(label,
-          size: 11,
-          variant: selected ? TextVariant.semiBold : TextVariant.regular,
-          color: selected ? c.primary : c.onSurface.opaque(0.4),
-        ),
-      ),
-    );
-  }
-
   Widget _sectionContainer({
     required IconData icon,
     required String title,
     required Widget child,
   }) {
     final c = context.colors;
-    return Container(
+    return AnymeXContainer(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: c.surfaceContainerHighest.opaque(0.4),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: c.outline.opaque(0.2),
-          width: 1.5,
-        ),
+      color: c.surfaceContainerHighest.opaque(0.4),
+      radius: 20,
+      border: Border.all(
+        color: c.outline.opaque(0.2),
+        width: 1.5,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: c.primary.opaque(0.15, iReallyMeanIt: true),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, size: 20, color: c.primary),
-              ),
+              AnymeXIcon(icon, size: 20, color: c.primary),
               const SizedBox(width: 12),
-              AnymeXText(title,
+              AnymeXText(
+                title,
                 variant: TextVariant.bold,
                 size: 18,
               ),
@@ -589,9 +519,9 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.1),
+                  color: color.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: color.withOpacity(0.2)),
+                  border: Border.all(color: color.withValues(alpha: 0.2)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -603,7 +533,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                     const SizedBox(width: 8),
                     AnymeXText(_getLabel(items[i]),
                         size: 13,
-                        color: color.withOpacity(0.8),
+                        color: color.withValues(alpha: 0.8),
                         variant: TextVariant.semiBold),
                   ],
                 ),
@@ -860,7 +790,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
       showDialog(
         context: context,
         barrierDismissible: false,
-        builder: (_) => const Center(child: CircularProgressIndicator()),
+        builder: (_) => const Center(child: AnymeXProgressIndicator()),
       );
 
       final auth = Get.find<AnilistAuth>();
@@ -925,25 +855,29 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
   }
 
   Color _scoreColor(int score) {
-    if (score <= 30) return const Color(0xFFEF4444);
-    if (score <= 50) return const Color(0xFFF97316);
-    if (score <= 70) return const Color(0xFFFBBF24);
-    if (score <= 85) return const Color(0xFF84CC16);
-    return const Color(0xFF22C55E);
+    final c = context.colors;
+    if (score <= 30) return c.error;
+    if (score <= 50) return Color.lerp(c.error, c.tertiary, 0.5) ?? c.error;
+    if (score <= 70) return c.tertiary;
+    if (score <= 85) {
+      return Color.lerp(c.secondary, c.primary, 0.5) ?? c.secondary;
+    }
+    return c.primary;
   }
 
   List<Color> _palette(int n) {
-    const c = [
-      Color(0xFF6366F1),
-      Color(0xFF22D3EE),
-      Color(0xFF10B981),
-      Color(0xFFF59E0B),
-      Color(0xFFEF4444),
-      Color(0xFF8B5CF6),
-      Color(0xFFEC4899),
-      Color(0xFF14B8A6),
-      Color(0xFFF97316),
-      Color(0xFF06B6D4),
+    final cs = context.colors;
+    final c = [
+      cs.primary,
+      cs.secondary,
+      cs.tertiary,
+      cs.error,
+      Color.lerp(cs.primary, cs.secondary, 0.5) ?? cs.primaryContainer,
+      Color.lerp(cs.secondary, cs.tertiary, 0.5) ?? cs.secondaryContainer,
+      Color.lerp(cs.tertiary, cs.error, 0.5) ?? cs.tertiaryContainer,
+      Color.lerp(cs.primary, cs.tertiary, 0.5) ?? cs.onPrimaryContainer,
+      cs.primary.withValues(alpha: 0.72),
+      cs.secondary.withValues(alpha: 0.72),
     ];
     return List.generate(n, (i) => c[i % c.length]);
   }

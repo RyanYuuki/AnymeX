@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 
 class JsonThemeParseResult {
@@ -1336,7 +1337,7 @@ class ThemeRenderer {
   }
 
   Color? _getDynamicColor(String key) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     switch (key) {
       case 'primary':
         return scheme.primary;

@@ -5,6 +5,8 @@ import 'package:get/get.dart';
 import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/markdown.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/screens/anime/widgets/comments/discord_markdown.dart';
@@ -198,7 +200,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
     return IconButton(
       tooltip: tooltip,
       icon: Icon(icon,
-          color: context.theme.colorScheme.onSurfaceVariant, size: 20),
+          color: context.colors.onSurfaceVariant, size: 20),
       onPressed: () async {
         final text = _textController.text;
         final selection = _textController.selection;
@@ -459,12 +461,12 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                   child: SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+                    child: AnymeXProgressIndicator(strokeWidth: 2),
                   ),
                 )
               : Icon(
                   Icons.add_photo_alternate_rounded,
-                  color: context.theme.colorScheme.onSurfaceVariant,
+                  color: context.colors.onSurfaceVariant,
                   size: 20,
                 ),
         ),
@@ -484,48 +486,31 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
 
   Future<String?> _showUrlInputDialog(String type) async {
     String? inputUrl;
-    return showDialog<String>(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: context.theme.colorScheme.surfaceContainer,
-          title: AnymeXText(
-            context.l10n.insertValue(type),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+    String? confirmedUrl;
+    await AnymeXDialog(
+      title: context.l10n.insertValue(type),
+      confirmText: context.l10n.insert,
+      cancelText: context.l10n.cancel,
+      contentWidget: TextField(
+        autofocus: true,
+        decoration: InputDecoration(
+          hintText: context.l10n.pasteUrlHere,
+          filled: true,
+          fillColor: context.colors.surface,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
           ),
-          content: TextField(
-            autofocus: true,
-            decoration: InputDecoration(
-              hintText: context.l10n.pasteUrlHere,
-              filled: true,
-              fillColor: context.theme.colorScheme.surface,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-            ),
-            onChanged: (val) => inputUrl = val,
-            onSubmitted: (val) => Navigator.pop(context, val),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, null),
-              child: AnymeXText(context.l10n.cancel,
-                  style: TextStyle(
-                      color: context.theme.colorScheme.onSurfaceVariant)),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: context.theme.colorScheme.primary,
-                foregroundColor: context.theme.colorScheme.onPrimary,
-              ),
-              onPressed: () => Navigator.pop(context, inputUrl),
-              child: AnymeXText(context.l10n.insert),
-            ),
-          ],
-        );
-      },
-    );
+        ),
+        onChanged: (val) => inputUrl = val,
+        onSubmitted: (val) {
+          confirmedUrl = val;
+          Get.back();
+        },
+      ),
+      onConfirm: () => confirmedUrl = inputUrl,
+    ).show(context);
+    return confirmedUrl;
   }
 
   @override
@@ -541,13 +526,13 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
               Expanded(
                 child: SegmentedButton<int>(
                   style: SegmentedButton.styleFrom(
-                    backgroundColor: context.theme.colorScheme.surfaceContainerLow
+                    backgroundColor: context.colors.surfaceContainerLow
                         .opaque(0.4, iReallyMeanIt: true),
-                    selectedBackgroundColor: context.theme.colorScheme.primary
+                    selectedBackgroundColor: context.colors.primary
                         .opaque(0.18, iReallyMeanIt: true),
-                    selectedForegroundColor: context.theme.colorScheme.primary,
+                    selectedForegroundColor: context.colors.primary,
                     side: BorderSide(
-                      color: context.theme.colorScheme.onSurface
+                      color: context.colors.onSurface
                           .opaque(0.08, iReallyMeanIt: true),
                     ),
                     shape: RoundedRectangleBorder(
@@ -562,14 +547,14 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                       label: AnymeXText(context.l10n.compose,
                           style: TextStyle(
                               color: _previewMode
-                                  ? context.theme.colorScheme.onSurfaceVariant
+                                  ? context.colors.onSurfaceVariant
                                   : context
                                       .theme.colorScheme.onPrimaryContainer,
                               fontWeight: FontWeight.w600)),
                       icon: Icon(Icons.edit_rounded,
                           color: _previewMode
-                              ? context.theme.colorScheme.onSurfaceVariant
-                              : context.theme.colorScheme.onPrimaryContainer,
+                              ? context.colors.onSurfaceVariant
+                              : context.colors.onPrimaryContainer,
                           size: 18),
                     ),
                     ButtonSegment(
@@ -577,14 +562,14 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                       label: AnymeXText(context.l10n.preview,
                           style: TextStyle(
                               color: !_previewMode
-                                  ? context.theme.colorScheme.onSurfaceVariant
+                                  ? context.colors.onSurfaceVariant
                                   : context
                                       .theme.colorScheme.onPrimaryContainer,
                               fontWeight: FontWeight.w600)),
                       icon: Icon(Icons.preview_rounded,
                           color: !_previewMode
-                              ? context.theme.colorScheme.onSurfaceVariant
-                              : context.theme.colorScheme.onPrimaryContainer,
+                              ? context.colors.onSurfaceVariant
+                              : context.colors.onPrimaryContainer,
                           size: 18),
                     ),
                   ],
@@ -678,11 +663,11 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                           const BoxConstraints(minHeight: 50, maxHeight: 200),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: context.theme.colorScheme.surfaceContainerLow
+                        color: context.colors.surfaceContainerLow
                             .opaque(0.4, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: context.theme.colorScheme.onSurface
+                          color: context.colors.onSurface
                               .opaque(0.08, iReallyMeanIt: true),
                         ),
                       ),
@@ -695,9 +680,9 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                             : (widget.flavor == ComposerFlavor.comment
                                 ? DiscordMarkdown(
                                     text: _textController.text,
-                                    colorScheme: context.theme.colorScheme,
+                                    colorScheme: context.colors,
                                     baseStyle: TextStyle(
-                                      color: context.theme.colorScheme.onSurface,
+                                      color: context.colors.onSurface,
                                       fontSize: 14,
                                     ),
                                   )
@@ -713,34 +698,34 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                       minLines: _isExpanded ? 2 : 1,
                       inputFormatters: [MarkdownListInputFormatter()],
                       style: TextStyle(
-                        color: context.theme.colorScheme.onSurface,
+                        color: context.colors.onSurface,
                         fontSize: 14,
                       ),
                       decoration: InputDecoration(
                         hintText: widget.hintText,
                         hintStyle: TextStyle(
-                          color: context.theme.colorScheme.onSurfaceVariant
+                          color: context.colors.onSurfaceVariant
                               .opaque(0.6),
                           fontSize: 14,
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: context.theme.colorScheme.onSurface
+                            color: context.colors.onSurface
                                 .opaque(0.08, iReallyMeanIt: true),
                           ),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: context.theme.colorScheme.onSurface
+                            color: context.colors.onSurface
                                 .opaque(0.08, iReallyMeanIt: true),
                           ),
                         ),
                         focusedBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide(
-                            color: context.theme.colorScheme.primary
+                            color: context.colors.primary
                                 .opaque(0.5, iReallyMeanIt: true),
                           ),
                         ),
@@ -759,8 +744,8 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                   icon: Icon(
                     _isPrivate ? Icons.lock : Icons.public,
                     color: _isPrivate
-                        ? context.theme.colorScheme.error
-                        : context.theme.colorScheme.primary,
+                        ? context.colors.error
+                        : context.colors.primary,
                   ),
                   onPressed: () {
                     setState(() {
@@ -776,7 +761,7 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                   tooltip: context.l10n.cancel,
                   icon: Icon(
                     Icons.close_rounded,
-                    color: context.theme.colorScheme.onSurfaceVariant,
+                    color: context.colors.onSurfaceVariant,
                   ),
                   onPressed: cancelAction,
                 ),
@@ -791,8 +776,8 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                           _isExpanded ? 16 : 2),
                   decoration: BoxDecoration(
                     color: isEmpty || _isSubmitting
-                        ? context.theme.colorScheme.surfaceContainerHighest
-                        : context.theme.colorScheme.primary,
+                        ? context.colors.surfaceContainerHighest
+                        : context.colors.primary,
                     shape: BoxShape.circle,
                   ),
                   child: IconButton(
@@ -800,13 +785,13 @@ class ActivityComposerSheetState extends State<ActivityComposerSheet> {
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(
+                            child: AnymeXProgressIndicator(
                                 strokeWidth: 2, color: Colors.white))
                         : Icon(
                             widget.submitIcon ?? Icons.send,
                             color: isEmpty
                                 ? Colors.grey
-                                : context.theme.colorScheme.onPrimary,
+                                : context.colors.onPrimary,
                           ),
                     onPressed: isEmpty || _isSubmitting || _isUploadingImage
                         ? null

@@ -5,6 +5,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/screens/anime/watch/player/base_player.dart';
@@ -199,7 +200,7 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
                   SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(
+                    child: AnymeXProgressIndicator(
                       strokeWidth: 2,
                       color: cs.primary,
                     ),
@@ -242,7 +243,7 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
             SizedBox(
               width: 11,
               height: 11,
-              child: CircularProgressIndicator(
+              child: AnymeXProgressIndicator(
                 strokeWidth: 2,
                 color: cs.primary,
               ),
@@ -331,7 +332,7 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
                     child: SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                         strokeWidth: 2,
                         color: cs.primary,
                       ),
@@ -466,12 +467,12 @@ class _SourcePopupContentState extends State<_SourcePopupContent> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 48, color: cs.onSurface.withOpacity(0.3)),
+          Icon(icon, size: 48, color: cs.onSurface.withValues(alpha: 0.3)),
           const SizedBox(height: 16),
           AnymeXText(
             message,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: cs.onSurface.withOpacity(0.5),
+              color: cs.onSurface.withValues(alpha: 0.5),
             ),
           ),
         ],

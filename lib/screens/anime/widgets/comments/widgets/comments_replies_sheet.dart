@@ -471,13 +471,13 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
             fit: BoxFit.cover,
           ),
           border: Border.all(
-            color: Colors.white.withOpacity(0.12),
+            color: Colors.white.withValues(alpha: 0.12),
             width: 0.8,
           ),
         ),
         child: AnymeXContainer(
           padding: const EdgeInsets.all(10),
-          color: Colors.black.withOpacity(0.55),
+          color: Colors.black.withValues(alpha: 0.55),
           child: card,
         ),
       );
@@ -797,7 +797,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
     required double avatarSize,
     required VoidCallback onTap,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final parentUsername =
         parentComment.deleted ? 'deleted' : parentComment.username;
     final parentSnippet = parentComment.deleted

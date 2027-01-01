@@ -171,7 +171,7 @@ class LogcatPanelState extends State<LogcatPanel> {
       'W' => Colors.orangeAccent,
       'I' => Colors.lightBlueAccent,
       'D' => theme.colorScheme.onSurfaceVariant,
-      _ => theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+      _ => theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
     };
   }
 
@@ -268,7 +268,7 @@ class LogcatPanelState extends State<LogcatPanel> {
           AnymeXContainer(
             width: double.infinity,
             padding: const EdgeInsets.all(10),
-            color: theme.colorScheme.surfaceVariant.opaque(0.3),
+            color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
             borderRadius: BorderRadius.circular(10),
             child: const AnymeXText(
               _grantCommand,
@@ -383,10 +383,10 @@ class LogcatPanelState extends State<LogcatPanel> {
     return AnymeXContainer(
       margin: EdgeInsets.symmetric(horizontal: h, vertical: 3.0),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant.opaque(0.18),
+        color: theme.colorScheme.surfaceContainerHighest.opaque(0.18),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: theme.colorScheme.outline.withOpacity(0.08),
+          color: theme.colorScheme.outline.withValues(alpha: 0.08),
           width: 0.5,
         ),
       ),
@@ -421,10 +421,10 @@ class LogcatPanelState extends State<LogcatPanel> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: color.withOpacity(0.18),
+                      color: color.withValues(alpha: 0.18),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: color.withOpacity(0.4),
+                        color: color.withValues(alpha: 0.4),
                         width: 0.8,
                       ),
                     ),
@@ -456,7 +456,7 @@ class LogcatPanelState extends State<LogcatPanel> {
                     style: TextStyle(
                       fontSize: 10,
                       color:
-                          theme.colorScheme.onSurfaceVariant.withOpacity(0.7),
+                          theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
                     ),
                   ),
                 ],
@@ -471,7 +471,7 @@ class LogcatPanelState extends State<LogcatPanel> {
                 style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12,
-                  color: theme.colorScheme.onSurface.withOpacity(0.9),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
                   height: 1.35,
                 ),
               ),
@@ -527,7 +527,7 @@ class LogcatPanelState extends State<LogcatPanel> {
                           HugeIcons.strokeRoundedDocumentCode,
                           size: 48,
                           color: theme.colorScheme.onSurfaceVariant
-                              .withOpacity(0.4),
+                              .withValues(alpha: 0.4),
                         ),
                         const SizedBox(height: 12),
                         AnymeXText(

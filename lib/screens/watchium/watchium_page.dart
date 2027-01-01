@@ -2,11 +2,15 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/watchium/watchium_models.dart';
 import 'package:anymex/controllers/watchium/watchium_service.dart';
-import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -190,7 +194,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
       Logger.w('Resolve room $code: not found', 'WATCHIUM_UI');
       setState(() {
         _isLoading = false;
-        _error = 'Room not found or expired';
+        _error = context.l10n.roomNotFoundOrExpired;
       });
       errorSnackBar(context.l10n.roomNotFoundOrExpired);
       return;
@@ -254,229 +258,183 @@ class _WatchiumPageState extends State<WatchiumPage> {
     bool joining = false;
     String? dialogError = initialError;
 
-    final result = await Get.dialog<bool>(
-      Dialog(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: StatefulBuilder(
-          builder: (context, setDialogState) {
-            final cs = Theme.of(context).colorScheme;
-            Future<void> submit() async {
-              if (joining || _watchium.isJoining.value) return;
-              final pw = pwController.text.trim();
-              if (pw.isEmpty) {
-                setDialogState(() =>
-                    dialogError = context.l10n.pleaseEnterRoomPassword);
-                return;
-              }
-              setDialogState(() {
-                joining = true;
-                dialogError = null;
-              });
-              final ok =
-                  await _watchium.joinRoom(code, password: pw);
-              if (Get.isDialogOpen != true) {
-                return;
-              }
-              if (ok) {
-                Logger.i('Join room $code succeeded (dialog password)',
-                    'WATCHIUM_UI');
-                Get.back(result: true);
-                // For deeplinked rooms the deeplink handler shows the
-                // successful-join state; avoid showing it twice.
-                if (!fromDeepLink) {
-                  _handleJoinSuccess(code);
-                }
-              } else {
-                final err = _watchium.error.value;
-                Logger.w('Join room $code failed (dialog password): $err',
-                    'WATCHIUM_UI');
-                setDialogState(() {
-                  joining = false;
-                  dialogError = err.isEmpty ? context.l10n.failedToJoinRoom2 : err;
-                });
-              }
+    final result = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final cs = context.colors;
+          Future<void> submit() async {
+            if (joining || _watchium.isJoining.value) return;
+            final pw = pwController.text.trim();
+            if (pw.isEmpty) {
+              setDialogState(
+                  () => dialogError = context.l10n.pleaseEnterRoomPassword);
+              return;
             }
+            setDialogState(() {
+              joining = true;
+              dialogError = null;
+            });
+            final ok = await _watchium.joinRoom(code, password: pw);
+            if (!dialogCtx.mounted) {
+              return;
+            }
+            if (ok) {
+              Logger.i('Join room $code succeeded (dialog password)',
+                  'WATCHIUM_UI');
+              Navigator.of(dialogCtx).pop(true);
+              // For deeplinked rooms the deeplink handler shows the
+              // successful-join state; avoid showing it twice.
+              if (!fromDeepLink) {
+                _handleJoinSuccess(code);
+              }
+            } else {
+              final err = _watchium.error.value;
+              Logger.w('Join room $code failed (dialog password): $err',
+                  'WATCHIUM_UI');
+              setDialogState(() {
+                joining = false;
+                dialogError =
+                    err.isEmpty ? context.l10n.failedToJoinRoom2 : err;
+              });
+            }
+          }
 
-            return Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer.opaque(0.35,
-                              iReallyMeanIt: true),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: cs.primary.opaque(0.15, iReallyMeanIt: true),
-                          ),
-                        ),
-                        child: Icon(Icons.lock_rounded,
-                            size: 20, color: cs.primary),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            AnymeXText(context.l10n.passwordRequired,
-                              variant: TextVariant.semiBold,
-                              size: 15,
-                            ),
-                            const SizedBox(height: 2),
-                            AnymeXText(
-                              context.l10n.roomIsPrivate(code),
-                              size: 12,
-                              color: cs.onSurface.opaque(0.6),
-                            ),
-                          ],
-                        ),
-                      ),
-                      IconButton(
-                        onPressed: joining
-                            ? null
-                            : () => Get.back(result: false),
-                        icon: Icon(Icons.close_rounded,
-                            color: cs.onSurface.opaque(0.5)),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  TextField(
-                    controller: pwController,
-                    textInputAction: TextInputAction.done,
-                    obscureText: obscure,
-                    enabled: !joining,
-                    autofocus: true,
-                    onSubmitted: (_) => submit(),
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 14,
-                      color: cs.onSurface,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: context.l10n.roomPassword2,
-                      hintText: context.l10n.enterTheRoomPassword,
-                      labelStyle: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        color: cs.onSurfaceVariant,
-                      ),
-                      hintStyle: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 13,
-                        color: cs.onSurface.opaque(0.35),
-                      ),
-                      prefixIcon: Icon(Icons.lock_outline_rounded,
-                          size: 18, color: cs.onSurface.opaque(0.5)),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          obscure
-                              ? Icons.visibility_off_rounded
-                              : Icons.visibility_rounded,
-                          size: 18,
-                          color: cs.onSurface.opaque(0.5),
-                        ),
-                        onPressed: () => setDialogState(
-                            () => obscure = !obscure),
-                      ),
-                      filled: true,
-                      fillColor: cs.surfaceContainerLow,
-                      contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14, vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: cs.outlineVariant),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: cs.primary, width: 1.5),
-                      ),
-                    ),
-                  ),
-                  if (dialogError != null) ...[
-                    const SizedBox(height: 12),
+          return AnymeXDialog(
+            title: context.l10n.passwordRequired,
+            confirmText:
+                joining ? context.l10n.joining : context.l10n.joinAction,
+            cancelText: context.l10n.actionCancel,
+            isConfirmEnabled: !joining,
+            showCancelButton: !joining,
+            forceAction: joining,
+            autoDismiss: false,
+            onConfirm: joining ? () {} : submit,
+            cancelResultGetter: () => false,
+            contentWidget: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
-                        color: cs.error.opaque(0.1, iReallyMeanIt: true),
-                        borderRadius: BorderRadius.circular(10),
+                        color: cs.primaryContainer
+                            .opaque(0.35, iReallyMeanIt: true),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: cs.primary.opaque(0.15, iReallyMeanIt: true),
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.error_outline_rounded,
-                              size: 16, color: cs.error),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: AnymeXText(
-                              dialogError!,
-                              size: 12,
-                              color: cs.error,
-                              maxLines: 3,
-                            ),
-                          ),
-                        ],
+                      child: Icon(Icons.lock_rounded,
+                          size: 20, color: cs.primary),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: AnymeXText(
+                        context.l10n.roomIsPrivate(code),
+                        size: 13,
+                        color: cs.onSurface.opaque(0.7),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextButton(
-                          onPressed: joining
-                              ? null
-                              : () => Get.back(result: false),
-                          child: AnymeXText(context.l10n.actionCancel),
-                        ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: pwController,
+                  textInputAction: TextInputAction.done,
+                  obscureText: obscure,
+                  enabled: !joining,
+                  autofocus: true,
+                  onSubmitted: (_) => submit(),
+                  style: TextStyle(
+                    fontSize: 14,
+                    color: cs.onSurface,
+                  ),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.roomPassword2,
+                    hintText: context.l10n.enterTheRoomPassword,
+                    labelStyle: TextStyle(
+                      fontSize: 13,
+                      color: cs.onSurfaceVariant,
+                    ),
+                    hintStyle: TextStyle(
+                      fontSize: 13,
+                      color: cs.onSurface.opaque(0.35),
+                    ),
+                    prefixIcon: Icon(Icons.lock_outline_rounded,
+                        size: 18, color: cs.onSurface.opaque(0.5)),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscure
+                            ? Icons.visibility_off_rounded
+                            : Icons.visibility_rounded,
+                        size: 18,
+                        color: cs.onSurface.opaque(0.5),
                       ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: joining ? null : submit,
-                          style: FilledButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          icon: joining
-                              ? SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: cs.onPrimary,
-                                  ),
-                                )
-                              : const Icon(Icons.login_rounded, size: 18),
-                          label: AnymeXText(
-                            joining ? context.l10n.joining : context.l10n.joinAction,
-                            variant: TextVariant.semiBold,
-                            size: 14,
-                            color: cs.onPrimary,
+                      onPressed: () =>
+                          setDialogState(() => obscure = !obscure),
+                    ),
+                    filled: true,
+                    fillColor: cs.surfaceContainerLow,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 14),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: cs.outlineVariant),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: cs.primary, width: 1.5),
+                    ),
+                  ),
+                ),
+                if (dialogError != null) ...[
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: cs.error.opaque(0.1, iReallyMeanIt: true),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.error_outline_rounded,
+                            size: 16, color: cs.error),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: AnymeXText(
+                            dialogError!,
+                            size: 12,
+                            color: cs.error,
+                            maxLines: 3,
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
-              ),
-            );
-          },
-        ),
+                if (joining) ...[
+                  const SizedBox(height: 12),
+                  const Center(
+                    child: SizedBox(
+                      width: 24,
+                      height: 24,
+                      child: AnymeXProgressIndicator(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
       ),
-      barrierDismissible: true,
     );
     return result == true;
   }
@@ -488,7 +446,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
     return AnymeXScaffold(
   body: Column(
           children: [
-            NestedHeader(
+            AnymeXHeader(
               title: context.l10n.watchTogether,
               action: IconButton(
                 onPressed: _loadRooms,
@@ -735,34 +693,35 @@ class _WatchiumPageState extends State<WatchiumPage> {
             ),
           ),
           const SizedBox(height: 12),
-          SizedBox(
+          AnymeXButton(
+            onTap: _isLoading ? null : _joinByCode,
             width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: _isLoading ? null : _joinByCode,
-              style: FilledButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 13),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.multiplyRadius()),
+            height: 46,
+            backgroundColor: cs.primary,
+            foregroundColor: cs.onPrimary,
+            borderRadius: BorderRadius.circular(12.multiplyRadius()),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_isLoading)
+                  SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: AnymeXProgressIndicator(
+                      strokeWidth: 2.2,
+                      color: cs.onPrimary,
+                    ),
+                  )
+                else
+                  const Icon(Icons.login_rounded, size: 18),
+                const SizedBox(width: 8),
+                AnymeXText(
+                  _isLoading ? context.l10n.joining : context.l10n.joinRoom,
+                  variant: TextVariant.semiBold,
+                  size: 14,
+                  color: cs.onPrimary,
                 ),
-                backgroundColor: cs.primary,
-                foregroundColor: cs.onPrimary,
-              ),
-              icon: _isLoading
-                  ? SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: cs.onPrimary,
-                      ),
-                    )
-                  : const Icon(Icons.login_rounded, size: 18),
-              label: AnymeXText(
-                _isLoading ? 'Joining...' : 'Join Room',
-                variant: TextVariant.semiBold,
-                size: 14,
-                color: cs.onPrimary,
-              ),
+              ],
             ),
           ),
           if (_error != null) ...[
@@ -840,20 +799,31 @@ class _WatchiumPageState extends State<WatchiumPage> {
                 ),
               ],
               const SizedBox(height: 12),
-              SizedBox(
+              AnymeXButton(
+                onTap: () {
+                  Logger.i('Force leaving from stuck state', 'WATCHIUM_UI');
+                  _watchium.forceLeaveRoom();
+                  setState(() => _error = null);
+                  snackBar(context.l10n.leftRoom);
+                },
                 width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Logger.i('Force leaving from stuck state', 'WATCHIUM_UI');
-                    _watchium.forceLeaveRoom();
-                    setState(() => _error = null);
-                    snackBar(context.l10n.leftRoom);
-                  },
-                  icon: const Icon(Icons.exit_to_app, size: 16),
-                  label: AnymeXText(isJoining ? context.l10n.actionCancel : context.l10n.leaveReset),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: theme.colorScheme.error,
-                  ),
+                height: 44,
+                backgroundColor: theme.colorScheme.error,
+                foregroundColor: theme.colorScheme.onError,
+                borderRadius: BorderRadius.circular(12.multiplyRadius()),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.exit_to_app, size: 16),
+                    const SizedBox(width: 8),
+                    AnymeXText(
+                      isJoining
+                          ? context.l10n.actionCancel
+                          : context.l10n.leaveReset,
+                      color: theme.colorScheme.onError,
+                      variant: TextVariant.semiBold,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -918,15 +888,9 @@ class _WatchiumPageState extends State<WatchiumPage> {
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 12,
-                        backgroundImage: m.avatarUrl != null
-                            ? NetworkImage(m.avatarUrl!)
-                            : null,
-                        child: m.avatarUrl == null
-                            ? AnymeXText(m.username[0].toUpperCase(),
-                                style: const TextStyle(fontSize: 12))
-                            : null,
+                      AnymeXDecoratedAvatar(
+                        avatarUrl: m.avatarUrl,
+                        size: 24,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -949,7 +913,8 @@ class _WatchiumPageState extends State<WatchiumPage> {
                         ),
                       if (canKick)
                         IconButton(
-                          icon: const Icon(Icons.person_remove, size: 16, color: Colors.red),
+                          icon: Icon(Icons.person_remove,
+                              size: 16, color: context.colors.error),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints(),
                           onPressed: () {
@@ -971,35 +936,63 @@ class _WatchiumPageState extends State<WatchiumPage> {
                 ),
                 if (_watchium.hasPassword.value) ...[
                   const SizedBox(width: 8),
-                  const Icon(Icons.lock, size: 12, color: Colors.orange),
+                  Icon(Icons.lock, size: 12, color: context.colors.tertiary),
                 ],
                 const Spacer(),
                 if (roomState.content != null &&
                     roomState.content!.availableServers.isNotEmpty &&
-                    !_watchium.isHost.value)
-                  TextButton.icon(
-                    onPressed: () {
+                    !_watchium.isHost.value) ...[
+                  AnymeXButton(
+                    onTap: () {
                       openWatchiumContentDirectly(
                         context: context,
                         content: roomState.content!,
                         preferredServerId: _hostSelectedServerId(roomState),
                       );
                     },
-                    icon: const Icon(Icons.play_arrow, size: 16),
-                    label: AnymeXText(context.l10n.playerPlay),
-                    style: TextButton.styleFrom(
-                      foregroundColor: theme.colorScheme.primary,
+                    variant: ButtonVariant.outline,
+                    borderColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+                    foregroundColor: theme.colorScheme.primary,
+                    elevation: 0,
+                    height: 36,
+                    borderRadius: BorderRadius.circular(10.multiplyRadius()),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.play_arrow, size: 16),
+                        const SizedBox(width: 4),
+                        AnymeXText(
+                          context.l10n.playerPlay,
+                          color: theme.colorScheme.primary,
+                          variant: TextVariant.semiBold,
+                        ),
+                      ],
                     ),
                   ),
-                TextButton.icon(
-                  onPressed: () {
+                  const SizedBox(width: 8),
+                ],
+                AnymeXButton(
+                  onTap: () {
                     _watchium.leaveRoom();
                     snackBar(context.l10n.leftTheRoom);
                   },
-                  icon: const Icon(Icons.logout, size: 16),
-                  label: AnymeXText(context.l10n.leave),
-                  style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error,
+                  variant: ButtonVariant.outline,
+                  borderColor: theme.colorScheme.error.withValues(alpha: 0.4),
+                  foregroundColor: theme.colorScheme.error,
+                  elevation: 0,
+                  height: 36,
+                  borderRadius: BorderRadius.circular(10.multiplyRadius()),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.logout, size: 16),
+                      const SizedBox(width: 4),
+                      AnymeXText(
+                        context.l10n.leave,
+                        color: theme.colorScheme.error,
+                        variant: TextVariant.semiBold,
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -1016,7 +1009,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
         return const Center(
           child: Padding(
             padding: EdgeInsets.all(32),
-            child: CircularProgressIndicator(),
+            child: AnymeXProgressIndicator(),
           ),
         );
       }
@@ -1237,7 +1230,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
                               : Icons.lock_open_rounded,
                           size: 12,
                           color: room.hasPassword
-                              ? Colors.orangeAccent
+                              ? cs.tertiary
                               : Colors.white70,
                         ),
                         const SizedBox(width: 4),
@@ -1245,7 +1238,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
                           room.hasPassword ? context.l10n.private : context.l10n.openLabel,
                           style: TextStyle(
                             color: room.hasPassword
-                                ? Colors.orangeAccent
+                                ? cs.tertiary
                                 : Colors.white,
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -1392,29 +1385,10 @@ class _WatchiumPageState extends State<WatchiumPage> {
                   Expanded(
                     child: Row(
                       children: [
-                        if (hostMember != null)
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundImage: hostMember.avatarUrl != null
-                                ? NetworkImage(hostMember.avatarUrl!)
-                                : null,
-                            backgroundColor: cs.surfaceContainerHighest,
-                            child: hostMember.avatarUrl == null
-                                ? AnymeXText(
-                                    hostMember.username[0].toUpperCase(),
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700),
-                                  )
-                                : null,
-                          )
-                        else
-                          CircleAvatar(
-                            radius: 14,
-                            backgroundColor: cs.surfaceContainerHighest,
-                            child: Icon(Icons.person,
-                                size: 14, color: cs.onSurfaceVariant),
-                          ),
+                        AnymeXDecoratedAvatar(
+                          avatarUrl: hostMember?.avatarUrl,
+                          size: 28,
+                        ),
                         const SizedBox(width: 8),
                         Expanded(
                           child: Column(
@@ -1450,24 +1424,9 @@ class _WatchiumPageState extends State<WatchiumPage> {
                               i++)
                             Positioned(
                               left: i * 14.0,
-                              child: CircleAvatar(
-                                radius: 11,
-                                backgroundColor: cs.surfaceContainerHighest,
-                                backgroundImage:
-                                    visibleMembers[i].avatarUrl != null
-                                        ? NetworkImage(
-                                            visibleMembers[i].avatarUrl!)
-                                        : null,
-                                child: visibleMembers[i].avatarUrl == null
-                                    ? AnymeXText(
-                                        visibleMembers[i]
-                                            .username[0]
-                                            .toUpperCase(),
-                                        style: const TextStyle(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.w700),
-                                      )
-                                    : null,
+                              child: AnymeXDecoratedAvatar(
+                                avatarUrl: visibleMembers[i].avatarUrl,
+                                size: 22,
                               ),
                             ),
                           if (remainingCount > 0)

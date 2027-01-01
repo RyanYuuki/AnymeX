@@ -55,7 +55,7 @@ class StoryCircle extends StatelessWidget {
                           flags: flags,
                           startColor: theme.colorScheme.primary,
                           endColor: theme.colorScheme.tertiary,
-                          idleColor: theme.colorScheme.outlineVariant.withOpacity(0.4),
+                          idleColor: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
                           glow: glow,
                         ),
                       );
@@ -119,7 +119,7 @@ class StoryCircle extends StatelessWidget {
               textAlign: TextAlign.center,
               color: hasUnseen
                   ? theme.colorScheme.onSurface
-                  : theme.colorScheme.onSurfaceVariant.withOpacity(0.8),
+                  : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.8),
               variant: hasUnseen ? TextVariant.semiBold : TextVariant.regular,
             ),
           ],
@@ -185,7 +185,7 @@ class _RingPainter extends CustomPainter {
 
     canvas.saveLayer(
       rect.inflate(4),
-      Paint()..color = Colors.white.withOpacity(glow.clamp(0.0, 1.0)),
+      Paint()..color = Colors.white.withValues(alpha: glow.clamp(0.0, 1.0)),
     );
 
     paint

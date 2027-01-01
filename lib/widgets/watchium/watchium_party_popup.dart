@@ -5,7 +5,9 @@ import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -416,20 +418,9 @@ class _WatchiumPartyPopupContentState
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      CircleAvatar(
-                                        radius: 10,
-                                        backgroundColor: cs.surfaceContainer
-                                            .opaque(0.45, iReallyMeanIt: true),
-                                        backgroundImage: msg.avatarUrl != null
-                                            ? NetworkImage(msg.avatarUrl!)
-                                            : null,
-                                        child: msg.avatarUrl == null
-                                            ? Icon(Icons.person,
-                                                size: 12,
-                                                color: cs.onSurface.opaque(
-                                                    0.5,
-                                                    iReallyMeanIt: true))
-                                            : null,
+                                      AnymeXDecoratedAvatar(
+                                        avatarUrl: msg.avatarUrl,
+                                        size: 20,
                                       ),
                                       const SizedBox(width: 6),
                                       AnymeXText(
@@ -956,19 +947,9 @@ class _WatchiumPartyPopupContentState
                     leading: Stack(
                       clipBehavior: Clip.none,
                       children: [
-                        CircleAvatar(
-                          radius: 18,
-                          backgroundColor:
-                              cs.primary.opaque(0.15, iReallyMeanIt: true),
-                          backgroundImage: member.avatarUrl != null
-                              ? NetworkImage(member.avatarUrl!)
-                              : null,
-                          child: member.avatarUrl == null
-                              ? Icon(Icons.person,
-                                  size: 18,
-                                  color: cs.primary
-                                      .opaque(0.7, iReallyMeanIt: true))
-                              : null,
+                        AnymeXDecoratedAvatar(
+                          avatarUrl: member.avatarUrl,
+                          size: 36,
                         ),
                         Positioned(
                           right: -2,
@@ -1041,8 +1022,8 @@ class _WatchiumPartyPopupContentState
 
     Widget? action;
     if (canManage) {
-      action = PopupMenuButton<String>(
-        icon: Container(
+      action = AnymeXPopupMenuButton<String>(
+        child: Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
             color: cs.surfaceContainerHigh,
@@ -1050,51 +1031,34 @@ class _WatchiumPartyPopupContentState
           ),
           child: Icon(Icons.more_vert, size: 18, color: cs.onSurface),
         ),
-        itemBuilder: (context) => [
-          PopupMenuItem(
+        items: [
+          AnymeXMenuItem<String>(
             value: 'kick',
-            child: Row(
-              children: [
-                const Icon(Icons.person_remove_rounded,
-                    color: Colors.red, size: 18),
-                const SizedBox(width: 10),
-                AnymeXText(context.l10n.removeMember),
-              ],
-            ),
+            title: context.l10n.removeMember,
+            leadingIcon: Icons.person_remove_rounded,
+            color: Colors.red,
+            isDestructive: true,
           ),
-          PopupMenuItem(
+          AnymeXMenuItem<String>(
             value: 'transfer',
-            child: Row(
-              children: [
-                const Icon(Icons.workspace_premium,
-                    color: Colors.amber, size: 18),
-                const SizedBox(width: 10),
-                AnymeXText(context.l10n.transferHost),
-              ],
-            ),
+            title: context.l10n.transferHost,
+            leadingIcon: Icons.workspace_premium,
+            color: Colors.amber,
           ),
-          PopupMenuItem(
+          AnymeXMenuItem<String>(
             value: member.role == 'cohost' ? 'demote' : 'promote',
-            child: Row(
-              children: [
-                Icon(
-                  member.role == 'cohost'
-                      ? Icons.remove_circle_outline
-                      : Icons.shield,
-                  color: Colors.orange,
-                  size: 18,
-                ),
-                const SizedBox(width: 10),
-                AnymeXText(
-                  member.role == 'cohost'
-                      ? context.l10n.removeCoHost
-                      : context.l10n.makeCoHost,
-                ),
-              ],
-            ),
+            title: member.role == 'cohost'
+                ? context.l10n.removeCoHost
+                : context.l10n.makeCoHost,
+            leadingIcon: member.role == 'cohost'
+                ? Icons.remove_circle_outline
+                : Icons.shield,
+            color: Colors.orange,
           ),
         ],
-        onSelected: (value) => _handleMemberAction(value, member),
+        onSelected: (value) {
+          if (value != null) _handleMemberAction(value, member);
+        },
       );
     } else if (canKick) {
       action = GestureDetector(
@@ -1149,76 +1113,37 @@ class _WatchiumPartyPopupContentState
   }
 
   Future<void> _confirmTransferHost(WatchiumMember member) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.transferHost2),
-        content: AnymeXText(
-            context.l10n.makeTheNewHostYou(member.username)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: AnymeXText(context.l10n.actionCancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.amber.shade700,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText(context.l10n.transfer),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      widget.watchium.transferHost(member.userId);
-    }
+    await AnymeXDialog(
+      title: context.l10n.transferHost2,
+      message: context.l10n.makeTheNewHostYou(member.username),
+      cancelText: context.l10n.actionCancel,
+      confirmText: context.l10n.transfer,
+      onConfirm: () => widget.watchium.transferHost(member.userId),
+    ).show(context);
   }
 
   Future<void> _confirmKick(WatchiumMember member) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.removeMember2),
-        content:
-            AnymeXText(context.l10n.removeFromThisWatchParty(member.username.toString())),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: AnymeXText(context.l10n.actionCancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: ctx.theme.colorScheme.error,
-            ),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText(context.l10n.remove),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      widget.watchium.kickMember(member.userId);
-    }
+    await AnymeXDialog(
+      title: context.l10n.removeMember2,
+      message:
+          context.l10n.removeFromThisWatchParty(member.username.toString()),
+      cancelText: context.l10n.actionCancel,
+      confirmText: context.l10n.remove,
+      onConfirm: () => widget.watchium.kickMember(member.userId),
+    ).show(context);
   }
 
   void _showReactionPicker(BuildContext context) {
     final RenderBox? overlay = context.findRenderObject() as RenderBox?;
-    showMenu<String>(
+    final origin = overlay?.localToGlobal(Offset.zero) ?? Offset.zero;
+    showAnymeXPopupMenu<String>(
       context: context,
-      position: RelativeRect.fromLTRB(
-        overlay?.localToGlobal(Offset.zero).dx ?? 0,
-        (overlay?.localToGlobal(Offset.zero).dy ?? 0) - 50,
-        0,
-        0,
-      ),
+      position: Offset(origin.dx, origin.dy - 50),
+      width: 72,
       items: _quickReactions.map((emoji) {
-        return PopupMenuItem<String>(
+        return AnymeXMenuItem<String>(
           value: emoji,
-          height: 40,
-          child: Center(
-            child: AnymeXText(emoji, style: const TextStyle(fontSize: 24)),
-          ),
+          title: emoji,
         );
       }).toList(),
     ).then((selected) {

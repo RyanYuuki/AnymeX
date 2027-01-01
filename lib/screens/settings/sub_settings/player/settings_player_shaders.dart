@@ -5,6 +5,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/shaders.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -444,14 +445,12 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                                   const SizedBox(height: 8),
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(5),
-                                    child: LinearProgressIndicator(
+                                    child: AnymeXLinearIndicator(
                                       value: _downloadProgress.value,
                                       backgroundColor:
                                           colors.surfaceContainerHighest,
-                                      valueColor:
-                                          AlwaysStoppedAnimation<Color>(
-                                              colors.primary),
-                                      minHeight: 8,
+                                      color: colors.primary,
+                                      minHeight: 5,
                                     ),
                                   ),
                                   const SizedBox(height: 8),

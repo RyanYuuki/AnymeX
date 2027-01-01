@@ -8,6 +8,7 @@ import 'package:extended_image/extended_image.dart' as ext;
 import 'package:anymex/utils/image_cropper.dart';
 import 'subsampling_scale_image_view.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class SubsamplingImageProvider extends StatefulWidget {
   static const int _maxCachedFiles = 60;
@@ -306,7 +307,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
   }
 
   Widget _buildErrorWidget(BuildContext context, VoidCallback onRetry) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final content = Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
@@ -317,7 +318,7 @@ class _SubsamplingImageProviderState extends State<SubsamplingImageProvider> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.error.withOpacity(0.12),
+                color: colors.error.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: Icon(

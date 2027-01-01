@@ -126,20 +126,20 @@ class _DynamicBottomSheetState extends State<DynamicBottomSheet>
                       width: double.infinity,
                       constraints: BoxConstraints(maxHeight: maxHeight),
                       decoration: BoxDecoration(
-                        color: context.theme.colorScheme.surfaceContainer
+                        color: context.colors.surfaceContainer
                             .withValues(alpha: 0.82),
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(24),
                           topRight: Radius.circular(24),
                         ),
                         border: Border.all(
-                          color: context.theme.colorScheme.outlineVariant
+                          color: context.colors.outlineVariant
                               .withValues(alpha: 0.2),
                           width: 1,
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: context.theme.colorScheme.shadow
+                            color: context.colors.shadow
                                 .withValues(alpha: 0.25),
                             blurRadius: 24,
                             offset: const Offset(0, -6),
@@ -173,7 +173,7 @@ class _DynamicBottomSheetState extends State<DynamicBottomSheet>
                                 width: 40,
                                 height: 4,
                                 decoration: BoxDecoration(
-                                  color: context.theme.colorScheme.outline
+                                  color: context.colors.outline
                                       .withValues(alpha: 0.3),
                                   borderRadius: BorderRadius.circular(2),
                                 ),
@@ -352,19 +352,19 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
                     color: widget.isSelected
-                        ? context.theme.colorScheme.primary
+                        ? context.colors.primary
                             .opaque(0.12, iReallyMeanIt: true)
                         : (_isHovered
-                            ? context.theme.colorScheme.primary
+                            ? context.colors.primary
                                 .opaque(0.08, iReallyMeanIt: true)
                             : Colors.transparent),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
                       color: widget.isSelected
-                          ? context.theme.colorScheme.primary
+                          ? context.colors.primary
                               .opaque(0.3, iReallyMeanIt: true)
                           : (_isHovered
-                              ? context.theme.colorScheme.primary
+                              ? context.colors.primary
                                   .opaque(0.2, iReallyMeanIt: true)
                               : Colors.transparent),
                       width: widget.isSelected ? 1.0 : 0.5,
@@ -372,7 +372,7 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                     boxShadow: widget.isSelected || _isHovered
                         ? [
                             BoxShadow(
-                              color: context.theme.colorScheme.primary.opaque(
+                              color: context.colors.primary.opaque(
                                   widget.isSelected ? 0.2 : 0.1,
                                   iReallyMeanIt: true),
                               blurRadius: widget.isSelected ? 12 : 8,
@@ -388,9 +388,9 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                           padding: const EdgeInsets.all(8),
                           decoration: BoxDecoration(
                             color: widget.isSelected
-                                ? context.theme.colorScheme.primary
+                                ? context.colors.primary
                                     .opaque(0.15, iReallyMeanIt: true)
-                                : context.theme.colorScheme.surfaceVariant
+                                : context.colors.surfaceContainerHighest
                                     .opaque(0.3, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(12),
                           ),
@@ -398,8 +398,8 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                             widget.item.icon,
                             size: 20,
                             color: widget.isSelected
-                                ? context.theme.colorScheme.primary
-                                : context.theme.colorScheme.onSurface
+                                ? context.colors.primary
+                                : context.colors.onSurface
                                     .opaque(0.7, iReallyMeanIt: true),
                           ),
                         ),
@@ -417,8 +417,8 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                                     ? FontWeight.w600
                                     : FontWeight.w500,
                                 color: widget.isSelected
-                                    ? context.theme.colorScheme.primary
-                                    : context.theme.colorScheme.onSurface,
+                                    ? context.colors.primary
+                                    : context.colors.onSurface,
                               ),
                             ),
                             if (widget.item.subtitle != null)
@@ -428,7 +428,7 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                                   widget.item.subtitle!,
                                   style: context.theme.textTheme.bodySmall
                                       ?.copyWith(
-                                    color: context.theme.colorScheme.onSurface
+                                    color: context.colors.onSurface
                                         .opaque(0.6, iReallyMeanIt: true),
                                   ),
                                 ),
@@ -442,14 +442,14 @@ class _BottomSheetListItemState extends State<_BottomSheetListItem>
                         Container(
                           padding: const EdgeInsets.all(6),
                           decoration: BoxDecoration(
-                            color: context.theme.colorScheme.primary
+                            color: context.colors.primary
                                 .opaque(0.15, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Icon(
                             Icons.check,
                             size: 16,
-                            color: context.theme.colorScheme.primary,
+                            color: context.colors.primary,
                           ),
                         ),
                     ],

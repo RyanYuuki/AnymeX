@@ -274,7 +274,7 @@ class BottomControls extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
             decoration: BoxDecoration(
               color: isDark
-                  ? theme.colorScheme.surfaceVariant.opaque(0.2)
+                  ? theme.colorScheme.surfaceContainerHighest.opaque(0.2)
                   : theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -362,7 +362,7 @@ class BottomControls extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                          ? theme.colorScheme.surfaceContainerHighest.opaque(0.3)
                           : theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
@@ -388,7 +388,7 @@ class BottomControls extends StatelessWidget {
                       const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   decoration: BoxDecoration(
                     color: isDark
-                        ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                        ? theme.colorScheme.surfaceContainerHighest.opaque(0.3)
                         : theme.colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
@@ -459,7 +459,7 @@ class BottomControls extends StatelessWidget {
                           const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
                         color: isDark
-                            ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                            ? theme.colorScheme.surfaceContainerHighest.opaque(0.3)
                             : theme.colorScheme.surfaceContainerHighest,
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
@@ -494,7 +494,7 @@ class BottomControls extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                     decoration: BoxDecoration(
                       color: isDark
-                          ? theme.colorScheme.surfaceVariant.opaque(0.3)
+                          ? theme.colorScheme.surfaceContainerHighest.opaque(0.3)
                           : theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(

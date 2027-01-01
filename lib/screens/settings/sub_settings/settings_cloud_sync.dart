@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dropdown.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -390,10 +391,9 @@ class _CloudSyncStatusCard extends StatelessWidget {
                         SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
+                          child: AnymeXProgressIndicator(
                             strokeWidth: 2,
-                            valueColor: AlwaysStoppedAnimation<Color>(
-                                colors.onPrimary),
+                            color: colors.onPrimary,
                           ),
                         )
                       else
@@ -588,7 +588,7 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
   }
 
   void _showPresetInfo(BuildContext context, WebDavPreset preset) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     AnymeXDialog(
       title: preset.name,
       confirmText: 'Visit Site',
@@ -893,10 +893,9 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
                     ? SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              theme.colorScheme.onPrimary),
+                          color: theme.colorScheme.onPrimary,
                         ),
                       )
                     : AnymeXText(
@@ -933,10 +932,9 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
                     ? SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              theme.colorScheme.onPrimary),
+                          color: theme.colorScheme.onPrimary,
                         ),
                       )
                     : Row(
@@ -1027,7 +1025,7 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AnymeXProgressIndicator(strokeWidth: 2),
                       )
                     : const AnymeXText(
                         'Connect with Token',
@@ -1152,10 +1150,9 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
                     ? SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                              theme.colorScheme.onPrimary),
+                          color: theme.colorScheme.onPrimary,
                         ),
                       )
                     : AnymeXText(
@@ -1178,7 +1175,7 @@ class _CloudSyncConfigSheetState extends State<_CloudSyncConfigSheet> {
     bool obscureText = false,
     Widget? suffixIcon,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(

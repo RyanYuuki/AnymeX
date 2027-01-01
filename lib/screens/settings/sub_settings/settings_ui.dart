@@ -417,7 +417,7 @@ class _SettingsUiState extends State<SettingsUi> {
                                     elevation: 6 * t,
                                     borderRadius: BorderRadius.circular(14),
                                     shadowColor: theme.colorScheme.primary
-                                        .withOpacity(0.3),
+                                        .withValues(alpha: 0.3),
                                     child: child,
                                   ),
                                 );
@@ -447,7 +447,7 @@ class _SettingsUiState extends State<SettingsUi> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: theme.colorScheme.primary
-                                        .withOpacity(0.12),
+                                        .withValues(alpha: 0.12),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: AnymeXText(
@@ -504,7 +504,7 @@ class _SettingsUiState extends State<SettingsUi> {
                                         Icons.drag_indicator_rounded,
                                         color: theme
                                             .colorScheme.onSurfaceVariant
-                                            .withOpacity(0.6),
+                                            .withValues(alpha: 0.6),
                                       ),
                                     ),
                                   ],
@@ -531,7 +531,7 @@ class _SettingsUiState extends State<SettingsUi> {
                             context.l10n.noHiddenTabs,
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant
-                                  .withOpacity(0.6),
+                                  .withValues(alpha: 0.6),
                               fontSize: 13,
                             ),
                           ),
@@ -547,7 +547,7 @@ class _SettingsUiState extends State<SettingsUi> {
                               margin: const EdgeInsets.symmetric(vertical: 4),
                               decoration: BoxDecoration(
                                 color: theme.colorScheme.surfaceContainerHigh
-                                    .withOpacity(0.5),
+                                    .withValues(alpha: 0.5),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: ListTile(
@@ -562,7 +562,7 @@ class _SettingsUiState extends State<SettingsUi> {
                                       tabIcons[tab] ?? Icons.circle_outlined,
                                       size: 18,
                                       color: theme.colorScheme.onSurfaceVariant
-                                          .withOpacity(0.6),
+                                          .withValues(alpha: 0.6),
                                     ),
                                     const SizedBox(width: 10),
                                     AnymeXText(
@@ -575,7 +575,7 @@ class _SettingsUiState extends State<SettingsUi> {
                                           : tab,
                                       variant: TextVariant.semiBold,
                                       color: theme.colorScheme.onSurface
-                                          .withOpacity(0.6),
+                                          .withValues(alpha: 0.6),
                                     ),
                                   ],
                                 ),

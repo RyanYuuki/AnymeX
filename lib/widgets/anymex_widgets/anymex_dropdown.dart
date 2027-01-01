@@ -371,7 +371,7 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainer.opaque(0.3),
+            color: context.colors.surfaceContainer.opaque(0.3),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _isOpen
@@ -382,7 +382,7 @@ class _AnymexDropdownState extends State<AnymeXDropdown>
             boxShadow: _isOpen
                 ? [
                     BoxShadow(
-                      color: Theme.of(context).colorScheme.primary.opaque(0.1),
+                      color: context.colors.primary.opaque(0.1),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),

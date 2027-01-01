@@ -121,7 +121,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final addons = _addonManager.addons;
 
     final content = Column(

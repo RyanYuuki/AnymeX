@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class MentionAutocomplete extends StatefulWidget {
   final TextEditingController controller;
@@ -182,7 +183,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       return;
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final screenWidth = MediaQuery.of(context).size.width;
 
     if (_overlayEntry == null) {

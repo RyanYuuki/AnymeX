@@ -28,7 +28,7 @@ class AnymeXBadge extends StatelessWidget {
   });
 
   static Widget newBadge(BuildContext context, {bool inverted = false}) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = context.colors;
     final bgColor = inverted
         ? cs.onPrimary.opaque(0.22, iReallyMeanIt: true)
         : cs.primary.opaque(0.16, iReallyMeanIt: true);

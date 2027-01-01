@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui';
 import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -154,6 +155,14 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
     );
   }
 
+  String? _resolveFontFamily() {
+    final customFamily = Get.isRegistered<ThemeController>()
+        ? Get.find<ThemeController>().appFontFamily
+        : (Get.isRegistered<Settings>() ? settingsController.appFontFamily : '');
+    if (customFamily.isEmpty) return 'Linotte';
+    return customFamily == 'System' ? null : customFamily;
+  }
+
   Widget _buildSplitRow(BuildContext context) {
     final theme = Theme.of(context);
     final canPop = !widget.disablePrefix &&
@@ -164,14 +173,15 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
 
     final screenWidth = MediaQuery.sizeOf(context).width;
     final maxHeaderWidth = screenWidth * 0.5;
+    final fontFamily = _resolveFontFamily();
 
     final textPainter = TextPainter(
       text: TextSpan(
         text: widget.title,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16.0,
           fontWeight: FontWeight.bold,
-          fontFamily: 'Linotte',
+          fontFamily: fontFamily,
         ),
       ),
       maxLines: 1,
@@ -380,6 +390,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
 
   Widget _buildSearchRow(BuildContext context) {
     final theme = Theme.of(context);
+    final fontFamily = _resolveFontFamily();
 
     return _buildPill(
       context,
@@ -407,7 +418,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
               autofocus: true,
               style: TextStyle(
                 fontSize: 14,
-                fontFamily: 'Linotte',
+                fontFamily: fontFamily,
                 color: theme.colorScheme.onSurface,
               ),
               decoration: InputDecoration(
@@ -417,7 +428,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
                 hintStyle: TextStyle(
                   color: theme.colorScheme.onSurface.opaque(0.45),
                   fontSize: 13.5,
-                  fontFamily: 'Linotte',
+                  fontFamily: fontFamily,
                 ),
                 border: InputBorder.none,
                 isDense: true,

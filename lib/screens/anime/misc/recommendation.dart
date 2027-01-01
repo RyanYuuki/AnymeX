@@ -363,7 +363,7 @@ class _AIRecommendationState extends State<AIRecommendation> {
   }
 
   Widget _buildRecItem(Media data) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     final metaPills = <PillItem>[
       if (data.rating.isNotEmpty && data.rating != '0' && data.rating != '??')

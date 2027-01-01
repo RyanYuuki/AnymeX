@@ -9,12 +9,16 @@ import 'package:anymex/screens/novel/details/details_view.dart';
 import 'package:anymex/screens/stats/model/user_rank_info.dart';
 import 'package:anymex/screens/stats/controller/user_stats_controller.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/scroll_aware_app_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image_button.dart';
 import 'package:anymex/widgets/header/header.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -89,8 +93,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
     const appBarHeight = kToolbarHeight + 20;
     final settings = Get.find<Settings>();
 
-    return Scaffold(
-      extendBodyBehindAppBar: true,
+    return AnymeXScaffold(
       body: Stack(
         children: [
           Obx(() {
@@ -342,7 +345,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                       AnymeXText(
                         context.l10n.otakuRankLevel,
                         size: 10,
-                        color: context.colors.onSurfaceVariant.withOpacity(0.5),
+                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
                       ),
                     ],
                   ),
@@ -352,7 +355,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: context.colors.primary.withOpacity(0.1),
+                  color: context.colors.primary.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: AnymeXText(
@@ -372,25 +375,22 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 context.l10n.levelProgress,
                 size: 11,
                 variant: TextVariant.semiBold,
-                color: context.colors.onSurfaceVariant.withOpacity(0.8),
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.8),
               ),
               AnymeXText(
                 '${hours.toStringAsFixed(1)}h / ${nextMaxHours}h',
                 size: 11,
                 variant: TextVariant.semiBold,
-                color: context.colors.onSurfaceVariant.withOpacity(0.6),
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: progress,
-              minHeight: 8,
-              backgroundColor: context.colors.primary.withOpacity(0.08),
-              valueColor: AlwaysStoppedAnimation<Color>(context.colors.primary),
-            ),
+          AnymeXLinearIndicator(
+            value: progress,
+            minHeight: 5,
+            backgroundColor: context.colors.primary.withValues(alpha: 0.08),
+            color: context.colors.primary,
           ),
         ],
       ),
@@ -471,7 +471,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
         ImageButton(
           buttonText: favorite.title,
           backgroundColor:
-              context.colors.surfaceContainerLowest.withOpacity(0.2),
+              context.colors.surfaceContainerLowest.withValues(alpha: 0.2),
           subText: context.l10n.favoriteTimeSpent(timeStr),
           tagIcon: IconlyLight.bookmark,
           backgroundImage: favorite.poster ?? '',
@@ -510,13 +510,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
             children: [
               Icon(icon,
                   size: 10,
-                  color: context.colors.onSurfaceVariant.withOpacity(0.5)),
+                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
               const SizedBox(width: 4),
               Expanded(
                 child: AnymeXText(
                   title,
                   size: 9,
-                  color: context.colors.onSurfaceVariant.withOpacity(0.5),
+                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
                   maxLines: 1,
                 ),
               ),
@@ -536,8 +536,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
 
   Widget _buildHeatmapSection(BuildContext context) {
     final primary = context.colors.primary;
-    final emptyColor = context.colors.surfaceContainerHighest.withOpacity(0.3);
-    final subtleText = context.colors.onSurfaceVariant.withOpacity(0.5);
+    final emptyColor = context.colors.surfaceContainerHighest.withValues(alpha: 0.3);
+    final subtleText = context.colors.onSurfaceVariant.withValues(alpha: 0.5);
 
     final Map<int, int> levelMap = {};
     final Map<int, int> amountMap = {};
@@ -717,7 +717,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                     } else {
                                       final opacity =
                                           0.15 + (level / 10.0) * 0.85;
-                                      cellColor = primary.withOpacity(opacity);
+                                      cellColor = primary.withValues(alpha: opacity);
                                     }
 
                                     final tooltipText =
@@ -745,7 +745,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                             border: Border.all(
                                               color: context
                                                   .colors.outlineVariant
-                                                  .withOpacity(0.3),
+                                                  .withValues(alpha: 0.3),
                                             ),
                                           ),
                                           textStyle: TextStyle(
@@ -837,7 +837,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 AnymeXText(
                   context.l10n.noActivity,
                   size: 11,
-                  color: context.colors.onSurfaceVariant.withOpacity(0.5),
+                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
                 )
               else
                 AnymeXText(
@@ -903,13 +903,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
                   Icon(
                     IconlyLight.activity,
                     size: 40,
-                    color: context.colors.onSurfaceVariant.withOpacity(0.2),
+                    color: context.colors.onSurfaceVariant.withValues(alpha: 0.2),
                   ),
                   const SizedBox(height: 8),
                   AnymeXText(
                     context.l10n.noLoggedStatsYetStartWatching,
                     size: 12,
-                    color: context.colors.onSurfaceVariant.withOpacity(0.4),
+                    color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
                   ),
                 ],
               ),
@@ -920,24 +920,16 @@ class _UserStatsPageState extends State<UserStatsPage> {
             children: list.map((item) {
               return Padding(
                 padding: const EdgeInsets.only(bottom: 8),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16),
-                    color: Theme.of(context)
-                        .colorScheme
-                        .surfaceContainerHighest
-                        .opaque(0.3),
-                    border: Border.all(
-                      color: context.colors.outline
-                          .opaque(0.1, iReallyMeanIt: true),
-                    ),
+                child: AnymeXContainer(
+                  radius: 16,
+                  clipBehavior: Clip.antiAlias,
+                  color: context.colors.surfaceContainerHighest.opaque(0.3),
+                  border: Border.all(
+                    color: context.colors.outline
+                        .opaque(0.1, iReallyMeanIt: true),
                   ),
-                  child: Material(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(16),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
+                  child: AnymexOnTap(
+                    onTap: () {
                         final mediaType = item.type == 'anime' ||
                                 item.type == 'movie' ||
                                 item.type == 'series'
@@ -996,7 +988,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                     context.l10n.interactedTimes(item.type.capitalizeFirst ?? '', item.interactionCount.toString()),
                                     size: 11,
                                     color: context.colors.onSurfaceVariant
-                                        .withOpacity(0.6),
+                                        .withValues(alpha: 0.6),
                                   ),
                                 ],
                               ),
@@ -1005,7 +997,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                             Icon(
                               IconlyLight.arrowRight2,
                               color: context.colors.onSurfaceVariant
-                                  .withOpacity(0.5),
+                                  .withValues(alpha: 0.5),
                               size: 16,
                             ),
                           ],
@@ -1013,7 +1005,6 @@ class _UserStatsPageState extends State<UserStatsPage> {
                       ),
                     ),
                   ),
-                ),
               );
             }).toList(),
           ),
@@ -1050,7 +1041,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
               child: AnymeXText(
                 context.l10n.noInsightsAvailableYetAddItems,
                 size: 12,
-                color: context.colors.onSurfaceVariant.withOpacity(0.4),
+                color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
               ),
             ),
           )
@@ -1131,20 +1122,17 @@ class _UserStatsPageState extends State<UserStatsPage> {
                       AnymeXText(
                         '${entry.value} ${entry.value == 1 ? "title" : "titles"}',
                         size: 11,
-                        color: context.colors.onSurfaceVariant.withOpacity(0.6),
+                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
                       ),
                     ],
                   ),
                   const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: percent,
-                      minHeight: 6,
-                      backgroundColor: context.colors.primary.withOpacity(0.08),
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(context.colors.primary),
-                    ),
+                  AnymeXLinearIndicator(
+                    value: percent,
+                    minHeight: 5,
+                    backgroundColor:
+                        context.colors.primary.withValues(alpha: 0.08),
+                    color: context.colors.primary,
                   ),
                 ],
               ),

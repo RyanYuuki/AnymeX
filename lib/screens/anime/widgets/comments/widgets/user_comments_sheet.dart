@@ -8,6 +8,7 @@ import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -20,6 +21,7 @@ import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 /// Modern, premium server-data profile card shown when tapping a username/avatar in comments.
 ///
@@ -37,15 +39,12 @@ class UserCommentsSheet {
     required Comment comment,
     required CommentSectionController controller,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withOpacity(0.55),
-      builder: (context) => _UserCommentsSheetContent(
+    AnymeXSheet.custom(
+      _UserCommentsSheetContent(
         comment: comment,
         controller: controller,
       ),
+      context,
     );
   }
 }
@@ -81,7 +80,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final currentUserId =
         Get.find<ServiceHandler>().profileData.value.id?.toString();
     final isSelf = widget.comment.userId == currentUserId;
@@ -93,7 +92,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
       borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
       color: colorScheme.surface,
       border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
         width: 1,
       ),
       child: FutureBuilder<List<dynamic>>(
@@ -208,9 +207,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                         const SizedBox(height: 8),
                         AnymeXContainer(
                           radius: 16,
-                          color: colorScheme.errorContainer.withOpacity(0.08),
+                          color: colorScheme.errorContainer.withValues(alpha: 0.08),
                           border: Border.all(
-                            color: colorScheme.error.withOpacity(0.25),
+                            color: colorScheme.error.withValues(alpha: 0.25),
                           ),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
@@ -313,9 +312,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withOpacity(0.35),
+                            Colors.black.withValues(alpha: 0.35),
                             Colors.transparent,
-                            colorScheme.surface.withOpacity(0.7),
+                            colorScheme.surface.withValues(alpha: 0.7),
                             colorScheme.surface,
                           ],
                           stops: const [0.0, 0.3, 0.75, 1.0],
@@ -353,7 +352,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                 width: 38,
                 height: 4.5,
                 radius: 3,
-                color: Colors.white.withOpacity(0.65),
+                color: Colors.white.withValues(alpha: 0.65),
               ),
             ),
           ),
@@ -369,7 +368,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                 shape: BoxShape.circle,
                 color: colorScheme.surface,
                 shadow: BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
+                  color: Colors.black.withValues(alpha: 0.25),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
@@ -394,8 +393,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colorScheme.primary.withOpacity(0.3),
-            colorScheme.secondary.withOpacity(0.2),
+            colorScheme.primary.withValues(alpha: 0.3),
+            colorScheme.secondary.withValues(alpha: 0.2),
             colorScheme.surfaceContainerHigh,
           ],
         ),
@@ -458,7 +457,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Colors.white.withOpacity(0.25),
+              color: Colors.white.withValues(alpha: 0.25),
               width: 1,
             ),
             image: DecorationImage(
@@ -467,7 +466,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.withValues(alpha: 0.2),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -475,7 +474,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           ),
           child: AnymeXContainer(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-            color: Colors.black.withOpacity(0.38),
+            color: Colors.black.withValues(alpha: 0.38),
             child: nameRow,
           ),
         ),
@@ -620,8 +619,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   }) {
     return AnymeXContainer(
       radius: 20,
-      color: color.withOpacity(0.12),
-      border: Border.all(color: color.withOpacity(0.35)),
+      color: color.withValues(alpha: 0.12),
+      border: Border.all(color: color.withValues(alpha: 0.35)),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -651,13 +650,13 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     String label,
     Color color,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXContainer(
       radius: 16,
       color: colorScheme.surfaceContainerLow,
       border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
         width: 1,
       ),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
@@ -668,7 +667,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: color.withOpacity(0.12),
+            color: color.withValues(alpha: 0.12),
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(height: 6),
@@ -707,13 +706,13 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
         value = DateFormat('MMM y').format(DateTime.parse(raw).toLocal());
       } catch (_) {}
     }
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXContainer(
       radius: 16,
       color: colorScheme.surfaceContainerLow,
       border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
+        color: colorScheme.outlineVariant.withValues(alpha: 0.2),
         width: 1,
       ),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
@@ -724,7 +723,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: colorScheme.tertiary.withOpacity(0.12),
+            color: colorScheme.tertiary.withValues(alpha: 0.12),
             child: Icon(Icons.cake_outlined,
                 size: 18, color: colorScheme.tertiary),
           ),
@@ -754,7 +753,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   // Points Breakdown Chips
   // ---------------------------------------------------------------------------
   static List<Widget> _breakdownChips(BuildContext context, UserPoints points) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final b = points.breakdown;
     final parts = <MapEntry<String, int>>[
       MapEntry('Comments', b.commentsPoints),
@@ -771,9 +770,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
         if (p.value > 0)
           AnymeXContainer(
             radius: 10,
-            color: colorScheme.surfaceContainerHigh.withOpacity(0.5),
+            color: colorScheme.surfaceContainerHigh.withValues(alpha: 0.5),
             border: Border.all(
-              color: colorScheme.outlineVariant.withOpacity(0.25),
+              color: colorScheme.outlineVariant.withValues(alpha: 0.25),
             ),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: AnymeXText(
@@ -897,7 +896,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     String value,
     Color color,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),

@@ -15,7 +15,7 @@ class MinimalMediaIndicatorTheme extends MediaIndicatorTheme {
     BuildContext context,
     MediaIndicatorThemeData data,
   ) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final accentColor = data.isVolumeIndicator
         ? (data.value > 1.0 ? colors.tertiary : colors.primary)
         : colors.tertiary;
@@ -145,7 +145,7 @@ class _GlowProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final primaryColor = colors.primary;
     final tertiaryColor = colors.tertiary;
 

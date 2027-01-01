@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:device_info_plus/device_info_plus.dart';
+import 'package:anymex/utils/logger.dart';
 
 class AppAbiDetector {
   static const MethodChannel _channel = MethodChannel('app/architecture');
@@ -19,7 +20,7 @@ class AppAbiDetector {
         return nativeAbi;
       }
     } catch (e) {
-      print('Native ABI detection failed: $e');
+      Logger.i('Native ABI detection failed: $e');
     }
 
     try {
@@ -30,7 +31,7 @@ class AppAbiDetector {
         return 'arm32';
       }
     } catch (e) {
-      print('Dart version check failed: $e');
+      Logger.i('Dart version check failed: $e');
     }
 
     try {
@@ -48,7 +49,7 @@ class AppAbiDetector {
         }
       }
     } catch (e) {
-      print('System property check failed: $e');
+      Logger.i('System property check failed: $e');
     }
 
     try {
@@ -67,7 +68,7 @@ class AppAbiDetector {
         return 'x86';
       }
     } catch (e) {
-      print('Device info fallback failed: $e');
+      Logger.i('Device info fallback failed: $e');
     }
 
     return 'unknown';

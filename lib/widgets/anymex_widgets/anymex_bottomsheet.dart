@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -456,43 +458,35 @@ class _AnymeXSheetState extends State<AnymeXSheet>
                 ],
                 if (widget.primaryButtonText != null) ...[
                   const SizedBox(height: 22),
-                  SizedBox(
+                  AnymeXButton(
                     width: double.infinity,
                     height: 54,
-                    child: ElevatedButton(
-                      onPressed: widget.isPrimaryLoading
-                          ? null
-                          : widget.onPrimaryPressed,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: buttonBg,
-                        foregroundColor: buttonFg,
-                        disabledBackgroundColor:
-                            buttonBg.withValues(alpha: 0.6),
-                        disabledForegroundColor:
-                            buttonFg.withValues(alpha: 0.6),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            widget.borderRadius.clamp(18.0, 36.0),
-                          ),
-                        ),
-                      ),
-                      child: widget.isPrimaryLoading
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: buttonFg,
-                              ),
-                            )
-                          : AnymeXText(
-                              widget.primaryButtonText!,
-                              size: 16,
-                              variant: TextVariant.bold,
+                    onTap: widget.isPrimaryLoading
+                        ? null
+                        : widget.onPrimaryPressed,
+                    backgroundColor: buttonBg,
+                    foregroundColor: buttonFg,
+                    disabledBackgroundColor: buttonBg.withValues(alpha: 0.6),
+                    disabledForegroundColor: buttonFg.withValues(alpha: 0.6),
+                    elevation: 0,
+                    borderRadius: BorderRadius.circular(
+                      widget.borderRadius.clamp(18.0, 36.0),
+                    ),
+                    child: widget.isPrimaryLoading
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: AnymeXProgressIndicator(
+                              strokeWidth: 2.4,
                               color: buttonFg,
                             ),
-                    ),
+                          )
+                        : AnymeXText(
+                            widget.primaryButtonText!,
+                            size: 16,
+                            variant: TextVariant.bold,
+                            color: buttonFg,
+                          ),
                   ),
                 ],
                 if (widget.disclaimerText != null &&

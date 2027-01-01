@@ -5,12 +5,14 @@ class AnymeXProgressIndicator extends StatelessWidget {
   final double? value;
   final double? strokeWidth;
   final Color? backgroundColor;
+  final Color? color;
 
   const AnymeXProgressIndicator({
     super.key,
     this.value,
     this.strokeWidth,
     this.backgroundColor,
+    this.color,
   });
 
   @override
@@ -21,7 +23,8 @@ class AnymeXProgressIndicator extends StatelessWidget {
             year2023: false,
             strokeWidth: strokeWidth ?? 4,
             backgroundColor: backgroundColor,
+            color: color,
           )
-        : const ExpressiveLoadingIndicator();
+        : ExpressiveLoadingIndicator(color: color);
   }
 }

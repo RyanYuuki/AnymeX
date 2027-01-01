@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 
 class NFColors {
@@ -296,7 +297,7 @@ class NFMoreSheet extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
-                color: context.theme.colorScheme.outline
+                color: context.colors.outline
                     .withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(2),
               ),

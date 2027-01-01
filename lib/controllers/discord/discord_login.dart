@@ -3,6 +3,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class DiscordLoginPage extends StatefulWidget {
@@ -345,7 +347,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                 color: const Color(0xFF2B2D31),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.2),
+                    color: Colors.black.withValues(alpha: 0.2),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -398,13 +400,11 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                     SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                         strokeWidth: 2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          _isResetting
-                              ? const Color(0xFFED4245)
-                              : const Color(0xFF5865F2),
-                        ),
+                        color: _isResetting
+                            ? const Color(0xFFED4245)
+                            : const Color(0xFF5865F2),
                       ),
                     )
                   else
@@ -420,12 +420,10 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
               ),
             ),
             if (_isLoading && _progress > 0 && _progress < 1)
-              LinearProgressIndicator(
+              AnymeXLinearIndicator(
                 value: _progress,
                 backgroundColor: const Color(0xFF2B2D31),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  Color(0xFF5865F2),
-                ),
+                color: const Color(0xFF5865F2),
                 minHeight: 3,
               ),
             Expanded(

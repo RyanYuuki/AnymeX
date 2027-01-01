@@ -3,6 +3,7 @@ import 'package:anymex/screens/library/widgets/history_model.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
@@ -170,8 +171,7 @@ class ContinueWatchingCard extends StatelessWidget {
                   bottom: 0,
                   left: 0,
                   right: 0,
-                  child: LinearProgressIndicator(
-                    year2023: false,
+                  child: AnymeXLinearIndicator(
                     value: media.calculatedProgress,
                     backgroundColor: Colors.white.opaque(0.2),
                     color: colorScheme.primary,

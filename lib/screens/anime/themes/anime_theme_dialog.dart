@@ -5,7 +5,9 @@ import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/models/Media/media.dart' as m;
 import 'package:anymex/models/animethemes/anime_theme.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -279,11 +281,8 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                               controls: null,
                             ),
                             if (_isBuffering || !_hasStarted)
-                              Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: colors.primary,
-                                ),
+                              const Center(
+                                child: AnymeXProgressIndicator(),
                               ),
                             if (_isError)
                               Center(
@@ -328,35 +327,20 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  SliderTheme(
-                    data: SliderThemeData(
-                      trackHeight: 3.0,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 6.0),
-                      overlayShape:
-                          const RoundSliderOverlayShape(overlayRadius: 12.0),
-                      activeTrackColor: colors.primary,
-                      inactiveTrackColor:
-                          colors.onSurface.withValues(alpha: 0.12),
-                      thumbColor: colors.primary,
-                      overlayColor: colors.primary.withValues(alpha: 0.2),
-                      trackShape: const RectangularSliderTrackShape(),
-                    ),
-                    child: Slider(
-                      value: sliderVal,
-                      min: 0.0,
-                      max: sliderMax,
-                      onChanged: (val) {
-                        setState(() {
-                          _isSeeking = true;
-                          _seekValue = val;
-                        });
-                      },
-                      onChangeEnd: (val) {
-                        _player.seek(Duration(milliseconds: val.toInt()));
-                        setState(() => _isSeeking = false);
-                      },
-                    ),
+                  AnymeXSliderM3(
+                    value: sliderVal,
+                    min: 0.0,
+                    max: sliderMax,
+                    onChanged: (val) {
+                      setState(() {
+                        _isSeeking = true;
+                        _seekValue = val;
+                      });
+                    },
+                    onChangeEnd: (val) {
+                      _player.seek(Duration(milliseconds: val.toInt()));
+                      setState(() => _isSeeking = false);
+                    },
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -396,8 +396,10 @@ class _SettingsReaderState extends State<SettingsReader> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                AnymeXText(
                   context.l10n.novelPreviewLine1,
+                  maxLines: null,
+                  overflow: TextOverflow.visible,
                   style: TextStyle(
                     fontFamily: resolvedFontFamily,
                     fontSize: _novelFontSize,
@@ -408,8 +410,10 @@ class _SettingsReaderState extends State<SettingsReader> {
                   ),
                 ),
                 SizedBox(height: _novelParagraphSpacing.clamp(4.0, 24.0)),
-                Text(
+                AnymeXText(
                   context.l10n.novelPreviewLine2,
+                  maxLines: null,
+                  overflow: TextOverflow.visible,
                   style: TextStyle(
                     fontFamily: resolvedFontFamily,
                     fontSize: _novelFontSize,
@@ -691,8 +695,8 @@ class _SettingsReaderState extends State<SettingsReader> {
                     child: SegmentedButton<bool>(
                       showSelectedIcon: false,
                       segments: [
-                        ButtonSegment(value: false, label: Text(context.l10n.paged)),
-                        ButtonSegment(value: true, label: Text(context.l10n.webtoon)),
+                        ButtonSegment(value: false, label: AnymeXText(context.l10n.paged)),
+                        ButtonSegment(value: true, label: AnymeXText(context.l10n.webtoon)),
                       ],
                       selected: {isWebtoon},
                       onSelectionChanged: (s) {
@@ -708,8 +712,8 @@ class _SettingsReaderState extends State<SettingsReader> {
                     child: SegmentedButton<bool>(
                       showSelectedIcon: false,
                       segments: [
-                        ButtonSegment(value: false, label: Text(context.l10n.horiz)),
-                        ButtonSegment(value: true, label: Text(context.l10n.vert)),
+                        ButtonSegment(value: false, label: AnymeXText(context.l10n.horiz)),
+                        ButtonSegment(value: true, label: AnymeXText(context.l10n.vert)),
                       ],
                       selected: {isVertical},
                       onSelectionChanged: (s) {
@@ -770,7 +774,7 @@ class _SettingsReaderState extends State<SettingsReader> {
                                     decoration: BoxDecoration(
                                       color: _tapActionColor(
                                               layout.zones[i].action, colors)
-                                          .withOpacity(
+                                          .withValues(alpha: 
                                               i == safeIndex ? 0.38 : 0.18),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(

@@ -2,12 +2,18 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/non_widgets/reasons_sheet.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class RecommendSheet extends StatefulWidget {
   final Media media;
@@ -25,25 +31,14 @@ class RecommendSheet extends StatefulWidget {
 
   static void show(BuildContext context, Media media, ItemType mediaItemType,
       {Map<String, dynamic>? existingEntry}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet.custom(
+      RecommendSheet(
+        media: media,
+        mediaItemType: mediaItemType,
+        existingEntry: existingEntry,
       ),
-      builder: (ctx) {
-        return Padding(
-          padding: MediaQuery.of(ctx).viewInsets,
-          child: SingleChildScrollView(
-            child: RecommendSheet(
-              media: media,
-              mediaItemType: mediaItemType,
-              existingEntry: existingEntry,
-            ),
-          ),
-        );
-      },
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -159,30 +154,8 @@ class _RecommendSheetState extends State<RecommendSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: colors.onSurfaceVariant.withOpacity(0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          _buildBody(colors),
-        ],
-      ),
-    );
+    final colors = context.colors;
+    return _buildBody(colors);
   }
 
   Widget _buildBody(ColorScheme colors) {
@@ -206,7 +179,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
     if (_checkResult == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: AnymeXProgressIndicator()),
       );
     }
 
@@ -352,143 +325,46 @@ class _RecommendSheetState extends State<RecommendSheet> {
   }
 
   Future<void> _editReason(String currentReason) async {
-    final controller = TextEditingController(text: currentReason);
-    final colors = Theme.of(context).colorScheme;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    await AnymeXSheet.custom(
+      EditReasonForm(
+        initialText: currentReason,
+        hintText: context.l10n.whyAreYouRecommendingThisMin,
+        onSave: (newReason) async {
+          final error = await CommunityService.editReason(
+            mediaType: _botMediaType,
+            mediaId: _idAndType.$1,
+            newReason: newReason,
+            serviceType: _sh.serviceType.value,
+            profile: _sh.profileData.value,
+            isAdmin: _isAdmin,
+          );
+          if (error == null) {
+            successSnackBar(Get.context!.l10n.reasonUpdated);
+            _runCheck();
+          } else {
+            errorSnackBar(error);
+          }
+        },
       ),
-      builder: (ctx) => Padding(
-        padding: MediaQuery.of(ctx).viewInsets,
-        child: SingleChildScrollView(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            color: colors.surface,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: colors.onSurfaceVariant.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Row(children: [
-                  Icon(Icons.edit_rounded, color: colors.primary, size: 20),
-                  const SizedBox(width: 8),
-                  AnymeXText(context.l10n.editReason,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: colors.onSurface,
-                      )),
-                ]),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: 700,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.whyAreYouRecommendingThisMin,
-                    filled: true,
-                    fillColor: colors.surfaceContainerLow,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.primary, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final newReason = controller.text.trim();
-                      if (newReason.length < 30) {
-                        warningSnackBar(
-                            context.l10n.pleaseWriteAtLeast30Characters);
-                        return;
-                      }
-                      Navigator.of(ctx).pop();
-                      final error = await CommunityService.editReason(
-                        mediaType: _botMediaType,
-                        mediaId: _idAndType.$1,
-                        newReason: newReason,
-                        serviceType: _sh.serviceType.value,
-                        profile: _sh.profileData.value,
-                        isAdmin: _isAdmin,
-                      );
-                      if (error == null) {
-                        successSnackBar(Get.context!.l10n.reasonUpdated);
-                        _runCheck();
-                      } else {
-                        errorSnackBar(error);
-                      }
-                    },
-                    icon: const Icon(Icons.save_rounded, size: 18),
-                    label: AnymeXText(context.l10n.saveChanges2),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      context,
+      showDragHandle: true,
     );
   }
 
   Future<void> _deleteEntry() async {
-    final colors = Theme.of(context).colorScheme;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.deleteRecommendation),
-        content: AnymeXText(
-          _isAdmin
-              ? context.l10n.entryDeletedImmediately
-              : context.l10n.deletionRequestSentToAdmins,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: colors.error),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: AnymeXText(context.l10n.delete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    bool confirmed = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteRecommendation,
+      message: _isAdmin
+          ? context.l10n.entryDeletedImmediately
+          : context.l10n.deletionRequestSentToAdmins,
+      confirmText: context.l10n.delete,
+      cancelText: context.l10n.cancel,
+      onConfirm: () {
+        confirmed = true;
+      },
+    ).show(context);
+    if (!confirmed) return;
 
     final (error, pending) = await CommunityService.deleteEntryWithStatus(
       mediaType: _botMediaType,
@@ -511,31 +387,19 @@ class _RecommendSheetState extends State<RecommendSheet> {
   }
 
   Future<void> _deleteReason() async {
-    final colors = Theme.of(context).colorScheme;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.removeYourReason),
-        content: AnymeXText(
-          _isAdmin
-              ? context.l10n.reasonRemovedImmediately
-              : context.l10n.removalRequestSentToAdmins,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: colors.error),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: AnymeXText(context.l10n.remove),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    bool confirmed = false;
+    await AnymeXDialog(
+      title: context.l10n.removeYourReason,
+      message: _isAdmin
+          ? context.l10n.reasonRemovedImmediately
+          : context.l10n.removalRequestSentToAdmins,
+      confirmText: context.l10n.remove,
+      cancelText: context.l10n.cancel,
+      onConfirm: () {
+        confirmed = true;
+      },
+    ).show(context);
+    if (!confirmed) return;
 
     final (error, pending) = await CommunityService.deleteReasonWithStatus(
       mediaType: _botMediaType,
@@ -559,139 +423,45 @@ class _RecommendSheetState extends State<RecommendSheet> {
 
   Future<void> _editOtherReason(Map<String, dynamic> reason) async {
     final currentText = reason['text']?.toString() ?? '';
-    final controller = TextEditingController(text: currentText);
-    final colors = Theme.of(context).colorScheme;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    await AnymeXSheet.custom(
+      EditReasonForm(
+        initialText: currentText,
+        hintText: context.l10n.editRecommendationReasonMin30Chars,
+        onSave: (newReason) async {
+          final error = await CommunityService.editReason(
+            mediaType: _botMediaType,
+            mediaId: _idAndType.$1,
+            newReason: newReason,
+            serviceType: _sh.serviceType.value,
+            profile: _sh.profileData.value,
+            isAdmin: true,
+          );
+          if (error == null) {
+            successSnackBar(Get.context!.l10n.reasonUpdated);
+            _runCheck();
+          } else {
+            errorSnackBar(error);
+          }
+        },
       ),
-      builder: (ctx) => Padding(
-        padding: MediaQuery.of(ctx).viewInsets,
-        child: SingleChildScrollView(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            color: colors.surface,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: colors.onSurfaceVariant.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Row(children: [
-                  Icon(Icons.edit_rounded, color: colors.primary, size: 20),
-                  const SizedBox(width: 8),
-                  AnymeXText(context.l10n.editReason,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                        color: colors.onSurface,
-                      )),
-                ]),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: 700,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.editRecommendationReasonMin30Chars,
-                    filled: true,
-                    fillColor: colors.surfaceContainerLow,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.primary, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final newReason = controller.text.trim();
-                      if (newReason.length < 30) {
-                        warningSnackBar(
-                            context.l10n.pleaseWriteAtLeast30Characters);
-                        return;
-                      }
-                      Navigator.of(ctx).pop();
-                      final error = await CommunityService.editReason(
-                        mediaType: _botMediaType,
-                        mediaId: _idAndType.$1,
-                        newReason: newReason,
-                        serviceType: _sh.serviceType.value,
-                        profile: _sh.profileData.value,
-                        isAdmin: true,
-                      );
-                      if (error == null) {
-                        successSnackBar(Get.context!.l10n.reasonUpdated);
-                        _runCheck();
-                      } else {
-                        errorSnackBar(error);
-                      }
-                    },
-                    icon: const Icon(Icons.save_rounded, size: 18),
-                    label: AnymeXText(context.l10n.saveChanges2),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      context,
+      showDragHandle: true,
     );
   }
 
   Future<void> _deleteOtherReason(Map<String, dynamic> reason) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.deleteReason),
-        content: AnymeXText(context.l10n.thisReasonWillBeDeletedImmediately),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(ctx).colorScheme.error),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: AnymeXText(context.l10n.delete),
-          ),
-        ],
-      ),
-    );
+    bool confirmed = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteReason,
+      message: context.l10n.thisReasonWillBeDeletedImmediately,
+      confirmText: context.l10n.delete,
+      cancelText: context.l10n.cancel,
+      onConfirm: () {
+        confirmed = true;
+      },
+    ).show(context);
 
-    if (confirmed != true) return;
+    if (!confirmed) return;
 
     final error = await CommunityService.deleteReason(
       mediaType: _botMediaType,
@@ -783,17 +553,12 @@ class _RecommendSheetState extends State<RecommendSheet> {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: CachedNetworkImage(
+                child: AnymeXImage(
                   imageUrl: poster,
                   width: 48,
                   height: 68,
                   fit: BoxFit.cover,
-                  errorWidget: (_, __, ___) => Container(
-                    width: 48,
-                    height: 68,
-                    color: colors.surfaceContainerHigh,
-                    child: const Icon(Icons.image_not_supported_rounded),
-                  ),
+                  radius: 0,
                 ),
               ),
               const SizedBox(width: 12),
@@ -833,25 +598,18 @@ class _RecommendSheetState extends State<RecommendSheet> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: colors.primaryContainer.withOpacity(0.3),
+                color: colors.primaryContainer.withValues(alpha: 0.3),
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: colors.primary.withOpacity(0.3)),
+                border: Border.all(color: colors.primary.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: colors.primaryContainer,
-                        backgroundImage: myDisplayAvatar != null
-                            ? CachedNetworkImageProvider(myDisplayAvatar)
-                            : null,
-                        child: myDisplayAvatar == null
-                            ? Icon(Icons.person,
-                                size: 14, color: colors.onPrimaryContainer)
-                            : null,
+                      AnymeXDecoratedAvatar(
+                        avatarUrl: myDisplayAvatar,
+                        size: 28,
                       ),
                       const SizedBox(width: 8),
                       AnymeXText(context.l10n.yourRecommendation,
@@ -951,23 +709,16 @@ class _RecommendSheetState extends State<RecommendSheet> {
                     color: colors.surfaceContainerLow,
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: colors.outlineVariant.withOpacity(0.5)),
+                        color: colors.outlineVariant.withValues(alpha: 0.5)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 12,
-                            backgroundColor: colors.surfaceContainerHigh,
-                            backgroundImage: rAvatar != null
-                                ? CachedNetworkImageProvider(rAvatar)
-                                : null,
-                            child: rAvatar == null
-                                ? Icon(Icons.person,
-                                    size: 12, color: colors.onSurfaceVariant)
-                                : null,
+                          AnymeXDecoratedAvatar(
+                            avatarUrl: rAvatar,
+                            size: 24,
                           ),
                           const SizedBox(width: 6),
                           AnymeXText(rUsername,
@@ -1093,7 +844,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
               hintStyle:
                   TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
               filled: true,
-              fillColor: colors.surfaceContainerHighest.withOpacity(0.3),
+              fillColor: colors.surfaceContainerHighest.withValues(alpha: 0.3),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(10),
                 borderSide: BorderSide(color: colors.outlineVariant),
@@ -1120,7 +871,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
                   ? SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
+                      child: AnymeXProgressIndicator(
                           strokeWidth: 2, color: colors.onPrimary))
                   : const Icon(Icons.send_rounded, size: 16),
               label: AnymeXText(_submitting
@@ -1201,7 +952,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
                 ? SizedBox(
                     width: 16,
                     height: 16,
-                    child: CircularProgressIndicator(
+                    child: AnymeXProgressIndicator(
                         strokeWidth: 2, color: colors.onPrimary))
                 : const Icon(Icons.send_rounded, size: 18),
             label: AnymeXText(_submitting

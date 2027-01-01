@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:webview_all/webview_all.dart';
 import 'package:get/get.dart';
 import 'package:anymex/controllers/network/network_manager.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 class CloudflareBypassWebView extends StatefulWidget {
@@ -284,7 +285,7 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
               ),
             ),
             if (_progress > 0 && _progress < 1)
-              LinearProgressIndicator(
+              AnymeXLinearIndicator(
                 value: _progress,
                 backgroundColor: colors.surfaceContainerHighest,
                 color: colors.primary,

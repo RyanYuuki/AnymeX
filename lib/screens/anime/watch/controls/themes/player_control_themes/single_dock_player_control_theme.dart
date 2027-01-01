@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class SingleDockPlayerControlTheme extends PlayerControlTheme {
   SingleDockPlayerControlTheme();
@@ -29,7 +30,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     return Obx(() {
       final showControls = controller.showControls.value;
       final isLocked = controller.isLocked.value;
-      final colors = Theme.of(context).colorScheme;
+      final colors = context.colors;
       final isDesktop = !Platform.isAndroid && !Platform.isIOS;
       final decodedConfig = readPlayerControlConfig();
       final topIds = resolvePlayerTopButtonIds(decodedConfig)
@@ -259,7 +260,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
       final showControls = controller.showControls.value;
       final skipInterval = controller.currentSkipInterval.value;
       final isVisible = showControls || skipInterval != null;
-      final colors = Theme.of(context).colorScheme;
+      final colors = context.colors;
       final isDesktop = !Platform.isAndroid && !Platform.isIOS;
       final decodedConfig = readPlayerControlConfig();
       final buttonConfigs =
@@ -574,7 +575,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     PlayerController controller,
     List<String> popupIds,
   ) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return _wrapSpringPress(
       (pressed) => Listener(
         onPointerDown: (_) => pressed.value = true,
@@ -616,7 +617,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     String id, {
     required bool showLabel,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isSpeed = id == 'speed';
 
     return _wrapSpringPress(

@@ -4,6 +4,7 @@ import 'package:anymex/main.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -97,37 +98,33 @@ class _CustomListDialogState extends State<CustomListDialog> {
   Future<void> _showCreateListDialog() async {
     final TextEditingController textController = TextEditingController();
 
-    String? newListName = await showDialog<String>(
-      context: context,
-      builder: (BuildContext context) {
-        return StatefulBuilder(builder: (context, setDialogState) {
-          return AnymeXDialog(
-            title: context.l10n.newCollection,
-            confirmText: context.l10n.create,
-            onConfirm: () {},
-            confirmResultGetter: () => textController.text.trim(),
-            showCancelButton: true,
-            contentWidget: TextField(
-              controller: textController,
-              autofocus: true,
-              decoration: InputDecoration(
-                labelText: context.l10n.collectionName,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 16,
-                ),
-              ),
-            ),
-          );
-        });
+    String? newListName;
+    await AnymeXDialog(
+      title: context.l10n.newCollection,
+      confirmText: context.l10n.create,
+      onConfirm: () {
+        newListName = textController.text.trim();
       },
-    );
+      showCancelButton: true,
+      contentWidget: TextField(
+        controller: textController,
+        autofocus: true,
+        decoration: InputDecoration(
+          labelText: context.l10n.collectionName,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 16,
+          ),
+        ),
+      ),
+    ).show(context);
 
-    if (newListName != null && newListName.isNotEmpty) {
-      await storage.addCustomList(newListName,
+    final name = newListName;
+    if (name != null && name.isNotEmpty) {
+      await storage.addCustomList(name,
           mediaType: widget.original.mediaType);
 
       setState(() {
@@ -242,18 +239,20 @@ class _CustomListDialogState extends State<CustomListDialog> {
                   ),
           ),
           const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: _showCreateListDialog,
-            icon: const Icon(Icons.add, size: 18),
-            label: AnymeXText(context.l10n.newCollection),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 48),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-              side: BorderSide(
-                color: colorScheme.outline.opaque(0.5),
-              ),
+          AnymeXButton(
+            variant: ButtonVariant.outline,
+            onTap: _showCreateListDialog,
+            width: double.infinity,
+            height: 48,
+            borderRadius: BorderRadius.circular(12),
+            borderColor: colorScheme.outline.opaque(0.5),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.add, size: 18),
+                const SizedBox(width: 8),
+                AnymeXText(context.l10n.newCollection),
+              ],
             ),
           ),
         ],

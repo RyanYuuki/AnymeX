@@ -9,6 +9,7 @@ import 'package:anymex/utils/subtitle_translator.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -280,12 +281,11 @@ class _SettingsPlayerSubtitlesState extends State<SettingsPlayerSubtitles> {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(
-                    'https://i.pinimg.com/736x/f8/a1/fd/f8a1fdf302b56743ee6fbd6deb648921.jpg',
+                  const AnymeXImage(
+                    imageUrl:
+                        'https://i.pinimg.com/736x/f8/a1/fd/f8a1fdf302b56743ee6fbd6deb648921.jpg',
+                    radius: 0,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: const Color(0xFF101521),
-                    ),
                   ),
                   Container(
                     decoration: BoxDecoration(

@@ -201,7 +201,7 @@ class _SettingsPageState extends State<SettingsPage> {
     VoidCallback? customTap,
     Widget? badge,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return AnymeXTile(
       icon: icon,
       iconColor: colors.primary,
