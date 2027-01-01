@@ -5,6 +5,7 @@ import 'package:anymex/controllers/theme.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/logo_animation_type.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_fonts.dart';
+import 'package:anymex/screens/settings/widgets/app_icon_picker_sheet.dart';
 import 'package:anymex/utils/liquid.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -407,6 +408,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
     return AnymeXSectionBuilder(
       title: context.l10n.miscellaneous,
       children: [
+        const AppIconSettingsTile(),
         AnymeXTile(
           icon: HugeIcons.strokeRoundedPlayCircle,
           title: context.l10n.logoAnimation,

@@ -28,6 +28,52 @@ import AVFoundation
       }
     }
 
+    let appIconChannel = FlutterMethodChannel(name: "com.ryan.anymex/app_icon", binaryMessenger: controller.binaryMessenger)
+    appIconChannel.setMethodCallHandler { (call: FlutterMethodCall, result: @escaping FlutterResult) in
+      switch call.method {
+      case "getSupported":
+        if #available(iOS 10.3, *) {
+          result(UIApplication.shared.supportsAlternateIcons)
+        } else {
+          result(false)
+        }
+      case "getCurrentIcon":
+        if #available(iOS 10.3, *) {
+          let name = UIApplication.shared.alternateIconName
+          if let name = name, name.hasPrefix("AppIcon_") {
+            result(String(name.dropFirst("AppIcon_".count)).lowercased())
+          } else {
+            result("default")
+          }
+        } else {
+          result("default")
+        }
+      case "setIcon":
+        guard #available(iOS 10.3, *) else {
+          result(false)
+          return
+        }
+        guard UIApplication.shared.supportsAlternateIcons else {
+          result(false)
+          return
+        }
+        let args = call.arguments as? [String: Any]
+        let iconId = (args?["iconId"] as? String) ?? "default"
+        let iosIconName: String? = (iconId == "default") ? nil : "AppIcon_" + iconId.split(separator: "_").map { $0.capitalized }.joined(separator: "_")
+        UIApplication.shared.setAlternateIconName(iosIconName) { error in
+          DispatchQueue.main.async {
+            if let error = error {
+              result(FlutterError(code: "SET_ICON_FAILED", message: error.localizedDescription, details: nil))
+            } else {
+              result(true)
+            }
+          }
+        }
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

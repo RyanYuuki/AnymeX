@@ -40,6 +40,33 @@ class MainActivity : FlutterFragmentActivity() {
     private val VOLUME_CHANNEL = "com.ryan.anymex/volume"
     private val VOLUME_EVENTS = "com.ryan.anymex/volume_events"
     private val PIP_CHANNEL = "com.ryan.anymex/pip"
+    private val APP_ICON_CHANNEL = "com.ryan.anymex/app_icon"
+    private val appIconAliases = linkedMapOf(
+        "default" to "MainActivity_Default",
+        "default_violet" to "MainActivity_Default_Violet",
+        "dark_slate" to "MainActivity_Dark_Slate",
+        "dark_slate_violet" to "MainActivity_Dark_Slate_Violet",
+        "light" to "MainActivity_Light",
+        "light_violet" to "MainActivity_Light_Violet",
+        "indigo" to "MainActivity_Indigo",
+        "indigo_black" to "MainActivity_Indigo_Black",
+        "crimson" to "MainActivity_Crimson",
+        "crimson_black" to "MainActivity_Crimson_Black",
+        "ocean" to "MainActivity_Ocean",
+        "ocean_black" to "MainActivity_Ocean_Black",
+        "emerald" to "MainActivity_Emerald",
+        "emerald_black" to "MainActivity_Emerald_Black",
+        "sunset" to "MainActivity_Sunset",
+        "sunset_black" to "MainActivity_Sunset_Black",
+        "sakura" to "MainActivity_Sakura",
+        "sakura_white" to "MainActivity_Sakura_White",
+        "sakura_violet" to "MainActivity_Sakura_Violet"
+    )
+
+    private fun aliasComponentName(suffix: String): android.content.ComponentName {
+        val aliasPkg = this::class.java.`package`?.name ?: "com.ryan.anymex"
+        return android.content.ComponentName(packageName, "$aliasPkg.$suffix")
+    }
     private var volumeKeysEnabled = false
     private var volumeEventsSink: EventChannel.EventSink? = null
     private val THUMBNAIL_CHANNEL = "com.anymex.app/thumbnail"
@@ -309,6 +336,63 @@ class MainActivity : FlutterFragmentActivity() {
                 extractThumbnail(videoPath, result)
             } else {
                 result.notImplemented()
+            }
+        }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, APP_ICON_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getSupported" -> result.success(true)
+                "getCurrentIcon" -> {
+                    try {
+                        val pm = packageManager
+                        val current = appIconAliases.entries.firstOrNull { (_, aliasSuffix) ->
+                            val state = pm.getComponentEnabledSetting(
+                                aliasComponentName(aliasSuffix)
+                            )
+                            state == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        }?.key ?: "default"
+                        result.success(current)
+                    } catch (e: Exception) {
+                        result.success("default")
+                    }
+                }
+                "setIcon" -> {
+                    val iconId = call.argument<String>("iconId") ?: "default"
+                    val targetSuffix = appIconAliases[iconId]
+                    if (targetSuffix == null) {
+                        result.error("INVALID_ICON", "Unknown app icon id: $iconId", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val pm = packageManager
+                        val targetComponent = aliasComponentName(targetSuffix)
+                        val currentState = pm.getComponentEnabledSetting(targetComponent)
+                        if (currentState == android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                            result.success(true)
+                            return@setMethodCallHandler
+                        }
+                        // Disable all other aliases first without killing the app.
+                        appIconAliases.forEach { (id, aliasSuffix) ->
+                            if (id != iconId) {
+                                pm.setComponentEnabledSetting(
+                                    aliasComponentName(aliasSuffix),
+                                    android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                                    android.content.pm.PackageManager.DONT_KILL_APP
+                                )
+                            }
+                        }
+                        // Enable selected alias with flags = 0 so the launcher refreshes it cleanly.
+                        pm.setComponentEnabledSetting(
+                            targetComponent,
+                            android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                            0
+                        )
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("SET_ICON_FAILED", e.message, null)
+                    }
+                }
+                else -> result.notImplemented()
             }
         }
 
