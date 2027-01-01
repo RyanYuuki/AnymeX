@@ -1,12 +1,15 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -292,8 +295,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final keyboardHeight = MediaQuery.of(context).viewInsets.bottom;
 
     return AnymeXContainer(
@@ -334,24 +336,35 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                     maxLines: null,
                   ),
                   const Spacer(),
-                  TextButton.icon(
-                    onPressed: () {
+                  AnymexOnTap(
+                    margin: 0,
+                    onTap: () {
                       setState(() => _showUrlTab = !_showUrlTab);
                     },
-                    icon: Icon(
-                      _showUrlTab ? Icons.grid_view_rounded : Icons.link_rounded,
-                      size: 16,
-                    ),
-                    label: AnymeXText(
-                      _showUrlTab
-                          ? context.l10n.browseGifs
-                          : context.l10n.pasteLink,
-                      size: 12,
-                    ),
-                    style: TextButton.styleFrom(
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 6),
-                      textStyle: const TextStyle(fontSize: 12),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _showUrlTab
+                                ? Icons.grid_view_rounded
+                                : Icons.link_rounded,
+                            size: 16,
+                            color: colorScheme.primary,
+                          ),
+                          const SizedBox(width: 6),
+                          AnymeXText(
+                            _showUrlTab
+                                ? context.l10n.browseGifs
+                                : context.l10n.pasteLink,
+                            size: 12,
+                            variant: TextVariant.semiBold,
+                            color: colorScheme.primary,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -478,18 +491,21 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () {
+                    AnymeXButton(
+                      onTap: () {
                         final val = _urlController.text.trim();
                         if (val.isNotEmpty) _selectGif(val);
                       },
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
+                      height: 42,
+                      borderRadius: BorderRadius.circular(12),
+                      backgroundColor: colorScheme.primary,
+                      foregroundColor: colorScheme.onPrimary,
+                      elevation: 0,
+                      child: AnymeXText(
+                        context.l10n.insert,
+                        variant: TextVariant.semiBold,
+                        color: colorScheme.onPrimary,
                       ),
-                      child: AnymeXText(context.l10n.insert),
                     ),
                   ],
                 ),
@@ -522,9 +538,16 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                                 maxLines: null,
                               ),
                               const SizedBox(height: 12),
-                              OutlinedButton(
-                                onPressed: _fetchTrending,
-                                child: AnymeXText(context.l10n.actionRetry),
+                              AnymeXButton(
+                                onTap: _fetchTrending,
+                                variant: ButtonVariant.outline,
+                                borderRadius: BorderRadius.circular(12),
+                                borderColor: colorScheme.outlineVariant,
+                                child: AnymeXText(
+                                  context.l10n.actionRetry,
+                                  color: colorScheme.primary,
+                                  variant: TextVariant.semiBold,
+                                ),
                               ),
                             ],
                           ),

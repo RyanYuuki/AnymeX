@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -341,34 +342,30 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
         Row(
           children: [
             Expanded(
-              child: FilledButton.tonal(
-                onPressed: () => Navigator.of(context).pop(null),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
+              child: AnymeXButton(
+                onTap: () => Navigator.of(context).pop(null),
+                height: 50,
+                backgroundColor: colors.secondaryContainer,
+                foregroundColor: colors.onSecondaryContainer,
+                elevation: 0,
+                borderRadius: BorderRadius.circular(999),
                 child: AnymeXText(
                   context.l10n.cancel,
                   size: 14.5,
                   variant: TextVariant.bold,
+                  color: colors.onSecondaryContainer,
                 ),
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: FilledButton(
-                onPressed: _confirm,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  minimumSize: const Size.fromHeight(50),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
+              child: AnymeXButton(
+                onTap: _confirm,
+                height: 50,
+                backgroundColor: colors.primary,
+                foregroundColor: colors.onPrimary,
+                elevation: 0,
+                borderRadius: BorderRadius.circular(999),
                 child: AnymeXText(
                   context.l10n.confirm,
                   size: 14.5,

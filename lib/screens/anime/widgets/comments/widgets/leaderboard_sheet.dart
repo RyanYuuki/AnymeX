@@ -6,6 +6,7 @@ import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/comment_card_parts.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -84,19 +85,9 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
     }
   }
 
-  String _resolveNameplateUrl(String url) {
-    if (url.endsWith('.webm')) {
-      return url
-          .replaceAll('asset.webm', 'static.png')
-          .replaceAll('.webm', '.png');
-    }
-    return url;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
 
     return SizedBox(
       height: MediaQuery.of(context).size.height * 0.8,
@@ -233,7 +224,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                       _currentUserEntry!.nameplateTheme != null &&
                       _currentUserEntry!.nameplateTheme!.isNotEmpty;
               final nameplateImg = renderNameplate
-                  ? _resolveNameplateUrl(
+                  ? resolveCommentNameplateUrl(
                       _currentUserEntry!.nameplateTheme!)
                   : null;
 
@@ -241,7 +232,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(0, 4, 0, 4),
-                  child: Container(
+                  child: AnymeXContainer(
+                    borderRadius: BorderRadius.circular(22),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer
                           .withValues(alpha: 0.55),
@@ -339,7 +331,8 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                             AnymeXContainer(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 9, vertical: 5),
-                              color: Colors.orange.withValues(alpha: 0.2),
+                              color:
+                                  colorScheme.tertiary.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(999),
                               child: Row(
                                 children: [
@@ -349,7 +342,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                                     '${_currentUserEntry!.currentStreak}d',
                                     variant: TextVariant.bold,
                                     size: 11,
-                                    color: Colors.orange,
+                                    color: colorScheme.tertiary,
                                   ),
                                 ],
                               ),
@@ -422,7 +415,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
           entry.nameplateTheme != null &&
           entry.nameplateTheme!.isNotEmpty;
       final nameplateImg = renderNameplate
-          ? _resolveNameplateUrl(entry.nameplateTheme!)
+          ? resolveCommentNameplateUrl(entry.nameplateTheme!)
           : null;
 
       return Material(
@@ -542,7 +535,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                               AnymeXText(
                                 '${entry.currentStreak}d',
                                 size: 10.5,
-                                color: Colors.orange,
+                                color: colorScheme.tertiary,
                                 variant: TextVariant.semiBold,
                               ),
                             ],

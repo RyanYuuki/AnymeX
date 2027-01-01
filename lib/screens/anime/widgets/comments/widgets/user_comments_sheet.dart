@@ -4,6 +4,7 @@ import 'package:anymex/database/comments/model/comment.dart';
 import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/comment_card_parts.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
@@ -449,7 +450,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     );
 
     if (hasNameplate) {
-      final resolvedUrl = _resolveNameplateUrl(rawNameplate.trim());
+      final resolvedUrl = resolveCommentNameplateUrl(rawNameplate);
       return Center(
         child: AnymeXContainer(
           radius: 12,
@@ -514,14 +515,14 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           _chip(
             context,
             points.role!.replaceAll('_', ' ').toUpperCase(),
-            _roleColor(points.role!),
+            CommentumRoleConfig.getRoleColor(context, points.role!),
             icon: Icons.verified_user_rounded,
           ),
         if (points.currentStreak > 0)
           _chip(
             context,
             context.l10n.daysStreakShort('${points.currentStreak}'),
-            Colors.orange,
+            colorScheme.tertiary,
             icon: Icons.local_fire_department_rounded,
           ),
       ],
@@ -564,21 +565,21 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.thumb_up_alt_outlined,
           '${points.stats.totalUpvotesReceived}',
           context.l10n.upvotesLabel,
-          Colors.green,
+          colorScheme.primary,
         ),
         _statTile(
           context,
           Icons.how_to_vote_outlined,
           '${points.stats.totalVotesCast}',
           context.l10n.votesCastLabel,
-          Colors.amber.shade700,
+          colorScheme.secondary,
         ),
         _statTile(
           context,
           Icons.local_fire_department_outlined,
           '${points.longestStreak}d',
           context.l10n.bestStreakLabel,
-          Colors.orange,
+          colorScheme.tertiary,
         ),
         _memberSinceTile(context, profile),
       ],
@@ -808,6 +809,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
   static List<Widget> _privateRows(
       BuildContext context, UserPoints? points, Map<String, dynamic>? profile) {
+    final colorScheme = context.colors;
     final rows = <Widget>[];
     if (points != null) {
       if (points.stats.totalDownvotesReceived > 0) {
@@ -816,7 +818,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.thumb_down_outlined,
           context.l10n.downvotesReceived,
           '${points.stats.totalDownvotesReceived}',
-          Colors.grey,
+          colorScheme.onSurfaceVariant,
         ));
       }
       if (points.breakdown.warningsPoints.abs() > 0) {
@@ -825,7 +827,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.warning_amber_rounded,
           context.l10n.warningsLabel,
           '${points.breakdown.warningsPoints.abs()}',
-          Colors.orange,
+          colorScheme.tertiary,
         ));
       }
       if (points.breakdown.deletedPoints.abs() > 0) {
@@ -834,7 +836,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.delete_outline_rounded,
           context.l10n.commentsRemovedByMods,
           '${points.breakdown.deletedPoints.abs()}',
-          Colors.red,
+          colorScheme.error,
         ));
       }
       if (points.breakdown.bannedPoints.abs() > 0) {
@@ -843,7 +845,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.block_rounded,
           context.l10n.banPenalties,
           '${points.breakdown.bannedPoints.abs()}',
-          Colors.red,
+          colorScheme.error,
         ));
       }
     }
@@ -854,7 +856,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.gavel_rounded,
           context.l10n.statusBanned,
           _until(profile['banned_until']),
-          Colors.red,
+          colorScheme.error,
         ));
       }
       if (profile['muted'] == true) {
@@ -863,7 +865,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.volume_off_rounded,
           context.l10n.statusMuted,
           _until(profile['muted_until']),
-          Colors.orange,
+          colorScheme.tertiary,
         ));
       }
       if (profile['shadow_banned'] == true) {
@@ -872,7 +874,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.visibility_off_rounded,
           context.l10n.statusShadowBanned,
           '',
-          Colors.purple,
+          colorScheme.error,
         ));
       }
       final notes = profile['notes']?.toString() ?? '';
@@ -882,7 +884,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.sticky_note_2_outlined,
           context.l10n.modNotes,
           notes,
-          Colors.teal,
+          colorScheme.secondary,
         ));
       }
     }
@@ -942,33 +944,6 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     final raw = profile?['nameplate_theme']?.toString() ?? '';
     if (raw.isEmpty || raw == 'null') return null;
     return raw;
-  }
-
-  static String _resolveNameplateUrl(String url) {
-    if (url.endsWith('.webm')) {
-      return url
-          .replaceAll('asset.webm', 'static.png')
-          .replaceAll('.webm', '.png');
-    }
-    return url;
-  }
-
-  static Color _roleColor(String role) {
-    switch (role.toLowerCase()) {
-      case 'owner':
-      case 'app_owner':
-      case 'appowner':
-        return Colors.amber.shade800;
-      case 'super_admin':
-      case 'superadmin':
-        return Colors.red;
-      case 'admin':
-        return Colors.orange;
-      case 'moderator':
-        return Colors.teal;
-      default:
-        return Colors.grey;
-    }
   }
 
   static String _until(dynamic raw) {

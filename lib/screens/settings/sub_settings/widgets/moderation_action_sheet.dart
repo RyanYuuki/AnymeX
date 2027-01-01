@@ -1,5 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -146,17 +148,17 @@ class _AnymeXModerationActionSheetState
   Color _getActionColor(ColorScheme colorScheme) {
     switch (_currentAction) {
       case ModerationActionType.warn:
-        return Colors.amber;
+        return colorScheme.tertiary;
       case ModerationActionType.mute:
-        return Colors.orange;
+        return colorScheme.tertiary;
       case ModerationActionType.ban:
         return colorScheme.error;
       case ModerationActionType.shadowBan:
-        return Colors.deepPurple;
+        return colorScheme.error;
       case ModerationActionType.unban:
-        return Colors.green;
+        return colorScheme.primary;
       case ModerationActionType.unmute:
-        return Colors.teal;
+        return colorScheme.secondary;
     }
   }
 
@@ -266,8 +268,7 @@ class _AnymeXModerationActionSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final actionColor = _getActionColor(colorScheme);
 
     return SingleChildScrollView(
@@ -512,29 +513,26 @@ class _AnymeXModerationActionSheetState
           const SizedBox(height: 24),
 
           // Confirm CTA Button
-          SizedBox(
+          AnymeXButton(
             width: double.infinity,
             height: 48,
-            child: FilledButton(
-              onPressed: _isSubmitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: actionColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: ExpressiveLoadingIndicator(),
-                    )
-                  : AnymeXText(
-                      context.l10n.confirmAction(_getActionTitle()),
-                      variant: TextVariant.bold,
-                      size: 15,
-                    ),
-            ),
+            onTap: _isSubmitting ? null : _submit,
+            backgroundColor: actionColor,
+            foregroundColor: colorScheme.onPrimary,
+            elevation: 0,
+            borderRadius: BorderRadius.circular(12),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: ExpressiveLoadingIndicator(),
+                  )
+                : AnymeXText(
+                    context.l10n.confirmAction(_getActionTitle()),
+                    variant: TextVariant.bold,
+                    size: 15,
+                    color: colorScheme.onPrimary,
+                  ),
           ),
         ],
       ),
