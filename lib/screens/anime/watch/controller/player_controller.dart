@@ -423,6 +423,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   RxMap<String, int> customSettings = <String, int>{}.obs;
   bool _hasTrackedInitialOnline = false;
   bool _hasTrackedCompletedOnline = false;
+  bool _playbackCompleted = false;
   bool _hasTrackedInitialLocal = false;
   bool _wasAlreadyCompletedAndRated = false;
   Future<dynamic>? _routeCompleted;
@@ -1994,6 +1995,18 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     _playerSubscriptions.add(_basePlayer.completedStream.listen((e) {
       if (_isReloadingPlayer.value) return;
+      if (e) {
+        // The last position emitted before completion is short of the
+        // duration, so save as fully watched instead of e.g. 99%.
+        _playbackCompleted = true;
+        if (episodeDuration.value > Duration.zero) {
+          currentPosition.value = episodeDuration.value;
+          currentEpisode.value.timeStampInMilliseconds =
+              episodeDuration.value.inMilliseconds;
+          currentEpisode.value.durationInMilliseconds =
+              episodeDuration.value.inMilliseconds;
+        }
+      }
       if (e && !isOffline.value) {
         if (hasNextEpisode) {
           if (settings.autoPlayNextEpisode) {
@@ -3636,6 +3649,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void resetListeners() {
+    _playbackCompleted = false;
     currentPosition.value = Duration.zero;
     episodeDuration.value = Duration.zero;
     bufferred.value = Duration.zero;
@@ -3930,16 +3944,22 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _trackLocally({bool syncToCloud = true}) async {
     if (isOffline.value) {
-      DynamicKeys.offlineVideoProgress
-          .set(offlineVideoPath, currentPosition.value.inMilliseconds);
+      final offlineProgress = _playbackCompleted &&
+              episodeDuration.value.inMilliseconds > 0
+          ? episodeDuration.value.inMilliseconds
+          : currentPosition.value.inMilliseconds;
+      DynamicKeys.offlineVideoProgress.set(offlineVideoPath, offlineProgress);
       return;
     }
 
     try {
       final episode = currentEpisode.value;
-      final currentTimestamp = currentPosition.value.inMilliseconds > 0
-          ? currentPosition.value.inMilliseconds
-          : (episode.timeStampInMilliseconds ?? 0);
+      final currentTimestamp = _playbackCompleted &&
+              episodeDuration.value.inMilliseconds > 0
+          ? episodeDuration.value.inMilliseconds
+          : currentPosition.value.inMilliseconds > 0
+              ? currentPosition.value.inMilliseconds
+              : (episode.timeStampInMilliseconds ?? 0);
       final totalDuration = episodeDuration.value.inMilliseconds > 0
           ? episodeDuration.value.inMilliseconds
           : (episode.durationInMilliseconds ?? 0);
