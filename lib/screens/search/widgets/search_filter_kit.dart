@@ -26,7 +26,7 @@ class FilterSidePane extends StatelessWidget {
     final paneWidth = (size.width * 0.36).clamp(340.0, 440.0);
     final topInset = MediaQuery.paddingOf(context).top + 12;
     final bottomInset = MediaQuery.paddingOf(context).bottom + 14;
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return IgnorePointer(
@@ -108,7 +108,7 @@ class FilterFloatingActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final label = activeCount > 0 ? '$applyLabel ($activeCount)' : applyLabel;
 
     return Positioned(
@@ -200,7 +200,7 @@ class FilterFloatingActions extends StatelessWidget {
 }
 
 Widget buildFilterHeroIcon(BuildContext context) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Container(
     width: 44,
     height: 44,
@@ -224,7 +224,7 @@ Widget buildFilterHeader(
   String subtitle = 'Refine your search results',
   VoidCallback? onClose,
 }) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 12, 12),
     child: Column(
@@ -273,7 +273,7 @@ Widget buildFilterSectionCard(
   Widget? trailing,
   required Widget child,
 }) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Container(
     width: double.infinity,
     padding: const EdgeInsets.all(14),

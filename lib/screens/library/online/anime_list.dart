@@ -343,7 +343,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   }
 
   void _showSortMenu(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     AnymeXSheet.custom(
       SafeArea(
         child: Padding(
@@ -434,7 +434,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
   }
 
   void _showGenreFilter(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final sortedGenres = _allGenres.toList()..sort();
     final tempSelected = Set<String>.from(_selectedGenres);
 
@@ -747,7 +747,7 @@ class _AnimeListState extends State<AnimeList> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final animeList = activeMediaList;
     final orderedTabs = _isReversed ? tabs.reversed.toList() : tabs;
 

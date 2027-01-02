@@ -3,6 +3,7 @@ import 'package:anymex/screens/anime/misc/calendar.dart';
 import 'package:anymex/screens/anime/misc/list_exporter.dart';
 import 'package:anymex/screens/anime/misc/recommendation.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -13,8 +14,7 @@ class OtherFeaturesPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXScaffold(
   body: Column(children: [
@@ -34,7 +34,8 @@ class OtherFeaturesPage extends StatelessWidget {
                     const SizedBox(width: 12),
                     AnymeXText(
                       context.l10n.anime,
-                      style: theme.textTheme.headlineSmall?.copyWith(
+                      style: TextStyle(
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
@@ -92,7 +93,8 @@ class OtherFeaturesPage extends StatelessWidget {
                     const SizedBox(width: 12),
                     AnymeXText(
                       context.l10n.manga,
-                      style: theme.textTheme.headlineSmall?.copyWith(
+                      style: TextStyle(
+                        fontSize: 20,
                         fontWeight: FontWeight.bold,
                         color: colorScheme.onSurface,
                       ),
@@ -150,8 +152,7 @@ class _FeatureCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final cs = theme.colorScheme;
+    final cs = context.colors;
     final effectiveAccent = accentColor ?? cs.primary;
 
     return Container(
@@ -190,7 +191,8 @@ class _FeatureCard extends StatelessWidget {
                 SizedBox(height: isFullWidth ? 16 : 12),
                 AnymeXText(
                   title,
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  style: TextStyle(
+                    fontSize: 16,
                     fontWeight: FontWeight.bold,
                     color: cs.onSurface,
                   ),
@@ -198,7 +200,8 @@ class _FeatureCard extends StatelessWidget {
                 const SizedBox(height: 4),
                 AnymeXText(
                   description,
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: TextStyle(
+                    fontSize: 12,
                     color: cs.onSurfaceVariant.withOpacity(0.8),
                     height: 1.3,
                   ),

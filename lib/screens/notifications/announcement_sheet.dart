@@ -4,6 +4,7 @@ import 'package:anymex/screens/anime/widgets/comments/discord_markdown.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -39,7 +40,7 @@ class AnnouncementSheet extends StatefulWidget {
         curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       ),
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: context.colors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
@@ -98,8 +99,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = context.colors;
 
     return SafeArea(
       child: Padding(
@@ -180,7 +180,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
   }
 
   Widget _buildAnnouncementContent(BuildContext context, Announcement announcement) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -312,7 +312,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
   /// network error, or deleted announcement). Falls back to the push content
   /// itself instead of mixing into the comments flow.
   Widget _buildFallback(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final hasFallback =
         (widget.fallbackTitle ?? widget.fallbackBody ?? '').isNotEmpty;
 

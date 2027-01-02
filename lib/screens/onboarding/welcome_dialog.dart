@@ -3,6 +3,7 @@ import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -33,7 +34,7 @@ void showDiscordJoinDialog(BuildContext context) {
                   AnymeXText(
                     context.l10n.welcomeDiscordMovedUnlocked,
                     size: 14,
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    color: context.colors.onSurfaceVariant,
                     textAlign: TextAlign.center,
                     maxLines: 999,
                   ),

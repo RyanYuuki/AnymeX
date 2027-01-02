@@ -37,7 +37,7 @@ class NewsPage extends StatelessWidget {
                 onPressed: () => Get.back(),
                 icon: const Icon(Icons.arrow_back_ios_new_rounded),
               ),
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor.opaque(0.5),
+              backgroundColor: context.colors.surface.opaque(0.5),
               surfaceTintColor: Colors.transparent,
             ),
             SliverPadding(

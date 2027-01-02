@@ -1015,7 +1015,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
           ? AnymeXText.semiBold(
               '${selectedGenres.length} selected',
               size: 11.5,
-              color: Theme.of(context).colorScheme.primary,
+              color: context.colors.primary,
             )
           : null,
       child: AnymeXPills(
@@ -1154,7 +1154,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     required double max,
     required ValueChanged<RangeValues> onChanged,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1189,7 +1189,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     required int divisions,
     required ValueChanged<RangeValues> onChanged,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -1247,8 +1247,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                 borderSide: BorderSide.none,
               ),
               filled: true,
-              fillColor: Theme.of(context)
-                  .colorScheme
+              fillColor: context.colors
                   .surfaceContainerHighest
                   .opaque(0.35, iReallyMeanIt: true),
             ),

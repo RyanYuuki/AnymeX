@@ -326,7 +326,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
   }
 
   void _showSortMenu(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     AnymeXSheet.custom(
       SafeArea(
         child: Padding(
@@ -418,7 +418,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
   }
 
   void _showGenreFilter(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final sortedGenres = _allGenres.toList()..sort();
     final tempSelected = Set<String>.from(_selectedGenres);
 
@@ -731,7 +731,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final mangaList = activeMediaList;
     final orderedTabs = _isReversed ? tabs.reversed.toList() : tabs;
 
