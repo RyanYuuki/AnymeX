@@ -2008,7 +2008,9 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
         }
       }
       if (e && !isOffline.value) {
-        if (hasNextEpisode) {
+        final canAdvance = hasNextEpisode &&
+            _isAfterCurrentEpisode(nextEpisode!);
+        if (canAdvance) {
           if (settings.autoPlayNextEpisode) {
             navigator(true);
           }
@@ -3584,6 +3586,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     return isLabelMatch;
   }
 
+  /// Guards autoplay/next against list-position matches that would jump
+  /// backwards (e.g. duplicate episode numbers across seasons matching an
+  /// earlier entry): only advance to a strictly later episode number.
+  bool _isAfterCurrentEpisode(Episode target) {
+    final targetNum = double.tryParse(target.number.trim());
+    final currentNum = double.tryParse(currentEpisode.value.number.trim());
+    if (targetNum == null || currentNum == null) return true;
+    return targetNum > currentNum;
+  }
+
   void navigator(bool forward) {
     if (forward) {
       if (nextTorrentFile != null) {
@@ -3593,12 +3605,14 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
       if (playerSettings.autoSkipFiller) {
         final targetEpisode = _getNextNonFillerEpisode();
-        if (targetEpisode != null) {
+        if (targetEpisode != null &&
+            _isAfterCurrentEpisode(targetEpisode)) {
           changeEpisode(targetEpisode);
-        } else if (hasNextEpisode) {
+        } else if (hasNextEpisode &&
+            _isAfterCurrentEpisode(nextEpisode!)) {
           changeEpisode(nextEpisode!);
         }
-      } else if (hasNextEpisode) {
+      } else if (hasNextEpisode && _isAfterCurrentEpisode(nextEpisode!)) {
         changeEpisode(nextEpisode!);
       }
     } else if (previousTorrentFile != null) {
