@@ -142,15 +142,18 @@ class UserStatsController extends GetxController {
         if (diff == 1) {
           temp++;
         } else if (diff > 1) {
+          // Sorted newest first, so the first streak is the current one
+          if (current == 0) current = temp;
           if (temp > longest) longest = temp;
           temp = 1;
         }
       }
       lastDate = actDate;
     }
+    if (current == 0) current = temp;
     if (temp > longest) longest = temp;
 
-    current = hasTodayOrYesterday ? temp : 0;
+    if (!hasTodayOrYesterday) current = 0;
 
     return {'current': current, 'longest': longest};
   }
