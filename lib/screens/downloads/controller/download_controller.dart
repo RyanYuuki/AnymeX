@@ -53,10 +53,6 @@ class DownloadController extends GetxController {
   final Map<String, double> _lastSpeedProgress = {};
   final Map<String, int> _lastSpeedBytes = {};
 
-  /// Serializes metadata.json read-modify-write so concurrent episode downloads
-  /// don't clobber each other's metadata. Without this, two downloads finishing
-  /// near-simultaneously both read the same metadata, each adds their episode,
-  /// and the second write overwrites the first — losing an episode's details.
   final Queue<Completer<void>> _metaWriteQueue = Queue();
   bool _metaWriteLocked = false;
 

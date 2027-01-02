@@ -9,9 +9,6 @@ abstract class ReaderControlTheme {
   Widget buildBottomControls(BuildContext context, ReaderController controller);
   Widget buildCenterControls(BuildContext context, ReaderController controller);
 
-  /// Shows the long-press page actions sheet (save / share / copy URL).
-  /// The [preview] widget is built by the caller and laid out by the theme;
-  /// [onSave], [onShare], [onCopy] are invoked when the user picks an action.
   Future<void> showPageActionsSheet({
     required BuildContext context,
     required ReaderController controller,

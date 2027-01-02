@@ -183,9 +183,6 @@ Future<void> _copyPage(BuildContext context, String pageUrl) async {
   }
 }
 
-/// Preview of the long-pressed manga panel shown at the top of the
-/// page actions sheet so the user can confirm which page is being
-/// saved, shared, or copied.
 class _PagePreview extends StatelessWidget {
   const _PagePreview({
     required this.pageUrl,

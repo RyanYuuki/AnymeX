@@ -33,9 +33,6 @@ class RateAndCompleteDialog extends StatefulWidget {
     this.season,
   });
 
-  /// Rate & Complete is only for media that is finished upstream.
-  /// A releasing/ongoing title must not prompt (or be marked completed)
-  /// just because the user caught up with the latest episode/chapter.
   static bool isFinishedStatus(String? status) {
     final s = (status ?? '').trim().toLowerCase();
     if (s.isEmpty) return false;

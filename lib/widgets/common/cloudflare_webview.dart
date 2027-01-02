@@ -68,9 +68,6 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
               setState(() {
                 _isLoading = false;
                 _progress = 1.0;
-                // Windows/Android report a main-frame error just before
-                // onPageFinished; keep that failure instead of clearing it.
-                // A timeout failure is cleared: the page did finish.
                 _loadFailed = _mainFrameError;
                 if (!_loadFailed) _loadErrorDescription = null;
               });
@@ -87,10 +84,6 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
             }
           },
           onWebResourceError: (error) {
-            // Sub-resource failures (blocked trackers/images) must not
-            // blank a page that otherwise loaded. Platforms that do not
-            // report isForMainFrame only count while still loading;
-            // onPageFinished clears the error if the page completes.
             final isMainFrame = error.isForMainFrame ?? _isLoading;
             if (isMainFrame) {
               _markLoadFailed(error.description);
