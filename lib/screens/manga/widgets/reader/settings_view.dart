@@ -5,6 +5,7 @@ import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/screens/manga/widgets/reader/themes/setup/reader_control_theme_registry.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_tap_zones.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -37,33 +38,23 @@ class ReaderSettings {
       );
     }
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (BuildContext context) {
-        const topCornerRadius = BorderRadius.vertical(top: Radius.circular(16));
-        return ClipRRect(
-          borderRadius: topCornerRadius,
-          child: Container(
-            decoration: BoxDecoration(
-              color: context.colors.surface,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Padding(
-                    padding:
-                        EdgeInsets.symmetric(vertical: 16.0, horizontal: 10),
-                    child: Center(
-                      child: AnymeXText(
-                        'Reader Settings',
-                        style: TextStyle(
-                            fontSize: 18, fontFamily: 'Linotte'),
-                      ),
+    AnymeXSheet.custom(
+      Builder(
+        builder: (BuildContext context) {
+          return SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16.0, horizontal: 10),
+                  child: Center(
+                    child: AnymeXText(
+                      'Reader Settings',
+                      size: 18,
                     ),
                   ),
+                ),
                   Obx(() {
                     final themeId = settings.readerControlThemeRx.value;
                     return AnymeXTile(
@@ -220,12 +211,12 @@ class ReaderSettings {
                                     ? Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withOpacity(0.2)
+                                        .opaque(0.2, iReallyMeanIt: true)
                                     : Theme.of(context)
                                         .colorScheme
                                         .surfaceContainer,
                                 foregroundColor: mode == currentMode
-                                    ? Theme.of(context).colorScheme.primary
+                                    ? context.colors.primary
                                     : Theme.of(context).iconTheme.color,
                               ),
                               tooltip: mode.toString(),
@@ -412,12 +403,12 @@ class ReaderSettings {
                       );
                     }),
                   20.height()
-                ],
-              ),
+              ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
+      context,
     ).then((_) {
       if (wasVolumeEnabled) {
         controller.resumeVolumeKeys();

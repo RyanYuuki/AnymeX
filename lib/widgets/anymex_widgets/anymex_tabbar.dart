@@ -74,7 +74,7 @@ class AnymeXTabBar extends StatelessWidget {
       active: activeColor ?? colors.secondary,
       onActive: activeTextColor ?? colors.onSecondary,
       inactive:
-          inactiveColor ?? colors.surfaceContainerHighest.withOpacity(0.4),
+          inactiveColor ?? colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
       onInactive: inactiveTextColor ?? colors.onSurfaceVariant,
     );
 
@@ -407,7 +407,7 @@ class AnymeXTabBar extends StatelessWidget {
         iconBuilder != null || icon != null || _TabGlyph.supports(label);
 
     return TweenAnimationBuilder<Color?>(
-      tween: ColorTween(end: selected ? accent : accent.withOpacity(0)),
+      tween: ColorTween(end: selected ? accent : accent.opaque(0, iReallyMeanIt: true)),
       duration: const Duration(milliseconds: 200),
       curve: Curves.ease,
       builder: (context, color, child) => DecoratedBox(

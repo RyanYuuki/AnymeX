@@ -12,11 +12,15 @@ import 'package:anymex/screens/local_source/player/offline_player.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
@@ -75,114 +79,52 @@ class _WatchOfflineState extends State<WatchOffline> {
   }
 
   Widget _buildAppBar(ThemeData theme, LocalSourceController controller) {
-    return Container(
-      padding: const EdgeInsets.only(top: 50, left: 20, right: 20, bottom: 20),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.opaque(0.4),
-        border: Border(
-          bottom: BorderSide(
-            color: theme.colorScheme.outline.opaque(0.2),
-            width: 1,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
+    return Obx(() {
+      final mode = controller.viewMode.value;
+      final subtitle = mode == ViewMode.search
+          ? context.l10n.searchStuffToDownload
+          : mode == ViewMode.download
+              ? 'AnymeX Downloads'
+              : controller.currentDirectoryName;
+      final canGoUp =
+          controller.canNavigateBack || controller.canNavigateBackDownload;
+      final canChangeDir =
+          mode == ViewMode.local && controller.hasSelectedDirectory.value;
+
+      final actions = <Widget>[
+        if (canGoUp)
           IconButton(
-            onPressed: () => controller.handleNavigation(context),
+            onPressed: () => controller.handleBackButton(),
+            tooltip: context.l10n.back,
             icon: Icon(
-              Icons.arrow_back_ios_rounded,
+              Icons.arrow_upward_rounded,
               color: theme.colorScheme.onSurface,
-            ),
-            style: IconButton.styleFrom(
-              backgroundColor: theme.colorScheme.surfaceVariant.opaque(0.3),
-              padding: const EdgeInsets.all(12),
+              size: 20,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AnymeXText(
-                  context.l10n.localLibrary,
-                  style: TextStyle(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 22,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Obx(() => AnymeXText(
-                      controller.viewMode.value == ViewMode.search
-                          ? context.l10n.searchStuffToDownload
-                          : controller.viewMode.value == ViewMode.download
-                              ? "AnymeX Downloads"
-                              : controller.currentDirectoryName,
-                      style: TextStyle(
-                        color: theme.colorScheme.onSurface.opaque(0.7),
-                        fontSize: 12,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    )),
-              ],
+        if (canChangeDir)
+          IconButton(
+            onPressed: () => controller.handleTabSwitch(ViewMode.local),
+            tooltip: context.l10n.selectDirectory,
+            icon: Icon(
+              Iconsax.folder_open,
+              color: theme.colorScheme.primary,
+              size: 20,
             ),
           ),
-          // 8.width(),
-          // Stack(
-          //   alignment: Alignment.center,
-          //   children: [
-          //     IconButton(
-          //       onPressed: () {
-          //         navigate(() => const DownloadManagerPage());
-          //       },
-          //       icon: Icon(
-          //         Icons.download,
-          //         color: theme.colorScheme.onSurface,
-          //       ),
-          //       style: IconButton.styleFrom(
-          //         backgroundColor:
-          //             theme.colorScheme.surfaceVariant.opaque(0.3),
-          //         padding: const EdgeInsets.all(12),
-          //       ),
-          //     ),
-          //     // Badge
-          //     Obx(() {
-          //       return DownloadManagerController.instance.downloadsList.isEmpty
-          //           ? const SizedBox.shrink()
-          //           : Positioned(
-          //               right: 0,
-          //               top: 0,
-          //               child: Container(
-          //                 padding: const EdgeInsets.all(4),
-          //                 decoration: BoxDecoration(
-          //                   color: theme.colorScheme.primary,
-          //                   shape: BoxShape.circle,
-          //                 ),
-          //                 constraints: const BoxConstraints(
-          //                   minWidth: 20,
-          //                   minHeight: 20,
-          //                 ),
-          //                 child: Center(
-          //                   child: AnymeXText(
-          //                     DownloadManagerController
-          //                         .instance.downloadsList.length
-          //                         .toString(),
-          //                     style: TextStyle(
-          //                       color: theme.colorScheme.onPrimary,
-          //                       fontSize: 12,
-          //                       fontWeight: FontWeight.bold,
-          //                     ),
-          //                   ),
-          //                 ),
-          //               ),
-          //             );
-          //     }),
-          //   ],
-          // )
-        ],
-      ),
-    );
+      ];
+
+      return AnymeXHeader(
+        title: context.l10n.localLibrary,
+        subtitle: subtitle,
+        action: actions.isEmpty
+            ? null
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                children: actions,
+              ),
+      );
+    });
   }
 
   Widget _buildContent(ThemeData theme, LocalSourceController controller) {
@@ -237,75 +179,37 @@ class _WatchOfflineState extends State<WatchOffline> {
   }
 
   Widget _buildSearchBar(ThemeData theme, LocalSourceController controller) {
-    return Container(
+    return AnymeXSearchBar(
+      controller: searchController,
+      hintText: context.l10n.searchAnimeMovies,
+      prefixIcon: Icon(
+        Iconsax.search_normal,
+        color: theme.colorScheme.onSurface.opaque(0.5),
+        size: 20,
+      ),
       height: 48,
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceVariant.opaque(0.3),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: theme.colorScheme.outline.opaque(0.2),
+      borderRadius: 16,
+      backgroundColor: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
+      borderColor: theme.colorScheme.outline.opaque(0.2),
+      onSubmitted: (value) {
+        if (value.isNotEmpty) {
+          controller.search(value);
+        }
+      },
+      trailing: [
+        IconButton(
+          onPressed: () {
+            if (searchController.text.isNotEmpty) {
+              controller.search(searchController.text);
+            }
+          },
+          icon: Icon(
+            Iconsax.search_normal,
+            color: theme.colorScheme.primary,
+            size: 20,
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: TextField(
-              controller: searchController,
-              onSubmitted: (value) {
-                if (value.isNotEmpty) {
-                  controller.search(value);
-                }
-              },
-              decoration: InputDecoration(
-                filled: true,
-                fillColor: Colors.transparent,
-                hintText: context.l10n.searchAnimeMovies,
-                hintStyle: TextStyle(
-                  color: theme.colorScheme.onSurface.opaque(0.5),
-                  fontSize: 14,
-                ),
-                prefixIcon: Icon(
-                  Iconsax.search_normal,
-                  color: theme.colorScheme.onSurface.opaque(0.5),
-                  size: 20,
-                ),
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
-              ),
-              style: TextStyle(
-                color: theme.colorScheme.onSurface,
-                fontSize: 14,
-              ),
-            ),
-          ),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: () {
-                if (searchController.text.isNotEmpty) {
-                  controller.search(searchController.text);
-                }
-              },
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.opaque(0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Iconsax.search_normal,
-                  color: theme.colorScheme.primary,
-                  size: 20,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -409,7 +313,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ExpressiveLoadingIndicator(
+            AnymeXProgressIndicator(
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
@@ -433,7 +337,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ExpressiveLoadingIndicator(
+            AnymeXProgressIndicator(
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 16),
@@ -501,7 +405,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: theme.colorScheme.surfaceVariant.opaque(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
           border: Border.all(
             color: theme.colorScheme.outline.opaque(0.1),
           ),
@@ -584,7 +488,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: theme.colorScheme.surfaceVariant.opaque(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
           border: Border.all(
             color: theme.colorScheme.outline.opaque(0.1),
           ),
@@ -652,7 +556,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: theme.colorScheme.surfaceVariant.opaque(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
           border: Border.all(
             color: theme.colorScheme.outline.opaque(0.1),
           ),
@@ -718,7 +622,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: theme.colorScheme.surfaceVariant.opaque(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
           border: Border.all(
             color: theme.colorScheme.outline.opaque(0.1),
           ),
@@ -798,7 +702,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            ExpressiveLoadingIndicator(
+            AnymeXProgressIndicator(
               color: theme.colorScheme.primary,
             ),
             const SizedBox(height: 24),
@@ -849,18 +753,19 @@ class _WatchOfflineState extends State<WatchOffline> {
               ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: controller.checkPermissionAndShowPicker,
-              icon: const Icon(Icons.folder_open),
-              label: AnymeXText(context.l10n.grantPermission),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary.opaque(0.4),
-                foregroundColor: theme.colorScheme.onPrimary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+            AnymeXButton(
+              onTap: controller.checkPermissionAndShowPicker,
+              backgroundColor: theme.colorScheme.primary.opaque(0.4),
+              foregroundColor: theme.colorScheme.onPrimary,
+              borderRadius: BorderRadius.circular(12),
+              height: 44,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.folder_open),
+                  const SizedBox(width: 8),
+                  AnymeXText(context.l10n.grantPermission),
+                ],
               ),
             ),
           ],
@@ -902,18 +807,19 @@ class _WatchOfflineState extends State<WatchOffline> {
               ),
             ),
             const SizedBox(height: 24),
-            ElevatedButton.icon(
-              onPressed: controller.showDirectoryPicker,
-              icon: const Icon(Icons.folder_open),
-              label: AnymeXText(context.l10n.selectDirectory),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: theme.colorScheme.primary.opaque(0.4),
-                foregroundColor: theme.colorScheme.onPrimary,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
+            AnymeXButton(
+              onTap: controller.showDirectoryPicker,
+              backgroundColor: theme.colorScheme.primary.opaque(0.4),
+              foregroundColor: theme.colorScheme.onPrimary,
+              borderRadius: BorderRadius.circular(12),
+              height: 44,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.folder_open),
+                  const SizedBox(width: 8),
+                  AnymeXText(context.l10n.selectDirectory),
+                ],
               ),
             ),
           ],
@@ -1000,133 +906,34 @@ class _WatchOfflineState extends State<WatchOffline> {
   }
 
   Widget _buildModernViewSwitcher(LocalSourceController controller) {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Get.theme.colorScheme.surfaceContainerHighest.opaque(0.6),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: Get.theme.colorScheme.outline.opaque(0.12),
-          width: 1,
-        ),
-      ),
-      padding: const EdgeInsets.all(4),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Obx(() => controller.supportsDownloads.value
-              ? _buildModernTab(
-                  controller: controller,
-                  icon: Iconsax.search_normal,
-                  label: context.l10n.search,
-                  viewMode: ViewMode.search,
-                  isSelected: controller.viewMode.value == ViewMode.search,
-                )
-              : const SizedBox.shrink()),
-          Obx(() => controller.supportsDownloads.value
-              ? _buildModernTab(
-                  controller: controller,
-                  icon: Icons.download_rounded,
-                  label: context.l10n.download,
-                  viewMode: ViewMode.download,
-                  isSelected: controller.viewMode.value == ViewMode.download,
-                )
-              : const SizedBox.shrink()),
-          Obx(() => _buildModernTab(
-                controller: controller,
-                icon: Iconsax.folder_open,
-                label: context.l10n.local,
-                viewMode: ViewMode.local,
-                isSelected: controller.viewMode.value == ViewMode.local,
-              )),
-        ],
-      ),
-    );
-  }
+    return Obx(() {
+      final supportsDownloads = controller.supportsDownloads.value;
+      final modes = <ViewMode>[
+        if (supportsDownloads) ViewMode.search,
+        if (supportsDownloads) ViewMode.download,
+        ViewMode.local,
+      ];
+      final tabs = <String>[
+        if (supportsDownloads) context.l10n.search,
+        if (supportsDownloads) context.l10n.download,
+        context.l10n.local,
+      ];
+      final icons = <IconData?>[
+        if (supportsDownloads) Iconsax.search_normal,
+        if (supportsDownloads) Icons.download_rounded,
+        Iconsax.folder_open,
+      ];
+      final selectedIdx = modes.indexOf(controller.viewMode.value);
 
-  Widget _buildModernTab({
-    required LocalSourceController controller,
-    required IconData icon,
-    required String label,
-    required ViewMode viewMode,
-    required bool isSelected,
-  }) {
-    final theme = Get.theme;
-    final canChangeDirectory = viewMode == ViewMode.local && isSelected;
-
-    return Expanded(
-      flex: 1,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeInOut,
-        decoration: BoxDecoration(
-          color: isSelected ? theme.colorScheme.primary : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: theme.colorScheme.primary.opaque(0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  ),
-                ]
-              : null,
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => controller.handleTabSwitch(viewMode),
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 150),
-                    child: Icon(
-                      icon,
-                      key: ValueKey('$viewMode-$isSelected'),
-                      size: 18,
-                      color: isSelected
-                          ? theme.colorScheme.onPrimary
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (isSelected) ...[
-                    const SizedBox(width: 8),
-                    AnimatedOpacity(
-                      opacity: isSelected ? 1.0 : 0.0,
-                      duration: const Duration(milliseconds: 200),
-                      child: AnymeXText(
-                        label,
-                        style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onPrimary,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.1,
-                            fontSize: 11),
-                      ),
-                    ),
-                    if (canChangeDirectory) ...[
-                      const SizedBox(width: 4),
-                      AnimatedOpacity(
-                        opacity: canChangeDirectory ? 1.0 : 0.0,
-                        duration: const Duration(milliseconds: 200),
-                        child: Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 16,
-                          color: theme.colorScheme.onPrimary.opaque(0.7),
-                        ),
-                      ),
-                    ],
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+      return AnymeXTabBar(
+        selectTabs: tabs,
+        icons: icons,
+        selectedIndex: selectedIdx < 0 ? 0 : selectedIdx,
+        onTabSelected: (index) {
+          controller.handleTabSwitch(modes[index]);
+        },
+      );
+    });
   }
 
   Widget _buildItemTile(ThemeData theme, LocalSourceController controller,
@@ -1171,7 +978,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          color: theme.colorScheme.surfaceVariant.opaque(0.3),
+          color: theme.colorScheme.surfaceContainerHighest.opaque(0.3),
           border: Border.all(
             color: theme.colorScheme.outline.opaque(0.1),
           ),
@@ -1325,7 +1132,7 @@ class _WatchOfflineState extends State<WatchOffline> {
         borderRadius: BorderRadius.circular(12),
         fallback: Container(
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(0.1),
+            color: theme.colorScheme.primary.opaque(0.1, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(

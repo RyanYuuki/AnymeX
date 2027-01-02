@@ -42,6 +42,7 @@ import 'package:anymex/widgets/common/reusable_carousel.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/common/navbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -425,7 +426,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                 : (AnymeXScaffold.parseColor(_posterColor.value) ??
                     colors.primary);
             final gradientBgColor = Color.alphaBlend(
-              baseArtworkColor.withValues(alpha: isDark ? 0.20 : 0.12),
+              baseArtworkColor.opaque(isDark ? 0.20 : 0.12, iReallyMeanIt: true),
               colors.surface,
             );
 
@@ -710,12 +711,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                           end: Alignment.bottomCenter,
                           stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
                           colors: [
-                            gradientBgColor.withValues(
-                                alpha: isDark ? 0.30 : 0.10),
-                            gradientBgColor.withValues(
-                                alpha: isDark ? 0.55 : 0.25),
-                            gradientBgColor.withValues(
-                                alpha: isDark ? 0.85 : 0.65),
+                            gradientBgColor.opaque(isDark ? 0.30 : 0.10, iReallyMeanIt: true),
+                            gradientBgColor.opaque(isDark ? 0.55 : 0.25, iReallyMeanIt: true),
+                            gradientBgColor.opaque(isDark ? 0.85 : 0.65, iReallyMeanIt: true),
                             gradientBgColor,
                             gradientBgColor,
                           ],
@@ -744,9 +742,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          colors.surface.withValues(alpha: 0.40),
-                          colors.surface.withValues(alpha: 0.65),
-                          colors.surface.withValues(alpha: 0.90),
+                          colors.surface.opaque(0.40, iReallyMeanIt: true),
+                          colors.surface.opaque(0.65, iReallyMeanIt: true),
+                          colors.surface.opaque(0.90, iReallyMeanIt: true),
                         ],
                         stops: const [0.0, 0.45, 1.0],
                       ),
@@ -1117,7 +1115,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
 
   Widget _buildCommentsTab(BuildContext context) {
     final commentCtrl = _commentController;
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final media = controller.media.value;
 
     final formatName = StringExtensions(media.mediaType.name).capitalize();
@@ -1189,7 +1187,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 7, vertical: 2),
                                   color: colorScheme.primary
-                                      .withValues(alpha: 0.14),
+                                      .opaque(0.14, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(999),
                                   child: AnymeXText(
                                     formatName,
@@ -1458,16 +1456,10 @@ class _MediaDetailsPageState extends State<MediaDetailsPage>
                                 height: 34,
                                 child: Center(
                                   child: commentCtrl.isRefreshing.value
-                                      ? SizedBox(
+                                      ? const SizedBox(
                                           width: 15,
                                           height: 15,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                            valueColor:
-                                                AlwaysStoppedAnimation<Color>(
-                                              colorScheme.primary,
-                                            ),
-                                          ),
+                                          child: AnymeXProgressIndicator(),
                                         )
                                       : Icon(
                                           Icons.refresh_rounded,

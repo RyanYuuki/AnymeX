@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 Map<String, Color> colorMap = {
   "Green": Colors.green,
   "Red": Colors.red,
@@ -65,7 +66,7 @@ final Map<String, Color> colorOptions = {
 Color? subtitleBackgroundColor(String name, double opacity) {
   final color = colorOptions[name];
   if (color == null) return null;
-  return color.withValues(alpha: color.a * opacity.clamp(0.0, 1.0));
+  return color.opaque(color.a * opacity.clamp(0.0, 1.0), iReallyMeanIt: true);
 }
 
 final Map<String, Color> fontColorOptions = {

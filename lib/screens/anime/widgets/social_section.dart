@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_textspan.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:flutter/material.dart';
 
@@ -73,7 +74,7 @@ class SocialSection extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.2),
+                        color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
@@ -99,7 +100,7 @@ class SocialSection extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             )
@@ -130,7 +131,7 @@ class SocialSection extends StatelessWidget {
               AnymeXText(
                 status,
                 size: 12,
-                color: theme.onSurface.withOpacity(0.7),
+                color: theme.onSurface.opaque(0.7, iReallyMeanIt: true),
                 fontStyle: FontStyle.italic,
                 textAlign: TextAlign.center,
               ),
@@ -147,27 +148,23 @@ class SocialSection extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             if (user.userProgress != null)
-              Text.rich(
-                TextSpan(
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: 'Linotte',
-                  ),
-                  children: [
-                    TextSpan(
-                      text: "${user.userProgress}",
-                      style: TextStyle(color: theme.primary),
-                    ),
-                    TextSpan(
-                      text: " | ${totalEpisodes ?? '?'}",
-                      style: TextStyle(color: theme.onSurface.withOpacity(0.9)),
-                    ),
-                  ],
-                ),
+              AnymeXTextSpans(
                 maxLines: 1,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
+                fontSize: 12,
+                spans: [
+                  AnymeXTextSpan(
+                    text: "${user.userProgress}",
+                    variant: TextVariant.bold,
+                    color: theme.primary,
+                  ),
+                  AnymeXTextSpan(
+                    text: " | ${totalEpisodes ?? '?'}",
+                    variant: TextVariant.bold,
+                    color: theme.onSurface.opaque(0.9, iReallyMeanIt: true),
+                  ),
+                ],
               ),
           ],
         ),

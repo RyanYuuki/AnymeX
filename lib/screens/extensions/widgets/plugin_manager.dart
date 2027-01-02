@@ -8,6 +8,7 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:get/get.dart';
@@ -66,7 +67,7 @@ class PluginManager {
     }
 
     if (showIfUpToDate) {
-      print('Plugin is already up to date.');
+      Logger.i('Plugin is already up to date.');
     }
   }
 
@@ -623,10 +624,10 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh.withOpacity(0.5),
+                  color: colors.surfaceContainerHigh.opaque(0.5, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: colors.outlineVariant.withOpacity(0.3),
+                    color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
                   ),
                 ),
                 child: SingleChildScrollView(
@@ -666,7 +667,7 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: colors.primaryContainer.withOpacity(0.6),
+              color: colors.primaryContainer.opaque(0.6, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
             ),
             child: widget.installedVersion.isNotEmpty
@@ -720,10 +721,10 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: colors.surfaceContainer.withOpacity(0.3),
+        color: colors.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colors.outlineVariant.withOpacity(0.3),
+          color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         ),
       ),
       child: Column(
@@ -754,16 +755,13 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
           ),
           if (isBusy) ...[
             const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                minHeight: 5,
-                value: bridge.downloadProgress.value > 0
-                    ? bridge.downloadProgress.value
-                    : null,
-                backgroundColor: colors.surfaceContainerHighest,
-                valueColor: AlwaysStoppedAnimation<Color>(colors.primary),
-              ),
+            AnymeXLinearIndicator(
+              minHeight: 5,
+              value: bridge.downloadProgress.value > 0
+                  ? bridge.downloadProgress.value
+                  : null,
+              backgroundColor: colors.surfaceContainerHighest,
+              color: colors.primary,
             ),
           ],
         ],
@@ -856,7 +854,7 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withOpacity(0.7),
+        color: colors.surfaceContainerHighest.opaque(0.7, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(999),
       ),
       child: AnymeXText(

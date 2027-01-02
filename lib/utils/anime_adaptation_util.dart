@@ -7,6 +7,7 @@ import 'package:anymex/models/mangaupdates/anime_adaptation.dart';
 import 'package:anymex/models/mangaupdates/next_release.dart';
 import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:http/http.dart' as http;
+import 'package:anymex/utils/logger.dart';
 
 class MangaAnimeUtil {
   static const String _baseUrl = 'https://api.mangabaka.dev/v1';
@@ -36,7 +37,7 @@ class MangaAnimeUtil {
       }
       return [];
     } catch (e) {
-      print("MangaBaka News Error: $e");
+      Logger.i("MangaBaka News Error: $e");
       return [];
     }
   }

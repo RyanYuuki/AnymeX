@@ -9,6 +9,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
+import 'package:anymex/utils/logger.dart';
 
 class DiscordOAuth {
   static const String applicationId = '1435544312296505394';
@@ -306,7 +307,7 @@ class DiscordOAuth {
         return await updateHeadlessPresence(activity, retry: false);
       }
       if (res.statusCode != 200) {
-        print('Headless presence failed (${res.statusCode}): ${res.body}');
+        Logger.i('Headless presence failed (${res.statusCode}): ${res.body}');
         return false;
       }
       final data = jsonDecode(res.body) as Map<String, dynamic>;

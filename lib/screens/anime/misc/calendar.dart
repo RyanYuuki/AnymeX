@@ -6,16 +6,21 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/services/anilist/calendar_data.dart';
 import 'package:anymex/controllers/services/simkl/calendar_data.dart';
 import 'package:anymex/controllers/settings/methods.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/anime/misc/dub_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
+import 'package:anymex/widgets/media_items/media_peek_popup.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -506,19 +511,21 @@ class _CalendarState extends State<Calendar>
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: getResponsiveCrossAxisVal(
                             MediaQuery.sizeOf(context).width,
-                            itemWidth: isGrid ? 120 : 400),
-                        mainAxisExtent: getResponsiveSize(context,
-                            mobileSize: isGrid ? 280 : 150,
-                            desktopSize: isGrid ? 280 : 180),
+                            itemWidth: isGrid ? 130 : 400),
+                        mainAxisExtent: isGrid
+                            ? getCardHeight(settingsController.cardStyle,
+                                getPlatform(context))
+                            : getResponsiveSize(context,
+                                mobileSize: 150, desktopSize: 180),
                         crossAxisSpacing: 10,
-                        mainAxisSpacing: 25),
+                        mainAxisSpacing: 12),
                     itemBuilder: (context, index) {
                       final data = filteredList[index];
                       final dubInfo = isDubMode.value && isAnilist
                           ? _getDubInfo(data)
                           : null;
                       return isGrid
-                          ? GridAnimeCard(
+                          ? CalendarGridCard(
                               data: data,
                               dubInfo: dubInfo,
                               isDubMode: isDubMode.value && isAnilist)
@@ -563,7 +570,7 @@ class _CalendarState extends State<Calendar>
               errorMessage ?? context.l10n.failedToLoadCalendarData,
               textAlign: TextAlign.center,
               size: 14,
-              color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
+              color: context.colors.onSurface.opaque(0.7),
             ),
             const SizedBox(height: 24),
             ElevatedButton.icon(
@@ -587,8 +594,8 @@ class _CalendarState extends State<Calendar>
   }
 }
 
-class GridAnimeCard extends StatefulWidget {
-  const GridAnimeCard({
+class CalendarGridCard extends StatefulWidget {
+  const CalendarGridCard({
     super.key,
     required this.data,
     this.dubInfo,
@@ -599,15 +606,12 @@ class GridAnimeCard extends StatefulWidget {
   final bool isDubMode;
 
   @override
-  State<GridAnimeCard> createState() => _GridAnimeCardState();
+  State<CalendarGridCard> createState() => _CalendarGridCardState();
 }
 
-class _GridAnimeCardState extends State<GridAnimeCard> {
-  static const double cardWidth = 108;
-  static const double cardHeight = 280;
-
+class _CalendarGridCardState extends State<CalendarGridCard> {
   final serviceHandler = Get.find<ServiceHandler>();
-  
+
   bool get isAnilist => serviceHandler.serviceType.value == ServicesType.anilist;
   bool get isSimkl => serviceHandler.serviceType.value == ServicesType.simkl;
 
@@ -634,262 +638,155 @@ class _GridAnimeCardState extends State<GridAnimeCard> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final streams = widget.dubInfo?.streams ?? [];
+  String _buildExtraData() {
+    if (widget.isDubMode && widget.dubInfo != null) {
+      final airDate = widget.data.nextAiringEpisode != null
+          ? DateTime.fromMillisecondsSinceEpoch(
+              widget.data.nextAiringEpisode!.airingAt * 1000)
+          : widget.dubInfo!.airDateTime;
+      final epLabel = context.l10n.ep(widget.dubInfo!.episode.toString());
+      return '$epLabel | ${_formatAirTime(airDate)}';
+    }
 
-    return SizedBox(
-      width: cardWidth,
-      height: cardHeight,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Stack(
-            children: [
-              AnymexOnTap(
-                margin: 0,
-                onTap: () {
-                  navigate(() => AnimeDetailsPage(
-                      media: widget.data, tag: widget.data.title));
-                },
-                child: Hero(
-                  tag: widget.data.title,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: AnymeXImage(
-                      radius: 12,
-                      imageUrl: widget.data.poster,
-                      width: cardWidth,
-                      height: 160,
-                      errorImage:
-                          'https://s4.anilist.co/file/anilistcdn/character/large/default.jpg',
-                    ),
-                  ),
-                ),
-              ),
-              Positioned(
-                bottom: 0,
-                right: 0,
-                child: _buildEpisodeChip(widget.data),
-              ),
-              if (widget.isDubMode)
-                Positioned(
-                    top: 5,
-                    right: 5,
-                    child: CircleAvatar(
-                        radius: 10,
-                        backgroundColor: Colors.black54,
-                        child: Icon(HugeIcons.strokeRoundedMic01,
-                            size: 12,
-                            color: context.colors.primary))),
-            ],
-          ),
-          const SizedBox(height: 5),
-          if (widget.isDubMode && widget.dubInfo != null) ...[
-            SizedBox(
-              height: 25,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.schedule,
-                      color: context.colors.primary, size: 14),
-                  const SizedBox(width: 4),
-                  AnymeXText(context.l10n.ep((widget.dubInfo!.episode).toString()),
-                    size: 11,
-                    variant: TextVariant.bold,
-                    color: context.colors.primary,
-                  ),
-                  const SizedBox(width: 4),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .primary
-                          .opaque(0.2),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Builder(
-                      builder: (context) {
-                       
-                        if (widget.data.nextAiringEpisode != null) {
-                           final nextEp = widget.data.nextAiringEpisode!;
-                           final airDate = DateTime.fromMillisecondsSinceEpoch(nextEp.airingAt * 1000);
-                           return AnymeXText(_formatAirTime(airDate),
-                              size: 10,
-                              color: context.colors.primary,
-                           );
-                        }
-                        
-                        
-                        return AnymeXText(_formatAirTime(widget.dubInfo!.airDateTime),
-                          size: 10,
-                          color: context.colors.primary,
-                        );
-                      }
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (widget.dubInfo!.streams.isNotEmpty)
-              SizedBox(
-                height: 25,
-                child: Center(
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: widget.dubInfo!.streams.map((s) {
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                          child: GestureDetector(
-                            onTap: () => _launchUrl(s.url),
-                            child: Tooltip(
-                              message: s.name,
-                              child: (s.icon.isEmpty)
-                                  ? Icon(Icons.link,
-                                      size: 12,
-                                      color:
-                                          context.colors.primary)
-                                  : ClipRRect(
-                                      borderRadius: BorderRadius.circular(50),
-                                      child: s.name
-                                              .toLowerCase()
-                                              .contains('apple')
-                                          ? const AnymeXImage(
-                                              imageUrl:
-                                                  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVCJpAHzn91VMfwirwAbAmV-ONO02UjmCj2w&s",
-                                              height: 20,
-                                              width: 20,
-                                              fit: BoxFit.cover,
-                                              radius: 0)
-                                          : SvgPicture.network(
-                                              s.icon,
-                                              height: 20,
-                                              width: 20,
-                                              fit: BoxFit.contain,
-                                            )),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ),
-              )
-          ] else if (widget.isDubMode && streams.isNotEmpty) ...[
-            SizedBox(
-              height: 25,
-              child: Center(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: streams.map((s) {
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2.0),
-                        child: GestureDetector(
-                          onTap: () => _launchUrl(s.url),
-                          child: Tooltip(
-                            message: s.name,
-                            child: CircleAvatar(
-                              radius: 10,
-                              backgroundColor: Colors.white10,
-                              backgroundImage: (s.icon.isNotEmpty)
-                                  ? NetworkImage(s.icon)
-                                  : null,
-                              child: (s.icon.isEmpty)
-                                  ? Icon(Icons.link,
-                                      size: 12,
-                                      color:
-                                          context.colors.primary)
-                                  : null,
-                            ),
-                          ),
+    final nextEp = widget.data.nextAiringEpisode;
+    if (isAnilist && nextEp != null) {
+      final airDate =
+          DateTime.fromMillisecondsSinceEpoch(nextEp.airingAt * 1000);
+      return '${context.l10n.ep(nextEp.episode.toString())} | ${_formatAirTime(airDate)}';
+    }
+
+    return widget.data.totalEpisodes != '?' ? widget.data.totalEpisodes : '';
+  }
+
+  Widget _buildStreamBadge(BuildContext context, dynamic stream) {
+    final name = stream.name?.toString() ?? '';
+    final icon = stream.icon?.toString() ?? '';
+    final url = stream.url?.toString();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2.0),
+      child: GestureDetector(
+        onTap: () => _launchUrl(url),
+        child: Tooltip(
+          message: name,
+          child: icon.isEmpty
+              ? Icon(Icons.link, size: 12, color: context.colors.primary)
+              : ClipRRect(
+                  borderRadius: BorderRadius.circular(50),
+                  child: name.toLowerCase().contains('apple')
+                      ? const AnymeXImage(
+                          imageUrl:
+                              "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcRVCJpAHzn91VMfwirwAbAmV-ONO02UjmCj2w&s",
+                          height: 18,
+                          width: 18,
+                          fit: BoxFit.cover,
+                          radius: 0,
+                        )
+                      : SvgPicture.network(
+                          icon,
+                          height: 18,
+                          width: 18,
+                          fit: BoxFit.contain,
                         ),
-                      );
-                    }).toList(),
-                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 5),
-          ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  isSimkl ? Icons.movie_filter_rounded : Icons.movie_filter_rounded,
-                  color: Colors.grey, 
-                  size: 16
-                ),
-                if (isAnilist && widget.data.nextAiringEpisode?.episode != null) ...[
-                  const SizedBox(width: 5),
-                  AnymeXText(context.l10n.episode8((widget.data.nextAiringEpisode!.episode).toString()),
-                    maxLines: 1,
-                    variant: TextVariant.regular,
-                    fontStyle: FontStyle.italic,
-                    color: Colors.grey,
-                    size: 12,
-                  ),
-                ]
-              ],
-            ),
-          ],
-          const SizedBox(height: 5),
-          SizedBox(
-            width: cardWidth,
-            child: AnymeXText(widget.data.title,
-              maxLines: 2,
-              size: 14,
-              textAlign: TextAlign.center,
-            ),
-          ),
-          if (isAnilist && !widget.isDubMode &&
-              widget.data.nextAiringEpisode?.episode != null)
-            SizedBox(
-              width: cardWidth,
-              child: AnymeXText('~ | ${widget.data.nextAiringEpisode!.episode - 1} |  ~',
-                maxLines: 1,
-                size: 12,
-                color: Colors.grey,
-                textAlign: TextAlign.center,
-              ),
-            ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildEpisodeChip(Media media) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: context.colors.primary,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(8),
-          bottomRight: Radius.circular(8),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Iconsax.star5,
-            size: 16,
-            color: context.colors.onPrimary,
-          ),
-          const SizedBox(width: 4),
-          AnymeXText(media.rating,
-            color: context.colors.onPrimary,
-            size: 12,
-            variant: TextVariant.bold,
-          ),
-        ],
-      ),
+  @override
+  Widget build(BuildContext context) {
+    final streams = widget.dubInfo?.streams ?? [];
+    final tag = 'calendar-${widget.data.id}-${widget.data.title}';
+    final carouselData = CarouselData(
+      id: widget.data.id,
+      title: widget.data.title,
+      romajiTitle: widget.data.romajiTitle,
+      englishTitle: widget.data.title,
+      poster: widget.data.poster,
+      extraData: _buildExtraData(),
+      rating: widget.data.rating,
+      releasing: widget.data.status == 'RELEASING',
+      servicesType: widget.data.serviceType,
     );
+
+    return Obx(() {
+      final gateHeight = getCardHeight(
+        settingsController.cardStyle,
+        getPlatform(context),
+      );
+      return SizedBox(
+        height: gateHeight,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            GestureDetector(
+              onLongPress: () => MediaPeekPopup.showIfUntracked(
+                context,
+                widget.data,
+                ItemType.anime,
+                tag,
+              ),
+              onSecondaryTap: () => MediaPeekPopup.showIfUntracked(
+                context,
+                widget.data,
+                ItemType.anime,
+                tag,
+              ),
+              child: AnymexOnTap(
+                margin: 0,
+                onTap: () {
+                  navigate(
+                    () => AnimeDetailsPage(media: widget.data, tag: tag),
+                  );
+                },
+                child: MediaCardGate(
+                  itemData: carouselData,
+                  tag: tag,
+                  variant: DataVariant.relation,
+                  type: ItemType.anime,
+                ),
+              ),
+            ),
+            if (widget.isDubMode)
+              Positioned(
+                top: 6,
+                right: 6,
+                child: CircleAvatar(
+                  radius: 10,
+                  backgroundColor: Colors.black54,
+                  child: Icon(
+                    HugeIcons.strokeRoundedMic01,
+                    size: 12,
+                    color: context.colors.primary,
+                  ),
+                ),
+              ),
+            if (widget.isDubMode && streams.isNotEmpty)
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black54,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: streams
+                        .take(3)
+                        .map((s) => _buildStreamBadge(context, s))
+                        .toList(),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    });
   }
 }
 

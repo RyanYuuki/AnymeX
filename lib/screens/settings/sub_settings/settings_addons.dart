@@ -121,7 +121,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final addons = _addonManager.addons;
 
     final content = Column(
@@ -410,7 +410,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
                         right: statusLabel,
                         colors: colors,
                         rightBg: isInstalled && isRunning
-                            ? Colors.green.withValues(alpha: 0.2)
+                            ? Colors.green.opaque(0.2, iReallyMeanIt: true)
                             : null,
                         rightFg: isInstalled && isRunning
                             ? Colors.greenAccent.shade200

@@ -9,6 +9,7 @@ import 'package:better_native_video_player/better_native_video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class NativePlayer extends base.BasePlayer {
   static int _nextControllerId = 1;
 
@@ -502,7 +503,7 @@ class NativePlayer extends base.BasePlayer {
     final textColor = fontColorOptions[settings.subtitleColor] ?? Colors.white;
     final bgColor =
         (colorOptions[settings.subtitleBackgroundColor] ?? Colors.black)
-            .withValues(alpha: 0.7);
+            .opaque(0.7, iReallyMeanIt: true);
     final outlineColor =
         fontColorOptions[settings.subtitleOutlineColor] ?? Colors.black;
 

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 const List<String> subtitleOutlineTypes = [
   'Hard Anime',
   'Outline',
@@ -87,7 +88,7 @@ List<Shadow> _buildShadows({
         ..._roundedStroke(Colors.black, outlineWidth + 2.8),
         ..._roundedStroke(outlineColor, outlineWidth + 0.6),
         Shadow(
-          color: Colors.black.withValues(alpha: 0.7),
+          color: Colors.black.opaque(0.7, iReallyMeanIt: true),
           offset: const Offset(0, 1.2),
           blurRadius: 1.2,
         ),
@@ -96,25 +97,25 @@ List<Shadow> _buildShadows({
       return [
         ..._roundedStroke(outlineColor, outlineWidth),
         Shadow(
-          color: Colors.black.withValues(alpha: 0.85),
+          color: Colors.black.opaque(0.85, iReallyMeanIt: true),
           offset: Offset(outlineWidth + 1, outlineWidth + 1),
           blurRadius: 1.2,
         ),
       ];
     case 'Soft Shadow':
       return [
-        ..._roundedStroke(outlineColor.withValues(alpha: 0.65), outlineWidth),
+        ..._roundedStroke(outlineColor.opaque(0.65, iReallyMeanIt: true), outlineWidth),
         Shadow(
-          color: Colors.black.withValues(alpha: 0.7),
+          color: Colors.black.opaque(0.7, iReallyMeanIt: true),
           offset: const Offset(0, 1.4),
           blurRadius: 3.4,
         ),
       ];
     case 'Glow':
       return [
-        ..._roundedStroke(outlineColor.withValues(alpha: 0.55), outlineWidth),
+        ..._roundedStroke(outlineColor.opaque(0.55, iReallyMeanIt: true), outlineWidth),
         Shadow(
-          color: outlineColor.withValues(alpha: 0.9),
+          color: outlineColor.opaque(0.9, iReallyMeanIt: true),
           blurRadius: 6.0 + outlineWidth,
         ),
       ];

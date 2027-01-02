@@ -27,7 +27,7 @@ class StoryProgressBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(2),
               child: Container(
                 height: 4.0,
-                color: colors.onSurface.withValues(alpha: 0.25),
+                color: colors.onSurface.opaque(0.25, iReallyMeanIt: true),
                 child: index < currentIndex
                     ? Container(color: colors.primary)
                     : (index == currentIndex

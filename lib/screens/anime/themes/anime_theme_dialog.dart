@@ -5,7 +5,9 @@ import 'package:anymex/controllers/settings/methods.dart';
 import 'package:anymex/models/Media/media.dart' as m;
 import 'package:anymex/models/animethemes/anime_theme.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
@@ -31,7 +33,7 @@ class AnimeThemePlayerDialog extends StatefulWidget {
   }) {
     return showDialog(
       context: context,
-      barrierColor: Colors.black.withValues(alpha: 0.65),
+      barrierColor: Colors.black.opaque(0.65, iReallyMeanIt: true),
       builder: (ctx) => AnimeThemePlayerDialog(
         themes: themes,
         initialIndex: initialIndex,
@@ -200,15 +202,15 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
           desktopValue: 500.0,
         ),
         decoration: BoxDecoration(
-          color: colors.surfaceContainer.withValues(alpha: 0.95),
+          color: colors.surfaceContainer.opaque(0.95, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(24.multiplyRadius()),
           border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.3),
+            color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
             width: 1,
           ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.35),
+              color: Colors.black.opaque(0.35, iReallyMeanIt: true),
               blurRadius: 30,
               offset: const Offset(0, 10),
             ),
@@ -230,10 +232,10 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
-                          color: badgeColor.withValues(alpha: 0.15),
+                          color: badgeColor.opaque(0.15, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(6),
                           border: Border.all(
-                            color: badgeColor.withValues(alpha: 0.35),
+                            color: badgeColor.opaque(0.35, iReallyMeanIt: true),
                           ),
                         ),
                         child: AnymeXText(
@@ -279,11 +281,8 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                               controls: null,
                             ),
                             if (_isBuffering || !_hasStarted)
-                              Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: colors.primary,
-                                ),
+                              const Center(
+                                child: AnymeXProgressIndicator(),
                               ),
                             if (_isError)
                               Center(
@@ -328,35 +327,20 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  SliderTheme(
-                    data: SliderThemeData(
-                      trackHeight: 3.0,
-                      thumbShape:
-                          const RoundSliderThumbShape(enabledThumbRadius: 6.0),
-                      overlayShape:
-                          const RoundSliderOverlayShape(overlayRadius: 12.0),
-                      activeTrackColor: colors.primary,
-                      inactiveTrackColor:
-                          colors.onSurface.withValues(alpha: 0.12),
-                      thumbColor: colors.primary,
-                      overlayColor: colors.primary.withValues(alpha: 0.2),
-                      trackShape: const RectangularSliderTrackShape(),
-                    ),
-                    child: Slider(
-                      value: sliderVal,
-                      min: 0.0,
-                      max: sliderMax,
-                      onChanged: (val) {
-                        setState(() {
-                          _isSeeking = true;
-                          _seekValue = val;
-                        });
-                      },
-                      onChangeEnd: (val) {
-                        _player.seek(Duration(milliseconds: val.toInt()));
-                        setState(() => _isSeeking = false);
-                      },
-                    ),
+                  AnymeXSliderM3(
+                    value: sliderVal,
+                    min: 0.0,
+                    max: sliderMax,
+                    onChanged: (val) {
+                      setState(() {
+                        _isSeeking = true;
+                        _seekValue = val;
+                      });
+                    },
+                    onChangeEnd: (val) {
+                      _player.seek(Duration(milliseconds: val.toInt()));
+                      setState(() => _isSeeking = false);
+                    },
                   ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -388,7 +372,7 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                               const Icon(Icons.skip_previous_rounded, size: 26),
                           color: _currentIndex > 0
                               ? colors.onSurface
-                              : colors.onSurface.withValues(alpha: 0.3),
+                              : colors.onSurface.opaque(0.3, iReallyMeanIt: true),
                           onPressed: _currentIndex > 0
                               ? () => _playTheme(_currentIndex - 1)
                               : null,
@@ -411,7 +395,7 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                             shape: BoxShape.circle,
                             boxShadow: [
                               BoxShadow(
-                                color: colors.primary.withValues(alpha: 0.35),
+                                color: colors.primary.opaque(0.35, iReallyMeanIt: true),
                                 blurRadius: 14,
                                 offset: const Offset(0, 4),
                               ),
@@ -438,7 +422,7 @@ class _AnimeThemePlayerDialogState extends State<AnimeThemePlayerDialog> {
                           icon: const Icon(Icons.skip_next_rounded, size: 26),
                           color: _currentIndex < widget.themes.length - 1
                               ? colors.onSurface
-                              : colors.onSurface.withValues(alpha: 0.3),
+                              : colors.onSurface.opaque(0.3, iReallyMeanIt: true),
                           onPressed: _currentIndex < widget.themes.length - 1
                               ? () => _playTheme(_currentIndex + 1)
                               : null,

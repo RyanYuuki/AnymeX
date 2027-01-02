@@ -9,6 +9,7 @@ import 'package:get/get.dart';
 import '../cast_service.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class CastDeviceDialog {
   static void show(BuildContext context, PlayerController controller) {
     controller.isCastPaneOpened.value = !controller.isCastPaneOpened.value;
@@ -59,9 +60,9 @@ class _CastDevicePaneState extends State<CastDevicePane> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: theme.colorScheme.primaryContainer.withValues(alpha: 0.25),
+          color: theme.colorScheme.primaryContainer.opaque(0.25, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3)),
+          border: Border.all(color: theme.colorScheme.primary.opaque(0.3, iReallyMeanIt: true)),
         ),
         child: Column(
           children: [
@@ -203,18 +204,18 @@ class _CastDevicePaneState extends State<CastDevicePane> {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: theme.colorScheme.outlineVariant.withValues(alpha: 0.2),
+                color: theme.colorScheme.outlineVariant.opaque(0.2, iReallyMeanIt: true),
               ),
             ),
             child: Material(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+              color: theme.colorScheme.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               clipBehavior: Clip.antiAlias,
               child: ListTile(
                 leading: Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                    color: theme.colorScheme.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: Icon(
@@ -233,7 +234,7 @@ class _CastDevicePaneState extends State<CastDevicePane> {
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                       margin: const EdgeInsets.only(top: 4, right: 6),
                       decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
+                        color: theme.colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: AnymeXText(
@@ -257,7 +258,7 @@ class _CastDevicePaneState extends State<CastDevicePane> {
                     return const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     );
                   }
                   if (castService.connectedDevice.value?.id == device.id && castService.isCasting.value) {
@@ -362,7 +363,7 @@ class _CastDevicePaneState extends State<CastDevicePane> {
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     )
                   : IconButton(
                       tooltip: Get.context!.l10n.refreshDevices,

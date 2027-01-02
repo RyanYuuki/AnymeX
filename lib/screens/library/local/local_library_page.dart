@@ -82,9 +82,12 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
   void _showFoldersDialog() {
     final type = _activeType;
     _controller.refreshNoMediaStates();
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => Obx(() {
+    AnymeXDialog(
+      title: '${context.l10n.manageFolders} (${type.name.toUpperCase()})',
+      showCancelButton: false,
+      confirmText: context.l10n.actionClose,
+      onConfirm: () {},
+      contentWidget: Obx(() {
         final root = _controller.defaultRootPath.value;
         final defaultPath = root.isEmpty
             ? LocalLibraryPaths.typeSubfolderName(type)
@@ -92,15 +95,10 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
         final customFolders = _controller.customFoldersForType(type);
         final hideDefault = _controller.isDefaultHiddenFromGallery(type);
 
-        return AnymeXDialog(
-          title: '${context.l10n.manageFolders} (${type.name.toUpperCase()})',
-          showCancelButton: false,
-          confirmText: context.l10n.actionClose,
-          onConfirm: () {},
-          contentWidget: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.55,
-            ),
+        return ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+          ),
             child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -201,10 +199,9 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
                 ],
               ),
             ),
-          ),
-        );
+          );
       }),
-    );
+    ).show(context);
   }
 
   @override
@@ -271,13 +268,10 @@ class _LocalLibraryPageState extends State<LocalLibraryPage> {
               tooltip: context.l10n.refresh,
               onPressed: isScanning ? null : () => _controller.scanType(activeType),
               icon: isScanning
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: colors.primary,
-                      ),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(Icons.refresh_rounded, color: colors.primary),
             ),

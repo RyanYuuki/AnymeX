@@ -348,10 +348,10 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainer.withValues(alpha: 0.45),
+        color: context.colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(
-          color: context.colors.outlineVariant.withValues(alpha: 0.25),
+          color: context.colors.outlineVariant.opaque(0.25, iReallyMeanIt: true),
         ),
       ),
       child: Column(
@@ -375,7 +375,7 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: context.colors.primary.withValues(alpha: 0.15),
+                    color: context.colors.primary.opaque(0.15, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: AnymeXText(

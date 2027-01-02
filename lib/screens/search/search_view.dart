@@ -24,17 +24,20 @@ import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/cloudflare_webview.dart';
+import 'package:anymex/widgets/common/content_error_widget.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/logger.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex/widgets/media_items/media_item.dart';
 import 'package:anymex/widgets/media_items/media_peek_popup.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
@@ -1171,7 +1174,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         : context.l10n
             .searchTargetEllipsis(effectiveType.name.capitalizeFirst ?? '');
 
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final canFilterService = _canOpenServiceFilters;
     final activeFilterCount = _countActiveFilters();
 
@@ -1295,70 +1298,55 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
         if (isExtensionMode && installedSources.isNotEmpty)
           SizedBox(
             height: 40,
-            child: ListView.separated(
+            child: AnymeXPills(
               key: ValueKey('sources_${effectiveType.name}'),
-              scrollDirection: Axis.horizontal,
-              physics: const BouncingScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-              itemCount: installedSources.length + 1,
-              separatorBuilder: (_, __) => const SizedBox(width: 6),
-              itemBuilder: (context, index) {
-                if (index == 0) {
-                  return AnymeXPills(
-                    scrollable: false,
-                    scrollPadding: EdgeInsets.zero,
-                    items: [
-                      PillItem(
-                        label: context.l10n.allSources,
-                        isSelected: _selectedSource == null,
-                        onTap: () {
-                          setState(() => _selectedSource = null);
-                          _performSearch();
-                        },
-                      ),
-                    ],
-                  );
-                }
-                final src = installedSources[index - 1];
-                return AnymeXPills(
-                  scrollable: false,
-                  scrollPadding: EdgeInsets.zero,
-                  items: [
-                    PillItem(
-                      label:
-                          '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
-                      iconUrl: src.iconUrl,
-                      badgeIconUrl: src.managerIcon,
-                      isSelected: _selectedSource?.id == src.id,
-                      onTap: () {
-                        setState(() {
-                          _selectedSource = src;
-                          _sourceController.setActiveSource(src);
-                          if (_searchController.text.trim().isEmpty) {
-                            if (src.supportsPopular == true) {
-                              _extensionBrowseMode =
-                                  _ExtensionBrowseMode.popular;
-                            } else if (src.supportsLatest == true) {
-                              _extensionBrowseMode =
-                                  _ExtensionBrowseMode.latest;
-                            } else {
-                              _extensionBrowseMode =
-                                  _ExtensionBrowseMode.search;
-                            }
+              scrollable: true,
+              style: PillStyle.standalone,
+              gap: 6,
+              scrollPadding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+              items: [
+                PillItem(
+                  label: context.l10n.allSources,
+                  isSelected: _selectedSource == null,
+                  onTap: () {
+                    setState(() => _selectedSource = null);
+                    _performSearch();
+                  },
+                ),
+                for (final src in installedSources)
+                  PillItem(
+                    label:
+                        '${src.name ?? context.l10n.srcLabel} (${src.lang?.toUpperCase() ?? "ALL"})',
+                    iconUrl: src.iconUrl,
+                    badgeIconUrl: src.managerIcon,
+                    isSelected: _selectedSource?.id == src.id,
+                    onTap: () {
+                      setState(() {
+                        _selectedSource = src;
+                        _sourceController.setActiveSource(src);
+                        if (_searchController.text.trim().isEmpty) {
+                          if (src.supportsPopular == true) {
+                            _extensionBrowseMode =
+                                _ExtensionBrowseMode.popular;
+                          } else if (src.supportsLatest == true) {
+                            _extensionBrowseMode =
+                                _ExtensionBrowseMode.latest;
                           } else {
-                            _extensionBrowseMode = _ExtensionBrowseMode.search;
+                            _extensionBrowseMode =
+                                _ExtensionBrowseMode.search;
                           }
-                          _extensionActiveFilters = [];
-                          _extensionFiltersLoaded = false;
-                          _extensionFilterList = [];
-                        });
-                        _loadExtensionFilters(src);
-                        _performSearch();
-                      },
-                    ),
-                  ],
-                );
-              },
+                        } else {
+                          _extensionBrowseMode = _ExtensionBrowseMode.search;
+                        }
+                        _extensionActiveFilters = [];
+                        _extensionFiltersLoaded = false;
+                        _extensionFilterList = [];
+                      });
+                      _loadExtensionFilters(src);
+                      _performSearch();
+                    },
+                  ),
+              ],
             ),
           ),
       ],
@@ -1709,48 +1697,14 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
 
   Widget _buildErrorState() {
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: context.colors.error.opaque(0.1),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Iconsax.warning_2,
-              size: 48,
-              color: context.colors.error,
-            ),
-          ),
-          const SizedBox(height: 24),
-          AnymeXText.bold(
-            context.l10n.oopsSomethingWentWrong,
-            size: 18,
-          ),
-          const SizedBox(height: 8),
-          AnymeXText.regular(
-            _errorMessage ?? context.l10n.pleaseTryAgainLater,
-            textAlign: TextAlign.center,
-            size: 14,
-            color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
-          ),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: () => _performSearch(),
-            icon: Icon(Iconsax.refresh, color: context.colors.onPrimary),
-            label: const AnymeXText.semiBold('Try Again', size: 14),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: context.colors.primary,
-              foregroundColor: context.colors.onPrimary,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24),
+        child: ContentErrorWidget(
+          errorType: 'search',
+          errorMessage: _errorMessage ?? context.l10n.pleaseTryAgainLater,
+          isManga: effectiveType == ItemType.manga,
+          onRetry: () => _performSearch(),
+        ),
       ),
     );
   }
@@ -1763,7 +1717,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceVariant.opaque(0.5),
+              color: context.colors.surfaceContainerHighest.opaque(0.5),
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -1782,7 +1736,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
             context.l10n.tryAdjustingSearchFilters,
             textAlign: TextAlign.center,
             size: 14,
-            color: Theme.of(context).colorScheme.onSurface.opaque(0.7),
+            color: context.colors.onSurface.opaque(0.7),
           ),
         ],
       ),
@@ -1810,7 +1764,7 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
     final itemCount = results.length + loadingSkeletonCount;
 
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 84.0;
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final displayQuery = (_lastSearchQuery.isNotEmpty
             ? _lastSearchQuery
             : _searchController.text)
@@ -1987,22 +1941,19 @@ class _SearchPageState extends State<SearchPage> with TickerProviderStateMixin {
       top: isFirst ? const Radius.circular(30) : const Radius.circular(5),
       bottom: isLast ? const Radius.circular(30) : const Radius.circular(5),
     );
-    return GestureDetector(
+    return AnymexOnTap(
       onTap: () => _navigateToDetails(media, heroTag),
       onLongPress: () {
         if (media.userStatus == null || media.userStatus!.isEmpty) {
           MediaPeekPopup.show(context, media, effectiveType, heroTag);
         }
       },
-      child: Container(
+      child: AnymeXContainer(
         margin: const EdgeInsets.only(bottom: 1),
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          color:
-              Theme.of(context).colorScheme.surfaceContainerHighest.opaque(0.3),
-          border: Border.all(
-            color: context.colors.outline.opaque(0.1, iReallyMeanIt: true),
-          ),
+        borderRadius: radius,
+        color: context.colors.surfaceContainerHighest.opaque(0.3),
+        border: Border.all(
+          color: context.colors.outline.opaque(0.1, iReallyMeanIt: true),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -2221,7 +2172,7 @@ class _MoreOptionsPillContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     return GestureDetector(
       onTapDown: (details) {

@@ -103,7 +103,7 @@ Widget buildPeopleCard({
                     padding:
                         const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.65),
+                      color: Colors.black.opaque(0.65, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Row(

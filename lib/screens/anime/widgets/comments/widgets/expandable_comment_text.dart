@@ -5,6 +5,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 /// Expandable comment text widget supporting:
 /// - Markdown formatting via [DiscordMarkdown]
 /// - Tap-to-reveal spoiler banners
@@ -51,10 +52,10 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
         child: AnymeXContainer(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.4),
+          color: colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.25),
+            color: colors.outlineVariant.opaque(0.25, iReallyMeanIt: true),
           ),
           child: Row(
             children: [
@@ -82,7 +83,7 @@ class _ExpandableCommentTextState extends State<ExpandableCommentText> {
         TextStyle(
           fontSize: widget.fontSize,
           height: 1.4,
-          color: colors.onSurface.withValues(alpha: 0.9),
+          color: colors.onSurface.opaque(0.9, iReallyMeanIt: true),
         );
 
     final resolvedLineHeight =

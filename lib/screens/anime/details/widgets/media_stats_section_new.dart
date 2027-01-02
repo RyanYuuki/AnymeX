@@ -816,7 +816,7 @@ Widget buildStatsGrid(BuildContext context, Media media,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: statusDotColor.withValues(alpha: 0.5),
+                          color: statusDotColor.opaque(0.5, iReallyMeanIt: true),
                           blurRadius: 4,
                         ),
                       ],
@@ -1403,11 +1403,11 @@ Widget buildThemesSection(
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: (isOP ? colors.primary : colors.secondary)
-                        .withValues(alpha: 0.15),
+                        .opaque(0.15, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: (isOP ? colors.primary : colors.secondary)
-                          .withValues(alpha: 0.3),
+                          .opaque(0.3, iReallyMeanIt: true),
                     ),
                   ),
                   child: AnymeXText(
@@ -1583,7 +1583,7 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
                     stops: const [0.3, 1.0],
                     colors: [
                       Colors.transparent,
-                      Colors.black.withValues(alpha: 0.9),
+                      Colors.black.opaque(0.9, iReallyMeanIt: true),
                     ],
                   ),
                 ),
@@ -1595,7 +1595,7 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
                   height: 30,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
+                    color: Colors.black.opaque(0.55, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Row(

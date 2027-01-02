@@ -12,6 +12,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex_extension_runtime_bridge/AnymeXBridge.dart';
 import 'package:anymex_extension_runtime_bridge/ExtensionManager.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:file_picker/file_picker.dart';
@@ -284,7 +287,6 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                             AnymeXText(
                               release.title,
                               style: TextStyle(
-                                fontFamily: 'Linotte',
                                 fontSize: 14,
                                 fontWeight: isCurrent
                                     ? FontWeight.bold
@@ -296,10 +298,9 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                             AnymeXText(
                               release.tagName,
                               style: TextStyle(
-                                fontFamily: 'Linotte',
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurface
-                                    .withOpacity(0.6),
+                                    .opaque(0.6, iReallyMeanIt: true),
                               ),
                             ),
                           ],
@@ -404,7 +405,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                                 ? SizedBox(
                                     width: 18,
                                     height: 18,
-                                    child: CircularProgressIndicator(
+                                    child: AnymeXProgressIndicator(
                                       strokeWidth: 2,
                                       color: colors.primary,
                                     ),
@@ -425,7 +426,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                                 ? SizedBox(
                                     width: 18,
                                     height: 18,
-                                    child: CircularProgressIndicator(
+                                    child: AnymeXProgressIndicator(
                                       strokeWidth: 2,
                                       color: colors.primary,
                                     ),
@@ -539,10 +540,10 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: colors.surfaceContainer.withValues(alpha: 0.4),
+          color: colors.surfaceContainer.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(18),
           border:
-              Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+              Border.all(color: colors.outlineVariant.opaque(0.5, iReallyMeanIt: true)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -559,7 +560,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                   child: isBusy
                       ? Padding(
                           padding: const EdgeInsets.all(10),
-                          child: CircularProgressIndicator(
+                          child: AnymeXProgressIndicator(
                             strokeWidth: 2.5,
                             color: iconColor,
                           ),
@@ -608,12 +609,11 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                   Expanded(
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        minHeight: 7,
+                      child: AnymeXLinearIndicator(
+                        minHeight: 5,
                         value: progress > 0 ? progress : null,
                         backgroundColor: colors.surfaceContainerHighest,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(colors.primary),
+                        color: colors.primary,
                       ),
                     ),
                   ),
@@ -637,7 +637,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: colors.errorContainer.withValues(alpha: 0.3),
+                  color: colors.errorContainer.opaque(0.3, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: AnymeXText(
@@ -672,7 +672,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: colors.tertiaryContainer.withValues(alpha: 0.5),
+                  color: colors.tertiaryContainer.opaque(0.5, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -714,7 +714,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
+            color: colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(8),
           ),
           child: AnymeXText(
@@ -798,33 +798,18 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
     required ValueChanged<String> onSave,
   }) {
     final controller = TextEditingController(text: initialValue);
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: AnymeXText(title),
-          content: TextField(
-            controller: controller,
-            decoration: InputDecoration(
-              border: const OutlineInputBorder(),
-              labelText: context.l10n.enterValue,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: AnymeXText(context.l10n.cancel),
-            ),
-            TextButton(
-              onPressed: () {
-                onSave(controller.text);
-                Navigator.of(context).pop();
-              },
-              child: AnymeXText(context.l10n.save),
-            ),
-          ],
-        );
-      },
-    );
+    AnymeXDialog(
+      title: title,
+      confirmText: context.l10n.save,
+      cancelText: context.l10n.cancel,
+      onConfirm: () => onSave(controller.text),
+      contentWidget: TextField(
+        controller: controller,
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          labelText: context.l10n.enterValue,
+        ),
+      ),
+    ).show(context);
   }
 }

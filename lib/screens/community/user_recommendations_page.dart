@@ -1,12 +1,22 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/services/community_service.dart';
+import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/models/Media/media.dart';
+import 'package:anymex/models/models_convertor/carousel_mapper.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_header.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/common/cards/card_gate.dart';
+import 'package:anymex/widgets/helper/platform_builder.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
+import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -26,13 +36,21 @@ class UserRecommendationsPage extends StatefulWidget {
 class _UserRecommendationsPageState extends State<UserRecommendationsPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  int _selectedTabIndex = 0;
   bool _isLoading = true;
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    _tabController.addListener(_onTabChanged);
     _refreshData();
+  }
+
+  void _onTabChanged() {
+    if (_tabController.index != _selectedTabIndex && mounted) {
+      setState(() => _selectedTabIndex = _tabController.index);
+    }
   }
 
   Future<void> _refreshData() async {
@@ -45,6 +63,7 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
 
   @override
   void dispose() {
+    _tabController.removeListener(_onTabChanged);
     _tabController.dispose();
     super.dispose();
   }
@@ -112,120 +131,84 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
     final avatarUrl = widget.user.displayAvatar;
     final isAdmin = widget.user.isAdmin;
 
-    if (_isLoading) {
-      return Scaffold(
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          leading: IconButton(
-            onPressed: () => Get.back(),
-            icon: const Icon(Icons.arrow_back_ios_new),
-          ),
-          title: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ClipOval(
-                child: _Avatar(
-                  avatarUrl: avatarUrl,
-                  fallbackLabel: username,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: AnymeXText(username,
-                  variant: TextVariant.semiBold,
-                  color: context.colors.primary,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-              if (isAdmin) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.verified_rounded,
-                    size: 16, color: context.colors.primary),
-              ],
-              const SizedBox(width: 4),
-              AnymeXText(context.l10n.sRecs,
-                variant: TextVariant.semiBold,
-                color: context.colors.onSurfaceVariant,
-              ),
-            ],
-          ),
+    final headerAction = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnymeXDecoratedAvatar(
+          avatarUrl: avatarUrl,
+          size: 28,
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        if (isAdmin) ...[
+          const SizedBox(width: 6),
+          Icon(
+            Icons.verified_rounded,
+            size: 16,
+            color: context.colors.primary,
+          ),
+        ],
+      ],
+    );
+
+    if (_isLoading) {
+      return AnymeXScaffold(
+        body: Column(
+          children: [
+            AnymeXHeader(
+              title: '$username${context.l10n.sRecs}',
+              action: headerAction,
+            ),
+            const Expanded(
+              child: Center(child: AnymeXProgressIndicator()),
+            ),
+          ],
+        ),
       );
     }
 
     final allItems = _getRecommendations();
 
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        leading: IconButton(
-          onPressed: () => Get.back(),
-          icon: const Icon(Icons.arrow_back_ios_new),
-        ),
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ClipOval(
-              child: _Avatar(
-                avatarUrl: avatarUrl,
-                fallbackLabel: username,
-                size: 28,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: AnymeXText(username,
-                variant: TextVariant.semiBold,
-                color: context.colors.primary,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ),
-            if (isAdmin) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.verified_rounded,
-                  size: 16, color: context.colors.primary),
-            ],
-            const SizedBox(width: 4),
-            AnymeXText(context.l10n.sRecs,
-              variant: TextVariant.semiBold,
-              color: context.colors.onSurfaceVariant,
-            ),
-          ],
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          padding: const EdgeInsets.only(left: 12, right: 12),
-          tabs: [
-            Tab(text: context.l10n.all3(allItems.length.toString())),
-            Tab(
-                text:
-                    context.l10n.animeCountTab(allItems.where((i) => i.category == 'anime').length)),
-            Tab(
-                text:
-                    context.l10n.mangaCountTab(allItems.where((i) => i.category == 'manga').length)),
-            Tab(
-                text:
-                    context.l10n.showsCountTab(allItems.where((i) => i.category == 'shows').length)),
-            Tab(
-                text:
-                    context.l10n.moviesCountTab(allItems.where((i) => i.category == 'movies').length)),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+    return AnymeXScaffold(
+      body: Column(
         children: [
-          _buildGrid(context, _filterByCategory('all', allItems)),
-          _buildGrid(context, _filterByCategory('anime', allItems)),
-          _buildGrid(context, _filterByCategory('manga', allItems)),
-          _buildGrid(context, _filterByCategory('shows', allItems)),
-          _buildGrid(context, _filterByCategory('movies', allItems)),
+          AnymeXHeader(
+            title: '$username${context.l10n.sRecs}',
+            action: headerAction,
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: AnymeXTabBar(
+              selectTabs: [
+                context.l10n.all3(allItems.length.toString()),
+                context.l10n.animeCountTab(
+                    allItems.where((i) => i.category == 'anime').length),
+                context.l10n.mangaCountTab(
+                    allItems.where((i) => i.category == 'manga').length),
+                context.l10n.showsCountTab(
+                    allItems.where((i) => i.category == 'shows').length),
+                context.l10n.moviesCountTab(
+                    allItems.where((i) => i.category == 'movies').length),
+              ],
+              selectedIndex: _selectedTabIndex,
+              minTabWidth: 88,
+              size: AnymeXTabBarSize.m,
+              onTabSelected: (index) {
+                setState(() => _selectedTabIndex = index);
+                _tabController.animateTo(index);
+              },
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _buildGrid(context, _filterByCategory('all', allItems)),
+                _buildGrid(context, _filterByCategory('anime', allItems)),
+                _buildGrid(context, _filterByCategory('manga', allItems)),
+                _buildGrid(context, _filterByCategory('shows', allItems)),
+                _buildGrid(context, _filterByCategory('movies', allItems)),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -239,10 +222,11 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
           children: [
             Icon(Icons.playlist_remove_rounded,
                 size: 48,
-                color: context.colors.onSurfaceVariant.withOpacity(0.5)),
+                color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true)),
             const SizedBox(height: 12),
-            AnymeXText(context.l10n.noRecommendationsFound,
-              color: context.colors.onSurfaceVariant.withOpacity(0.7),
+            AnymeXText(
+              context.l10n.noRecommendationsFound,
+              color: context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
               variant: TextVariant.semiBold,
             ),
           ],
@@ -250,147 +234,50 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
       );
     }
 
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 16, 12, 40),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        crossAxisSpacing: 10,
-        mainAxisSpacing: 10,
-        mainAxisExtent: 200,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, index) {
-        return _RecCard(item: items[index]);
-      },
+    final isDesktop = getPlatform(context);
+    final crossAxisCount = getResponsiveCrossAxisVal(
+      MediaQuery.sizeOf(context).width,
+      itemWidth: isDesktop ? 160 : 130,
     );
-  }
-}
 
-class _RecCard extends StatelessWidget {
-  final _UserRecItem item;
-
-  const _RecCard({required this.item});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final isManga = item.category == 'manga';
-
-    return GestureDetector(
-      onTap: () {
-        final tag = 'user-rec-${item.media.id}';
-        if (isManga) {
-          navigate(() => MangaDetailsPage(media: item.media, tag: tag));
-        } else {
-          navigate(() => AnimeDetailsPage(media: item.media, tag: tag));
-        }
-      },
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  AnymeXImage(
-                    imageUrl: item.media.poster,
-                    width: double.infinity,
-                    height: double.infinity,
-                  ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 2),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withOpacity(0.75),
-                          ],
-                        ),
-                      ),
-                      child: AnymeXText(item.media.rating.toString(),
-                        size: 10,
-                        color: Colors.white,
-                        variant: TextVariant.semiBold,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return Obx(() {
+      final cardHeight =
+          getCardHeight(settingsController.cardStyle, isDesktop);
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(12, 16, 12, 40),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: crossAxisCount,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: 10,
+          mainAxisExtent: cardHeight,
+        ),
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final isManga = item.category == 'manga';
+          final itemType = isManga ? ItemType.manga : ItemType.anime;
+          final tag = 'user-rec-${item.media.id}';
+          final carouselData = item.media.toCarouselData(
+            isManga: isManga,
+          );
+          return AnymexOnTap(
+            onTap: () {
+              if (isManga) {
+                navigate(() => MangaDetailsPage(media: item.media, tag: tag));
+              } else {
+                navigate(() => AnimeDetailsPage(media: item.media, tag: tag));
+              }
+            },
+            child: MediaCardGate(
+              itemData: carouselData,
+              tag: tag,
+              variant: DataVariant.regular,
+              type: itemType,
             ),
-          ),
-          const SizedBox(height: 6),
-          AnymeXText(item.media.title,
-            variant: TextVariant.semiBold,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            size: 11,
-          ),
-          const SizedBox(height: 2),
-          AnymeXText(item.reason.displayText,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            size: 10,
-            color: colors.onSurfaceVariant,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Avatar extends StatelessWidget {
-  final String? avatarUrl;
-  final String? fallbackLabel;
-  final double size;
-
-  const _Avatar({
-    required this.avatarUrl,
-    required this.fallbackLabel,
-    required this.size,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
-
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Theme.of(context).colorScheme.primaryContainer,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasAvatar
-          ? AnymeXImage(
-              imageUrl: avatarUrl!,
-              width: size,
-              height: size,
-              radius: size / 2,
-            )
-          : Center(
-              child: AnymeXText(
-                (fallbackLabel?.trim().isNotEmpty == true
-                        ? fallbackLabel!.trim()[0]
-                        : '?')
-                    .toUpperCase(),
-                style: TextStyle(
-                  fontSize: size * 0.52,
-                  fontWeight: FontWeight.w700,
-                  color: Theme.of(context).colorScheme.onPrimaryContainer,
-                ),
-              ),
-            ),
-    );
+          );
+        },
+      );
+    });
   }
 }
 

@@ -19,6 +19,11 @@ import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:iconsax/iconsax.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -113,6 +118,15 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   Set<String> _selectedGenres = {};
 
   TabController? _tabController;
+  int _selectedTabIndex = 0;
+
+  void _onTabChanged() {
+    final controller = _tabController;
+    if (controller == null || !mounted) return;
+    if (_selectedTabIndex != controller.index) {
+      setState(() => _selectedTabIndex = controller.index);
+    }
+  }
 
   @override
   void initState() {
@@ -128,6 +142,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   @override
   void dispose() {
     _searchController.dispose();
+    _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
     super.dispose();
   }
@@ -237,9 +252,12 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   void _initTabController() {
+    _tabController?.removeListener(_onTabChanged);
     _tabController?.dispose();
     final tabs = _isReversed ? _tabNames.reversed.toList() : _tabNames;
-    _tabController = TabController(length: tabs.length, vsync: this);
+    _selectedTabIndex = 0;
+    _tabController = TabController(length: tabs.length, vsync: this)
+      ..addListener(_onTabChanged);
   }
 
   List<String> get _tabNames {
@@ -326,11 +344,12 @@ class _UserMediaListPageState extends State<UserMediaListPage>
     final colors = context.colors;
     AnymeXSheet(
       showDragHandle: true,
-      headerIcon: CircleAvatar(
-        radius: 22,
-        backgroundColor:
-            colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-        child: Icon(Icons.sort_rounded, color: colors.primary, size: 22),
+      headerIcon: AnymeXShape(
+        size: 44,
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Center(
+          child: Icon(Icons.sort_rounded, color: colors.primary, size: 22),
+        ),
       ),
       heroTitle: context.l10n.sortBy2,
       customWidget: StatefulBuilder(
@@ -385,18 +404,19 @@ class _UserMediaListPageState extends State<UserMediaListPage>
   }
 
   void _showGenreFilter(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final sortedGenres = _allGenres.toList()..sort();
 
     final tempSelected = Set<String>.from(_selectedGenres);
 
     AnymeXSheet(
       showDragHandle: true,
-      headerIcon: CircleAvatar(
-        radius: 22,
-        backgroundColor:
-            colors.surfaceContainer.withValues(alpha: 0.45),
-        child: Icon(Iconsax.filter, color: colors.primary, size: 20),
+      headerIcon: AnymeXShape(
+        size: 44,
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Center(
+          child: Icon(Iconsax.filter, color: colors.primary, size: 20),
+        ),
       ),
       heroTitle: context.l10n.filterByGenre,
       customWidget: StatefulBuilder(
@@ -414,16 +434,9 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                     runSpacing: 8,
                     children: sortedGenres.map((genre) {
                       final isSelected = tempSelected.contains(genre);
-                      return FilterChip(
-                        label: AnymeXText(
-                          genre,
-                          size: 12,
-                          variant: TextVariant.semiBold,
-                          color: isSelected
-                              ? colors.onPrimaryContainer
-                              : colors.onSurfaceVariant,
-                        ),
-                        selected: isSelected,
+                      return AnymeXChip(
+                        label: genre,
+                        isSelected: isSelected,
                         onSelected: (val) {
                           setSheetState(() {
                             if (val) {
@@ -433,19 +446,6 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                             }
                           });
                         },
-                        backgroundColor: colors.surfaceContainer,
-                        selectedColor: colors.primaryContainer,
-                        checkmarkColor: colors.onPrimaryContainer,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20),
-                          side: BorderSide(
-                            color: isSelected
-                                ? colors.primary.withValues(alpha: 0.5)
-                                : colors.outlineVariant.withValues(alpha: 0.3),
-                          ),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 4, vertical: 2),
                       );
                     }).toList(),
                   ),
@@ -482,280 +482,207 @@ class _UserMediaListPageState extends State<UserMediaListPage>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final typeLabel = widget.type == 'ANIME' ? 'Anime' : 'Manga';
+    final title = context.l10n.sList(widget.userName, typeLabel);
 
     if (_loading) {
       return AnymeXScaffold(
-  appBar: AppBar(
-            leading: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
-            ),
-            title: AnymeXText(
-              context.l10n.sList(widget.userName, typeLabel),
-              style: TextStyle(fontSize: 16, color: colors.primary),
-            ),
-          ),
-  body: const Center(child: AnymeXProgressIndicator())
-);
+        showHeader: true,
+        headerTitle: title,
+        body: const Center(child: AnymeXProgressIndicator()),
+      );
     }
 
     if (_lists.isEmpty || _tabNames.isEmpty) {
       return AnymeXScaffold(
-  appBar: AppBar(
-            leading: IconButton(
-              onPressed: () => Navigator.pop(context),
-              icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
-            ),
-            title: AnymeXText(
-              context.l10n.sList(widget.userName, typeLabel),
-              style: TextStyle(fontSize: 16, color: colors.primary),
-            ),
-          ),
-  body: Center(child: AnymeXText(context.l10n.noEntriesFound))
-);
+        showHeader: true,
+        headerTitle: title,
+        body: Center(child: AnymeXText(context.l10n.noEntriesFound)),
+      );
     }
 
     final tabs = _isReversed ? _tabNames.reversed.toList() : _tabNames;
 
     if (_tabController == null || _tabController!.length != tabs.length) {
+      _tabController?.removeListener(_onTabChanged);
       _tabController?.dispose();
-      _tabController = TabController(length: tabs.length, vsync: this);
+      _selectedTabIndex = 0;
+      _tabController = TabController(length: tabs.length, vsync: this)
+        ..addListener(_onTabChanged);
     }
 
+    final safeSelectedIndex = _selectedTabIndex.clamp(0, tabs.length - 1);
+    final tabLabels = tabs.map((name) {
+      final filtered = _applyFilters(_lists[name] ?? []);
+      return '${name.toUpperCase()} (${filtered.length})';
+    }).toList();
+
     return AnymeXScaffold(
-  appBar: AppBar(
-          titleSpacing: 0,
-          leading: IconButton(
-            onPressed: () => Navigator.pop(context),
-            icon: Icon(Icons.arrow_back_ios_new, color: colors.primary),
-          ),
-          title: AnymeXText(
-            context.l10n.sList(widget.userName, typeLabel),
-            style: TextStyle(fontSize: 16, color: colors.primary),
-          ),
-          actions: [
-            IconButton(
-              onPressed: () {
-                setState(() {
-                  _searchOpen = !_searchOpen;
-                  if (!_searchOpen) {
-                    _searchController.clear();
-                    _searchQuery = '';
-                  }
-                });
-              },
-              icon: Icon(
-                _searchOpen ? Icons.close_rounded : Iconsax.search_normal,
-                size: 20,
-              ),
-              tooltip:
-                  _searchOpen ? context.l10n.closeSearch : context.l10n.search,
-            ),
-                        IconButton(
-              onPressed: _openRandom,
-              icon: const Icon(Iconsax.shuffle, size: 20),
-              tooltip: context.l10n.random,
-            ),
-                        IconButton(
-              onPressed: () => _showGenreFilter(context),
-              icon: AnymeXBadge(
-                visible: _selectedGenres.isNotEmpty,
-                label: '${_selectedGenres.length}',
-                offset: const Offset(-6, -6),
-                child: const Icon(Iconsax.filter, size: 20),
-              ),
-              tooltip: context.l10n.filterGenres,
-            ),
-                        PopupMenuButton<String>(
-              icon: const Icon(Icons.more_vert_rounded, size: 22),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14)),
-              onSelected: (val) {
-                switch (val) {
-                  case 'sort':
-                    _showSortMenu(context);
-                    break;
-                  case 'reverse_tabs':
-                    setState(() {
-                      _isReversed = !_isReversed;
-                      _initTabController();
-                    });
-                    break;
+      showHeader: true,
+      headerTitle: title,
+      headerAction: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            onPressed: () {
+              setState(() {
+                _searchOpen = !_searchOpen;
+                if (!_searchOpen) {
+                  _searchController.clear();
+                  _searchQuery = '';
                 }
+              });
+            },
+            icon: Icon(
+              _searchOpen ? Icons.close_rounded : Iconsax.search_normal,
+              size: 20,
+            ),
+            tooltip:
+                _searchOpen ? context.l10n.closeSearch : context.l10n.search,
+          ),
+          IconButton(
+            onPressed: _openRandom,
+            icon: const Icon(Iconsax.shuffle, size: 20),
+            tooltip: context.l10n.random,
+          ),
+          IconButton(
+            onPressed: () => _showGenreFilter(context),
+            icon: AnymeXBadge(
+              visible: _selectedGenres.isNotEmpty,
+              label: '${_selectedGenres.length}',
+              offset: const Offset(-6, -6),
+              child: const Icon(Iconsax.filter, size: 20),
+            ),
+            tooltip: context.l10n.filterGenres,
+          ),
+          AnymeXPopupMenuButton<String>(
+            icon: Icons.more_vert_rounded,
+            onSelected: (val) {
+              switch (val) {
+                case 'sort':
+                  _showSortMenu(context);
+                  break;
+                case 'reverse_tabs':
+                  setState(() {
+                    _isReversed = !_isReversed;
+                    _initTabController();
+                  });
+                  break;
+              }
+            },
+            items: [
+              AnymeXMenuItem<String>(
+                value: 'sort',
+                title: context.l10n.sort2,
+                leadingIcon: Icons.sort_rounded,
+              ),
+              AnymeXMenuItem<String>(
+                value: 'reverse_tabs',
+                title: _isReversed
+                    ? context.l10n.defaultTabOrder
+                    : context.l10n.reverseTabs,
+                leadingIcon: Iconsax.arrow_swap_horizontal,
+              ),
+            ],
+          ),
+        ],
+      ),
+      headerBottomHeight: _searchOpen ? 96 : 48,
+      headerBottom: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_searchOpen)
+            AnymeXSearchBar(
+              controller: _searchController,
+              autoFocus: true,
+              height: 40,
+              borderRadius: 20,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              hintText:
+                  context.l10n.search2((typeLabel.toLowerCase()).toString()),
+              onClear: () => setState(() => _searchQuery = ''),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            child: AnymeXTabBar(
+              selectTabs: tabLabels,
+              selectedIndex: safeSelectedIndex,
+              height: 40,
+              minTabWidth: 110,
+              activeColor: colors.primary,
+              activeTextColor: colors.onPrimary,
+              inactiveTextColor: colors.onSurfaceVariant,
+              onTabSelected: (index) {
+                setState(() => _selectedTabIndex = index);
+                _tabController?.animateTo(index);
               },
-              itemBuilder: (ctx) => [
-                PopupMenuItem(
-                  value: 'sort',
-                  child: Row(
-                    children: [
-                      Icon(Icons.sort_rounded,
-                          size: 20, color: colors.onSurfaceVariant),
-                      const SizedBox(width: 12),
-                      AnymeXText(context.l10n.sort2),
-                    ],
-                  ),
-                ),
-                PopupMenuItem(
-                  value: 'reverse_tabs',
-                  child: Row(
-                    children: [
-                      Icon(Iconsax.arrow_swap_horizontal,
-                          size: 20, color: colors.onSurfaceVariant),
-                      const SizedBox(width: 12),
-                      AnymeXText(_isReversed ? context.l10n.defaultTabOrder : context.l10n.reverseTabs),
-                    ],
-                  ),
-                ),
-              ],
             ),
-          ],
-          bottom: PreferredSize(
-            preferredSize: Size.fromHeight(_searchOpen ? 90 : 46),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (_searchOpen)
-                  Container(
-                    height: 40,
-                    margin:
-                        const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest.withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Row(
-                      children: [
-                        const SizedBox(width: 14),
-                        Icon(Iconsax.search_normal,
-                            size: 18,
-                            color: colors.onSurfaceVariant.withOpacity(0.5)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            autofocus: true,
-                            style: TextStyle(
-                                color: colors.onSurface, fontSize: 14),
-                            decoration: InputDecoration(
-                              hintText: context.l10n.search2((typeLabel.toLowerCase()).toString()),
-                              hintStyle: TextStyle(
-                                  color:
-                                      colors.onSurfaceVariant.withOpacity(0.4),
-                                  fontSize: 14),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding:
-                                  const EdgeInsets.symmetric(vertical: 10),
-                            ),
-                          ),
-                        ),
-                        if (_searchQuery.isNotEmpty)
-                          GestureDetector(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() => _searchQuery = '');
-                            },
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 10),
-                              child: Icon(Icons.close_rounded,
-                                  size: 18, color: colors.onSurfaceVariant),
-                            ),
-                          )
-                        else
-                          const SizedBox(width: 14),
-                      ],
-                    ),
-                  ),
-                TabBar(
-                  controller: _tabController,
-                  padding: EdgeInsets.zero,
-                  physics: const BouncingScrollPhysics(),
-                  tabAlignment: TabAlignment.start,
-                  isScrollable: true,
-                  dividerColor: Colors.transparent,
-                  unselectedLabelColor: Colors.grey,
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 14),
-                  indicatorSize: TabBarIndicatorSize.label,
-                  tabs: tabs.map((name) {
-                    final filtered = _applyFilters(_lists[name] ?? []);
-                    final label = '${name.toUpperCase()} (${filtered.length})';
-                    return Tab(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 300),
-                        child: AnymeXText(
-                          label,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
+          ),
+        ],
+      ),
+      body: Builder(
+        builder: (ctx) => Padding(
+          padding: EdgeInsets.only(top: AnymeXHeaderScope.of(ctx)),
+          child: TabBarView(
+            controller: _tabController,
+            children: tabs.map((name) {
+              final items = _applyFilters(_lists[name] ?? []);
+
+              if (items.isEmpty) {
+                return Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Iconsax.document,
+                          size: 40,
+                          color:
+                              colors.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true)),
+                      const SizedBox(height: 12),
+                      AnymeXText(
+                        _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
+                            ? context.l10n.noMatchesFound
+                            : context.l10n.noEntriesInTab(name),
+                        style: TextStyle(
+                            color: colors.onSurfaceVariant
+                                .opaque(0.6, iReallyMeanIt: true)),
                       ),
-                    );
-                  }).toList(),
+                    ],
+                  ),
+                );
+              }
+
+              final crossAxisCount = getResponsiveCrossAxisVal(
+                  MediaQuery.sizeOf(context).width,
+                  itemWidth: 115);
+
+              return GridView.builder(
+                padding: const EdgeInsets.all(10),
+                physics: const BouncingScrollPhysics(),
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: crossAxisCount,
+                  childAspectRatio: getGridCardAspectRatio(
+                    context: context,
+                    crossAxisCount: crossAxisCount,
+                    spacing: 10,
+                    padding: 20,
+                  ),
+                  crossAxisSpacing: 10,
+                  mainAxisSpacing: 10,
                 ),
-              ],
-            ),
+                itemCount: items.length,
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return GridAnimeCard(
+                    data: item,
+                    isManga: widget.type == 'MANGA',
+                  );
+                },
+              );
+            }).toList(),
           ),
         ),
-  body: TabBarView(
-          controller: _tabController,
-          children: tabs.map((name) {
-            final items = _applyFilters(_lists[name] ?? []);
-
-            if (items.isEmpty) {
-              return Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Iconsax.document,
-                        size: 40,
-                        color: colors.onSurfaceVariant.withOpacity(0.3)),
-                    const SizedBox(height: 12),
-                    AnymeXText(
-                      _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
-                          ? context.l10n.noMatchesFound
-                          : context.l10n.noEntriesInTab(name),
-                      style: TextStyle(
-                          color: colors.onSurfaceVariant.withOpacity(0.6)),
-                    ),
-                  ],
-                ),
-              );
-            }
-
-            final crossAxisCount = getResponsiveCrossAxisVal(
-                MediaQuery.sizeOf(context).width,
-                itemWidth: 115);
-
-            return GridView.builder(
-              padding: const EdgeInsets.all(10),
-              physics: const BouncingScrollPhysics(),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                childAspectRatio: getGridCardAspectRatio(
-                  context: context,
-                  crossAxisCount: crossAxisCount,
-                  spacing: 10,
-                  padding: 20,
-                ),
-                crossAxisSpacing: 10,
-                mainAxisSpacing: 10,
-              ),
-              itemCount: items.length,
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return GridAnimeCard(
-                  data: item,
-                  isManga: widget.type == 'MANGA',
-                );
-              },
-            );
-          }).toList(),
-        )
-);
+      ),
+    );
   }
 }

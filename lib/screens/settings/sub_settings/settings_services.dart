@@ -6,7 +6,6 @@ import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/services/mal/mal_service.dart';
 import 'package:anymex/controllers/services/section_registry.dart';
 import 'package:anymex/controllers/services/simkl/simkl_service.dart';
-import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
@@ -15,9 +14,9 @@ import 'package:anymex/models/ui/ui_adaptor.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -764,16 +763,12 @@ class _SettingsServicesState extends State<SettingsServices> {
                   height: 36,
                   decoration: const BoxDecoration(shape: BoxShape.circle),
                   clipBehavior: Clip.antiAlias,
-                  child: CachedNetworkImage(
+                  child: AnymeXImage(
                     imageUrl: avatar,
-                    cacheManager: AnymeXCacheManager.instance,
+                    width: 36,
+                    height: 36,
+                    radius: 18,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Image.asset(
-                      assetPath,
-                      width: 24,
-                      height: 24,
-                      color: tintIcon ? colors.primary : null,
-                    ),
                   ),
                 )
               : Image.asset(

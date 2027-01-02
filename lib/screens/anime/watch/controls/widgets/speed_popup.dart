@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class SpeedPopup extends StatelessWidget {
   final PlayerController controller;
 
@@ -202,7 +203,7 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
                     ),
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHighest
-                          .withValues(alpha: 0.5),
+                          .opaque(0.5, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: AnymeXText.semiBold(
@@ -260,13 +261,13 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
                             color: isSel
                                 ? colors.primary
                                 : colors.surfaceContainerLowest
-                                    .withValues(alpha: 0.5),
+                                    .opaque(0.5, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
                               color: isSel
                                   ? colors.primary
                                   : colors.outlineVariant
-                                      .withValues(alpha: 0.2),
+                                      .opaque(0.2, iReallyMeanIt: true),
                             ),
                           ),
                           child: AnymeXText.semiBold(
@@ -342,10 +343,10 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                  color: cs.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.18),
+                    color: cs.outlineVariant.opaque(0.18, iReallyMeanIt: true),
                   ),
                 ),
                 child: Row(
@@ -443,7 +444,7 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
                           child: Icon(
                             Icons.close_rounded,
                             size: 13,
-                            color: cs.onSurfaceVariant.withValues(alpha: 0.6),
+                            color: cs.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
                           ),
                         ),
                       ],
@@ -489,10 +490,10 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
       height: 76,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
       decoration: BoxDecoration(
-        color: cs.surfaceContainerLow.withValues(alpha: 0.35),
+        color: cs.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
         border: Border(
           top: BorderSide(
-            color: cs.outlineVariant.withValues(alpha: 0.2),
+            color: cs.outlineVariant.opaque(0.2, iReallyMeanIt: true),
             width: 1,
           ),
         ),
@@ -506,10 +507,10 @@ class _SpeedPopupContentState extends State<_SpeedPopupContent> {
               child: Container(
                 height: 52,
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerHighest.withValues(alpha: 0.45),
+                  color: cs.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
-                    color: cs.outlineVariant.withValues(alpha: 0.2),
+                    color: cs.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                     width: 1,
                   ),
                 ),

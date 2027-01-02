@@ -2,7 +2,11 @@ import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/models/Anilist/anilist_profile.dart';
 import 'package:anymex/utils/theme_extensions.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
@@ -78,7 +82,8 @@ class _ServiceSocialTabState extends State<ServiceSocialTab> {
               final targetId =
                   raw['relationships']?[relKey]?['data']?['id']?.toString();
               final uObj = targetId != null ? userMap[targetId] : null;
-              final attrs = (uObj?['attributes'] as Map<String, dynamic>?) ?? const {};
+              final attrs =
+                  (uObj?['attributes'] as Map<String, dynamic>?) ?? const {};
               final avatarMap = attrs['avatar'] as Map<String, dynamic>?;
               out.add(_SocialUser(
                 id: targetId ?? followId ?? '',
@@ -118,8 +123,7 @@ class _ServiceSocialTabState extends State<ServiceSocialTab> {
         default:
           break;
       }
-    } catch (_) {
-    }
+    } catch (_) {}
 
     if (mounted) {
       setState(() {
@@ -180,50 +184,34 @@ class _ServiceSocialTabState extends State<ServiceSocialTab> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: SegmentedButton<String>(
-              style: SegmentedButton.styleFrom(
-                backgroundColor: colors.surface,
-                selectedBackgroundColor: colors.primaryContainer,
-                padding: const EdgeInsets.symmetric(vertical: 8),
-              ),
-              showSelectedIcon: false,
-              segments: _tabs.map((tab) {
-                final selected = _relation == tab;
-                final label = tab == 'followers'
-                    ? context.l10n.serviceFollowersTab
-                    : tab == 'following'
-                        ? context.l10n.followingStatus
-                        : context.l10n.serviceFriendsTab;
-                return ButtonSegment<String>(
-                  value: tab,
-                  label: AnymeXText(
-                    label,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                      color: selected
-                          ? colors.onPrimaryContainer
-                          : colors.onSurfaceVariant,
-                    ),
-                  ),
-                );
-              }).toList(),
-              selected: {_relation},
-              onSelectionChanged: (sel) {
-                final next = sel.first;
-                if (_relation == next) return;
-                setState(() => _relation = next);
-                _load();
-              },
-            ),
+          AnymeXSegmentedButtonGroup<String>(
+            selected: _relation,
+            height: 44,
+            items: _tabs.map((tab) {
+              final label = tab == 'followers'
+                  ? context.l10n.serviceFollowersTab
+                  : tab == 'following'
+                      ? context.l10n.followingStatus
+                      : context.l10n.serviceFriendsTab;
+              return (value: tab, title: label, icon: null);
+            }).toList(),
+            onSelected: (next) {
+              if (_relation == next) return;
+              setState(() => _relation = next);
+              _load();
+            },
           ),
           const SizedBox(height: 14),
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 40),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(
+                child: SizedBox(
+                  width: 24,
+                  height: 24,
+                  child: AnymeXProgressIndicator(),
+                ),
+              ),
             )
           else if (_users.isEmpty)
             Padding(
@@ -236,38 +224,30 @@ class _ServiceSocialTabState extends State<ServiceSocialTab> {
               ),
             )
           else
-            ..._users.map((u) => Container(
+            ..._users.map((u) => AnymeXContainer(
                   margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: colors.outlineVariant.opaque(0.25, iReallyMeanIt: true),
-                    ),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  color:
+                      colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                  radius: 14,
+                  border: Border.all(
+                    color: colors.outlineVariant
+                        .opaque(0.25, iReallyMeanIt: true),
                   ),
                   child: Row(
                     children: [
-                      if (u.avatarUrl != null && u.avatarUrl!.isNotEmpty)
-                        AnymeXImage(
-                          imageUrl: u.avatarUrl!,
-                          width: 40,
-                          height: 40,
-                          radius: 20,
-                          fit: BoxFit.cover,
-                        )
-                      else
-                        CircleAvatar(
-                          radius: 20,
-                          backgroundColor: colors.surfaceContainerHighest,
-                          child: const Icon(Icons.person_rounded, size: 20),
-                        ),
+                      AnymeXDecoratedAvatar(
+                        avatarUrl: u.avatarUrl,
+                        size: 40,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            AnymeXText(u.name, variant: TextVariant.semiBold, size: 14),
+                            AnymeXText(u.name,
+                                variant: TextVariant.semiBold, size: 14),
                             if (u.subtitle != null && u.subtitle!.isNotEmpty)
                               AnymeXText(
                                 '@${u.subtitle}',
@@ -278,8 +258,9 @@ class _ServiceSocialTabState extends State<ServiceSocialTab> {
                         ),
                       ),
                       if (canWrite && u.id.isNotEmpty)
-                        OutlinedButton(
-                          onPressed: () => _toggleFollow(u),
+                        AnymeXButton(
+                          variant: ButtonVariant.outline,
+                          onTap: () => _toggleFollow(u),
                           child: AnymeXText(
                             u.isFollowing
                                 ? context.l10n.unfollowAction

@@ -34,7 +34,7 @@ class BigCarouselClassicState
   @override
   Widget build(BuildContext context) {
     final mediaList = widget.data.where((item) => item.cover != null).toList();
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15.0, vertical: 20),
@@ -165,7 +165,7 @@ Widget buildCarouselCard({
   required VoidCallback onLongPress,
   required VoidCallback onDescriptionTap,
 }) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   final rating = media.rating.toString();
   final cleanDescription = media.description
       .replaceAll(RegExp(r'<[^>]*>'), '')
@@ -186,7 +186,7 @@ Widget buildCarouselCard({
         child: Container(
           margin: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
-            color: colors.surfaceContainerLow.withValues(alpha: 0.2),
+            color: colors.surfaceContainerLow.opaque(0.2, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(30),
           ),
           clipBehavior: Clip.antiAlias,
@@ -243,7 +243,7 @@ Widget buildCarouselCard({
                                   horizontal: 10, vertical: 6),
                               decoration: BoxDecoration(
                                 color: colors.tertiaryContainer
-                                    .withValues(alpha: 0.4),
+                                    .opaque(0.4, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(30),
                               ),
                               child: Row(
@@ -271,7 +271,7 @@ Widget buildCarouselCard({
                           borderRadius: BorderRadius.circular(20),
                           child: Material(
                             color: colors.secondaryContainer
-                                .withValues(alpha: 0.2),
+                                .opaque(0.2, iReallyMeanIt: true),
                             child: InkWell(
                               onTap: onDescriptionTap,
                               splashColor:

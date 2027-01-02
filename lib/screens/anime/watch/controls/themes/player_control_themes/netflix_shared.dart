@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 
 class NFColors {
@@ -243,8 +244,8 @@ class _NFUnlockButtonState extends State<NFUnlockButton> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: _confirm
-              ? Colors.white.withValues(alpha: 0.25)
-              : Colors.black.withValues(alpha: 0.6),
+              ? Colors.white.opaque(0.25, iReallyMeanIt: true)
+              : Colors.black.opaque(0.6, iReallyMeanIt: true),
           border: Border.all(color: NFColors.white70, width: 1.5),
           borderRadius: BorderRadius.circular(8),
         ),
@@ -296,8 +297,8 @@ class NFMoreSheet extends StatelessWidget {
               height: 4,
               margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
-                color: context.theme.colorScheme.outline
-                    .withValues(alpha: 0.3),
+                color: context.colors.outline
+                    .opaque(0.3, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

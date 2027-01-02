@@ -397,9 +397,9 @@ class _ProgressSliderState extends State<ProgressSlider> {
           trackShape: const IOSSliderTrackShape(),
           activeTrackColor: widget.activeTrackColor ?? Colors.white,
           inactiveTrackColor:
-              widget.inactiveTrackColor ?? Colors.white.withOpacity(0.2),
+              widget.inactiveTrackColor ?? Colors.white.opaque(0.2, iReallyMeanIt: true),
           secondaryActiveTrackColor:
-              widget.secondaryActiveTrackColor ?? Colors.white.withOpacity(0.4),
+              widget.secondaryActiveTrackColor ?? Colors.white.opaque(0.4, iReallyMeanIt: true),
           thumbColor: widget.thumbColor,
           overlayColor: widget.overlayColor ?? Colors.transparent,
           showValueIndicator: indicator,
@@ -553,7 +553,7 @@ class SkipTimelinePainter extends CustomPainter {
 
     if (chapters.isNotEmpty) {
       final tickPaint = Paint()
-        ..color = Colors.white.withValues(alpha: 0.85)
+        ..color = Colors.white.opaque(0.85, iReallyMeanIt: true)
         ..style = PaintingStyle.fill;
       for (final ch in chapters) {
         final tickX = horizontalPadding +

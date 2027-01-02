@@ -3,6 +3,7 @@ import 'dart:async';
 
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -210,7 +211,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.surfaceContainer.withValues(alpha: 0.2),
+        color: theme.surfaceContainer.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(16),
@@ -225,7 +226,6 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 child: AnymeXText(
                   widget.source.name ?? 'Unknown',
                   style: TextStyle(
-                    fontFamily: 'Linotte',
                     fontWeight: FontWeight.bold,
                     fontSize: 16,
                     color: theme.onSurface,
@@ -236,7 +236,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
+                  child: AnymeXProgressIndicator(
                     strokeWidth: 2,
                     color: theme.primary,
                   ),
@@ -325,7 +325,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
             margin: const EdgeInsets.only(top: 2),
             width: 20,
             height: 20,
-            child: CircularProgressIndicator(
+            child: AnymeXProgressIndicator(
               strokeWidth: 2,
               color: theme.primary,
             ),
@@ -344,10 +344,9 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
               AnymeXText(
                 label,
                 style: TextStyle(
-                  fontFamily: 'Linotte',
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
-                  color: theme.onSurface.withValues(alpha: 0.7),
+                  color: theme.onSurface.opaque(0.7, iReallyMeanIt: true),
                 ),
               ),
               const SizedBox(height: 2),
@@ -356,7 +355,6 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 style: TextStyle(
                   fontSize: 14,
                   color: theme.onSurface,
-                  fontFamily: 'Linotte',
                 ),
                 overflow: TextOverflow.ellipsis,
                 maxLines: 2,
@@ -374,7 +372,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: theme.primary.withValues(alpha: 0.2),
+          color: theme.primary.opaque(0.2, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(Icons.extension, color: theme.primary, size: 24),

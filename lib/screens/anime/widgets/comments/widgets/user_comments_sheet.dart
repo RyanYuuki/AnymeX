@@ -4,10 +4,12 @@ import 'package:anymex/database/comments/model/comment.dart';
 import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/screens/anime/widgets/comments/controller/comments_controller.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/comment_card_parts.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
@@ -20,6 +22,7 @@ import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 /// Modern, premium server-data profile card shown when tapping a username/avatar in comments.
 ///
@@ -37,15 +40,13 @@ class UserCommentsSheet {
     required Comment comment,
     required CommentSectionController controller,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withOpacity(0.55),
-      builder: (context) => _UserCommentsSheetContent(
+    AnymeXSheet.custom(
+      _UserCommentsSheetContent(
         comment: comment,
         controller: controller,
       ),
+      context,
+      showDragHandle: true,
     );
   }
 }
@@ -81,21 +82,14 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final currentUserId =
         Get.find<ServiceHandler>().profileData.value.id?.toString();
     final isSelf = widget.comment.userId == currentUserId;
     final canViewPrivate = isSelf || widget.controller.canModerate();
 
-    return AnymeXContainer(
+    return SizedBox(
       height: MediaQuery.of(context).size.height * 0.82,
-      clipBehavior: Clip.antiAlias,
-      borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-      color: colorScheme.surface,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
-        width: 1,
-      ),
       child: FutureBuilder<List<dynamic>>(
         future: _dataFuture,
         builder: (context, snapshot) {
@@ -121,7 +115,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
               // 2. Scrollable Body
               Expanded(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 8),
                   child: Column(
                     children: [
                       // Username, Badges & Nameplate
@@ -208,9 +202,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                         const SizedBox(height: 8),
                         AnymeXContainer(
                           radius: 16,
-                          color: colorScheme.errorContainer.withOpacity(0.08),
+                          color: colorScheme.errorContainer.opaque(0.08, iReallyMeanIt: true),
                           border: Border.all(
-                            color: colorScheme.error.withOpacity(0.25),
+                            color: colorScheme.error.opaque(0.25, iReallyMeanIt: true),
                           ),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
@@ -291,8 +285,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             right: 0,
             height: 115,
             child: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(26)),
+              borderRadius: BorderRadius.circular(20),
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -313,9 +306,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withOpacity(0.35),
+                            Colors.black.opaque(0.35, iReallyMeanIt: true),
                             Colors.transparent,
-                            colorScheme.surface.withOpacity(0.7),
+                            colorScheme.surface.opaque(0.7, iReallyMeanIt: true),
                             colorScheme.surface,
                           ],
                           stops: const [0.0, 0.3, 0.75, 1.0],
@@ -343,17 +336,26 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             ),
           ),
 
-          // Floating Drag Handle
+          // Close Button
           Positioned(
             top: 10,
-            left: 0,
-            right: 0,
-            child: Center(
-              child: AnymeXContainer(
-                width: 38,
-                height: 4.5,
-                radius: 3,
-                color: Colors.white.withOpacity(0.65),
+            right: 10,
+            child: Material(
+              color: colorScheme.surfaceContainerHighest
+                  .opaque(0.6, iReallyMeanIt: true),
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => Navigator.pop(context),
+                child: SizedBox(
+                  width: 38,
+                  height: 38,
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 19,
+                    color: colorScheme.onSurface,
+                  ),
+                ),
               ),
             ),
           ),
@@ -369,7 +371,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                 shape: BoxShape.circle,
                 color: colorScheme.surface,
                 shadow: BoxShadow(
-                  color: Colors.black.withOpacity(0.25),
+                  color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
@@ -394,8 +396,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colorScheme.primary.withOpacity(0.3),
-            colorScheme.secondary.withOpacity(0.2),
+            colorScheme.primary.opaque(0.3, iReallyMeanIt: true),
+            colorScheme.secondary.opaque(0.2, iReallyMeanIt: true),
             colorScheme.surfaceContainerHigh,
           ],
         ),
@@ -450,7 +452,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     );
 
     if (hasNameplate) {
-      final resolvedUrl = _resolveNameplateUrl(rawNameplate.trim());
+      final resolvedUrl = resolveCommentNameplateUrl(rawNameplate);
       return Center(
         child: AnymeXContainer(
           radius: 12,
@@ -458,7 +460,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Colors.white.withOpacity(0.25),
+              color: Colors.white.opaque(0.25, iReallyMeanIt: true),
               width: 1,
             ),
             image: DecorationImage(
@@ -467,7 +469,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.2),
+                color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -475,7 +477,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           ),
           child: AnymeXContainer(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-            color: Colors.black.withOpacity(0.38),
+            color: Colors.black.opaque(0.38, iReallyMeanIt: true),
             child: nameRow,
           ),
         ),
@@ -515,14 +517,14 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           _chip(
             context,
             points.role!.replaceAll('_', ' ').toUpperCase(),
-            _roleColor(points.role!),
+            CommentumRoleConfig.getRoleColor(context, points.role!),
             icon: Icons.verified_user_rounded,
           ),
         if (points.currentStreak > 0)
           _chip(
             context,
             context.l10n.daysStreakShort('${points.currentStreak}'),
-            Colors.orange,
+            colorScheme.tertiary,
             icon: Icons.local_fire_department_rounded,
           ),
       ],
@@ -565,21 +567,21 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.thumb_up_alt_outlined,
           '${points.stats.totalUpvotesReceived}',
           context.l10n.upvotesLabel,
-          Colors.green,
+          colorScheme.primary,
         ),
         _statTile(
           context,
           Icons.how_to_vote_outlined,
           '${points.stats.totalVotesCast}',
           context.l10n.votesCastLabel,
-          Colors.amber.shade700,
+          colorScheme.secondary,
         ),
         _statTile(
           context,
           Icons.local_fire_department_outlined,
           '${points.longestStreak}d',
           context.l10n.bestStreakLabel,
-          Colors.orange,
+          colorScheme.tertiary,
         ),
         _memberSinceTile(context, profile),
       ],
@@ -620,8 +622,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   }) {
     return AnymeXContainer(
       radius: 20,
-      color: color.withOpacity(0.12),
-      border: Border.all(color: color.withOpacity(0.35)),
+      color: color.opaque(0.12, iReallyMeanIt: true),
+      border: Border.all(color: color.opaque(0.35, iReallyMeanIt: true)),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -651,15 +653,11 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     String label,
     Color color,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXContainer(
       radius: 16,
-      color: colorScheme.surfaceContainerLow,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
-        width: 1,
-      ),
+      color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -668,7 +666,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: color.withOpacity(0.12),
+            color: color.opaque(0.12, iReallyMeanIt: true),
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(height: 6),
@@ -707,15 +705,11 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
         value = DateFormat('MMM y').format(DateTime.parse(raw).toLocal());
       } catch (_) {}
     }
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXContainer(
       radius: 16,
-      color: colorScheme.surfaceContainerLow,
-      border: Border.all(
-        color: colorScheme.outlineVariant.withOpacity(0.2),
-        width: 1,
-      ),
+      color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -724,7 +718,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: colorScheme.tertiary.withOpacity(0.12),
+            color: colorScheme.tertiary.opaque(0.12, iReallyMeanIt: true),
             child: Icon(Icons.cake_outlined,
                 size: 18, color: colorScheme.tertiary),
           ),
@@ -754,7 +748,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   // Points Breakdown Chips
   // ---------------------------------------------------------------------------
   static List<Widget> _breakdownChips(BuildContext context, UserPoints points) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final b = points.breakdown;
     final parts = <MapEntry<String, int>>[
       MapEntry('Comments', b.commentsPoints),
@@ -771,10 +765,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
         if (p.value > 0)
           AnymeXContainer(
             radius: 10,
-            color: colorScheme.surfaceContainerHigh.withOpacity(0.5),
-            border: Border.all(
-              color: colorScheme.outlineVariant.withOpacity(0.25),
-            ),
+            color: colorScheme.surfaceContainer
+                .opaque(0.45, iReallyMeanIt: true),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             child: AnymeXText(
               '${p.key} +${p.value}',
@@ -809,6 +801,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
 
   static List<Widget> _privateRows(
       BuildContext context, UserPoints? points, Map<String, dynamic>? profile) {
+    final colorScheme = context.colors;
     final rows = <Widget>[];
     if (points != null) {
       if (points.stats.totalDownvotesReceived > 0) {
@@ -817,7 +810,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.thumb_down_outlined,
           context.l10n.downvotesReceived,
           '${points.stats.totalDownvotesReceived}',
-          Colors.grey,
+          colorScheme.onSurfaceVariant,
         ));
       }
       if (points.breakdown.warningsPoints.abs() > 0) {
@@ -826,7 +819,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.warning_amber_rounded,
           context.l10n.warningsLabel,
           '${points.breakdown.warningsPoints.abs()}',
-          Colors.orange,
+          colorScheme.tertiary,
         ));
       }
       if (points.breakdown.deletedPoints.abs() > 0) {
@@ -835,7 +828,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.delete_outline_rounded,
           context.l10n.commentsRemovedByMods,
           '${points.breakdown.deletedPoints.abs()}',
-          Colors.red,
+          colorScheme.error,
         ));
       }
       if (points.breakdown.bannedPoints.abs() > 0) {
@@ -844,7 +837,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.block_rounded,
           context.l10n.banPenalties,
           '${points.breakdown.bannedPoints.abs()}',
-          Colors.red,
+          colorScheme.error,
         ));
       }
     }
@@ -855,7 +848,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.gavel_rounded,
           context.l10n.statusBanned,
           _until(profile['banned_until']),
-          Colors.red,
+          colorScheme.error,
         ));
       }
       if (profile['muted'] == true) {
@@ -864,7 +857,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.volume_off_rounded,
           context.l10n.statusMuted,
           _until(profile['muted_until']),
-          Colors.orange,
+          colorScheme.tertiary,
         ));
       }
       if (profile['shadow_banned'] == true) {
@@ -873,7 +866,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.visibility_off_rounded,
           context.l10n.statusShadowBanned,
           '',
-          Colors.purple,
+          colorScheme.error,
         ));
       }
       final notes = profile['notes']?.toString() ?? '';
@@ -883,7 +876,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           Icons.sticky_note_2_outlined,
           context.l10n.modNotes,
           notes,
-          Colors.teal,
+          colorScheme.secondary,
         ));
       }
     }
@@ -897,7 +890,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     String value,
     Color color,
   ) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
@@ -943,33 +936,6 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
     final raw = profile?['nameplate_theme']?.toString() ?? '';
     if (raw.isEmpty || raw == 'null') return null;
     return raw;
-  }
-
-  static String _resolveNameplateUrl(String url) {
-    if (url.endsWith('.webm')) {
-      return url
-          .replaceAll('asset.webm', 'static.png')
-          .replaceAll('.webm', '.png');
-    }
-    return url;
-  }
-
-  static Color _roleColor(String role) {
-    switch (role.toLowerCase()) {
-      case 'owner':
-      case 'app_owner':
-      case 'appowner':
-        return Colors.amber.shade800;
-      case 'super_admin':
-      case 'superadmin':
-        return Colors.red;
-      case 'admin':
-        return Colors.orange;
-      case 'moderator':
-        return Colors.teal;
-      default:
-        return Colors.grey;
-    }
   }
 
   static String _until(dynamic raw) {

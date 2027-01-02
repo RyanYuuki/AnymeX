@@ -128,8 +128,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final controller = widget.controller;
 
     return Obx(() {
@@ -197,11 +196,11 @@ class _CommentInputBarState extends State<CommentInputBar> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          color: colorScheme.primary.opaque(0.12, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color:
-                                colorScheme.primary.withValues(alpha: 0.25),
+                                colorScheme.primary.opaque(0.25, iReallyMeanIt: true),
                             width: 1,
                           ),
                         ),
@@ -225,7 +224,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: colorScheme.surfaceContainerHighest
-                                      .withValues(alpha: 0.7),
+                                      .opaque(0.7, iReallyMeanIt: true),
                                 ),
                                 child: Icon(
                                   Icons.close_rounded,
@@ -246,11 +245,11 @@ class _CommentInputBarState extends State<CommentInputBar> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
-                          color: colorScheme.primary.withValues(alpha: 0.12),
+                          color: colorScheme.primary.opaque(0.12, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
                             color:
-                                colorScheme.primary.withValues(alpha: 0.25),
+                                colorScheme.primary.opaque(0.25, iReallyMeanIt: true),
                             width: 1,
                           ),
                         ),
@@ -287,7 +286,7 @@ class _CommentInputBarState extends State<CommentInputBar> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   color: colorScheme.surfaceContainerHighest
-                                      .withValues(alpha: 0.7),
+                                      .opaque(0.7, iReallyMeanIt: true),
                                 ),
                                 child: Icon(
                                   Icons.close_rounded,

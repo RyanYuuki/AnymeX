@@ -234,7 +234,7 @@ class Header extends StatelessWidget {
   }
 
   Widget _buildIncognitoBadge(BuildContext context) {
-    final theme = Theme.of(context).colorScheme;
+    final theme = context.colors;
     return AnymexOnTap(
       onTap: () => SettingsSheet.show(context),
       child: Container(
@@ -465,7 +465,7 @@ class HeaderProfileAvatar extends StatelessWidget {
           if (unread > 0) {
             return AnymeXBadge(
               label: unread > 99 ? '99+' : '$unread',
-              backgroundColor: Theme.of(context).colorScheme.error,
+              backgroundColor: context.colors.error,
               child: avatar,
             );
           }
@@ -603,7 +603,7 @@ class HeaderSearchBar extends StatelessWidget {
             decoration: InputDecoration(
               hintText: hintText ?? context.l10n.searchEllipsis,
               hintStyle: TextStyle(
-                color: context.colors.onSurface.withOpacity(0.4),
+                color: context.colors.onSurface.opaque(0.4, iReallyMeanIt: true),
                 fontSize: 14,
                 fontFamily: 'Linotte',
               ),
@@ -622,7 +622,7 @@ class HeaderSearchBar extends StatelessWidget {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(20),
                 borderSide: BorderSide(
-                  color: context.colors.primary.withOpacity(0.3),
+                  color: context.colors.primary.opaque(0.3, iReallyMeanIt: true),
                   width: 1.0,
                 ),
               ),
@@ -666,7 +666,7 @@ class HeaderSubtitle extends StatelessWidget {
       autoResize: true,
       maxLines: 1,
       size: 11,
-      color: color ?? context.colors.onSurface.withOpacity(0.55),
+      color: color ?? context.colors.onSurface.opaque(0.55, iReallyMeanIt: true),
     );
   }
 }
@@ -683,7 +683,7 @@ class HeaderGreetingSubtitle extends StatelessWidget {
         autoResize: true,
         maxLines: 1,
         size: 11,
-        color: context.colors.onSurface.withOpacity(0.55),
+        color: context.colors.onSurface.opaque(0.55, iReallyMeanIt: true),
       ),
     );
   }
@@ -704,7 +704,7 @@ class HeaderHomeTitle extends StatelessWidget {
       if (!isAnilistLoggedIn) {
         return HeaderTitle(
           title: context.l10n.anymex,
-          color: color ?? Theme.of(context).colorScheme.primary,
+          color: color ?? context.colors.primary,
         );
       }
       final name = (serviceHandler.profileData.value.name?.isNotEmpty ?? false)
@@ -718,7 +718,7 @@ class HeaderHomeTitle extends StatelessWidget {
           : '$greeting $name';
       return HeaderTitle(
         title: titleText,
-        color: color ?? Theme.of(context).colorScheme.primary,
+        color: color ?? context.colors.primary,
       );
     });
   }
@@ -1067,13 +1067,13 @@ class SortTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: isSelected
-            ? theme.colorScheme.secondary.withOpacity(0.08)
-            : theme.colorScheme.surfaceVariant.withOpacity(0.2),
+            ? theme.colorScheme.secondary.opaque(0.08, iReallyMeanIt: true)
+            : theme.colorScheme.surfaceContainerHighest.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isSelected
-              ? theme.colorScheme.secondary.withOpacity(0.3)
-              : theme.colorScheme.outline.withOpacity(0.08),
+              ? theme.colorScheme.secondary.opaque(0.3, iReallyMeanIt: true)
+              : theme.colorScheme.outline.opaque(0.08, iReallyMeanIt: true),
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
@@ -1175,9 +1175,9 @@ class _FloatingHeaderWrapper extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 color: isTranslucent
-                    ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.20)
+                    ? theme.colorScheme.surfaceContainer.opaque(0.20, iReallyMeanIt: true)
                     : theme.colorScheme.surfaceContainer
-                        .withValues(alpha: 0.92),
+                        .opaque(0.92, iReallyMeanIt: true),
                 borderRadius: borderRadius,
               ),
               child: child,

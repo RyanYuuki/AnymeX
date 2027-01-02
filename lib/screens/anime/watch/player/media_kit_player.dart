@@ -152,7 +152,7 @@ class MediaKitPlayer extends base.BasePlayer {
         await mpv.setProperty("audio-channels", savedAudioLayout);
       }
     } catch (e) {
-      print('Error setting MPV optimization properties: $e');
+      Logger.i('Error setting MPV optimization properties: $e');
     }
 
     await PlayerCoreVisualSettings.applyMpvCoreSettings(_player);
@@ -279,7 +279,7 @@ class MediaKitPlayer extends base.BasePlayer {
     Duration? startPosition,
   }) async {
     final resolvedUrl = _resolveMediaUrl(url);
-    print('Opening video: $resolvedUrl with headers: $headers');
+    Logger.i('Opening video: $resolvedUrl with headers: $headers');
     await _player.open(
       Media(resolvedUrl, httpHeaders: headers, start: startPosition),
     );
@@ -342,13 +342,13 @@ class MediaKitPlayer extends base.BasePlayer {
 
   @override
   Future<void> setVideoTrack(base.VideoTrack track) async {
-    print(
+    Logger.d(
         'trying video track: ${track.id} - ${track.title} (${track.width}x${track.height})');
     final mediaKitTrack = _player.state.tracks.video.firstWhere(
       (t) => t.id == track.id,
       orElse: () => _player.state.tracks.video.first,
     );
-    print(
+    Logger.d(
         'Setting video track: ${mediaKitTrack.id} - ${mediaKitTrack.title} (${mediaKitTrack.w}x${mediaKitTrack.h})');
 
     await _player.setVideoTrack(mediaKitTrack);

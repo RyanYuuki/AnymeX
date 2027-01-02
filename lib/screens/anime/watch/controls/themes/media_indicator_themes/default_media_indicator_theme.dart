@@ -11,7 +11,7 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
 
   @override
   Widget buildIndicator(BuildContext context, MediaIndicatorThemeData data) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final primaryColor = colors.primary;
     final tertiaryColor = colors.tertiary;
 
@@ -35,7 +35,7 @@ class DefaultMediaIndicatorTheme extends MediaIndicatorTheme {
         ? (Color.lerp(colors.onPrimary, colors.onTertiary, boostRatio) ??
             colors.onTertiary)
         : (data.isVolumeIndicator ? colors.onPrimary : colors.onTertiary);
-    final surface = colors.surfaceVariant.opaque(0.85);
+    final surface = colors.surfaceContainerHighest.opaque(0.85);
     final border = isBoosted
         ? accent.opaque(0.45)
         : colors.outline.opaque(0.2);

@@ -5,6 +5,8 @@ import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/screens/novel/reader/utils/novel_block_parser.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/reader_chapters_panel.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
@@ -32,11 +34,9 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
   void _openDictionary(String word) {
     if (word.trim().isEmpty) return;
     ContextMenuController.removeAny();
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (_) => _DictionarySheet(word: word.trim()),
+    AnymeXSheet.custom(
+      _DictionarySheet(word: word.trim()),
+      context,
     );
   }
 
@@ -419,8 +419,10 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                AnymeXText(
                   span.rubyText,
+                  maxLines: null,
+                  overflow: TextOverflow.visible,
                   style: effectiveStyle.copyWith(
                     fontSize: ((effectiveStyle.fontSize ?? 16) * 0.55)
                         .clamp(9.0, 14.0),
@@ -429,7 +431,12 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
                         .opaque(0.75),
                   ),
                 ),
-                Text(span.baseText, style: effectiveStyle),
+                AnymeXText(
+                  span.baseText,
+                  maxLines: null,
+                  overflow: TextOverflow.visible,
+                  style: effectiveStyle,
+                ),
               ],
             ),
           ),
@@ -527,23 +534,13 @@ class _NovelContentWidgetState extends State<NovelContentWidget> {
         .whereType<NovelTextBlock>()
         .where((b) => b.plainText.toLowerCase().contains(target.toLowerCase()))
         .firstOrNull;
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(target, size: 16, variant: TextVariant.bold),
-        content: AnymeXText(
-          match?.plainText ?? target,
-          size: 14,
-          color: context.colors.onSurfaceVariant,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: AnymeXText(context.l10n.close),
-          ),
-        ],
-      ),
-    );
+    AnymeXDialog(
+      title: target,
+      message: match?.plainText ?? target,
+      showCancelButton: false,
+      confirmText: context.l10n.close,
+      onConfirm: () {},
+    ).show(context);
   }
 
   TextStyle _getBaseTextStyle(BuildContext context) {
@@ -629,7 +626,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Container(
       decoration: BoxDecoration(
           color: colors.surface,
@@ -645,7 +642,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: colors.onSurface.withOpacity(0.2),
+                      color: colors.onSurface.opaque(0.2, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 16),
           AnymeXText(widget.word,
@@ -675,7 +672,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                           style: TextStyle(
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
-                              color: colors.onSurface.withOpacity(0.6))),
+                              color: colors.onSurface.opaque(0.6, iReallyMeanIt: true))),
                       const SizedBox(height: 4),
                       AnymeXText(e.definition, style: const TextStyle(fontSize: 15)),
                       if (e.example != null) ...[
@@ -684,7 +681,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                             style: TextStyle(
                                 fontSize: 13,
                                 fontStyle: FontStyle.italic,
-                                color: colors.onSurface.withOpacity(0.55)))
+                                color: colors.onSurface.opaque(0.55, iReallyMeanIt: true)))
                       ],
                     ],
                   );

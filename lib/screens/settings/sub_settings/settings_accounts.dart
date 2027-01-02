@@ -1,7 +1,6 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/controllers/discord/discord_rpc.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
-import 'package:anymex/controllers/services/storage/anymex_cache_manager.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
@@ -9,12 +8,12 @@ import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/helper/scroll_wrapper.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -130,19 +129,12 @@ class _SettingsAccountsState extends State<SettingsAccounts> {
         height: 38,
         decoration: const BoxDecoration(shape: BoxShape.circle),
         clipBehavior: Clip.antiAlias,
-        child: CachedNetworkImage(
+        child: AnymeXImage(
           imageUrl: avatarUrl,
-          cacheManager: AnymeXCacheManager.instance,
+          width: 38,
+          height: 38,
+          radius: 19,
           fit: BoxFit.cover,
-          errorWidget: (c, o, s) => Padding(
-            padding: const EdgeInsets.all(6),
-            child: Image.asset(
-              'assets/images/$serviceIcon',
-              fit: BoxFit.contain,
-              color: Colors.white,
-              errorBuilder: (c, o, s) => const Icon(Icons.person),
-            ),
-          ),
         ),
       );
     }

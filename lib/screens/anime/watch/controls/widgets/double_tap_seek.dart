@@ -682,7 +682,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
     final container = colorScheme.secondary;
     final onContainer = colorScheme.onSecondary;
     final surface = colorScheme.surfaceContainerHighest;
-    final border = colorScheme.outlineVariant.withValues(alpha: 0.34);
+    final border = colorScheme.outlineVariant.opaque(0.34, iReallyMeanIt: true);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -706,12 +706,12 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                   border: Border.all(color: border),
                   boxShadow: [
                     BoxShadow(
-                      color: accent.withValues(alpha: 0.24),
+                      color: accent.opaque(0.24, iReallyMeanIt: true),
                       blurRadius: 32,
                       spreadRadius: 1,
                     ),
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.28),
+                      color: Colors.black.opaque(0.28, iReallyMeanIt: true),
                       blurRadius: 24,
                       offset: const Offset(0, 12),
                     ),
@@ -837,7 +837,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
           fit: StackFit.expand,
           children: [
             ColoredBox(
-              color: Colors.black.withValues(alpha: 0.28),
+              color: Colors.black.opaque(0.28, iReallyMeanIt: true),
             ),
             AnimatedBuilder(
               animation: _rippleAnimationController,
@@ -854,7 +854,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                     height: radius * 2,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: colorScheme.primary.withValues(alpha: opacity),
+                      color: colorScheme.primary.opaque(opacity, iReallyMeanIt: true),
                     ),
                   ),
                 );
@@ -883,7 +883,7 @@ class _DoubleTapSeekWidgetState extends State<DoubleTapSeekWidget>
                                   ? Icons.chevron_left_rounded
                                   : Icons.chevron_right_rounded,
                               size: 36,
-                              color: Colors.white.withValues(alpha: opacity),
+                              color: Colors.white.opaque(opacity, iReallyMeanIt: true),
                             ),
                           );
                         }),

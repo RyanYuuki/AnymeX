@@ -102,7 +102,7 @@ class _HighlightDecoratorState extends State<HighlightDecorator> {
 
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(
-        begin: Theme.of(context).colorScheme.primary.withOpacity(0.5),
+        begin: context.colors.primary.opaque(0.5, iReallyMeanIt: true),
         end: Colors.transparent,
       ),
       duration: const Duration(seconds: 3),
@@ -166,7 +166,7 @@ class CustomSwitchTile extends StatelessWidget {
                   description,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Theme.of(context).colorScheme.onSurface.opaque(0.6),
+                    color: context.colors.onSurface.opaque(0.6),
                   ),
                 ),
               ],

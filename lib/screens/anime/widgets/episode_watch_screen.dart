@@ -14,6 +14,7 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -216,37 +217,30 @@ class _EpisodeWatchScreenState extends State<EpisodeWatchScreen> {
   }
 
   Future<void> _fetchServers(Episode ep) async {
-    showModalBottomSheet(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(20),
+    AnymeXSheet.custom(
+      SizedBox(
+        width: double.infinity,
+        child: FutureBuilder<List<Video>>(
+          future: sourceController.activeSource.value!.methods.getVideoList(
+                  d.XEpisode(episodeNumber: ep.number, url: ep.link))
+              as Future<List<Video>>?,
+          // future: getVideo(
+          // source: sourceController.activeSource.value!, url: url),
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return _buildScrapingLoadingState(true);
+            } else if (snapshot.hasError) {
+              return _buildErrorState(snapshot.error.toString());
+            } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
+              return _buildEmptyState();
+            } else {
+              streamList.value = snapshot.data ?? [];
+              return _buildServerList();
+            }
+          },
         ),
       ),
-      builder: (context) {
-        return SizedBox(
-          width: double.infinity,
-          child: FutureBuilder<List<Video>>(
-            future: sourceController.activeSource.value!.methods.getVideoList(
-                    d.XEpisode(episodeNumber: ep.number, url: ep.link))
-                as Future<List<Video>>?,
-            // future: getVideo(
-            // source: sourceController.activeSource.value!, url: url),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return _buildScrapingLoadingState(true);
-              } else if (snapshot.hasError) {
-                return _buildErrorState(snapshot.error.toString());
-              } else if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                return _buildEmptyState();
-              } else {
-                streamList.value = snapshot.data ?? [];
-                return _buildServerList();
-              }
-            },
-          ),
-        );
-      },
+      context,
     );
   }
 

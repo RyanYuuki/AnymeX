@@ -118,7 +118,7 @@ class SourceSelectorWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     if (installedSources.isEmpty) {
       return _EmptySourceState(isManga: isManga, label: label);
@@ -244,7 +244,7 @@ class _SourceIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     if (source == null) {
       return Container(
         height: 36,
@@ -293,7 +293,7 @@ class _TypeBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return _Badge(
       label: sourceTypeName(source),
       bgColor: colors.primaryContainer.opaque(0.55, iReallyMeanIt: true),
@@ -308,7 +308,7 @@ class _LangBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return _Badge(
       label: lang.toUpperCase(),
       bgColor: colors.secondaryContainer.opaque(0.55, iReallyMeanIt: true),
@@ -322,7 +322,7 @@ class _NsfwBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return _Badge(
       label: '18+',
       bgColor: colors.error.opaque(0.14, iReallyMeanIt: true),
@@ -369,7 +369,7 @@ class _ActionIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Padding(
       padding: const EdgeInsets.only(right: 2),
       child: Material(
@@ -397,7 +397,7 @@ class _EmptySourceState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -532,7 +532,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
 
   Widget? _buildManagerAvatar(
       String type, bool isSelected, BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final iconUrl = _getManagerIcon(type);
     if (iconUrl != null && iconUrl.isNotEmpty) {
       return AnymeXImage(
@@ -564,7 +564,7 @@ class _SourceSheetContentState extends State<_SourceSheetContent> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final tabs = _tabs();
     final filtered = _filtered(tabs);
     final showTabs = tabs.length > 1;
@@ -765,7 +765,7 @@ class _SourceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Material(
       color: Colors.transparent,
       borderRadius: BorderRadius.circular(14),
@@ -892,7 +892,7 @@ class _LangSubPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final langs = activeSource.langs ?? [];
 
     return Padding(

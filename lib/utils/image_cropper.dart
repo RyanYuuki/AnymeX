@@ -6,6 +6,7 @@ import 'package:image/image.dart' as img;
 import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 /// Fetches an image from [url] using optional [headers], crops the white/black
 /// margins and returns the cropped bytes.
@@ -152,7 +153,7 @@ class _CroppedNetworkImageState extends State<CroppedNetworkImage> {
   }
 
   Widget _buildErrorWidget(BuildContext context, VoidCallback onRetry) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final content = Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
@@ -163,7 +164,7 @@ class _CroppedNetworkImageState extends State<CroppedNetworkImage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.error.withOpacity(0.12),
+                color: colors.error.opaque(0.12, iReallyMeanIt: true),
                 shape: BoxShape.circle,
               ),
               child: Icon(

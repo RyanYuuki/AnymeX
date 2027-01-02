@@ -5,6 +5,8 @@ import 'package:anymex/screens/profile/widgets/profile_common.dart';
 import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/markdown.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
@@ -166,112 +168,107 @@ class _ServiceActivityTabState extends State<ServiceActivityTab> {
 
   Future<void> _showCreateKitsuPostDialog() async {
     final composerKey = GlobalKey<ActivityComposerSheetState>();
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: context.theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) {
-        return PopScope(
-          canPop: false,
-          onPopInvokedWithResult: (didPop, _) async {
-            if (didPop) return;
-            final discard = await confirmDiscardComposer(
-              sheetCtx,
-              composerKey: composerKey,
-              discardTitle: sheetCtx.l10n.discardStatus,
-              discardMessage: sheetCtx.l10n.youHaveUnsentTextClosingNowWillLose,
-            );
-            if (discard && sheetCtx.mounted) {
-              Navigator.pop(sheetCtx);
-            }
-          },
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
-              left: 16,
-              right: 16,
-              top: 20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    AnymeXText(
-                      sheetCtx.l10n.serviceNewKitsuPost,
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: sheetCtx.theme.colorScheme.onSurface,
+    await AnymeXSheet.custom(
+      Builder(
+        builder: (sheetCtx) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              final discard = await confirmDiscardComposer(
+                sheetCtx,
+                composerKey: composerKey,
+                discardTitle: sheetCtx.l10n.discardStatus,
+                discardMessage:
+                    sheetCtx.l10n.youHaveUnsentTextClosingNowWillLose,
+              );
+              if (discard && sheetCtx.mounted) {
+                Navigator.pop(sheetCtx);
+              }
+            },
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: MediaQuery.viewInsetsOf(sheetCtx).bottom,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      AnymeXText(
+                        sheetCtx.l10n.serviceNewKitsuPost,
+                        variant: TextVariant.bold,
+                        size: 18,
+                        color: sheetCtx.colors.onSurface,
                       ),
+                      IconButton(
+                        icon: const Icon(Icons.close),
+                        onPressed: () async {
+                          final discard = await confirmDiscardComposer(
+                            sheetCtx,
+                            composerKey: composerKey,
+                            discardTitle: sheetCtx.l10n.discardStatus,
+                            discardMessage: sheetCtx
+                                .l10n.youHaveUnsentTextClosingNowWillLose,
+                          );
+                          if (discard && sheetCtx.mounted) {
+                            Navigator.pop(sheetCtx);
+                          }
+                        },
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  AnymeXContainer(
+                    padding: const EdgeInsets.only(
+                      left: 12,
+                      right: 12,
+                      top: 8,
+                      bottom: 12,
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () async {
-                        final discard = await confirmDiscardComposer(
-                          sheetCtx,
-                          composerKey: composerKey,
-                          discardTitle: sheetCtx.l10n.discardStatus,
-                          discardMessage:
-                              sheetCtx.l10n.youHaveUnsentTextClosingNowWillLose,
+                    color: sheetCtx.colors.surfaceContainer,
+                    radius: 16,
+                    child: ActivityComposerSheet(
+                      key: composerKey,
+                      isModal: true,
+                      flavor: ComposerFlavor.comment,
+                      hintText: sheetCtx.l10n.whatsOnYourMind,
+                      onSubmit: (text, {isPrivate = false}) async {
+                        final trimmed = text.trim();
+                        if (trimmed.isEmpty) return false;
+                        final handler = Get.find<ServiceHandler>();
+                        final uid =
+                            widget.user.id ?? handler.kitsuService.auth.userId;
+                        if (uid == null || uid.isEmpty) return false;
+                        final res = await handler.kitsuService.api.createPost(
+                          userId: uid,
+                          content: trimmed,
                         );
-                        if (discard && sheetCtx.mounted) {
-                          Navigator.pop(sheetCtx);
+                        if (res != null) {
+                          if (mounted) {
+                            snackBar(context.l10n.servicePostCreated);
+                          }
+                          _load();
+                          return true;
                         }
+                        if (mounted) {
+                          errorSnackBar(context.l10n.servicePostFailed);
+                        }
+                        return false;
                       },
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.only(
-                    left: 12,
-                    right: 12,
-                    top: 8,
-                    bottom: 12,
                   ),
-                  decoration: BoxDecoration(
-                    color: sheetCtx.theme.colorScheme.surfaceContainer,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: ActivityComposerSheet(
-                    key: composerKey,
-                    isModal: true,
-                    flavor: ComposerFlavor.comment,
-                    hintText: sheetCtx.l10n.whatsOnYourMind,
-                    onSubmit: (text, {isPrivate = false}) async {
-                      final trimmed = text.trim();
-                      if (trimmed.isEmpty) return false;
-                      final handler = Get.find<ServiceHandler>();
-                      final uid = widget.user.id ?? handler.kitsuService.auth.userId;
-                      if (uid == null || uid.isEmpty) return false;
-                      final res = await handler.kitsuService.api.createPost(
-                        userId: uid,
-                        content: trimmed,
-                      );
-                      if (res != null) {
-                        if (mounted) snackBar(context.l10n.servicePostCreated);
-                        _load();
-                        return true;
-                      }
-                      if (mounted) errorSnackBar(context.l10n.servicePostFailed);
-                      return false;
-                    },
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
+                  const SizedBox(height: 12),
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -326,17 +323,9 @@ class _ServiceActivityTabState extends State<ServiceActivityTab> {
     }
     if (!mounted) return;
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.only(
-          left: 16,
-          right: 16,
-          top: 16,
-          bottom: MediaQuery.viewInsetsOf(ctx).bottom + 16,
-        ),
-        child: SizedBox(
+    await AnymeXSheet.custom(
+      Builder(
+        builder: (ctx) => SizedBox(
           height: MediaQuery.sizeOf(ctx).height * 0.65,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -404,6 +393,8 @@ class _ServiceActivityTabState extends State<ServiceActivityTab> {
           ),
         ),
       ),
+      context,
+      showDragHandle: true,
     );
   }
 

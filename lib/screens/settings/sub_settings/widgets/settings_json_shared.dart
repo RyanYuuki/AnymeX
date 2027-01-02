@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:anymex/screens/anime/watch/controls/themes/setup/player_control_theme_registry.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -130,23 +132,14 @@ class JsonThemesSheetState extends State<JsonThemesSheet>
   Future<void> _removeTheme(String id) async {
     final confirmed = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: AnymeXText(context.l10n.removeTheme),
-            icon: const Icon(Icons.delete_forever_rounded),
-            content: AnymeXText(context.l10n.removeThisCannotBeUndone(id.toString())),
-            actions: [
-              TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: AnymeXText(context.l10n.cancel)),
-              FilledButton.tonal(
-                style: FilledButton.styleFrom(
-                    backgroundColor: Theme.of(ctx).colorScheme.errorContainer),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: AnymeXText(context.l10n.remove,
-                    style: TextStyle(
-                        color: Theme.of(ctx).colorScheme.onErrorContainer)),
-              ),
-            ],
+          builder: (ctx) => AnymeXDialog(
+            title: context.l10n.removeTheme,
+            message: context.l10n.removeThisCannotBeUndone(id.toString()),
+            confirmText: context.l10n.remove,
+            cancelText: context.l10n.cancel,
+            confirmResultGetter: () => true,
+            cancelResultGetter: () => false,
+            onConfirm: () {},
           ),
         ) ??
         false;
@@ -316,7 +309,7 @@ class _ImportActionsRow extends StatelessWidget {
                 ? SizedBox(
                     width: 18,
                     height: 18,
-                    child: CircularProgressIndicator(
+                    child: AnymeXProgressIndicator(
                         strokeWidth: 2.5, color: context.colors.onPrimary),
                   )
                 : const Icon(Icons.file_open_rounded),
@@ -396,12 +389,12 @@ class _ThemeCard extends StatelessWidget {
         ? context.colors.primaryContainer
         : context.colors.surfaceContainerLow;
     final borderColor = selected
-        ? context.colors.primary.withValues(alpha: 0.5)
-        : context.colors.outlineVariant.withValues(alpha: 0.4);
+        ? context.colors.primary.opaque(0.5, iReallyMeanIt: true)
+        : context.colors.outlineVariant.opaque(0.4, iReallyMeanIt: true);
     final nameColor =
         selected ? context.colors.onPrimaryContainer : context.colors.onSurface;
     final idColor = selected
-        ? context.colors.onPrimaryContainer.withValues(alpha: 0.7)
+        ? context.colors.onPrimaryContainer.opaque(0.7, iReallyMeanIt: true)
         : context.colors.onSurfaceVariant;
 
     return Material(
@@ -466,10 +459,10 @@ class _ThemeCard extends StatelessWidget {
                 tooltip: context.l10n.remove,
                 icon: Icon(Icons.delete_outline_rounded,
                     size: 20,
-                    color: context.colors.error.withValues(alpha: 0.8)),
+                    color: context.colors.error.opaque(0.8, iReallyMeanIt: true)),
                 style: IconButton.styleFrom(
                   backgroundColor:
-                      context.colors.errorContainer.withValues(alpha: 0.0),
+                      context.colors.errorContainer.opaque(0.0, iReallyMeanIt: true),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),
@@ -524,50 +517,41 @@ Future<String?> _showUrlDialog(BuildContext context) async {
   final result = await showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setState) => AlertDialog(
-        title: AnymeXText(context.l10n.importFromUrl),
-        icon: const Icon(Icons.link_rounded),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: controller,
-              keyboardType: TextInputType.url,
-              autofocus: true,
-              decoration: InputDecoration(
-                hintText: 'https://example.com/themes.json',
-                border: const OutlineInputBorder(),
-                prefixIcon: const Icon(Icons.link_rounded),
-                errorText: error,
-              ),
-              onChanged: (_) {
-                if (error != null) setState(() => error = null);
-              },
-              onSubmitted: (v) {
-                if (v.trim().isEmpty) {
-                  setState(() => error = context.l10n.urlIsEmptyGang);
-                  return;
-                }
-                Navigator.pop(ctx, v.trim());
-              },
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: AnymeXText(context.l10n.cancel)),
-          FilledButton(
-            onPressed: () {
-              final v = controller.text.trim();
-              if (v.isEmpty) {
-                setState(() => error = context.l10n.urlIsEmptyGang);
-                return;
-              }
-              Navigator.pop(ctx, v);
-            },
-            child: AnymeXText(context.l10n.importLabel2),
+      builder: (ctx, setState) => AnymeXDialog(
+        title: context.l10n.importFromUrl,
+        confirmText: context.l10n.importLabel2,
+        cancelText: context.l10n.cancel,
+        autoDismiss: false,
+        onConfirm: () {
+          final v = controller.text.trim();
+          if (v.isEmpty) {
+            setState(() => error = context.l10n.urlIsEmptyGang);
+            return;
+          }
+          Navigator.pop(ctx, v);
+        },
+        onCancel: () => Navigator.pop(ctx),
+        contentWidget: TextField(
+          controller: controller,
+          keyboardType: TextInputType.url,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: 'https://example.com/themes.json',
+            border: const OutlineInputBorder(),
+            prefixIcon: const Icon(Icons.link_rounded),
+            errorText: error,
           ),
-        ],
+          onChanged: (_) {
+            if (error != null) setState(() => error = null);
+          },
+          onSubmitted: (v) {
+            if (v.trim().isEmpty) {
+              setState(() => error = context.l10n.urlIsEmptyGang);
+              return;
+            }
+            Navigator.pop(ctx, v.trim());
+          },
+        ),
       ),
     ),
   );

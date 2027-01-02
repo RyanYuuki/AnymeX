@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 
 class JsonThemeParseResult {
@@ -675,7 +676,7 @@ class ThemeRenderer {
 
     final resolvedTopColor = _resolveColor(
       topColor ?? baseTextStyle.textColor,
-      fallback: Colors.white.withValues(alpha: 0.65),
+      fallback: Colors.white.opaque(0.65, iReallyMeanIt: true),
     );
     final resolvedBottomColor = _resolveColor(
       bottomColor ?? baseTextStyle.textColor,
@@ -737,7 +738,7 @@ class ThemeRenderer {
 
     final iconColor = _resolveColor(style.iconColor, fallback: Colors.white);
     final disabledColor = _resolveColor(style.disabledIconColor,
-        fallback: Colors.white.withValues(alpha: 0.55));
+        fallback: Colors.white.opaque(0.55, iReallyMeanIt: true));
 
     if (id == 'orientation') {
       return Obx(() {
@@ -778,7 +779,7 @@ class ThemeRenderer {
       ThemeItem item, ButtonStyleDef style, bool enabled) {
     final iconColor = _resolveColor(style.iconColor, fallback: Colors.white);
     final disabledColor = _resolveColor(style.disabledIconColor,
-        fallback: Colors.white.withValues(alpha: 0.55));
+        fallback: Colors.white.opaque(0.55, iReallyMeanIt: true));
 
     return _makeButtonShell(
       style: style,
@@ -814,9 +815,9 @@ class ThemeRenderer {
     String? tooltip,
   }) {
     final buttonColor = _resolveColor(style.color,
-        fallback: Colors.white.withValues(alpha: 0.12));
+        fallback: Colors.white.opaque(0.12, iReallyMeanIt: true));
     final borderColor = _resolveColor(style.borderColor,
-        fallback: Colors.white.withValues(alpha: 0.28));
+        fallback: Colors.white.opaque(0.28, iReallyMeanIt: true));
 
     Widget current = DecoratedBox(
       decoration: BoxDecoration(
@@ -867,9 +868,9 @@ class ThemeRenderer {
   Widget _makeBadgeThing(String text, ThemeItem item) {
     final style = def.styles.chip.mash(item.style);
     final color = _resolveColor(style.color,
-        fallback: Colors.white.withValues(alpha: 0.14));
+        fallback: Colors.white.opaque(0.14, iReallyMeanIt: true));
     final borderColor = _resolveColor(style.borderColor,
-        fallback: Colors.white.withValues(alpha: 0.30));
+        fallback: Colors.white.opaque(0.30, iReallyMeanIt: true));
     final textColor = _resolveColor(style.textColor, fallback: Colors.white);
     final bgColor = _resolveColor(style.backgroundColor, fallback: color);
 
@@ -1004,15 +1005,15 @@ class ThemeRenderer {
 
     final panelColor = wantsBg
         ? _resolveColor(style.color,
-            fallback: Colors.white.withValues(alpha: 0.08))
+            fallback: Colors.white.opaque(0.08, iReallyMeanIt: true))
         : Colors.transparent;
     final borderColor = wantsBorder
         ? _resolveColor(style.borderColor,
-            fallback: Colors.white.withValues(alpha: 0.22))
+            fallback: Colors.white.opaque(0.22, iReallyMeanIt: true))
         : Colors.transparent;
     final shadowColor = wantsShadow
         ? _resolveColor(style.shadowColor,
-            fallback: Colors.black.withValues(alpha: 0.22))
+            fallback: Colors.black.opaque(0.22, iReallyMeanIt: true))
         : Colors.transparent;
 
     Widget panelKid = DecoratedBox(
@@ -1300,7 +1301,7 @@ class ThemeRenderer {
       final dynColor = _getDynamicColor(key);
       if (dynColor != null) {
         return alpha != null
-            ? dynColor.withValues(alpha: alpha.clamp(0.0, 1.0))
+            ? dynColor.opaque(alpha.clamp(0.0, 1.0), iReallyMeanIt: true)
             : dynColor;
       }
     }
@@ -1336,7 +1337,7 @@ class ThemeRenderer {
   }
 
   Color? _getDynamicColor(String key) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     switch (key) {
       case 'primary':
         return scheme.primary;

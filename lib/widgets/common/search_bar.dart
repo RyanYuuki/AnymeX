@@ -108,14 +108,12 @@ class _CustomSearchBarState extends State<CustomSearchBar> {
         style: TextStyle(
           color: theme.colorScheme.onSurface,
           fontSize: 14,
-          fontFamily: 'Linotte',
         ),
         decoration: InputDecoration(
           hintText: widget.hintText ?? context.l10n.searchEllipsis,
           hintStyle: TextStyle(
             color: theme.colorScheme.onSurface.opaque(0.45, iReallyMeanIt: true),
             fontSize: 14,
-            fontFamily: 'Linotte',
           ),
           filled: true,
           fillColor: theme.colorScheme.surfaceContainerHighest.opaque(0.35),
@@ -214,7 +212,6 @@ class TappableSearchBar extends StatelessWidget {
                       color: theme.colorScheme.onSurface
                           .opaque(0.45, iReallyMeanIt: true),
                       fontSize: 14,
-                      fontFamily: 'Linotte',
                     ),
                   ),
                 ),

@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 enum _AudioTab { source, inbuilt }
 
 class AudioPopup extends StatelessWidget {
@@ -272,12 +273,12 @@ class _AudioPopupContentState extends State<_AudioPopupContent> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 48, color: cs.onSurface.withOpacity(0.3)),
+          Icon(icon, size: 48, color: cs.onSurface.opaque(0.3, iReallyMeanIt: true)),
           const SizedBox(height: 16),
           AnymeXText(
             message,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: cs.onSurface.withOpacity(0.5),
+              color: cs.onSurface.opaque(0.5, iReallyMeanIt: true),
             ),
           ),
         ],

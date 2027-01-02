@@ -97,12 +97,12 @@ class MediaScorePill extends StatelessWidget {
       decoration: BoxDecoration(
         color: isUser
             ? theme.colorScheme.primary
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.88),
+            : theme.colorScheme.surfaceContainerHighest.opaque(0.88, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(20),
         border: isUser
             ? null
             : Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.25),
+                color: theme.colorScheme.outline.opaque(0.25, iReallyMeanIt: true),
                 width: 0.8,
               ),
       ),
@@ -328,7 +328,7 @@ class MediaBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isBlurred
-            ? context.colors.surfaceContainer.withOpacity(0.6)
+            ? context.colors.surfaceContainer.opaque(0.6, iReallyMeanIt: true)
             : theme.colorScheme.primary,
         borderRadius: BorderRadius.circular(20),
       ),
@@ -756,7 +756,7 @@ class CardProgressText extends StatelessWidget {
     }
 
     final parts = text.split(' | ');
-    final effectiveColor = color ?? Theme.of(context).colorScheme.onSurface;
+    final effectiveColor = color ?? context.colors.onSurface;
     final align = switch (textAlign) {
       TextAlign.center => MainAxisAlignment.center,
       TextAlign.right || TextAlign.end => MainAxisAlignment.end,
@@ -1386,7 +1386,7 @@ class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final blockColor = colors.surfaceContainerHighest
         .opaque(isDark ? 0.34 : 0.45, iReallyMeanIt: true);
@@ -1400,7 +1400,7 @@ class _BlinkingSkeletonCardState extends State<_BlinkingSkeletonCard>
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: blockColor.withValues(alpha: 0.18),
+                color: blockColor.opaque(0.18, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(18),
               ),
               child: Row(

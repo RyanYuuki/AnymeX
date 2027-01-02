@@ -11,6 +11,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/utils/logger.dart';
 
 class WatchOrderPage extends StatefulWidget {
   final String title;
@@ -35,7 +36,7 @@ class _WatchOrderPageState extends State<WatchOrderPage> {
     try {
       final searchResults = await WatchOrderUtil.searchWatchOrder(widget.title);
 
-      print('Search results: ${searchResults.length}');
+      Logger.i('Search results: ${searchResults.length}');
 
       if (searchResults.isEmpty) {
         if (mounted) {

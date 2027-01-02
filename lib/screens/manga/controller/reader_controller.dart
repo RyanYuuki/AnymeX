@@ -416,7 +416,7 @@ class ReaderController extends GetxController with WidgetsBindingObserver {
           precacheOriginIndex: 0);
     } catch (e) {
       if (kDebugMode) {
-        print("Error loading next chapter inline: $e");
+        Logger.i("Error loading next chapter inline: $e");
       }
     } finally {
       if (nextChapterKey.isNotEmpty) {

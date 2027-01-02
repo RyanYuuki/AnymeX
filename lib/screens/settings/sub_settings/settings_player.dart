@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class SettingsPlayer extends StatefulWidget {
   final bool isModal;
   const SettingsPlayer({super.key, this.isModal = false});
@@ -136,7 +137,7 @@ class _SettingsPlayerState extends State<SettingsPlayer> {
           width: 40,
           height: 4,
           decoration: BoxDecoration(
-            color: cs.outline.withValues(alpha: 0.3),
+            color: cs.outline.opaque(0.3, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(2),
           ),
         ),
@@ -148,7 +149,6 @@ class _SettingsPlayerState extends State<SettingsPlayer> {
                 child: AnymeXText(
                   context.l10n.playerSettings,
                   style: theme.textTheme.titleLarge?.copyWith(
-                    fontFamily: 'Linotte',
                     fontWeight: FontWeight.bold,
                     fontSize: 22,
                     color: cs.onSurface,

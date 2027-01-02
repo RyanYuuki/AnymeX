@@ -11,7 +11,9 @@ import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/utils/al_about_me_helpers.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/anilist_about_preprocess.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -20,6 +22,7 @@ import 'package:flutter_widget_from_html/flutter_widget_from_html.dart';
 import 'package:get/get.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnilistAboutMe extends StatefulWidget {
   final String about;
@@ -65,7 +68,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
         widget.about,
         style: TextStyle(
           fontSize: 13.5,
-          color: context.theme.colorScheme.onSurfaceVariant,
+          color: context.colors.onSurfaceVariant,
         ),
       );
     }
@@ -91,7 +94,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
               textStyle: TextStyle(
                 fontSize: 13.5,
                 height: 1.6,
-                color: context.theme.colorScheme.onSurfaceVariant,
+                color: context.colors.onSurfaceVariant,
                 fontFamily: 'Linotte',
                 fontFamilyFallback: const [
                   'Apple Color Emoji',
@@ -129,13 +132,13 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
                       'padding': '8px 12px',
                       'margin': '4px 0',
                       'background-color': _toRgba(
-                        context.theme.colorScheme.primary.withOpacity(0.07),
+                        context.colors.primary.opaque(0.07, iReallyMeanIt: true),
                       ),
                     },
                   'hr' => {
                       'border': 'none',
                       'border-bottom':
-                          '1px solid ${_toRgba(context.theme.colorScheme.outlineVariant.withOpacity(0.5))}',
+                          '1px solid ${_toRgba(context.colors.outlineVariant.opaque(0.5, iReallyMeanIt: true))}',
                       'margin': '12px 0',
                     },
                   _ => const {},
@@ -209,7 +212,7 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
                     return AnilistExternalTile(
                       url: src,
                       icon: Icons.open_in_new_rounded,
-                      color: context.theme.colorScheme.primary,
+                      color: context.colors.primary,
                       title: context.l10n.embeddedContent,
                       subtitle: context.l10n.tapToOpen,
                     );
@@ -386,7 +389,8 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
         final data = snapshot.data;
         final isDesktop = MediaQuery.sizeOf(context).width > 600;
 
-        return GestureDetector(
+        return AnymexOnTap(
+          margin: 0,
           onTap: () {
             final tag =
                 'card-${widget.type}-${widget.id}-${DateTime.now().microsecondsSinceEpoch}';
@@ -403,28 +407,24 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                   widget.centered ? Alignment.center : Alignment.centerLeft,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 500),
-                child: Container(
+                child: AnymeXContainer(
                   height: isDesktop ? 120 : 100,
-                  decoration: BoxDecoration(
-                    color: context.theme.colorScheme.surfaceContainerHighest
-                        .withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: context.theme.colorScheme.outlineVariant
-                          .withOpacity(0.3),
-                    ),
+                  radius: 12,
+                  color: context.colors.surfaceContainerHighest
+                      .opaque(0.5, iReallyMeanIt: true),
+                  border: Border.all(
+                    color: context.colors.outlineVariant
+                        .opaque(0.3, iReallyMeanIt: true),
                   ),
+                  clipBehavior: Clip.antiAlias,
                   child: Row(
                     children: [
-                      ClipRRect(
-                        borderRadius: const BorderRadius.horizontal(
-                            left: Radius.circular(12)),
-                        child: AnymeXImage(
-                          imageUrl: data.poster ?? '',
-                          width: isDesktop ? 85 : 75,
-                          height: double.infinity,
-                          fit: BoxFit.cover,
-                        ),
+                      AnymeXImage(
+                        imageUrl: data.poster ?? '',
+                        width: isDesktop ? 85 : 75,
+                        height: double.infinity,
+                        radius: 0,
+                        fit: BoxFit.cover,
                       ),
                       Expanded(
                         child: Padding(
@@ -440,23 +440,18 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                                     : (data.romajiTitle ?? 'Unknown'),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: isDesktop ? 16 : 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.theme.colorScheme.primary,
-                                ),
+                                size: isDesktop ? 16 : 14,
+                                variant: TextVariant.semiBold,
+                                color: context.colors.primary,
                               ),
                               const SizedBox(height: 6),
                               AnymeXText(
                                 '${widget.type.capitalizeFirst} \u2022 ${data.status ?? "Unknown"}',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: isDesktop ? 13 : 12,
-                                  color: context
-                                      .theme.colorScheme.onSurfaceVariant
-                                      .withOpacity(0.8),
-                                ),
+                                size: isDesktop ? 13 : 12,
+                                color: context.colors.onSurfaceVariant
+                                    .opaque(0.8, iReallyMeanIt: true),
                               ),
                             ],
                           ),
@@ -582,7 +577,7 @@ class _SmartImageWidgetState extends State<_SmartImageWidget> {
       return AnilistExternalTile(
         url: widget.url,
         icon: Icons.open_in_new_rounded,
-        color: context.theme.colorScheme.primary,
+        color: context.colors.primary,
         title: context.l10n.dynamicWidget,
         subtitle: context.l10n.tapToViewInBrowser,
       );

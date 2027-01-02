@@ -78,7 +78,7 @@ class Deeplink {
   }
 
   static Future<void> handleDeepLink(Uri uri) async {
-    print("HANDLING DEEEPLIINK => ${uri.toString()}");
+    Logger.i("HANDLING DEEEPLIINK => ${uri.toString()}");
 
     if (uri.host == 'callback' ||
         uri.path.contains('callback') ||
@@ -156,7 +156,7 @@ class Deeplink {
     }
     final manager = extensionManager.managers;
     for (final handler in manager) {
-      print('Matching ${uri.scheme} with ${handler.schemes.toString()}');
+      Logger.i('Matching ${uri.scheme} with ${handler.schemes.toString()}');
       if (handler.schemes.contains(uri.scheme.toLowerCase())) {
         handler.handleSchemes(uri);
         isRepoAdded = true;

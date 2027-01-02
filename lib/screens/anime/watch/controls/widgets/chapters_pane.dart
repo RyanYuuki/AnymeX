@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ChaptersPane extends StatelessWidget {
   final PlayerController controller;
@@ -19,7 +20,7 @@ class ChaptersPane extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
+    final cs = context.colors;
 
     return Obx(() => EpisodeSidePane(
           isVisible: controller.isChaptersPaneOpened.value,

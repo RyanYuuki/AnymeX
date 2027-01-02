@@ -4,7 +4,10 @@ import 'package:anymex/models/mangaupdates/news_item.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/helper/tv_wrapper.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:html/parser.dart';
@@ -21,134 +24,139 @@ class NewsPage extends StatelessWidget {
     final colorScheme = context.colors;
 
     return AnymeXScaffold(
-  color: media.color,
-  body: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              floating: true,
-              pinned: false,
-              snap: true,
-              title: AnymeXText(context.l10n.news(media.title.toString()),
-                variant: TextVariant.bold,
-                size: 20,
-              ),
-              centerTitle: true,
-              leading: IconButton(
-                onPressed: () => Get.back(),
-                icon: const Icon(Icons.arrow_back_ios_new_rounded),
-              ),
-              backgroundColor: Theme.of(context).scaffoldBackgroundColor.opaque(0.5),
-              surfaceTintColor: Colors.transparent,
+      color: media.color,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            floating: true,
+            pinned: false,
+            snap: true,
+            title: AnymeXText(
+              context.l10n.news(media.title.toString()),
+              variant: TextVariant.bold,
+              size: 20,
             ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    final item = news[index];
-                    final decodedTitle = parse(item.title).body?.text ?? item.title;
-                    
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          onTap: () async {
-                            final uri = Uri.parse(item.url);
-                            if (await canLaunchUrl(uri)) {
-                              await launchUrl(uri, mode: LaunchMode.externalApplication);
-                            } else {
-                              await launchUrl(uri);
-                            }
-                          },
+            centerTitle: true,
+            leading: IconButton(
+              onPressed: () => Get.back(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
+            ),
+            backgroundColor: colorScheme.surface.opaque(0.5),
+            surfaceTintColor: Colors.transparent,
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, index) {
+                  final item = news[index];
+                  final decodedTitle =
+                      parse(item.title).body?.text ?? item.title;
+
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: AnymexOnTap(
+                      onTap: () async {
+                        final uri = Uri.parse(item.url);
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri,
+                              mode: LaunchMode.externalApplication);
+                        } else {
+                          await launchUrl(uri);
+                        }
+                      },
+                      inkWell: true,
+                      borderRadius: BorderRadius.circular(16),
+                      child: AnymeXCard(
+                        color: colorScheme.surfaceContainerHighest.opaque(0.4),
+                        shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
-                          child: Container(
-                            padding: const EdgeInsets.all(16),
-                            decoration: BoxDecoration(
-                              color: colorScheme.surfaceContainerHighest.opaque(0.4),
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: colorScheme.outline.opaque(0.1),
+                          side: BorderSide(
+                            color: colorScheme.outline.opaque(0.1),
+                          ),
+                        ),
+                        padding: const EdgeInsets.all(16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            AnymeXContainer(
+                              padding: const EdgeInsets.all(10),
+                              color: colorScheme.primary.opaque(0.1),
+                              radius: 10,
+                              child: Icon(
+                                Icons.article_rounded,
+                                color: colorScheme.primary,
+                                size: 24,
                               ),
                             ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: colorScheme.primary.opaque(0.1),
-                                    borderRadius: BorderRadius.circular(10),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  AnymeXText(
+                                    decodedTitle,
+                                    variant: TextVariant.semiBold,
+                                    size: 15,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    isMarquee: true,
                                   ),
-                                  child: Icon(
-                                    Icons.article_rounded,
-                                    color: colorScheme.primary,
-                                    size: 24,
-                                  ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      AnymeXText(decodedTitle,
-                                        variant: TextVariant.semiBold,
-                                        size: 15,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        isMarquee: true,
-                                      ),
-                                      if (item.date != null) ...[
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              Icons.access_time_rounded,
-                                              size: 12,
-                                              color: colorScheme.onSurface.opaque(0.5),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            AnymeXText(formatTimeAgo(item.date!.millisecondsSinceEpoch),
-                                              variant: TextVariant.regular,
-                                              size: 12,
-                                              color: colorScheme.onSurface.opaque(0.6),
-                                            ),
-                                          ],
+                                  if (item.date != null) ...[
+                                    const SizedBox(height: 8),
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          Icons.access_time_rounded,
+                                          size: 12,
+                                          color: colorScheme.onSurface
+                                              .opaque(0.5),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        AnymeXText(
+                                          formatTimeAgo(item
+                                              .date!.millisecondsSinceEpoch),
+                                          variant: TextVariant.regular,
+                                          size: 12,
+                                          color: colorScheme.onSurface
+                                              .opaque(0.6),
                                         ),
                                       ],
-                                      const SizedBox(height: 8),
-                                      Row(
-                                        children: [
-                                          AnymeXText(context.l10n.readArticle,
-                                            variant: TextVariant.bold,
-                                            size: 12,
-                                            color: colorScheme.primary,
-                                          ),
-                                          const SizedBox(width: 4),
-                                          Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 14,
-                                            color: colorScheme.primary,
-                                          ),
-                                        ],
+                                    ),
+                                  ],
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    children: [
+                                      AnymeXText(
+                                        context.l10n.readArticle,
+                                        variant: TextVariant.bold,
+                                        size: 12,
+                                        color: colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.arrow_forward_rounded,
+                                        size: 14,
+                                        color: colorScheme.primary,
                                       ),
                                     ],
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                       ),
-                    );
-                  },
-                  childCount: news.length,
-                ),
+                    ),
+                  );
+                },
+                childCount: news.length,
               ),
             ),
-            const SliverToBoxAdapter(child: SizedBox(height: 20)),
-          ],
-        )
-);
+          ),
+          const SliverToBoxAdapter(child: SizedBox(height: 20)),
+        ],
+      ),
+    );
   }
 }

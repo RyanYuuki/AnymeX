@@ -29,6 +29,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 typedef _LogFn = void Function(String message);
 
@@ -816,7 +817,7 @@ class _LoaderLogSession {
           onConfirm: cancel,
           contentWidget: Builder(
             builder: (dialogCtx) {
-              final colors = Theme.of(dialogCtx).colorScheme;
+              final colors = dialogCtx.colors;
               return Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -834,10 +835,10 @@ class _LoaderLogSession {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainer.withValues(alpha: 0.55),
+                        color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.18),
+                          color: colors.outlineVariant.opaque(0.18, iReallyMeanIt: true),
                           width: 0.8,
                         ),
                       ),
@@ -862,7 +863,7 @@ class _LoaderLogSession {
                                     color: isLatest
                                         ? colors.primary
                                         : colors.primary
-                                            .withValues(alpha: 0.55),
+                                            .opaque(0.55, iReallyMeanIt: true),
                                   ),
                                 ),
                                 const SizedBox(width: 10),

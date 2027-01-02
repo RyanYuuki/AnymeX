@@ -68,7 +68,7 @@ class HeaderSection extends StatelessWidget {
         IconButton(
             style: ElevatedButton.styleFrom(
                 backgroundColor:
-                    Theme.of(context).colorScheme.primaryContainer.opaque(0.5)),
+                    context.colors.primaryContainer.opaque(0.5)),
             onPressed: () {
               Navigator.pop(context);
             },

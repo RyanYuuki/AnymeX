@@ -10,6 +10,7 @@ import 'package:anymex/screens/manga/controller/reader_controller.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
 Future<void> showReaderPageActionsDialog(
@@ -24,13 +25,13 @@ Future<void> showReaderPageActionsDialog(
 
   if (page == null) return Future.value();
 
-  return showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    builder: (_) => _ReaderPageActionsSheet(
+  return AnymeXSheet.custom(
+    _ReaderPageActionsSheet(
       pageUrl: page.url,
       headers: getPageImageHeaders(page.headers),
     ),
+    context,
+    showDragHandle: true,
   );
 }
 
@@ -45,29 +46,43 @@ class _ReaderPageActionsSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.colors.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+    final colors = context.colors;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(bottom: 16),
-            decoration: BoxDecoration(
-              color: context.colors.onSurface.withOpacity(0.2),
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          AnymeXText(
-            context.l10n.pageActions,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
+          Row(
+            children: [
+              Expanded(
+                child: AnymeXText(
+                  context.l10n.pageActions,
+                  size: 17,
+                  variant: TextVariant.bold,
+                  color: colors.onSurface,
                 ),
+              ),
+              const SizedBox(width: 10),
+              Material(
+                color: colors.surfaceContainerHighest
+                    .opaque(0.6, iReallyMeanIt: true),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.pop(context),
+                  child: SizedBox(
+                    width: 38,
+                    height: 38,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 16),
           Row(
@@ -90,7 +105,7 @@ class _ReaderPageActionsSheet extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 4),
         ],
       ),
     );
@@ -228,25 +243,31 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
+    final colors = context.colors;
+
+    return Material(
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
       borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 90,
-        padding: const EdgeInsets.symmetric(vertical: 14),
-        decoration: BoxDecoration(
-          color: context.colors.surfaceContainerHighest.withOpacity(0.5),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.colors.outline.withOpacity(0.2)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 28, color: context.colors.primary),
-            const SizedBox(height: 6),
-            AnymeXText(label,
-                style: TextStyle(fontSize: 12, color: context.colors.onSurface)),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 90,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 28, color: colors.primary),
+                const SizedBox(height: 6),
+                AnymeXText(
+                  label,
+                  size: 12,
+                  color: colors.onSurface,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

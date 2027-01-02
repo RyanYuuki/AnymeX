@@ -137,7 +137,7 @@ class Database {
         if (show) {
           snackBar(log);
         }
-        print(log);
+        Logger.i(log);
       };
       AnymeXRuntimeBridge.onSolveCloudflare = (url) async {
         if (Get.context == null) return false;

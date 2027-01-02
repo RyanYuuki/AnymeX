@@ -5,8 +5,12 @@ import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/discord_badge.dart';
 import 'package:anymex/screens/settings/sub_settings/widgets/moderation_action_sheet.dart';
 import 'package:anymex/services/commentum_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dropdown.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/discord_badge_widget.dart';
-import 'package:anymex/widgets/common/custom_tiles.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -19,6 +23,7 @@ import 'package:flutter/material.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:get/get.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:anymex/utils/logger.dart';
 
 class SettingsModeration extends StatefulWidget {
   const SettingsModeration({super.key});
@@ -49,7 +54,7 @@ class _SettingsModerationState extends State<SettingsModeration> {
       final queue = await commentumService.getReportsQueue();
       reportsQueue.assignAll(queue);
     } catch (e) {
-      print('Error loading reports queue: $e');
+      Logger.i('Error loading reports queue: $e');
     } finally {
       isLoadingQueue.value = false;
     }
@@ -79,11 +84,12 @@ class _SettingsModerationState extends State<SettingsModeration> {
                       final role = commentumService.currentUserRole.value;
                       final roleColor = _getRoleColor();
                       final badge = DiscordBadge.getRoleBadge(role);
-                      return CustomTile(
+                      return AnymeXTile(
                         icon: Icons.admin_panel_settings,
                         title: context.l10n.yourRole,
-                        description: CommentumRoleConfig.getRoleLabel(role),
-                        postFix: Row(
+                        subtitle: CommentumRoleConfig.getRoleLabel(role),
+                        showChevron: false,
+                        trailing: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (badge != null) ...[
@@ -93,10 +99,10 @@ class _SettingsModerationState extends State<SettingsModeration> {
                             AnymeXContainer(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 6),
-                              color: roleColor.withValues(alpha: 0.15),
+                              color: roleColor.opaque(0.15, iReallyMeanIt: true),
                               radius: 12,
                               border: Border.all(
-                                color: roleColor.withValues(alpha: 0.35),
+                                color: roleColor.opaque(0.35, iReallyMeanIt: true),
                               ),
                               child: AnymeXText(
                                 CommentumRoleConfig.getRoleLabel(role).toUpperCase(),
@@ -116,30 +122,31 @@ class _SettingsModerationState extends State<SettingsModeration> {
               AnymeXCard(
                 child: Column(
                   children: [
-                    Obx(() => CustomTile(
+                    Obx(() => AnymeXTile(
                           icon: Icons.report_outlined,
                           title: context.l10n.reportsQueue,
-                          description: context.l10n.pendingReports(reportsQueue.length.toString()),
-                          postFix: isLoadingQueue.value
+                          subtitle: context.l10n.pendingReports(reportsQueue.length.toString()),
+                          trailing: isLoadingQueue.value
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
+                                  child: AnymeXProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : null,
                           onTap: () => _navigateToReportsQueue(context),
                         )),
-                    CustomTile(
+                    AnymeXTile(
                       icon: Icons.search_outlined,
                       title: context.l10n.searchUser,
-                      description: context.l10n.findAndManageSpecificUsers,
+                      subtitle: context.l10n.findAndManageSpecificUsers,
                       onTap: () => _showUserSearch(context),
                     ),
-                    CustomTile(
+                    AnymeXTile(
                       icon: Icons.people_outlined,
                       title: context.l10n.userList,
-                      description: context.l10n.viewAndFilterAllUsers,
+                      subtitle: context.l10n.viewAndFilterAllUsers,
                       onTap: () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -181,19 +188,13 @@ class _SettingsModerationState extends State<SettingsModeration> {
   void _showUserSearch(BuildContext context) {
     final TextEditingController searchController = TextEditingController();
 
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet.custom(
+      _UserSearchSheet(
+        searchController: searchController,
+        commentumService: commentumService,
       ),
-      builder: (sheetContext) {
-        return _UserSearchSheet(
-          searchController: searchController,
-          commentumService: commentumService,
-        );
-      },
+      context,
+      showDragHandle: true,
     );
   }
 }
@@ -335,7 +336,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
             width: 40,
             height: 4,
             margin: const EdgeInsets.only(bottom: 16),
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+            color: colorScheme.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true),
             radius: 2,
           ),
           AnymeXText(
@@ -374,10 +375,10 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                         ),
                       ),
                       child: Center(
-                        child: Text(
+                        child: AnymeXText(
                           context.l10n.byUserId,
                           style: TextStyle(
-                            fontFamily: 'Poppins-Bold',
+                            fontWeight: FontWeight.bold,
                             fontSize: 14,
                             color: _searchMode == 0
                                 ? colorScheme.onPrimary
@@ -418,10 +419,10 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                         ),
                       ),
                       child: Center(
-                        child: Text(
+                        child: AnymeXText(
                           context.l10n.byUsername,
                           style: TextStyle(
-                            fontFamily: 'Poppins-Bold',
+                            fontWeight: FontWeight.bold,
                             fontSize: 14,
                             color: _searchMode == 1
                                 ? colorScheme.onPrimary
@@ -464,9 +465,9 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                             horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? colorScheme.primary.withValues(alpha: 0.1)
+                              ? colorScheme.primary.opaque(0.1, iReallyMeanIt: true)
                               : colorScheme.surfaceContainer
-                                  .withValues(alpha: 0.5),
+                                  .opaque(0.5, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
@@ -480,7 +481,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                             AnymeXContainer(
                               padding: const EdgeInsets.all(8),
                               color: isSelected
-                                  ? colorScheme.primary.withValues(alpha: 0.2)
+                                  ? colorScheme.primary.opaque(0.2, iReallyMeanIt: true)
                                   : colorScheme.surface,
                               radius: 8,
                               child: Image.asset(
@@ -537,7 +538,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                       height: 18,
                       child: Padding(
                         padding: EdgeInsets.all(14),
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AnymeXProgressIndicator(strokeWidth: 2),
                       ),
                     )
                   : Icon(
@@ -592,12 +593,12 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                     ? const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           strokeWidth: 2,
                           color: Colors.white,
                         ),
                       )
-                    : Text(context.l10n.viewUser),
+                    : AnymeXText(context.l10n.viewUser),
               ),
             ),
           ],
@@ -607,7 +608,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
               widget.searchController.text.trim().length < 2)
             Padding(
               padding: const EdgeInsets.only(top: 12),
-              child: Text(
+              child: AnymeXText(
                 context.l10n.typeAtLeast2CharactersTo,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
@@ -627,7 +628,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                   Icon(Icons.search_off_rounded,
                       size: 16, color: colorScheme.onSurfaceVariant),
                   const SizedBox(width: 6),
-                  Text(
+                  AnymeXText(
                     context.l10n.noUsersFound,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
@@ -641,7 +642,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
             const SizedBox(height: 12),
             const Divider(height: 1),
             const SizedBox(height: 8),
-            Text(
+            AnymeXText(
               '${_searchResults.length} result(s)',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
@@ -688,7 +689,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                           child: AnymeXContainer(
                             padding: const EdgeInsets.all(12),
                             color: colorScheme.surfaceContainer
-                                .withValues(alpha: 0.3),
+                                .opaque(0.3, iReallyMeanIt: true),
                             radius: 12,
                             child: Row(
                               children: [
@@ -721,7 +722,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                                                       horizontal: 6,
                                                       vertical: 2),
                                               color: _getRoleColor(role)
-                                                  .withOpacity(0.15),
+                                                  .opaque(0.15, iReallyMeanIt: true),
                                               radius: 6,
                                               child: AnymeXText(
                                                 role
@@ -742,7 +743,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                                         ],
                                       ),
                                       const SizedBox(height: 2),
-                                      Text(
+                                      AnymeXText(
                                         'ID: $userId${clientType.isNotEmpty ? ' · $clientType' : ''}',
                                         style:
                                             theme.textTheme.bodySmall?.copyWith(
@@ -802,7 +803,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
       final queue = await commentumService.getReportsQueue();
       reports.assignAll(queue);
     } catch (e) {
-      print('Error loading reports: $e');
+      Logger.i('Error loading reports: $e');
     } finally {
       isLoading.value = false;
     }
@@ -837,14 +838,14 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                       Icon(Icons.check_circle_outline_rounded,
                           size: 64, color: colorScheme.primary),
                       const SizedBox(height: 16),
-                      Text(
+                      AnymeXText(
                         context.l10n.noPendingReports,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
+                      AnymeXText(
                         context.l10n.allClearNoReportsToReview,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -927,14 +928,14 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        AnymeXText(
                           authorName,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (mediaTitle.isNotEmpty)
-                          Text(
+                          AnymeXText(
                             '$mediaTitle ${mediaType.isNotEmpty ? "($mediaType)" : ""}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
@@ -947,7 +948,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                   AnymeXContainer(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    color: colorScheme.error.withOpacity(0.1),
+                    color: colorScheme.error.opaque(0.1, iReallyMeanIt: true),
                     radius: 8,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -974,7 +975,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
             child: AnymeXContainer(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
-              color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+              color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
               radius: 10,
               child: AnymeXText(
                 content,
@@ -1000,7 +1001,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     color:
-                        colorScheme.surfaceContainer.withValues(alpha: 0.3),
+                        colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
                     radius: 8,
                     child: Row(
                       children: [
@@ -1011,7 +1012,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              AnymeXText(
                                 reason,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colorScheme.onSurface,
@@ -1021,7 +1022,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                               ),
                               if (reporterUsername.isNotEmpty ||
                                   reporterId.isNotEmpty)
-                                Text(
+                                AnymeXText(
                                   'by ${reporterUsername.isNotEmpty ? reporterUsername : reporterId}',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: colorScheme.onSurfaceVariant,
@@ -1032,7 +1033,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                           ),
                         ),
                         if (notes.isNotEmpty)
-                          Text(
+                          AnymeXText(
                             '($notes)',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: colorScheme.onSurfaceVariant,
@@ -1050,7 +1051,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
           if (createdAt.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
+              child: AnymeXText(
                 timeago.format(DateTime.parse(createdAt)),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
@@ -1067,7 +1068,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     child: SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     ),
                   )
                 : SingleChildScrollView(
@@ -1089,11 +1090,11 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                               );
                             },
                             icon: const Icon(Icons.shield_outlined, size: 15),
-                            label: Text(context.l10n.user),
+                            label: AnymeXText(context.l10n.user),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: colorScheme.primary,
                               side: BorderSide(
-                                  color: colorScheme.primary.withOpacity(0.5)),
+                                  color: colorScheme.primary.opaque(0.5, iReallyMeanIt: true)),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 6),
                               shape: RoundedRectangleBorder(
@@ -1114,11 +1115,11 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                           ),
                           icon: const Icon(Icons.delete_outline_rounded,
                               size: 15),
-                          label: Text(context.l10n.delete),
+                          label: AnymeXText(context.l10n.delete),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.error,
                             side: BorderSide(
-                                color: colorScheme.error.withOpacity(0.5)),
+                                color: colorScheme.error.opaque(0.5, iReallyMeanIt: true)),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 6),
                             shape: RoundedRectangleBorder(
@@ -1146,7 +1147,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: Text(context.l10n.dismiss),
+                          child: AnymeXText(context.l10n.dismiss),
                         ),
                         const SizedBox(width: 8),
                         FilledButton(
@@ -1168,7 +1169,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                           ),
-                          child: Text(context.l10n.resolve),
+                          child: AnymeXText(context.l10n.resolve),
                         ),
                       ],
                     ),
@@ -1183,7 +1184,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
     showDialog(
       context: context,
       builder: (context) {
-        final colorScheme = Theme.of(context).colorScheme;
+        final colorScheme = context.colors;
         return Dialog(
           backgroundColor: Colors.transparent,
           insetPadding:
@@ -1192,7 +1193,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
             padding: const EdgeInsets.all(20),
             radius: 20,
             color: colorScheme.surface,
-            border: Border.all(color: colorScheme.error.withOpacity(0.3)),
+            border: Border.all(color: colorScheme.error.opaque(0.3, iReallyMeanIt: true)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1202,7 +1203,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     AnymeXContainer(
                       padding: const EdgeInsets.all(8),
                       radius: 10,
-                      color: colorScheme.error.withOpacity(0.12),
+                      color: colorScheme.error.opaque(0.12, iReallyMeanIt: true),
                       child: Icon(Icons.delete_forever_rounded,
                           color: colorScheme.error, size: 22),
                     ),
@@ -1253,7 +1254,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                           deleteComment: true,
                         );
                       },
-                      child: Text(context.l10n.deleteComment),
+                      child: AnymeXText(context.l10n.deleteComment),
                     ),
                   ],
                 ),
@@ -1380,7 +1381,7 @@ class _UserListPageState extends State<UserListPage> {
         }
       }
     } catch (e) {
-      print('Error loading users: $e');
+      Logger.i('Error loading users: $e');
     } finally {
       isLoading.value = false;
     }
@@ -1422,7 +1423,7 @@ class _UserListPageState extends State<UserListPage> {
         totalPages.value = (totalUsers.value / limit).ceil();
       }
     } catch (e) {
-      print('Error loading more users: $e');
+      Logger.i('Error loading more users: $e');
     } finally {
       isLoadingMore.value = false;
     }
@@ -1457,7 +1458,7 @@ class _UserListPageState extends State<UserListPage> {
                     const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
+                  child: AnymeXText(
                     context.l10n.usersOfTotalCount(users.length, totalUsers.value),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
@@ -1480,14 +1481,14 @@ class _UserListPageState extends State<UserListPage> {
                       Icon(Icons.people_outline_rounded,
                           size: 64, color: colorScheme.onSurfaceVariant),
                       const SizedBox(height: 16),
-                      Text(
+                      AnymeXText(
                         context.l10n.noUsersFound,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 8),
-                      Text(
+                      AnymeXText(
                         context.l10n.tryAdjustingYourFilters,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: colorScheme.onSurfaceVariant,
@@ -1538,9 +1539,9 @@ class _UserListPageState extends State<UserListPage> {
               children: List.generate(statusFilters.length, (index) {
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: ChoiceChip(
-                    label: AnymeXText(statusFilters[index]),
-                    selected: selectedStatusFilter.value == index,
+                  child: AnymeXChip(
+                    label: statusFilters[index],
+                    isSelected: selectedStatusFilter.value == index,
                     onSelected: (selected) {
                       if (selected) {
                         selectedStatusFilter.value = index;
@@ -1568,14 +1569,14 @@ class _UserListPageState extends State<UserListPage> {
                   hint: context.l10n.roleAll,
                   items: [
                     DropdownMenuItem<String?>(
-                        value: null, child: Text(context.l10n.all)),
-                    DropdownMenuItem(value: 'user', child: Text(context.l10n.user)),
+                        value: null, child: AnymeXText(context.l10n.all)),
+                    DropdownMenuItem(value: 'user', child: AnymeXText(context.l10n.user)),
                     DropdownMenuItem(
-                        value: 'moderator', child: Text(context.l10n.moderator)),
+                        value: 'moderator', child: AnymeXText(context.l10n.moderator)),
                     DropdownMenuItem(
-                        value: 'admin', child: Text(context.l10n.admin)),
+                        value: 'admin', child: AnymeXText(context.l10n.admin)),
                     DropdownMenuItem(
-                        value: 'super_admin', child: Text(context.l10n.superAdmin)),
+                        value: 'super_admin', child: AnymeXText(context.l10n.superAdmin)),
                   ],
                   onChanged: (value) {
                     selectedRoleFilter.value = value ?? '';
@@ -1592,11 +1593,11 @@ class _UserListPageState extends State<UserListPage> {
                   hint: context.l10n.clientAll,
                   items: [
                     DropdownMenuItem<String?>(
-                        value: null, child: Text(context.l10n.all)),
+                        value: null, child: AnymeXText(context.l10n.all)),
                     for (final service in ServicesType.commentumServices)
                       DropdownMenuItem(
                           value: service.name,
-                          child: Text(clientTypeLabel(service.name))),
+                          child: AnymeXText(clientTypeLabel(service.name))),
                   ],
                   onChanged: (value) {
                     selectedClientTypeFilter.value = value ?? '';
@@ -1686,7 +1687,7 @@ class _UserListPageState extends State<UserListPage> {
                     Row(
                       children: [
                         Expanded(
-                          child: Text(
+                          child: AnymeXText(
                             username,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w700,
@@ -1702,10 +1703,10 @@ class _UserListPageState extends State<UserListPage> {
                         AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
-                          color: _getRoleColor(role).withOpacity(0.15),
+                          color: _getRoleColor(role).opaque(0.15, iReallyMeanIt: true),
                           radius: 8,
                           border: Border.all(
-                            color: _getRoleColor(role).withOpacity(0.3),
+                            color: _getRoleColor(role).opaque(0.3, iReallyMeanIt: true),
                           ),
                           child: AnymeXText(
                             role.toUpperCase().replaceAll('_', ' '),
@@ -1742,7 +1743,7 @@ class _UserListPageState extends State<UserListPage> {
                         if (clientType.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(left: 4),
-                            child: Text(
+                            child: AnymeXText(
                               clientType.toUpperCase(),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: colorScheme.onSurfaceVariant,
@@ -1848,7 +1849,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         }
       }
     } catch (e) {
-      print('Error loading user info: $e');
+      Logger.i('Error loading user info: $e');
     }
     setState(() => isLoading = false);
   }
@@ -1867,7 +1868,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                 ? const Center(child: ExpressiveLoadingIndicator())
                 : userInfo == null
                     ? Center(
-                        child: Text(
+                        child: AnymeXText(
                           context.l10n.userNotFoundId(widget.targetUserId.toString()),
                           style: theme.textTheme.bodyLarge?.copyWith(
                             color: colorScheme.onSurfaceVariant,
@@ -1901,7 +1902,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                                     size: 72,
                                   ),
                                   const SizedBox(height: 12),
-                                  Text(
+                                  AnymeXText(
                                     userInfo?['username']?.toString() ??
                                         'Unknown',
                                     style: theme.textTheme.titleLarge?.copyWith(
@@ -1921,11 +1922,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 3),
                                           color: colorScheme.primary
-                                              .withValues(alpha: 0.15),
+                                              .opaque(0.15, iReallyMeanIt: true),
                                           radius: 6,
                                           border: Border.all(
                                             color: colorScheme.primary
-                                                .withValues(alpha: 0.3),
+                                                .opaque(0.3, iReallyMeanIt: true),
                                           ),
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -1937,7 +1938,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                                                 color: colorScheme.primary,
                                               ),
                                               const SizedBox(width: 6),
-                                              Text(
+                                              AnymeXText(
                                                 userInfo!['client_type']
                                                     .toString()
                                                     .toUpperCase(),
@@ -1989,7 +1990,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
                             const SizedBox(height: 20),
 
                             // Role Change Section
-                            Text(
+                            AnymeXText(
                               context.l10n.changeRole,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
@@ -1997,66 +1998,57 @@ class _UserManagementPageState extends State<UserManagementPage> {
                               ),
                             ),
                             const SizedBox(height: 8),
-                            AnymeXCard(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 4),
-                              child: DropdownButtonHideUnderline(
-                                child: DropdownButton<String>(
-                                  isExpanded: true,
-                                  value: ['user', 'moderator', 'admin']
-                                          .contains(selectedRole)
-                                      ? selectedRole
-                                      : 'user',
-                                  items: [
-                                    DropdownMenuItem(
-                                      value: 'user',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.person_outline,
-                                              size: 20,
-                                              color: colorScheme.primary),
-                                          const SizedBox(width: 12),
-                                          Text(context.l10n.user),
-                                        ],
-                                      ),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'moderator',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.shield_outlined,
-                                              size: 20,
-                                              color: Colors.blue.shade400),
-                                          const SizedBox(width: 12),
-                                          Text(context.l10n.moderator),
-                                        ],
-                                      ),
-                                    ),
-                                    DropdownMenuItem(
-                                      value: 'admin',
-                                      child: Row(
-                                        children: [
-                                          Icon(Icons.admin_panel_settings,
-                                              size: 20,
-                                              color: Colors.amber.shade400),
-                                          const SizedBox(width: 12),
-                                          Text(context.l10n.admin),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                  onChanged: (newRole) {
-                                    if (newRole != null) {
-                                      _changeRole(newRole);
-                                    }
-                                  },
+                            AnymeXDropdown(
+                              label: context.l10n.changeRole,
+                              icon: Icons.admin_panel_settings_outlined,
+                              items: [
+                                DropdownItem(
+                                  value: 'user',
+                                  text: context.l10n.user,
+                                  leadingIcon: Icon(Icons.person_outline,
+                                      size: 20, color: colorScheme.primary),
                                 ),
-                              ),
+                                DropdownItem(
+                                  value: 'moderator',
+                                  text: context.l10n.moderator,
+                                  leadingIcon: Icon(Icons.shield_outlined,
+                                      size: 20, color: Colors.blue.shade400),
+                                ),
+                                DropdownItem(
+                                  value: 'admin',
+                                  text: context.l10n.admin,
+                                  leadingIcon: Icon(Icons.admin_panel_settings,
+                                      size: 20, color: Colors.amber.shade400),
+                                ),
+                              ],
+                              selectedItem: switch (selectedRole) {
+                                'moderator' => DropdownItem(
+                                    value: 'moderator',
+                                    text: context.l10n.moderator,
+                                    leadingIcon: Icon(Icons.shield_outlined,
+                                        size: 20, color: Colors.blue.shade400),
+                                  ),
+                                'admin' => DropdownItem(
+                                    value: 'admin',
+                                    text: context.l10n.admin,
+                                    leadingIcon: Icon(
+                                        Icons.admin_panel_settings,
+                                        size: 20,
+                                        color: Colors.amber.shade400),
+                                  ),
+                                _ => DropdownItem(
+                                    value: 'user',
+                                    text: context.l10n.user,
+                                    leadingIcon: Icon(Icons.person_outline,
+                                        size: 20, color: colorScheme.primary),
+                                  ),
+                              },
+                              onChanged: (item) => _changeRole(item.value),
                             ),
                             const SizedBox(height: 20),
 
                             // Moderation Actions Section
-                            Text(
+                            AnymeXText(
                               context.l10n.moderationActions,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
@@ -2148,10 +2140,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
         ],
         AnymeXContainer(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          color: color.withOpacity(0.15),
+          color: color.opaque(0.15, iReallyMeanIt: true),
           radius: 12,
           border: Border.all(
-            color: color.withOpacity(0.3),
+            color: color.opaque(0.3, iReallyMeanIt: true),
           ),
           child: AnymeXText(
             CommentumRoleConfig.getRoleLabel(role).toUpperCase(),
@@ -2206,7 +2198,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
         children: [
           SizedBox(
             width: 110,
-            child: Text(
+            child: AnymeXText(
               label,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colorScheme.onSurfaceVariant,
@@ -2217,7 +2209,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
           Expanded(
             child: AnymeXContainer(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+              color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
               radius: 8,
               child: AnymeXText(
                 value,
@@ -2259,7 +2251,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
             AnymeXContainer(
               width: 40,
               height: 40,
-              color: color.withOpacity(0.1),
+              color: color.opaque(0.1, iReallyMeanIt: true),
               radius: 10,
               child: Icon(icon, color: color, size: 20),
             ),

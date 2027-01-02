@@ -28,7 +28,9 @@ import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
@@ -192,7 +194,7 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
   @override
   void initState() {
     super.initState();
-    print("Episode pinged");
+    Logger.i("Episode pinged");
     downloadController = Get.isRegistered<DownloadController>()
         ? Get.find<DownloadController>()
         : Get.put(DownloadController());
@@ -558,13 +560,13 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
         return const SliverToBoxAdapter(
           child: SizedBox(
             height: 200,
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AnymeXProgressIndicator()),
           ),
         );
       }
       return const SizedBox(
         height: 200,
-        child: Center(child: CircularProgressIndicator()),
+        child: Center(child: AnymeXProgressIndicator()),
       );
     }
 
@@ -1066,13 +1068,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     );
     final currentCover = currentSeason.cover;
     final Widget? pillLeading = widget.isSeasonLoading
-        ? SizedBox(
+        ? const SizedBox(
             width: 16,
             height: 16,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              color: context.colors.primary,
-            ),
+            child: AnymeXProgressIndicator(),
           )
         : (currentCover != null && currentCover.isNotEmpty)
             ? ClipRRect(
@@ -1571,10 +1570,9 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
                       SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           value: state.progress > 0 ? state.progress : null,
                           strokeWidth: 2,
-                          color: colors.primary,
                         ),
                       ),
                       Icon(
@@ -1604,13 +1602,10 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.8,
-                      color: colors.primary.opaque(0.6),
-                    ),
+                    child: AnymeXProgressIndicator(),
                   ),
                   Icon(
                     Icons.access_time_rounded,
@@ -1746,25 +1741,15 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     String extName,
     String mediaTitle,
   ) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.deleteEpisode, variant: TextVariant.bold),
-        content: AnymeXText(
-            context.l10n.confirmDeleteEpisode(epMeta.episode.number)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText(context.l10n.delete, color: ctx.colors.error),
-          ),
-        ],
-      ),
-    );
-    if (confirm == true) {
+    var confirm = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteEpisode,
+      message: context.l10n.confirmDeleteEpisode(epMeta.episode.number),
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.delete,
+      onConfirm: () => confirm = true,
+    ).show(context);
+    if (confirm) {
       await downloadController.deleteEpisode(
         extName,
         mediaTitle,

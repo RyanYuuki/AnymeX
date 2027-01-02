@@ -3,6 +3,7 @@ import 'package:anymex/screens/anime/watch/controller/player_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ShaderOsd extends StatelessWidget {
   final PlayerController controller;
@@ -23,17 +24,17 @@ class ShaderOsd extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.black.withOpacity(0.75),
+              color: Colors.black.opaque(0.75, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isCleared
                     ? Colors.white24
-                    : Theme.of(context).colorScheme.primary.withOpacity(0.5),
+                    : context.colors.primary.opaque(0.5, iReallyMeanIt: true),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.3),
+                  color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -46,7 +47,7 @@ class ShaderOsd extends StatelessWidget {
                   isCleared ? Icons.blur_off_rounded : Icons.photo_filter_rounded,
                   color: isCleared
                       ? Colors.white70
-                      : Theme.of(context).colorScheme.primary,
+                      : context.colors.primary,
                   size: 20,
                 ),
                 const SizedBox(width: 10),

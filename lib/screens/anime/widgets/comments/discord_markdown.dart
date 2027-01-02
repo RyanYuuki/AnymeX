@@ -1,14 +1,15 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:ui' as ui;
 
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_fullscreen_image_viewer.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:photo_view/photo_view.dart';
-import 'package:photo_view/photo_view_gallery.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 // ---------------------------------------------------------------------------
 // DiscordMarkdown – main renderer
 // ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ class DiscordMarkdown extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              color: colorScheme.outlineVariant.opaque(0.6, iReallyMeanIt: true),
               width: 3,
             ),
           ),
@@ -168,7 +169,7 @@ class DiscordMarkdown extends StatelessWidget {
           softWrap: true,
           text: TextSpan(
             style: baseStyle.copyWith(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              color: colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
               fontSize: resolvedFontSize,
             ),
             children: spans,
@@ -248,7 +249,7 @@ class DiscordMarkdown extends StatelessWidget {
           fontFamily: 'monospace',
           fontSize: resolvedFontSize * 0.9,
           backgroundColor:
-              colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              colorScheme.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
           color: colorScheme.onSurface,
         ),
       ),
@@ -293,7 +294,7 @@ class DiscordMarkdown extends StatelessWidget {
         text: match.group(1)!,
         style: TextStyle(
           decoration: TextDecoration.lineThrough,
-          decorationColor: colorScheme.onSurface.withValues(alpha: 0.5),
+          decorationColor: colorScheme.onSurface.opaque(0.5, iReallyMeanIt: true),
         ),
       ),
     );
@@ -580,8 +581,8 @@ class _InlineSpoilerState extends State<InlineSpoiler>
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
               color: !_revealed
-                  ? widget.colorScheme.onSurface.withValues(alpha: 0.25)
-                  : widget.colorScheme.onSurface.withValues(alpha: 0.08),
+                  ? widget.colorScheme.onSurface.opaque(0.25, iReallyMeanIt: true)
+                  : widget.colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(4),
             ),
             child: ClipRRect(
@@ -635,9 +636,9 @@ Widget _buildImageThumbnail(
     borderRadius: BorderRadius.circular(10),
     child: Container(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+        color: colorScheme.surfaceContainerHighest.opaque(0.15, iReallyMeanIt: true),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+          color: colorScheme.outlineVariant.opaque(0.25, iReallyMeanIt: true),
           width: 1,
         ),
         borderRadius: BorderRadius.circular(10),
@@ -651,167 +652,22 @@ Widget _buildImageThumbnail(
           onTap: () {
             Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => _FullScreenImageViewer(
-                  imageUrls: [image.url],
-                  initialIndex: 0,
+                builder: (_) => AnymeXFullscreenImageViewer(
+                  imageUrl: image.url,
+                  tag: image.url,
                 ),
               ),
             );
           },
-          child: CachedNetworkImage(
+          child: AnymeXImage(
             imageUrl: image.url,
             fit: BoxFit.contain,
-            placeholder: (context, url) => Container(
-              height: 90,
-              width: 130,
-              decoration: BoxDecoration(
-                color:
-                    colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
-                  ),
-                ),
-              ),
-            ),
-            errorWidget: (context, url, error) => Container(
-              height: 60,
-              width: 120,
-              decoration: BoxDecoration(
-                color: colorScheme.errorContainer.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Center(
-                child: Icon(
-                  Icons.broken_image_outlined,
-                  color: colorScheme.error.withValues(alpha: 0.6),
-                  size: 22,
-                ),
-              ),
-            ),
+            radius: 10,
           ),
         ),
       ),
     ),
   );
-}
-
-// ---------------------------------------------------------------------------
-// _FullScreenImageViewer – photo_view powered gallery
-// ---------------------------------------------------------------------------
-
-class _FullScreenImageViewer extends StatefulWidget {
-  const _FullScreenImageViewer({
-    required this.imageUrls,
-    required this.initialIndex,
-  });
-
-  final List<String> imageUrls;
-  final int initialIndex;
-
-  @override
-  State<_FullScreenImageViewer> createState() => _FullScreenImageViewerState();
-}
-
-class _FullScreenImageViewerState extends State<_FullScreenImageViewer> {
-  late int _currentIndex;
-  late PageController _pageController;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.initialIndex;
-    _pageController = PageController(initialPage: widget.initialIndex);
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        foregroundColor: Colors.white,
-        elevation: 0,
-        title: widget.imageUrls.length > 1
-            ? Text(
-                '${_currentIndex + 1} / ${widget.imageUrls.length}',
-                style: const TextStyle(fontSize: 14),
-              )
-            : null,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.launch_outlined, size: 20),
-            tooltip: context.l10n.openInBrowser2,
-            onPressed: () async {
-              final uri = Uri.parse(widget.imageUrls[_currentIndex]);
-              if (await canLaunchUrl(uri)) {
-                await launchUrl(uri, mode: LaunchMode.externalApplication);
-              }
-            },
-          ),
-        ],
-      ),
-      extendBodyBehindAppBar: true,
-      body: GestureDetector(
-        onVerticalDragEnd: (details) {
-          if (details.primaryVelocity != null &&
-              details.primaryVelocity! > 300) {
-            Navigator.of(context).pop();
-          }
-        },
-        child: PhotoViewGallery.builder(
-          pageController: _pageController,
-          itemCount: widget.imageUrls.length,
-          onPageChanged: (index) {
-            setState(() => _currentIndex = index);
-          },
-          builder: (context, index) {
-            return PhotoViewGalleryPageOptions(
-              imageProvider:
-                  CachedNetworkImageProvider(widget.imageUrls[index]),
-              minScale: PhotoViewComputedScale.contained,
-              maxScale: PhotoViewComputedScale.covered * 3,
-              initialScale: PhotoViewComputedScale.contained,
-              heroAttributes:
-                  PhotoViewHeroAttributes(tag: widget.imageUrls[index]),
-              errorBuilder: (_, __, ___) => Center(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.broken_image_outlined,
-                      color: Colors.white.withValues(alpha: 0.6),
-                      size: 48,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      context.l10n.failedToLoadImage,
-                      style:
-                          TextStyle(color: Colors.white.withValues(alpha: 0.6)),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-          scrollPhysics: const BouncingScrollPhysics(),
-          backgroundDecoration: const BoxDecoration(color: Colors.black),
-        ),
-      ),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -848,7 +704,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.bold,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('**', '**'),
-              child: Text(
+              child: AnymeXText(
                 'B',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
@@ -862,7 +718,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.italic,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('*', '*'),
-              child: Text(
+              child: AnymeXText(
                 'I',
                 style: TextStyle(
                   fontStyle: FontStyle.italic,
@@ -876,12 +732,12 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.strikethrough,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('~~', '~~'),
-              child: Text(
+              child: AnymeXText(
                 'S',
                 style: TextStyle(
                   decoration: TextDecoration.lineThrough,
                   decorationColor:
-                      colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      colorScheme.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                   fontSize: 14,
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -892,7 +748,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.code,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('`', '`'),
-              child: Text(
+              child: AnymeXText(
                 '< >',
                 style: TextStyle(
                   fontFamily: 'monospace',
@@ -906,7 +762,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.spoiler,
               colorScheme: colorScheme,
               onTap: onSpoilerTap ?? () => _wrapSelection('||', '||'),
-              child: Text(
+              child: AnymeXText(
                 '||S||',
                 style: TextStyle(
                   fontSize: 12,
@@ -920,7 +776,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
               label: context.l10n.quote,
               colorScheme: colorScheme,
               onTap: () => _wrapSelection('> ', ''),
-              child: Text(
+              child: AnymeXText(
                 '“ ”',
                 style: TextStyle(
                   fontSize: 14,
@@ -960,10 +816,10 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.15),
+                    color: colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(4),
                   ),
-                  child: Text(
+                  child: AnymeXText(
                     'GIF',
                     style: TextStyle(
                       fontSize: 11,
@@ -1110,7 +966,7 @@ Widget _buildToolbarButton({
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+            color: colorScheme.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Center(child: child),

@@ -7,6 +7,8 @@ import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
@@ -14,7 +16,6 @@ import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
@@ -182,7 +183,7 @@ class _ClosetPageState extends State<ClosetPage> {
       headerTitle: l10n.closet,
       headerAction: _buildHeaderControls(colorScheme, l10n),
       body: _loading
-          ? const Center(child: ExpressiveLoadingIndicator())
+          ? const Center(child: AnymeXProgressIndicator())
           : Obx(() {
               _commentumService.wishlistCustomizations.length;
               _commentumService.unlockedCustomizations.length;
@@ -263,11 +264,12 @@ class _ClosetPageState extends State<ClosetPage> {
     final colorScheme = context.colors;
     AnymeXSheet(
       showDragHandle: true,
-      headerIcon: CircleAvatar(
-        radius: 22,
-        backgroundColor:
-            colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-        child: Icon(Icons.category_rounded, color: colorScheme.primary, size: 22),
+      headerIcon: AnymeXShape(
+        size: 44,
+        color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+        child: Center(
+          child: Icon(Icons.category_rounded, color: colorScheme.primary, size: 22),
+        ),
       ),
       heroTitle: l10n.allCategories,
       customWidget: ConstrainedBox(
@@ -469,7 +471,7 @@ class _ClosetPageState extends State<ClosetPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 margin: const EdgeInsets.only(bottom: 6),
                 decoration: BoxDecoration(
-                  color: colorScheme.primary.withOpacity(0.15),
+                  color: colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: AnymeXText(
@@ -743,8 +745,8 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  colorScheme.scrim.withOpacity(0.25),
-                  colorScheme.scrim.withOpacity(0.72),
+                  colorScheme.scrim.opaque(0.25, iReallyMeanIt: true),
+                  colorScheme.scrim.opaque(0.72, iReallyMeanIt: true),
                 ],
               ),
             ),
@@ -755,10 +757,10 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
                 borderRadius: BorderRadius.circular(16),
                 child: Opacity(
                   opacity: 0.5,
-                  child: CachedNetworkImage(
+                  child: AnymeXImage(
                     imageUrl: effectUrl,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                    radius: 0,
                   ),
                 ),
               ),
@@ -805,7 +807,7 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.35),
+                color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: AnymeXText(
@@ -835,7 +837,7 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          color: Colors.black.withOpacity(0.35),
+          color: Colors.black.opaque(0.35, iReallyMeanIt: true),
           child: AnymeXText(
             userName,
             variant: TextVariant.bold,

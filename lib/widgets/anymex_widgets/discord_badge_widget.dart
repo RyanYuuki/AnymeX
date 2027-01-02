@@ -1,6 +1,7 @@
 import 'package:anymex/database/comments/model/commentum_role.dart';
 import 'package:anymex/database/comments/model/discord_badge.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -64,38 +65,23 @@ class DiscordBadgeWidget extends StatelessWidget {
   }
 
   static void showBadgeDetails(BuildContext context, DiscordBadge badge) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) {
-        return AnymeXContainer(
-          color: colorScheme.surfaceContainerHigh,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          border: Border.all(
-            color: colorScheme.outlineVariant.opaque(0.2),
-          ),
-          padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+    AnymeXSheet.custom(
+      SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               AnymeXContainer(
-                width: 40,
-                height: 4,
-                color: colorScheme.onSurfaceVariant.opaque(0.3),
-                radius: 2,
-              ),
-              const SizedBox(height: 24),
-              AnymeXContainer(
                 width: 64,
                 height: 64,
                 shape: BoxShape.circle,
-                color: badge.badgeColor.withOpacity(0.12),
+                color: badge.badgeColor.opaque(0.12, iReallyMeanIt: true),
                 border: Border.all(
-                  color: badge.badgeColor.withOpacity(0.35),
+                  color: badge.badgeColor.opaque(0.35, iReallyMeanIt: true),
                   width: 2,
                 ),
                 padding: const EdgeInsets.all(12),
@@ -124,10 +110,10 @@ class DiscordBadgeWidget extends StatelessWidget {
               const SizedBox(height: 8),
               AnymeXContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                color: badge.badgeColor.withOpacity(0.15),
+                color: badge.badgeColor.opaque(0.15, iReallyMeanIt: true),
                 radius: 12,
                 border: Border.all(
-                  color: badge.badgeColor.withOpacity(0.3),
+                  color: badge.badgeColor.opaque(0.3, iReallyMeanIt: true),
                 ),
                 child: AnymeXText(
                   badge.id.toUpperCase(),
@@ -146,8 +132,10 @@ class DiscordBadgeWidget extends StatelessWidget {
               ),
             ],
           ),
-        );
-      },
+        ),
+      ),
+      context,
+      showDragHandle: true,
     );
   }
 }

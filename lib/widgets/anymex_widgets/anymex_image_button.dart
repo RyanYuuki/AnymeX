@@ -42,7 +42,7 @@ class ImageButton extends StatelessWidget {
     final colors = theme.colorScheme;
 
     final bgColor = theme.brightness == Brightness.dark
-        ? colors.primaryContainer.withOpacity(0.2)
+        ? colors.primaryContainer.opaque(0.2, iReallyMeanIt: true)
         : colors.surfaceContainerLowest;
 
     final buttonColor = backgroundColor ?? bgColor;
@@ -123,8 +123,8 @@ class ImageButton extends StatelessWidget {
                                       end: Alignment.centerRight,
                                       colors: [
                                         bgColor,
-                                        bgColor.withOpacity(0.6),
-                                        bgColor.withOpacity(0),
+                                        bgColor.opaque(0.6, iReallyMeanIt: true),
+                                        bgColor.opaque(0, iReallyMeanIt: true),
                                       ],
                                     ),
                                   ),
@@ -151,7 +151,7 @@ class ImageButton extends StatelessWidget {
                                 Icon(
                                   icon,
                                   size: 10,
-                                  color: colors.onSurface.withOpacity(0.55),
+                                  color: colors.onSurface.opaque(0.55, iReallyMeanIt: true),
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
@@ -159,7 +159,7 @@ class ImageButton extends StatelessWidget {
                                     subText!,
                                     size: 9.5,
                                     variant: TextVariant.semiBold,
-                                    color: colors.onSurface.withOpacity(0.55),
+                                    color: colors.onSurface.opaque(0.55, iReallyMeanIt: true),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     autoResize: true,
@@ -170,7 +170,7 @@ class ImageButton extends StatelessWidget {
                                 Icon(
                                   Icons.chevron_right_rounded,
                                   size: 10,
-                                  color: colors.onSurface.withOpacity(0.35),
+                                  color: colors.onSurface.opaque(0.35, iReallyMeanIt: true),
                                 ),
                               ],
                             ),

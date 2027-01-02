@@ -3,6 +3,7 @@ import 'dart:developer';
 
 import 'package:html/parser.dart';
 import 'package:http/http.dart' as http;
+import 'package:anymex/utils/logger.dart';
 
 class WatchOrderItem {
   final String id;
@@ -56,7 +57,7 @@ class WatchOrderSearch {
   });
 
   factory WatchOrderSearch.fromJson(Map<String, dynamic> json) {
-    print(json);
+    Logger.p(json);
     return WatchOrderSearch(
       id: json["id"]?.toString() ?? "",
       image: "https://chiaki.site/${json["image"]}",

@@ -9,6 +9,7 @@ import 'package:anymex/models/Media/media.dart' as app_media;
 import 'package:anymex/screens/anime/widgets/episode_list_builder.dart';
 import 'package:anymex/screens/manga/reading_page.dart';
 import 'package:anymex/screens/novel/reader/novel_reader.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
@@ -520,7 +521,7 @@ class MediaModeSelector extends StatelessWidget {
 
     final iconColor = isSelected
         ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface.withOpacity(0.6);
+        : theme.colorScheme.onSurface.opaque(0.6, iReallyMeanIt: true);
 
     return Center(
       child: Row(
@@ -540,10 +541,9 @@ class MediaModeSelector extends StatelessWidget {
                 ? Row(
                     children: [
                       const SizedBox(width: 4),
-                      Text(
+                      AnymeXText(
                         label,
                         style: TextStyle(
-                          fontFamily: 'Linotte',
                           fontWeight: FontWeight.bold,
                           fontSize: 11,
                           color: theme.colorScheme.onPrimary,
@@ -586,10 +586,9 @@ class MediaModeSelector extends StatelessWidget {
               size: 16,
             ),
             const SizedBox(width: 8),
-            Text(
+            AnymeXText(
               text,
               style: TextStyle(
-                fontFamily: 'Linotte',
                 fontWeight: FontWeight.bold,
                 fontSize: 11,
                 color: theme.colorScheme.onPrimary,
@@ -646,7 +645,7 @@ class MediaModeSelector extends StatelessWidget {
 
     final iconColor = isSelected
         ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface.withOpacity(0.6);
+        : theme.colorScheme.onSurface.opaque(0.6, iReallyMeanIt: true);
 
     return Center(
       child: Row(
@@ -665,10 +664,9 @@ class MediaModeSelector extends StatelessWidget {
                 ? Row(
                     children: [
                       const SizedBox(width: 4),
-                      Text(
+                      AnymeXText(
                         label,
                         style: TextStyle(
-                          fontFamily: 'Linotte',
                           fontWeight: FontWeight.bold,
                           fontSize: 11,
                           color: theme.colorScheme.onPrimary,

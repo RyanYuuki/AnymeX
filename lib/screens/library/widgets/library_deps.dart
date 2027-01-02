@@ -241,7 +241,7 @@ class ChipTabs extends StatelessWidget {
   const ChipTabs({super.key, required this.controller});
 
   Widget _buildSettingsButton(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return GestureDetector(
       onTap: () =>
           navigate(() => CustomListsEditor(type: controller.type.value)),

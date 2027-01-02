@@ -64,7 +64,7 @@ class ContinueMediaPillCard extends StatelessWidget {
       theme.colorScheme.secondaryContainer,
       0.28,
     )!
-        .withValues(alpha: isTranslucent ? 0.42 : 0.88);
+        .opaque(isTranslucent ? 0.42 : 0.88, iReallyMeanIt: true);
 
     final innerContent = Container(
       height: 54,

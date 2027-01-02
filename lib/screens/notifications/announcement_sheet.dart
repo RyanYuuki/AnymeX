@@ -3,11 +3,15 @@ import 'package:anymex/models/notification/announcement.dart';
 import 'package:anymex/screens/anime/widgets/comments/discord_markdown.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/utils/logger.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:timeago/timeago.dart' as timeago;
+import 'package:anymex/utils/theme_extensions.dart';
 
 class AnnouncementSheet extends StatefulWidget {
   final String announcementId;
@@ -27,30 +31,14 @@ class AnnouncementSheet extends StatefulWidget {
     String? fallbackTitle,
     String? fallbackBody,
   }) {
-    return showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      enableDrag: true,
+    return AnymeXSheet.custom(
+      AnnouncementSheet(
+        announcementId: announcementId,
+        fallbackTitle: fallbackTitle,
+        fallbackBody: fallbackBody,
+      ),
+      context,
       showDragHandle: true,
-      sheetAnimationStyle: const AnimationStyle(
-        duration: Duration(milliseconds: 350),
-        reverseDuration: Duration(milliseconds: 250),
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      ),
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
-      builder: (_) => ClipRRect(
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        child: AnnouncementSheet(
-          announcementId: announcementId,
-          fallbackTitle: fallbackTitle,
-          fallbackBody: fallbackBody,
-        ),
-      ),
     );
   }
 
@@ -98,89 +86,88 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
+    final colors = context.colors;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-        child: AnymeXContainer(
-          height: MediaQuery.sizeOf(context).height * 0.85,
-          color: colors.surface,
-          radius: 24,
-          border: Border.all(color: colors.outline.withOpacity(0.1)),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.78,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Center(
-                child: AnymeXContainer(
-                  width: 36,
-                  height: 3.5,
-                  margin: const EdgeInsets.only(bottom: 14),
-                  color: colors.onSurface.withOpacity(0.15),
-                  radius: 10,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color:
+                      colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+                  shape: BoxShape.circle,
+                ),
+                child: Center(
+                  child: Icon(
+                    Icons.campaign_rounded,
+                    size: 20,
+                    color: colors.tertiary,
+                  ),
                 ),
               ),
-              Row(
-                children: [
-                  AnymeXContainer(
+              const SizedBox(width: 12),
+              Expanded(
+                child: AnymeXText(
+                  context.l10n.announcement,
+                  size: 17,
+                  variant: TextVariant.bold,
+                  color: colors.onSurface,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Material(
+                color: colors.surfaceContainerHighest
+                    .opaque(0.6, iReallyMeanIt: true),
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  child: SizedBox(
                     width: 38,
                     height: 38,
-                    shape: BoxShape.circle,
-                    color: Colors.orange.withOpacity(0.15),
-                    alignment: Alignment.center,
-                    child: const Icon(
-                      Icons.campaign_rounded,
-                      size: 22,
-                      color: Colors.orange,
+                    child: Icon(
+                      Icons.close_rounded,
+                      size: 19,
+                      color: colors.onSurface,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: AnymeXText(
-                      context.l10n.announcement,
-                      size: 16,
-                      variant: TextVariant.semiBold,
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: FutureBuilder<Announcement?>(
-                  future: _future,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return Center(
-                        child: CircularProgressIndicator(color: colors.primary),
-                      );
-                    }
-
-                    final announcement = snapshot.data;
-                    if (announcement == null) {
-                      return _buildFallback(context);
-                    }
-
-                    return _buildAnnouncementContent(context, announcement);
-                  },
                 ),
               ),
             ],
           ),
-        ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: FutureBuilder<Announcement?>(
+              future: _future,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(
+                    child: AnymeXProgressIndicator(),
+                  );
+                }
+
+                final announcement = snapshot.data;
+                if (announcement == null) {
+                  return _buildFallback(context);
+                }
+
+                return _buildAnnouncementContent(context, announcement);
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildAnnouncementContent(BuildContext context, Announcement announcement) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
@@ -192,7 +179,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
             runSpacing: 8,
             children: [
               _chip(context, announcement.category.toUpperCase(),
-                  Colors.orange, Icons.campaign_outlined),
+                  colors.tertiary, Icons.campaign_outlined),
               if (announcement.pinned)
                 _chip(context, 'PINNED', colors.primary, Icons.push_pin_rounded),
               if (announcement.featured)
@@ -212,43 +199,43 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
             children: [
               if ((announcement.authorName ?? '').isNotEmpty) ...[
                 Icon(Icons.person_outline_rounded,
-                    size: 14, color: colors.onSurface.withOpacity(0.5)),
+                    size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
                 const SizedBox(width: 4),
                 AnymeXText(
                   announcement.authorName!,
                   size: 12,
-                  color: colors.onSurface.withOpacity(0.6),
+                  color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                 ),
                 const SizedBox(width: 6),
                 AnymeXText('•',
-                    size: 12, color: colors.onSurface.withOpacity(0.4)),
+                    size: 12, color: colors.onSurface.opaque(0.4, iReallyMeanIt: true)),
                 const SizedBox(width: 6),
               ],
               Icon(Icons.schedule_rounded,
-                  size: 14, color: colors.onSurface.withOpacity(0.5)),
+                  size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
               const SizedBox(width: 4),
               AnymeXText(
                 announcement.publishedAt != null
                     ? timeago.format(announcement.publishedAt!)
                     : '',
                 size: 12,
-                color: colors.onSurface.withOpacity(0.6),
+                color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
               ),
               const SizedBox(width: 6),
               AnymeXText('•',
-                  size: 12, color: colors.onSurface.withOpacity(0.4)),
+                  size: 12, color: colors.onSurface.opaque(0.4, iReallyMeanIt: true)),
               const SizedBox(width: 6),
               Icon(Icons.visibility_outlined,
-                  size: 14, color: colors.onSurface.withOpacity(0.5)),
+                  size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
               const SizedBox(width: 4),
               AnymeXText(
                 '${announcement.viewCount}',
                 size: 12,
-                color: colors.onSurface.withOpacity(0.6),
+                color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
               ),
             ],
           ),
-          const Divider(height: 24, thickness: 1),
+          const SizedBox(height: 18),
           DiscordMarkdown(
             text: _normalizeAnnouncementMarkdown(announcement.fullContent),
             colorScheme: colors,
@@ -290,7 +277,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
   Widget _chip(BuildContext context, String label, Color color, IconData icon) {
     return AnymeXContainer(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      color: color.withOpacity(0.12),
+      color: color.opaque(0.12, iReallyMeanIt: true),
       radius: 20,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -312,7 +299,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
   /// network error, or deleted announcement). Falls back to the push content
   /// itself instead of mixing into the comments flow.
   Widget _buildFallback(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final hasFallback =
         (widget.fallbackTitle ?? widget.fallbackBody ?? '').isNotEmpty;
 
@@ -345,7 +332,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
               child: Column(
                 children: [
                   Icon(Icons.campaign_outlined,
-                      size: 44, color: colors.onSurface.withOpacity(0.3)),
+                      size: 44, color: colors.onSurface.opaque(0.3, iReallyMeanIt: true)),
                   const SizedBox(height: 12),
                   AnymeXText(context.l10n.announcementUnavailable, size: 16,
                       variant: TextVariant.semiBold),
@@ -355,15 +342,32 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                         ? context.l10n.couldNotLoadAnnouncement
                         : context.l10n.announcementNoLongerAvailable,
                     size: 12,
-                    color: colors.onSurface.withOpacity(0.6),
+                    color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                     textAlign: TextAlign.center,
                   ),
                   if (_loadFailed) ...[
-                    const SizedBox(height: 14),
-                    FilledButton.icon(
-                      onPressed: _retry,
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      label: AnymeXText(context.l10n.retry, size: 13),
+                    const SizedBox(height: 16),
+                    AnymeXButton(
+                      onTap: _retry,
+                      height: 48,
+                      elevation: 0,
+                      backgroundColor: colors.primary,
+                      foregroundColor: colors.onPrimary,
+                      borderRadius: BorderRadius.circular(24),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.refresh_rounded,
+                              size: 18, color: colors.onPrimary),
+                          const SizedBox(width: 8),
+                          AnymeXText(
+                            context.l10n.retry,
+                            size: 14,
+                            variant: TextVariant.semiBold,
+                            color: colors.onPrimary,
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ],

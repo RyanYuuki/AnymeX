@@ -55,7 +55,7 @@ class InlineSearchHistory extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final displayedTerms = searchTerms.reversed.toList();
 
     return Column(
@@ -108,7 +108,7 @@ class InlineSearchHistory extends StatelessWidget {
     required bool isFirst,
     required bool isLast,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final radius = BorderRadius.vertical(
       top: Radius.circular(isFirst ? 18 : 4),
       bottom: Radius.circular(isLast ? 18 : 4),

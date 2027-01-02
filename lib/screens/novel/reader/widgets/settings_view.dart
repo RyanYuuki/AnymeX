@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dropdown.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
@@ -668,7 +669,7 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
+                        child: AnymeXText(
                           font,
                           style: TextStyle(
                             fontFamily: font == 'System' ? null : font,
@@ -820,40 +821,27 @@ class _NovelSettingsPanelState extends State<NovelSettingsPanel>
   void _showAddRuleDialog(BuildContext context) {
     final findCtrl = TextEditingController();
     final replaceCtrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const AnymeXText('Add Replacement Rule',
-            size: 16, variant: TextVariant.bold),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: findCtrl,
-              decoration: const InputDecoration(labelText: 'Find'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: replaceCtrl,
-              decoration: const InputDecoration(labelText: 'Replace with'),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: AnymeXText(context.l10n.cancel),
+    AnymeXDialog(
+      title: 'Add Replacement Rule',
+      confirmText: context.l10n.save,
+      cancelText: context.l10n.cancel,
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: findCtrl,
+            decoration: const InputDecoration(labelText: 'Find'),
           ),
-          TextButton(
-            onPressed: () {
-              controller.addReplacementRule(findCtrl.text, replaceCtrl.text);
-              Navigator.of(ctx).pop();
-            },
-            child: AnymeXText(context.l10n.save),
+          const SizedBox(height: 8),
+          TextField(
+            controller: replaceCtrl,
+            decoration: const InputDecoration(labelText: 'Replace with'),
           ),
         ],
       ),
-    );
+      onConfirm: () =>
+          controller.addReplacementRule(findCtrl.text, replaceCtrl.text),
+    ).show(context);
   }
 
   Widget _buildTtsVoiceSelector(BuildContext context) {

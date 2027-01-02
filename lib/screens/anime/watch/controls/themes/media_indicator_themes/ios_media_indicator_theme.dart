@@ -14,7 +14,7 @@ class IosMediaIndicatorTheme extends MediaIndicatorTheme {
 
   @override
   Widget buildIndicator(BuildContext context, MediaIndicatorThemeData data) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final textTheme = Theme.of(context).textTheme;
     final primaryColor = colors.primary.opaque(0.9);
     final tertiaryColor = colors.tertiary.opaque(0.9);

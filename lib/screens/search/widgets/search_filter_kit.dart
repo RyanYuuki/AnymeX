@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 
@@ -26,7 +27,7 @@ class FilterSidePane extends StatelessWidget {
     final paneWidth = (size.width * 0.36).clamp(340.0, 440.0);
     final topInset = MediaQuery.paddingOf(context).top + 12;
     final bottomInset = MediaQuery.paddingOf(context).bottom + 14;
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return IgnorePointer(
@@ -41,7 +42,7 @@ class FilterSidePane extends StatelessWidget {
               onTap: onClose,
               behavior: HitTestBehavior.opaque,
               child: Container(
-                color: Colors.black.withValues(alpha: 0.36),
+                color: Colors.black.opaque(0.36, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -59,19 +60,19 @@ class FilterSidePane extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color:
-                        colors.surface.withValues(alpha: isDark ? 0.88 : 0.94),
+                        colors.surface.opaque(isDark ? 0.88 : 0.94, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(26),
                     border: AnymeXBorder.boxBorder(
                       context,
                       width: 0.9,
                       specularColor: isDark
-                          ? Colors.white.withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.65),
+                          ? Colors.white.opaque(0.22, iReallyMeanIt: true)
+                          : Colors.white.opaque(0.65, iReallyMeanIt: true),
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black
-                            .withValues(alpha: isDark ? 0.45 : 0.14),
+                            .opaque(isDark ? 0.45 : 0.14, iReallyMeanIt: true),
                         blurRadius: 32,
                         offset: const Offset(-6, 8),
                       ),
@@ -108,7 +109,7 @@ class FilterFloatingActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final label = activeCount > 0 ? '$applyLabel ($activeCount)' : applyLabel;
 
     return Positioned(
@@ -151,14 +152,10 @@ class FilterFloatingActions extends StatelessWidget {
               onTap: isResetting ? null : onReset,
               color: colors.surfaceContainerHighest,
               child: isResetting
-                  ? SizedBox(
+                  ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        valueColor:
-                            AlwaysStoppedAnimation<Color>(colors.primary),
-                      ),
+                      child: AnymeXProgressIndicator(strokeWidth: 2),
                     )
                   : Icon(
                       Icons.restart_alt_rounded,
@@ -200,7 +197,7 @@ class FilterFloatingActions extends StatelessWidget {
 }
 
 Widget buildFilterHeroIcon(BuildContext context) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Container(
     width: 44,
     height: 44,
@@ -224,7 +221,7 @@ Widget buildFilterHeader(
   String subtitle = 'Refine your search results',
   VoidCallback? onClose,
 }) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Padding(
     padding: const EdgeInsets.fromLTRB(16, 16, 12, 12),
     child: Column(
@@ -273,7 +270,7 @@ Widget buildFilterSectionCard(
   Widget? trailing,
   required Widget child,
 }) {
-  final colors = Theme.of(context).colorScheme;
+  final colors = context.colors;
   return Container(
     width: double.infinity,
     padding: const EdgeInsets.all(14),

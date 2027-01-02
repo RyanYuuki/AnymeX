@@ -8,6 +8,7 @@ import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/Service/online_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_hero_slider.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
@@ -756,7 +757,6 @@ class _ListEditorModalState extends State<ListEditorModal> {
                                 '$_localProgress',
                                 key: ValueKey<int>(_localProgress),
                                 style: TextStyle(
-                                  fontFamily: 'Linotte',
                                   fontSize: 36,
                                   fontWeight: FontWeight.w800,
                                   height: 1.05,
@@ -1776,22 +1776,13 @@ class _ListEditorModalState extends State<ListEditorModal> {
                 runSpacing: 6,
                 children: _localTags
                     .map(
-                      (tag) => InputChip(
-                        label: AnymeXText(
-                          tag,
-                          size: 12,
-                          variant: TextVariant.semiBold,
-                        ),
-                        deleteIcon: const Icon(Icons.close_rounded, size: 15),
-                        onDeleted: () => setState(() => _localTags.remove(tag)),
-                        backgroundColor:
-                            colors.primary.opaque(0.14, iReallyMeanIt: true),
-                        side: BorderSide(
-                          color:
-                              colors.primary.opaque(0.3, iReallyMeanIt: true),
-                        ),
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
+                      (tag) => AnymeXChip(
+                        label: tag,
+                        isSelected: true,
+                        showCheck: false,
+                        avatar: const Icon(Icons.close_rounded, size: 15),
+                        onSelected: (_) =>
+                            setState(() => _localTags.remove(tag)),
                       ),
                     )
                     .toList(),
@@ -1812,13 +1803,11 @@ class _ListEditorModalState extends State<ListEditorModal> {
                 runSpacing: 6,
                 children: suggestions
                     .map(
-                      (tag) => ActionChip(
-                        label: AnymeXText('+ $tag', size: 11),
-                        onPressed: () => setState(() => _localTags.add(tag)),
-                        backgroundColor: colors.surfaceContainerHighest,
-                        side: BorderSide.none,
-                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        visualDensity: VisualDensity.compact,
+                      (tag) => AnymeXChip(
+                        label: '+ $tag',
+                        isSelected: false,
+                        showCheck: false,
+                        onSelected: (_) => setState(() => _localTags.add(tag)),
                       ),
                     )
                     .toList(),
@@ -1955,14 +1944,10 @@ class _ListEditorModalState extends State<ListEditorModal> {
                       ),
                     ),
                     if (_isSaving)
-                      SizedBox(
+                      const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          valueColor:
-                              AlwaysStoppedAnimation<Color>(colors.onPrimary),
-                        ),
+                        child: AnymeXProgressIndicator(),
                       ),
                   ],
                 ),

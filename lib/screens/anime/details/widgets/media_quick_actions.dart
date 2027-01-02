@@ -7,6 +7,7 @@ import 'package:anymex/screens/downloads/widgets/track_sheet.dart';
 import 'package:anymex/services/local_library/local_library_paths.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -135,12 +136,7 @@ Widget buildMediaQuickActions(
                 radius: BorderRadius.circular(16),
                 height: height,
                 onTap: () async {
-                  await showDialog(
-                    context: context,
-                    builder: (context) => CustomListDialog(
-                      original: controller.media.value,
-                    ),
-                  );
+                  await showCustomListDialog(context, controller.media.value);
                   controller.checkIfInCustomList();
                 },
               );
@@ -170,44 +166,35 @@ Widget _buildQuickActionButton({
       : colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true);
   final textClr = isPrimary ? colors.primary : colors.onSurface;
 
-  return Material(
+  return AnymeXContainerButton(
+    height: height,
     color: bgClr,
     borderRadius: radius,
-    child: InkWell(
-      borderRadius: radius,
-      onTap: onTap,
-      child: Container(
-        height: height,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          borderRadius: radius,
-          border: Border.all(color: borderClr, width: 1.0),
+    border: BorderSide(color: borderClr, width: 1.0),
+    onTap: onTap,
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(
+          icon,
+          size: 16,
+          color: textClr,
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              size: 16,
+        const SizedBox(width: 6),
+        Flexible(
+          child: AnymeXText(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
               color: textClr,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+              letterSpacing: 0.3,
             ),
-            const SizedBox(width: 6),
-            Flexible(
-              child: AnymeXText(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: textClr,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                  letterSpacing: 0.3,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     ),
   );
 }

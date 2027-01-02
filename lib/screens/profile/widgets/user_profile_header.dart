@@ -19,7 +19,8 @@ import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/widgets/anymex_widgets/discord_badge_widget.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/services/commentum_service.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class UserProfileHeader extends StatefulWidget {
   final Profile user;
@@ -125,11 +126,10 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                       child: IgnorePointer(
                         child: Opacity(
                           opacity: 0.6,
-                          child: CachedNetworkImage(
+                          child: AnymeXImage(
                             imageUrl: widget.profileEffect!,
                             fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                            radius: 0,
                           ),
                         ),
                       ),
@@ -143,7 +143,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
             left: isDesktop ? 40.0 : 20.0,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.4),
+                color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                 shape: BoxShape.circle,
               ),
               child: IconButton(
@@ -208,21 +208,20 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                       name,
                                       style: TextStyle(
                                         fontSize: 28,
-                                        fontFamily: 'Linotte',
                                         fontWeight: FontWeight.w800,
                                         letterSpacing: -0.5,
                                         color:
-                                            context.theme.colorScheme.onSurface,
+                                            context.colors.onSurface,
                                         shadows: [
                                           Shadow(
                                             color:
-                                                Colors.black.withOpacity(0.7),
+                                                Colors.black.opaque(0.7, iReallyMeanIt: true),
                                             blurRadius: 12,
                                             offset: const Offset(0, 2),
                                           ),
                                           Shadow(
                                             color:
-                                                Colors.black.withOpacity(0.4),
+                                                Colors.black.opaque(0.4, iReallyMeanIt: true),
                                             blurRadius: 24,
                                             offset: const Offset(0, 4),
                                           ),
@@ -252,7 +251,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(0.4),
+                                          color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                           borderRadius:
                                               BorderRadius.circular(20),
                                         ),
@@ -288,7 +287,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                 horizontal: 10, vertical: 4),
                                             decoration: BoxDecoration(
                                               color:
-                                                  Colors.black.withOpacity(0.4),
+                                                  Colors.black.opaque(0.4, iReallyMeanIt: true),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                             ),
@@ -330,7 +329,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                               horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
                                             color:
-                                                Colors.black.withOpacity(0.4),
+                                                Colors.black.opaque(0.4, iReallyMeanIt: true),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
@@ -419,13 +418,13 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                       color: _isFollowHovered
                                           ? (widget.isFollowingUser == true
                                               ? const Color(0xFFE85D75)
-                                              : context.theme.colorScheme
+                                              : context.colors
                                                   .primaryContainer
-                                                  .withOpacity(0.4))
+                                                  .opaque(0.4, iReallyMeanIt: true))
                                           : (widget.isFollowingUser == true
                                               ? context
                                                   .theme.colorScheme.primary
-                                              : Colors.black.withOpacity(0.4)),
+                                              : Colors.black.opaque(0.4, iReallyMeanIt: true)),
                                       borderRadius: BorderRadius.circular(10),
                                       border: _isFollowHovered
                                           ? Border.all(
@@ -434,7 +433,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                       ? const Color(0xFFE85D75)
                                                       : context.theme
                                                           .colorScheme.primary
-                                                          .withOpacity(0.5),
+                                                          .opaque(0.5, iReallyMeanIt: true),
                                             )
                                           : null,
                                       boxShadow: _isFollowHovered
@@ -443,10 +442,10 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                 color: widget.isFollowingUser ==
                                                         true
                                                     ? const Color(0xFFE85D75)
-                                                        .withOpacity(0.3)
-                                                    : context.theme.colorScheme
+                                                        .opaque(0.3, iReallyMeanIt: true)
+                                                    : context.colors
                                                         .primary
-                                                        .withOpacity(0.3),
+                                                        .opaque(0.3, iReallyMeanIt: true),
                                                 blurRadius: 10,
                                                 spreadRadius: 1,
                                               ),
@@ -496,11 +495,11 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                 ? (widget.isFollowingUser ==
                                                         true
                                                     ? Colors.white
-                                                    : context.theme.colorScheme
+                                                    : context.colors
                                                         .primary)
                                                 : (widget.isFollowingUser ==
                                                         true
-                                                    ? context.theme.colorScheme
+                                                    ? context.colors
                                                         .onPrimary
                                                     : Colors.white),
                                           ),
@@ -517,17 +516,16 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                       widget.isFollowerOfUser),
                                           style: TextStyle(
                                             fontSize: 13,
-                                            fontFamily: 'Linotte',
                                             fontWeight: FontWeight.bold,
                                             color: _isFollowHovered
                                                 ? (widget.isFollowingUser ==
                                                         true
                                                     ? Colors.white
-                                                    : context.theme.colorScheme
+                                                    : context.colors
                                                         .primary)
                                                 : (widget.isFollowingUser ==
                                                         true
-                                                    ? context.theme.colorScheme
+                                                    ? context.colors
                                                         .onPrimary
                                                     : Colors.white),
                                           ),

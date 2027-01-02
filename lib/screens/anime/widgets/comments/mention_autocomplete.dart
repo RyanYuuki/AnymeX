@@ -9,6 +9,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class MentionAutocomplete extends StatefulWidget {
   final TextEditingController controller;
@@ -182,7 +183,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       return;
     }
 
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final screenWidth = MediaQuery.of(context).size.width;
 
     if (_overlayEntry == null) {
@@ -220,7 +221,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
       borderRadius: BorderRadius.circular(16),
       color: colorScheme.surfaceContainerHigh,
       border: Border.all(
-        color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+        color: colorScheme.outlineVariant.opaque(0.25, iReallyMeanIt: true),
         width: 1,
       ),
       child: Column(
@@ -259,7 +260,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
           ),
           Divider(
             height: 1,
-            color: colorScheme.outlineVariant.withValues(alpha: 0.15),
+            color: colorScheme.outlineVariant.opaque(0.15, iReallyMeanIt: true),
           ),
           // Results list
           Flexible(
@@ -271,7 +272,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                         context.l10n.noUsersFound,
                         size: 13,
                         color:
-                            colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                            colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                       ),
                     ),
                   )
@@ -303,7 +304,7 @@ class _MentionAutocompleteState extends State<MentionAutocomplete> {
                               horizontal: 8, vertical: 6),
                           borderRadius: BorderRadius.circular(10),
                           color: isSelected
-                              ? colorScheme.primary.withValues(alpha: 0.15)
+                              ? colorScheme.primary.opaque(0.15, iReallyMeanIt: true)
                               : Colors.transparent,
                           child: Row(
                             children: [

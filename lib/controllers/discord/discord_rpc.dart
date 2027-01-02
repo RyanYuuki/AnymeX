@@ -18,6 +18,7 @@ import 'package:flutter/widgets.dart';
 import 'package:dart_discord_presence/dart_discord_presence.dart';
 import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
+import 'package:anymex/utils/logger.dart';
 
 enum DiscordKeys { token, profile }
 
@@ -241,7 +242,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       try {
         profile.value = DiscordProfile.fromJson(jsonDecode(profileJson));
       } catch (e) {
-        print('Error loading profile: $e');
+        Logger.i('Error loading profile: $e');
       }
     }
   }
@@ -305,11 +306,11 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
             _isConnected.value = true;
             _armHeadlessHeartbeat();
           } else {
-            print('Failed to update Discord headless presence');
+            Logger.i('Failed to update Discord headless presence');
           }
         }
       } catch (e) {
-        print('Error updating Discord headless presence: $e');
+        Logger.i('Error updating Discord headless presence: $e');
       }
       return;
     }
@@ -363,7 +364,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     }
 
     if (_token.value.isEmpty) {
-      print('No token available');
+      Logger.i('No token available');
       return;
     }
 
@@ -381,18 +382,18 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         final data = jsonDecode(response.body);
         final userProfile = DiscordProfile.fromJson(data);
         await _saveProfile(userProfile);
-        print('Profile fetched: ${userProfile.displayName}');
+        Logger.i('Profile fetched: ${userProfile.displayName}');
       } else if (response.statusCode == 401) {
-        print('Invalid token, logging out');
+        Logger.i('Invalid token, logging out');
         await logout();
         if (Get.context != null) {
           snackBar(Get.context!.l10n.sessionExpiredPleaseLoginAgain);
         }
       } else {
-        print('Failed to fetch profile: ${response.statusCode}');
+        Logger.i('Failed to fetch profile: ${response.statusCode}');
       }
     } catch (e) {
-      print('Error fetching profile: $e');
+      Logger.i('Error fetching profile: $e');
     } finally {
       _isLoading.value = false;
     }
@@ -413,7 +414,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       return;
     }
     if (_isConnected.value) {
-      print('Already connected to Discord RPC');
+      Logger.i('Already connected to Discord RPC');
       return;
     }
 
@@ -438,7 +439,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       }
       if (isMobile) {
         if (_token.value.isEmpty) {
-          print('No token found. Please login first.');
+          Logger.i('No token found. Please login first.');
           return;
         }
         await _connectMobileGateway();
@@ -446,7 +447,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         await _initializeDesktopRPC();
       }
     } catch (e) {
-      print('Error connecting: $e');
+      Logger.i('Error connecting: $e');
     } finally {
       if (_connectCompleter != null && !_connectCompleter!.isCompleted) {
         _connectCompleter!.complete();
@@ -457,7 +458,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
   Future<void> _initializeDesktopRPC() async {
     try {
       if (!DiscordRPC.isAvailable) {
-        print('Discord RPC not available on this platform');
+        Logger.i('Discord RPC not available on this platform');
         _isConnected.value = false;
         return;
       }
@@ -465,17 +466,17 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       _onReadySub?.cancel();
       _onReadySub = _discordRPC!.onReady.listen((event) {
         _isConnected.value = true;
-        print('Connected to Discord RPC (Desktop) as ${event.user.username}');
+        Logger.i('Connected to Discord RPC (Desktop) as ${event.user.username}');
       });
       _onDisconnectedSub?.cancel();
       _onDisconnectedSub = _discordRPC!.onDisconnected.listen((event) {
         _isConnected.value = false;
-        print('Disconnected from Discord RPC (Desktop): ${event.message}');
+        Logger.i('Disconnected from Discord RPC (Desktop): ${event.message}');
       });
 
       await _discordRPC!.initialize(_applicationId);
       _isConnected.value = true;
-      print('Initialized Discord RPC (Desktop)');
+      Logger.i('Initialized Discord RPC (Desktop)');
 
       if (_lastPresenceReplay != null) {
         await _lastPresenceReplay!();
@@ -486,7 +487,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         );
       }
     } catch (e) {
-      print('Failed to connect to Discord RPC: $e');
+      Logger.i('Failed to connect to Discord RPC: $e');
       _isConnected.value = false;
     }
   }
@@ -495,20 +496,20 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
     _isOAuthLinked.value = DiscordOAuth.isLinked;
     if (DiscordOAuth.isLinked) {
       if (_isConnected.value) return true;
-      print('Skipping $action: Discord OAuth not connected');
+      Logger.i('Skipping $action: Discord OAuth not connected');
       return false;
     }
     if (isMobile) {
       final socketReady = _gatewaySocket != null && _isConnected.value;
       if (!socketReady) {
-        print('Skipping $action: Discord gateway not connected (Mobile)');
+        Logger.i('Skipping $action: Discord gateway not connected (Mobile)');
       }
       return socketReady;
     }
     final connected = _discordRPC != null && _isConnected.value;
     if (!connected) {
       _isConnected.value = false;
-      print('Skipping $action: Discord RPC is not connected (Desktop)');
+      Logger.i('Skipping $action: Discord RPC is not connected (Desktop)');
       return false;
     }
     return true;
@@ -522,14 +523,14 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       _gatewaySocket!.listen(
         _handleGatewayMessage,
         onError: (error) {
-          print('Gateway error: $error');
+          Logger.i('Gateway error: $error');
           _isConnected.value = false;
           if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
             _readyCompleter!.complete();
           }
         },
         onDone: () {
-          print('Gateway connection closed: ${_gatewaySocket?.closeCode} ${_gatewaySocket?.closeReason ?? ''}');
+          Logger.i('Gateway connection closed: ${_gatewaySocket?.closeCode} ${_gatewaySocket?.closeReason ?? ''}');
           _isConnected.value = false;
           _heartbeatTimer?.cancel();
           if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
@@ -543,10 +544,10 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         onTimeout: () {},
       );
       if (_isConnected.value) {
-        print('Connected to Discord Gateway (Mobile)');
+        Logger.i('Connected to Discord Gateway (Mobile)');
       }
     } catch (e) {
-      print('Failed to connect to Discord Gateway: $e');
+      Logger.i('Failed to connect to Discord Gateway: $e');
       _isConnected.value = false;
       if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
         _readyCompleter!.complete();
@@ -564,11 +565,11 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
     switch (op) {
       case 7:
-        print('Discord Gateway requested reconnect');
+        Logger.i('Discord Gateway requested reconnect');
         _reconnect();
         break;
       case 9:
-        print('Discord Gateway invalid session');
+        Logger.i('Discord Gateway invalid session');
         break;
       case 10:
         _heartbeatInterval = data['d']['heartbeat_interval'];
@@ -583,7 +584,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           if (_readyCompleter != null && !_readyCompleter!.isCompleted) {
             _readyCompleter!.complete();
           }
-          print('Discord Gateway Ready (Mobile)');
+          Logger.i('Discord Gateway Ready (Mobile)');
           if (_lastPresenceReplay != null) {
             _lastPresenceReplay!();
           } else {
@@ -596,7 +597,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         break;
       case 11:
         _heartbeatAckReceived = true;
-        print('Heartbeat acknowledged');
+        Logger.i('Heartbeat acknowledged');
         break;
     }
   }
@@ -633,7 +634,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
   void _sendHeartbeat() {
     if (!_heartbeatAckReceived) {
-      print('Heartbeat ACK missed. Reconnecting...');
+      Logger.i('Heartbeat ACK missed. Reconnecting...');
       _reconnect();
       return;
     }
@@ -653,7 +654,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       }
       if (Platform.isAndroid || Platform.isIOS) {
         final processedUrl = await urlToDcAsset(url ?? _getAppIconUrl());
-        print('Processed image URL: $processedUrl');
+        Logger.i('Processed image URL: $processedUrl');
         return processedUrl;
       }
 
@@ -663,7 +664,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
 
       return url;
     } catch (e) {
-      print('Error processing image URL: $e');
+      Logger.i('Error processing image URL: $e');
       return _getAppIconUrl();
     }
   }
@@ -673,7 +674,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       return _assetCache[url]!;
     }
     try {
-      print('Converting URL to Discord asset: $url');
+      Logger.i('Converting URL to Discord asset: $url');
 
       final resp = await Dio().post(
         "https://discord.com/api/v9/applications/$_applicationId/external-assets",
@@ -690,19 +691,19 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         }),
       );
 
-      print('Discord asset conversion response: ${resp.statusCode}');
+      Logger.i('Discord asset conversion response: ${resp.statusCode}');
 
       if (resp.statusCode == 200 && resp.data != null && resp.data.isNotEmpty) {
         final assetPath = "mp:${resp.data[0]['external_asset_path']}";
-        print('Successfully converted to asset: $assetPath');
+        Logger.i('Successfully converted to asset: $assetPath');
         _assetCache[url] = assetPath;
         return assetPath;
       } else {
-        print('Failed to convert asset: ${resp.statusCode} - ${resp.data}');
+        Logger.i('Failed to convert asset: ${resp.statusCode} - ${resp.data}');
         return url;
       }
     } catch (e) {
-      print('Error converting URL to Discord asset: $e');
+      Logger.i('Error converting URL to Discord asset: $e');
       return url;
     }
   }
@@ -761,7 +762,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       }
       if (!_isConnected.value) await connect();
       if (!_isConnected.value || !_canUseDesktopRpc('updateAnimePresence')) {
-        print('Discord not connected');
+        Logger.i('Discord not connected');
         return;
       }
 
@@ -860,7 +861,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           },
         });
         await _sendMobilePresence(presencePayload);
-        print('Anime presence updated successfully (Mobile)');
+        Logger.i('Anime presence updated successfully (Mobile)');
       } else {
         try {
           await _discordRPC!.setPresence(
@@ -891,9 +892,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
               ],
             ),
           );
-          print('Anime presence updated successfully');
+          Logger.i('Anime presence updated successfully');
         } catch (e) {
-          print('Error updating anime presence: $e');
+          Logger.i('Error updating anime presence: $e');
         }
       }
     });
@@ -919,7 +920,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       if (!_isConnected.value) await connect();
       if (!_isConnected.value ||
           !_canUseDesktopRpc('updateAnimePresencePaused')) {
-        print('Discord not connected');
+        Logger.i('Discord not connected');
         return;
       }
 
@@ -977,7 +978,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           },
         });
         await _sendMobilePresence(presencePayload);
-        print('Paused anime presence updated successfully (Mobile)');
+        Logger.i('Paused anime presence updated successfully (Mobile)');
       } else {
         try {
           await _discordRPC!.setPresence(
@@ -1002,9 +1003,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
               ],
             ),
           );
-          print('Paused anime presence updated successfully');
+          Logger.i('Paused anime presence updated successfully');
         } catch (e) {
-          print('Error updating paused anime presence: $e');
+          Logger.i('Error updating paused anime presence: $e');
         }
       }
     });
@@ -1033,7 +1034,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       }
       if (!_isConnected.value) await connect();
       if (!_isConnected.value || !_canUseDesktopRpc('updateMangaPresence')) {
-        print('Discord not connected');
+        Logger.i('Discord not connected');
         return;
       }
 
@@ -1114,7 +1115,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           },
         });
         await _sendMobilePresence(presencePayload);
-        print('Manga presence updated successfully (Mobile)');
+        Logger.i('Manga presence updated successfully (Mobile)');
       } else {
         try {
           await _discordRPC!.setPresence(
@@ -1139,9 +1140,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
               ],
             ),
           );
-          print('Manga presence updated successfully');
+          Logger.i('Manga presence updated successfully');
         } catch (e) {
-          print('Error updating manga presence: $e');
+          Logger.i('Error updating manga presence: $e');
         }
       }
     });
@@ -1158,7 +1159,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       }
       if (!_isConnected.value) await connect();
       if (!_isConnected.value || !_canUseDesktopRpc('updateMediaPresence')) {
-        print('Discord not connected');
+        Logger.i('Discord not connected');
         return;
       }
 
@@ -1235,7 +1236,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           },
         });
         await _sendMobilePresence(presencePayload);
-        print('Media presence updated successfully (Mobile)');
+        Logger.i('Media presence updated successfully (Mobile)');
       } else {
         try {
           await _discordRPC!.setPresence(
@@ -1260,9 +1261,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
               ],
             ),
           );
-          print('Media presence updated successfully');
+          Logger.i('Media presence updated successfully');
         } catch (e) {
-          print('Error updating media presence: $e');
+          Logger.i('Error updating media presence: $e');
         }
       }
     });
@@ -1292,7 +1293,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
       if (!isEnabled) return;
       if (!_isConnected.value) await connect();
       if (!_isConnected.value || !_canUseDesktopRpc('updateBrowsingPresence')) {
-        print('Discord not connected');
+        Logger.i('Discord not connected');
         return;
       }
 
@@ -1351,7 +1352,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
           },
         });
         await _sendMobilePresence(presencePayload);
-        print('Browsing presence updated successfully (Mobile)');
+        Logger.i('Browsing presence updated successfully (Mobile)');
       } else {
         try {
           await _discordRPC!.setPresence(
@@ -1365,9 +1366,9 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
               ),
             ),
           );
-          print('Browsing presence updated successfully');
+          Logger.i('Browsing presence updated successfully');
         } catch (e) {
-          print('Error updating browsing presence: $e');
+          Logger.i('Error updating browsing presence: $e');
         }
       }
     });
@@ -1399,14 +1400,14 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         },
       };
       _gatewaySocket?.add(jsonEncode(payload));
-      print('Presence cleared successfully');
+      Logger.i('Presence cleared successfully');
     } else {
       if (_discordRPC != null) {
         try {
           await _discordRPC!.clearPresence();
-          print('Presence cleared successfully');
+          Logger.i('Presence cleared successfully');
         } catch (e) {
-          print('Error clearing presence: $e');
+          Logger.i('Error clearing presence: $e');
         }
       }
     }
@@ -1441,7 +1442,7 @@ class DiscordRPCController extends GetxController with WidgetsBindingObserver {
         try {
           await _discordRPC!.dispose();
         } catch (e) {
-          print('Error disconnecting from Discord RPC: $e');
+          Logger.i('Error disconnecting from Discord RPC: $e');
         }
         _discordRPC = null;
       }

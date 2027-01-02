@@ -431,7 +431,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(
-          color: cs.onSurface.withValues(alpha: 0.12),
+          color: cs.onSurface.opaque(0.12, iReallyMeanIt: true),
           width: 1,
         ),
       ),
@@ -853,7 +853,7 @@ class _SettingsThemeState extends State<SettingsTheme> {
                         boxShadow: [
                           BoxShadow(
                             color: (isValid ? previewColor : Colors.grey)
-                                .withOpacity(0.4),
+                                .opaque(0.4, iReallyMeanIt: true),
                             blurRadius: 12,
                             spreadRadius: 2,
                           ),

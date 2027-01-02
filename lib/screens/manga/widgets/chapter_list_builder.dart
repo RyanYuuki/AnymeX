@@ -14,9 +14,11 @@ import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/animation/widget_animations.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_data.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
@@ -1201,11 +1203,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                 SizedBox(
                   width: 20,
                   height: 20,
-                  child: CircularProgressIndicator(
+                  child: AnymeXProgressIndicator(
                     value: data.progressValue,
                     strokeWidth: 2.0,
-                    backgroundColor: colors.primary.withOpacity(0.15),
-                    color: colors.primary,
+                    backgroundColor: colors.primary.opaque(0.15, iReallyMeanIt: true),
                   ),
                 ),
               ] else if (data.isRead || data.progressValue >= 0.95) ...[
@@ -1301,7 +1302,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: data.isSelected
-                ? colors.secondary.withValues(alpha: 0.4)
+                ? colors.secondary.opaque(0.4, iReallyMeanIt: true)
                 : colors.surfaceContainerHighest.opaque(0.4),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
@@ -1431,9 +1432,11 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           color: colors.onSurface.opaque(0.08, iReallyMeanIt: true),
         ),
       ),
-      child: ListTile(
+      child: AnymeXTile(
         onTap: onTap,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        showChevron: false,
+        backgroundColor: Colors.transparent,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: data.progressPercentage > 0
             ? SizedBox(
                 width: 32,
@@ -1441,11 +1444,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    CircularProgressIndicator(
+                    AnymeXProgressIndicator(
                       value: data.progressValue,
                       strokeWidth: 3,
                       backgroundColor: colors.surfaceContainer,
-                      color: colors.primary,
                     ),
                     AnymeXText(
                       '${data.progressPercentage}%',
@@ -1462,26 +1464,24 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                     : colors.primary,
                 size: 20,
               ),
-        title: AnymeXText(
-          context.l10n.chapterNumberTitle(
-            chapter.formattedNumber,
-            chapter.title?.isNotEmpty == true
-                ? chapter.title!
-                : "Chapter ${chapter.formattedNumber}",
-          ),
-          size: 13,
-          variant: TextVariant.semiBold,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        title: context.l10n.chapterNumberTitle(
+          chapter.formattedNumber,
+          chapter.title?.isNotEmpty == true
+              ? chapter.title!
+              : "Chapter ${chapter.formattedNumber}",
+        ),
+        maxLines: 1,
+        titleStyle: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
           color: data.isSelected ? colors.primary : null,
         ),
-        subtitle: chapter.scanlator?.isNotEmpty == true
-            ? AnymeXText(
-                chapter.scanlator!,
-                size: 11,
-                color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
-              )
-            : null,
+        subtitle:
+            chapter.scanlator?.isNotEmpty == true ? chapter.scanlator : null,
+        subtitleStyle: TextStyle(
+          fontSize: 11,
+          color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
+        ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1531,10 +1531,9 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
             return SizedBox(
               width: 12,
               height: 12,
-              child: CircularProgressIndicator(
+              child: AnymeXProgressIndicator(
                 value: state.progress > 0 ? state.progress : null,
                 strokeWidth: 2,
-                color: colors.primary,
               ),
             );
           case DownloadItemStatus.queued:
@@ -1640,10 +1639,9 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                       SizedBox(
                         width: 22,
                         height: 22,
-                        child: CircularProgressIndicator(
+                        child: AnymeXProgressIndicator(
                           value: state.progress > 0 ? state.progress : null,
                           strokeWidth: 2,
-                          color: colors.primary,
                         ),
                       ),
                       Icon(
@@ -1675,13 +1673,10 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  SizedBox(
+                  const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 1.8,
-                      color: colors.primary.opaque(0.6),
-                    ),
+                    child: AnymeXProgressIndicator(),
                   ),
                   Icon(
                     Icons.access_time_rounded,
@@ -1818,26 +1813,15 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
     String extName,
     String mediaTitle,
   ) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title:
-            AnymeXText(context.l10n.deleteChapter, variant: TextVariant.bold),
-        content: AnymeXText(
-            context.l10n.confirmDeleteChapter(chMeta.chapter.formattedNumber)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: AnymeXText(context.l10n.delete, color: ctx.colors.error),
-          ),
-        ],
-      ),
-    );
-    if (confirm == true) {
+    var confirm = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteChapter,
+      message: context.l10n.confirmDeleteChapter(chMeta.chapter.formattedNumber),
+      cancelText: context.l10n.cancel,
+      confirmText: context.l10n.delete,
+      onConfirm: () => confirm = true,
+    ).show(context);
+    if (confirm) {
       await _downloadController.deleteChapter(
         extName,
         mediaTitle,

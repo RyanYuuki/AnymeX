@@ -186,7 +186,7 @@ class _BigCarouselPortraitState
     required VoidCallback onLongPress,
     required VoidCallback onDescriptionTap,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final rating = media.rating.toString();
     final cleanDescription = media.description
         .replaceAll(RegExp(r'<[^>]*>'), '')
@@ -210,7 +210,7 @@ class _BigCarouselPortraitState
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 8),
             decoration: BoxDecoration(
-              color: colors.surfaceContainerLow.withValues(alpha: 0.2),
+              color: colors.surfaceContainerLow.opaque(0.2, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(30),
             ),
             clipBehavior: Clip.antiAlias,
@@ -278,7 +278,7 @@ class _BigCarouselPortraitState
                                     horizontal: 8, vertical: 4),
                                 decoration: BoxDecoration(
                                   color: colors.tertiaryContainer
-                                      .withValues(alpha: 0.4),
+                                      .opaque(0.4, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(30),
                                 ),
                                 child: Row(
@@ -306,7 +306,7 @@ class _BigCarouselPortraitState
                             borderRadius: BorderRadius.circular(20),
                             child: Material(
                               color: colors.secondaryContainer
-                                  .withValues(alpha: 0.2),
+                                  .opaque(0.2, iReallyMeanIt: true),
                               child: InkWell(
                                 onTap: onDescriptionTap,
                                 splashColor:

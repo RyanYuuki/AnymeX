@@ -10,7 +10,10 @@ import 'package:anymex/screens/other_features.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
@@ -454,17 +457,15 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     const SizedBox(height: 12),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
+                      child: AnymeXLinearIndicator(
                         value: group.averageProgress > 0
                             ? group.averageProgress
                             : null,
                         backgroundColor:
                             theme.surfaceContainerHighest.opaque(0.4),
-                        valueColor: AlwaysStoppedAnimation(
-                          hasPausedOnly
-                              ? theme.primary.opaque(0.4)
-                              : theme.primary,
-                        ),
+                        color: hasPausedOnly
+                            ? theme.primary.opaque(0.4)
+                            : theme.primary,
                         minHeight: 4.5,
                       ),
                     ),
@@ -674,9 +675,9 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           if (task.status == DownloadStatus.fetchingServer) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
+              child: AnymeXLinearIndicator(
                 backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
-                valueColor: AlwaysStoppedAnimation(theme.primary),
+                color: theme.primary,
                 minHeight: 4,
               ),
             ),
@@ -684,14 +685,12 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           ] else if (task.isDownloading || task.isPaused) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
+              child: AnymeXLinearIndicator(
                 value: task.progress,
                 backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
-                valueColor: AlwaysStoppedAnimation(
-                  task.isPaused
-                      ? theme.primary.opaque(0.4)
-                      : theme.primary,
-                ),
+                color: task.isPaused
+                    ? theme.primary.opaque(0.4)
+                    : theme.primary,
                 minHeight: 4,
               ),
             ),
@@ -699,9 +698,9 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           ] else if (task.isQueued) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
+              child: AnymeXLinearIndicator(
                 backgroundColor: theme.surfaceContainerHighest.opaque(0.4),
-                valueColor: AlwaysStoppedAnimation(theme.primary.opaque(0.3)),
+                color: theme.primary.opaque(0.3),
                 minHeight: 4,
               ),
             ),
@@ -903,7 +902,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                 if (snapshot.connectionState != ConnectionState.done) {
                   return const SizedBox(
                     height: 240,
-                    child: Center(child: CircularProgressIndicator()),
+                    child: Center(child: AnymeXProgressIndicator()),
                   );
                 }
                 return _buildServerSheetContent(
@@ -962,13 +961,10 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                     variant: TextVariant.bold, size: 18),
                 if (isLoading) ...[
                   const SizedBox(width: 10),
-                  SizedBox(
+                  const SizedBox(
                     width: 14,
                     height: 14,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: theme.primary,
-                    ),
+                    child: AnymeXProgressIndicator(strokeWidth: 2),
                   ),
                 ],
               ],
@@ -977,7 +973,7 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
           if (servers.isEmpty && isLoading)
             const SizedBox(
               height: 180,
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: AnymeXProgressIndicator()),
             )
           else if (servers.isEmpty && !isLoading)
             SizedBox(
@@ -994,16 +990,13 @@ class _ActiveDownloadsState extends State<ActiveDownloads> {
                 itemCount: servers.length,
                 itemBuilder: (context, index) {
                   final server = servers[index];
-                  return ListTile(
-                    leading: Icon(Icons.dns_rounded, color: theme.primary),
-                    title: AnymeXText(
-                        server.quality ?? context.l10n.unknownQuality,
-                        variant: TextVariant.semiBold),
-                    subtitle: AnymeXText(
-                      server.originalUrl ?? server.url ?? '',
-                      size: 12,
-                      maxLines: 1,
-                    ),
+                  return AnymeXTile(
+                    icon: Icons.dns_rounded,
+                    iconColor: theme.primary,
+                    title: server.quality ?? context.l10n.unknownQuality,
+                    subtitle: server.originalUrl ?? server.url ?? '',
+                    showChevron: false,
+                    maxLines: 1,
                     onTap: () {
                       Get.find<DownloadController>()
                           .manualSelectServerForTask(task, server);

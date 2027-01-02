@@ -1,9 +1,14 @@
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:expressive_loading_indicator/expressive_loading_indicator.dart';
 import 'package:flutter/material.dart';
 
@@ -143,17 +148,17 @@ class _AnymeXModerationActionSheetState
   Color _getActionColor(ColorScheme colorScheme) {
     switch (_currentAction) {
       case ModerationActionType.warn:
-        return Colors.amber;
+        return colorScheme.tertiary;
       case ModerationActionType.mute:
-        return Colors.orange;
+        return colorScheme.tertiary;
       case ModerationActionType.ban:
         return colorScheme.error;
       case ModerationActionType.shadowBan:
-        return Colors.deepPurple;
+        return colorScheme.error;
       case ModerationActionType.unban:
-        return Colors.green;
+        return colorScheme.primary;
       case ModerationActionType.unmute:
-        return Colors.teal;
+        return colorScheme.secondary;
     }
   }
 
@@ -237,10 +242,7 @@ class _AnymeXModerationActionSheetState
     if (reason.isEmpty &&
         _currentAction != ModerationActionType.unban &&
         _currentAction != ModerationActionType.unmute) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-            content: AnymeXText(context.l10n.pleaseProvideAReasonForThis)),
-      );
+      warningSnackBar(context.l10n.pleaseProvideAReasonForThis);
       return;
     }
 
@@ -266,8 +268,7 @@ class _AnymeXModerationActionSheetState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final actionColor = _getActionColor(colorScheme);
 
     return SingleChildScrollView(
@@ -312,7 +313,7 @@ class _AnymeXModerationActionSheetState
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               color:
-                                  colorScheme.primary.withValues(alpha: 0.15),
+                                  colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                               radius: 6,
                               child: AnymeXText(
                                 widget.targetClientType!.toUpperCase(),
@@ -337,10 +338,10 @@ class _AnymeXModerationActionSheetState
                 AnymeXContainer(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  color: actionColor.withValues(alpha: 0.15),
+                  color: actionColor.opaque(0.15, iReallyMeanIt: true),
                   radius: 8,
                   border:
-                      Border.all(color: actionColor.withValues(alpha: 0.4)),
+                      Border.all(color: actionColor.opaque(0.4, iReallyMeanIt: true)),
                   child: AnymeXText(
                     _getActionTitle(),
                     color: actionColor,
@@ -369,15 +370,9 @@ class _AnymeXModerationActionSheetState
                 ..._durationPresets.map((preset) {
                   final isSelected = !_isCustomDuration &&
                       _selectedDurationHours == preset.hours;
-                  return ChoiceChip(
-                    label: AnymeXText(preset.label),
-                    selected: isSelected,
-                    selectedColor: actionColor.withValues(alpha: 0.2),
-                    labelStyle: TextStyle(
-                      color: isSelected ? actionColor : colorScheme.onSurface,
-                      fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
-                    ),
+                  return AnymeXChip(
+                    label: preset.label,
+                    isSelected: isSelected,
                     onSelected: (selected) {
                       if (selected) {
                         setState(() {
@@ -388,16 +383,9 @@ class _AnymeXModerationActionSheetState
                     },
                   );
                 }),
-                ChoiceChip(
-                  label: AnymeXText(context.l10n.customEllipsis),
-                  selected: _isCustomDuration,
-                  selectedColor: actionColor.withValues(alpha: 0.2),
-                  labelStyle: TextStyle(
-                    color:
-                        _isCustomDuration ? actionColor : colorScheme.onSurface,
-                    fontWeight:
-                        _isCustomDuration ? FontWeight.bold : FontWeight.normal,
-                  ),
+                AnymeXChip(
+                  label: context.l10n.customEllipsis,
+                  isSelected: _isCustomDuration,
                   onSelected: (selected) {
                     if (selected) {
                       setState(() {
@@ -430,15 +418,16 @@ class _AnymeXModerationActionSheetState
                     ),
                   ),
                   const SizedBox(width: 10),
-                  SegmentedButton<String>(
-                    segments: [
-                      ButtonSegment(value: 'hours', label: AnymeXText(context.l10n.hours)),
-                      ButtonSegment(value: 'days', label: AnymeXText(context.l10n.days2)),
+                  AnymeXSegmentedButtonGroup<String>(
+                    height: 44,
+                    selected: _customUnit,
+                    items: [
+                      (value: 'hours', title: context.l10n.hours, icon: null),
+                      (value: 'days', title: context.l10n.days2, icon: null),
                     ],
-                    selected: {_customUnit},
-                    onSelectionChanged: (selection) {
+                    onSelected: (unit) {
                       setState(() {
-                        _customUnit = selection.first;
+                        _customUnit = unit;
                       });
                     },
                   ),
@@ -451,9 +440,9 @@ class _AnymeXModerationActionSheetState
             AnymeXContainer(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: actionColor.withValues(alpha: 0.08),
+              color: actionColor.opaque(0.08, iReallyMeanIt: true),
               radius: 8,
-              border: Border.all(color: actionColor.withValues(alpha: 0.2)),
+              border: Border.all(color: actionColor.opaque(0.2, iReallyMeanIt: true)),
               child: Row(
                 children: [
                   Icon(
@@ -493,20 +482,10 @@ class _AnymeXModerationActionSheetState
                 final isCurrent = _reasonController.text.trim() == reason;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
-                  child: ActionChip(
-                    label: AnymeXText(reason),
-                    avatar: isCurrent
-                        ? Icon(Icons.check, size: 14, color: actionColor)
-                        : null,
-                    backgroundColor:
-                        isCurrent ? actionColor.withValues(alpha: 0.15) : null,
-                    labelStyle: TextStyle(
-                      fontSize: 12,
-                      color: isCurrent ? actionColor : null,
-                      fontWeight:
-                          isCurrent ? FontWeight.bold : FontWeight.normal,
-                    ),
-                    onPressed: () {
+                  child: AnymeXChip(
+                    label: reason,
+                    isSelected: isCurrent,
+                    onSelected: (_) {
                       setState(() {
                         _reasonController.text = reason;
                       });
@@ -534,29 +513,26 @@ class _AnymeXModerationActionSheetState
           const SizedBox(height: 24),
 
           // Confirm CTA Button
-          SizedBox(
+          AnymeXButton(
             width: double.infinity,
             height: 48,
-            child: FilledButton(
-              onPressed: _isSubmitting ? null : _submit,
-              style: FilledButton.styleFrom(
-                backgroundColor: actionColor,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: ExpressiveLoadingIndicator(),
-                    )
-                  : AnymeXText(
-                      context.l10n.confirmAction(_getActionTitle()),
-                      variant: TextVariant.bold,
-                      size: 15,
-                    ),
-            ),
+            onTap: _isSubmitting ? null : _submit,
+            backgroundColor: actionColor,
+            foregroundColor: colorScheme.onPrimary,
+            elevation: 0,
+            borderRadius: BorderRadius.circular(12),
+            child: _isSubmitting
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: ExpressiveLoadingIndicator(),
+                  )
+                : AnymeXText(
+                    context.l10n.confirmAction(_getActionTitle()),
+                    variant: TextVariant.bold,
+                    size: 15,
+                    color: colorScheme.onPrimary,
+                  ),
           ),
         ],
       ),

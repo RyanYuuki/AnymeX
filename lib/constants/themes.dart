@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 const Color seedColor = Colors.deepPurple;
 
 ThemeData lightMode = ThemeData(
@@ -16,7 +17,7 @@ ThemeData lightMode = ThemeData(
   ),
   textSelectionTheme: TextSelectionThemeData(
     cursorColor: seedColor,
-    selectionColor: seedColor.withValues(alpha: 0.35),
+    selectionColor: seedColor.opaque(0.35, iReallyMeanIt: true),
     selectionHandleColor: seedColor,
   ),
   pageTransitionsTheme: PageTransitionsTheme(
@@ -79,7 +80,7 @@ ThemeData darkMode = ThemeData(
   ),
   textSelectionTheme: TextSelectionThemeData(
     cursorColor: seedColor,
-    selectionColor: seedColor.withValues(alpha: 0.35),
+    selectionColor: seedColor.opaque(0.35, iReallyMeanIt: true),
     selectionHandleColor: seedColor,
   ),
   textTheme: const TextTheme(

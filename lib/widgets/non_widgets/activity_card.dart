@@ -5,7 +5,7 @@ import 'package:anymex/models/Anilist/anilist_activity.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/service_handler/params.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/screens/anime/details_page.dart';
 import 'package:anymex/screens/manga/details_page.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
@@ -15,7 +15,6 @@ import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/markdown.dart';
-import 'package:anymex/widgets/common/marquee_text.dart';
 import 'package:anymex/widgets/non_widgets/activity_composer_sheet.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 import 'package:anymex/screens/anime/widgets/list_editor.dart';
@@ -27,6 +26,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ActivityCard extends StatefulWidget {
   final AnilistActivity activity;
@@ -59,7 +59,7 @@ class _ActivityCardState extends State<ActivityCard> {
     return CircleAvatar(
       radius: radius,
       backgroundColor: Colors.transparent,
-      child: Icon(Icons.person, size: radius * 0.8, color: context.theme.colorScheme.onSurfaceVariant),
+      child: Icon(Icons.person, size: radius * 0.8, color: context.colors.onSurfaceVariant),
     );
   }
 
@@ -125,12 +125,7 @@ class _ActivityCardState extends State<ActivityCard> {
   void _toggleLike() async {
     final anilistAuth = Get.find<AnilistAuth>();
     if (!anilistAuth.isLoggedIn.value) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: AnymeXText(context.l10n.pleaseLoginFirst),
-          duration: const Duration(milliseconds: 1500),
-        ),
-      );
+      infoSnackBar(context.l10n.pleaseLoginFirst, duration: 1500);
       return;
     }
 
@@ -261,101 +256,75 @@ class _ActivityCardState extends State<ActivityCard> {
     final activity = widget.activity;
     if (activity.likes.isEmpty) return;
 
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    AnymeXSheet.custom(
+      Builder(
+        builder: (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.zero,
+                child: Row(
+                  children: [
+                    const Icon(Icons.favorite, color: Colors.red, size: 20),
+                    const SizedBox(width: 8),
+                    AnymeXText(
+                      context.l10n.likedBy,
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                        color: context.colors.onSurface,
+                      ),
+                    ),
+                    const Spacer(),
+                    AnymeXText(
+                      '${activity.likeCount}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: context.colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      style: IconButton.styleFrom(
+                        backgroundColor: context.colors.surfaceContainerHighest
+                            .opaque(0.6, iReallyMeanIt: true),
+                        shape: const CircleBorder(),
+                      ),
+                      icon: const Icon(Icons.close_rounded, size: 20),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: ListView.builder(
+                  shrinkWrap: true,
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  itemCount: activity.likes.length,
+                  itemBuilder: (_, index) {
+                    final liker = activity.likes[index];
+                    return _buildLikerTile(context, liker);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-      builder: (sheetContext) {
-        final likeCount = activity.likes.length;
-        final contentHeight = 70.0 + (likeCount * 90.0) + 16.0;
-        final screenHeight = MediaQuery.of(sheetContext).size.height;
-        final initialFraction =
-            (contentHeight / screenHeight).clamp(0.25, 0.9);
-        return DraggableScrollableSheet(
-          initialChildSize: initialFraction,
-          minChildSize: 0.25,
-          maxChildSize: 0.9,
-          expand: false,
-          builder: (dragContext, scrollController) {
-            return Container(
-              decoration: BoxDecoration(
-                color: dragContext.theme.colorScheme.surfaceContainer,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(20)),
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox(height: 8),
-                  Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: Colors.grey.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.favorite,
-                            color: Colors.red, size: 20),
-                        const SizedBox(width: 8),
-                        AnymeXText(
-                          context.l10n.likedBy,
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: dragContext.theme.colorScheme.onSurface,
-                          ),
-                        ),
-                        const Spacer(),
-                        AnymeXText(
-                          '${activity.likeCount}',
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: dragContext
-                                .theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Divider(
-                    height: 1,
-                    color: dragContext.theme.colorScheme.outlineVariant
-                        .withOpacity(0.3),
-                  ),
-                  Expanded(
-                    child: ListView.builder(
-                      controller: scrollController,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      itemCount: activity.likes.length,
-                      itemBuilder: (_, index) {
-                        final liker = activity.likes[index];
-                        return _buildLikerTile(dragContext, liker);
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
+      context,
+      showDragHandle: true,
+      useRootNavigator: true,
     );
   }
 
   Widget _buildLikerTile(BuildContext context, ActivityLiker liker) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: GestureDetector(
         onTap: () {
           Navigator.of(context).pop();
@@ -375,16 +344,14 @@ class _ActivityCardState extends State<ActivityCard> {
               fit: StackFit.expand,
               children: [
                 if (liker.bannerImage != null)
-                  CachedNetworkImage(
+                  AnymeXImage(
                     imageUrl: liker.bannerImage!,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(
-                      color: context.theme.colorScheme.surfaceContainerHigh,
-                    ),
+                    radius: 0,
                   )
                 else
                   Container(
-                    color: context.theme.colorScheme.surfaceContainerHigh,
+                    color: context.colors.surfaceContainerHigh,
                   ),
                 Container(
                   decoration: BoxDecoration(
@@ -392,8 +359,8 @@ class _ActivityCardState extends State<ActivityCard> {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        context.theme.colorScheme.surface.withOpacity(0.92),
-                        context.theme.colorScheme.surface.withOpacity(0.4),
+                        context.colors.surface.opaque(0.92, iReallyMeanIt: true),
+                        context.colors.surface.opaque(0.4, iReallyMeanIt: true),
                         Colors.transparent,
                       ],
                     ),
@@ -408,12 +375,12 @@ class _ActivityCardState extends State<ActivityCard> {
                     children: [
                       if (liker.avatarUrl != null)
                         ClipOval(
-                          child: CachedNetworkImage(
+                          child: AnymeXImage(
                             imageUrl: liker.avatarUrl!,
                             width: 48,
                             height: 48,
                             fit: BoxFit.cover,
-                            errorWidget: (context, url, error) => _buildFallbackAvatar(context, 24),
+                            radius: 0,
                           ),
                         )
                       else
@@ -426,9 +393,8 @@ class _ActivityCardState extends State<ActivityCard> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 15,
-                            fontFamily: 'Linotte',
                             fontWeight: FontWeight.w600,
-                            color: context.theme.colorScheme.onSurface,
+                            color: context.colors.onSurface,
                           ),
                         ),
                       ),
@@ -446,16 +412,9 @@ class _ActivityCardState extends State<ActivityCard> {
   void _showEditSheet() {
     final activity = widget.activity;
 
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      isScrollControlled: true,
-      backgroundColor: context.theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetContext) {
-        return Padding(
+    AnymeXSheet.custom(
+      Builder(
+        builder: (sheetContext) => Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
             left: 16,
@@ -474,7 +433,7 @@ class _ActivityCardState extends State<ActivityCard> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: context.theme.colorScheme.onSurface,
+                      color: context.colors.onSurface,
                     ),
                   ),
                   IconButton(
@@ -492,7 +451,7 @@ class _ActivityCardState extends State<ActivityCard> {
                   bottom: 12,
                 ),
                 decoration: BoxDecoration(
-                  color: context.theme.colorScheme.surfaceContainer,
+                  color: context.colors.surfaceContainer,
                   borderRadius: BorderRadius.circular(16),
                 ),
                 child: ActivityComposerSheet(
@@ -514,18 +473,20 @@ class _ActivityCardState extends State<ActivityCard> {
               const SizedBox(height: 16),
             ],
           ),
-        );
-      },
+        ),
+      ),
+      context,
+      useRootNavigator: true,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final activity = widget.activity;
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final isListActivity =
         activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
-    final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
+    final subtleText = colorScheme.onSurface.opaque(0.62, iReallyMeanIt: true);
 
     final avatarWidget = GestureDetector(
       onTap: () {
@@ -544,13 +505,12 @@ class _ActivityCardState extends State<ActivityCard> {
         children: [
           activity.authorAvatarUrl != null
               ? ClipOval(
-                  child: CachedNetworkImage(
+                  child: AnymeXImage(
                     imageUrl: activity.authorAvatarUrl!,
                     width: 22,
                     height: 22,
                     fit: BoxFit.cover,
-                    errorWidget: (context, url, error) =>
-                        _buildFallbackAvatar(context, 11),
+                    radius: 0,
                   ),
                 )
               : CircleAvatar(
@@ -628,10 +588,10 @@ class _ActivityCardState extends State<ActivityCard> {
 
     final mediaAccent = parseActivityMediaColor(activity.mediaColor);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseSurface = colorScheme.surfaceContainer.withValues(alpha: 0.42);
+    final baseSurface = colorScheme.surfaceContainer.opaque(0.42, iReallyMeanIt: true);
     final cardBg = mediaAccent != null
         ? Color.alphaBlend(
-            mediaAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+            mediaAccent.opaque(isDark ? 0.22 : 0.16, iReallyMeanIt: true),
             baseSurface,
           )
         : baseSurface;
@@ -661,7 +621,7 @@ class _ActivityCardState extends State<ActivityCard> {
         color: cardBg,
         borderRadius: cardBorderRadius,
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.16),
+          color: colorScheme.outlineVariant.opaque(0.16, iReallyMeanIt: true),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -682,13 +642,12 @@ class _ActivityCardState extends State<ActivityCard> {
                       ClipRRect(
                         borderRadius: BorderRadius.circular(posterRadius),
                         child: activity.mediaCoverUrl != null
-                            ? CachedNetworkImage(
+                            ? AnymeXImage(
                                 imageUrl: activity.mediaCoverUrl!,
                                 width: 82,
                                 height: 114,
                                 fit: BoxFit.cover,
-                                errorWidget: (context, url, error) =>
-                                    _buildFallbackPoster(context, activity),
+                                radius: 0,
                               )
                             : _buildFallbackPoster(context, activity),
                       ),
@@ -742,7 +701,7 @@ class _ActivityCardState extends State<ActivityCard> {
   }
 
   Widget _buildFallbackPoster(BuildContext context, AnilistActivity activity) {
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final words = (activity.mediaTitle ?? 'AN')
         .trim()
         .split(RegExp(r'\s+'))
@@ -822,7 +781,7 @@ class _ActivityCardState extends State<ActivityCard> {
           activity.displayText,
           style: TextStyle(
             fontSize: 14,
-            color: context.theme.colorScheme.onSurface,
+            color: context.colors.onSurface,
           ),
         );
       }
@@ -921,11 +880,11 @@ class _ActivityActionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = context.theme.colorScheme;
+    final colorScheme = context.colors;
     final radius = BorderRadius.circular(isLikedHighlight ? 14 : 999);
     final bgColor = isLikedHighlight
         ? const Color(0xFFF6B7C8)
-        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45);
+        : colorScheme.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true);
 
     return Material(
       color: bgColor,
@@ -981,11 +940,11 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
             height: 92,
             width: 260,
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerHighest
-                  .withOpacity(0.42),
+              color: context.colors.surfaceContainerHighest
+                  .opaque(0.42, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: context.theme.colorScheme.outlineVariant.withOpacity(0.22),
+                color: context.colors.outlineVariant.opaque(0.22, iReallyMeanIt: true),
               ),
             ),
           );
@@ -1019,16 +978,16 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
             width: 260,
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerHighest
-                  .withOpacity(0.52),
+              color: context.colors.surfaceContainerHighest
+                  .opaque(0.52, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color:
-                    context.theme.colorScheme.outlineVariant.withOpacity(0.28),
+                    context.colors.outlineVariant.opaque(0.28, iReallyMeanIt: true),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: context.theme.colorScheme.shadow.withOpacity(0.05),
+                  color: context.colors.shadow.opaque(0.05, iReallyMeanIt: true),
                   blurRadius: 14,
                   offset: const Offset(0, 5),
                 ),
@@ -1038,16 +997,12 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(10),
-                  child: CachedNetworkImage(
+                  child: AnymeXImage(
                     imageUrl: poster,
                     width: 54,
                     height: 76,
                     fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) => Container(
-                      width: 54,
-                      height: 76,
-                      color: context.theme.colorScheme.surfaceContainer,
-                    ),
+                    radius: 0,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1063,7 +1018,7 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
                         style: TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
-                          color: context.theme.colorScheme.onSurface,
+                          color: context.colors.onSurface,
                         ),
                       ),
                       if (format.isNotEmpty) ...[
@@ -1074,7 +1029,7 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
-                            color: context.theme.colorScheme.onSurfaceVariant,
+                            color: context.colors.onSurfaceVariant,
                           ),
                         ),
                       ],

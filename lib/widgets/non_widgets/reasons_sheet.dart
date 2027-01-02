@@ -4,7 +4,12 @@ import 'package:anymex/controllers/services/community_service.dart';
 import 'package:anymex/screens/community/user_recommendations_page.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/recommend_sheet.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -34,17 +39,15 @@ class ReasonsSheet extends StatefulWidget {
     String? voteMediaType,
     String? voteMediaId,
   }) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => ReasonsSheet(
+    AnymeXSheet.custom(
+      ReasonsSheet(
         item: item,
         mediaItemType: mediaItemType,
         voteMediaType: voteMediaType,
         voteMediaId: voteMediaId,
       ),
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -201,148 +204,46 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
   // ─────────────────────────────────────────────
 
   Future<void> _editReason(ReasonEntry reason) async {
-    final controller = TextEditingController(text: reason.text);
-    final colors = Theme.of(context).colorScheme;
+    await AnymeXSheet.custom(
+      EditReasonForm(
+        initialText: reason.text,
+        onSave: (newReason) async {
+          final profile = _sh.profileData.value;
+          final error = await CommunityService.editReason(
+            mediaType: widget.voteMediaType ?? 'anime',
+            mediaId: widget.voteMediaId ?? widget.item.media.id.toString(),
+            newReason: newReason,
+            serviceType: _serviceType,
+            profile: profile,
+          );
 
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      useRootNavigator: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+          if (!mounted) return;
+          if (error == null) {
+            successSnackBar(context.l10n.reasonUpdated);
+          } else {
+            errorSnackBar(error);
+          }
+        },
       ),
-      builder: (ctx) => Padding(
-        padding: MediaQuery.of(ctx).viewInsets,
-        child: SingleChildScrollView(
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 32),
-            color: colors.surface,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: colors.onSurfaceVariant.withOpacity(0.3),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                Row(
-                  children: [
-                    const Icon(Icons.edit_rounded,
-                        color: Colors.amber, size: 20),
-                    const SizedBox(width: 8),
-                    AnymeXText(context.l10n.editReason,
-                        style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 15,
-                            color: colors.onSurface)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: controller,
-                  minLines: 3,
-                  maxLines: 6,
-                  maxLength: 700,
-                  autofocus: true,
-                  decoration: InputDecoration(
-                    hintText: context.l10n.whyAreYouRecommendingThisMin,
-                    filled: true,
-                    fillColor: colors.surfaceContainerLow,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.outlineVariant),
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: BorderSide(color: colors.primary, width: 1.5),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.icon(
-                    onPressed: () async {
-                      final newReason = controller.text.trim();
-                      if (newReason.length < 30) {
-                        warningSnackBar(context.l10n.pleaseWriteAtLeast30Characters);
-                        return;
-                      }
-                      Navigator.of(ctx).pop();
-
-                      final profile = _sh.profileData.value;
-                      final error = await CommunityService.editReason(
-                        mediaType: widget.voteMediaType ?? 'anime',
-                        mediaId: widget.voteMediaId ??
-                            widget.item.media.id.toString(),
-                        newReason: newReason,
-                        serviceType: _serviceType,
-                        profile: profile,
-                      );
-
-                      if (!mounted) return;
-                      if (error == null) {
-                        successSnackBar(context.l10n.reasonUpdated);
-                      } else {
-                        errorSnackBar(error);
-                      }
-                    },
-                    icon: const Icon(Icons.save_rounded, size: 18),
-                    label: AnymeXText(context.l10n.saveChanges2),
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
+      context,
+      showDragHandle: true,
     );
-    controller.dispose();
   }
 
   Future<void> _deleteReason() async {
-    final colors = Theme.of(context).colorScheme;
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: AnymeXText(context.l10n.deleteReason),
-        content: AnymeXText(
-          _isAdmin
-              ? 'This reason will be deleted immediately.'
-              : context.l10n.deletionRequestSentToAdmins,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: AnymeXText(context.l10n.cancel),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: colors.error),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: AnymeXText(context.l10n.delete),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+    bool confirmed = false;
+    await AnymeXDialog(
+      title: context.l10n.deleteReason,
+      message: _isAdmin
+          ? context.l10n.thisReasonWillBeDeletedImmediately
+          : context.l10n.deletionRequestSentToAdmins,
+      confirmText: context.l10n.delete,
+      cancelText: context.l10n.cancel,
+      onConfirm: () {
+        confirmed = true;
+      },
+    ).show(context);
+    if (!confirmed) return;
 
     final profile = _sh.profileData.value;
     final (error, pending) = await CommunityService.deleteReasonWithStatus(
@@ -373,81 +274,37 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final bottomPadding = MediaQuery.paddingOf(context).bottom;
     final reasons = widget.item.reasons;
     final showVoteBar = CommunityService.votingEnabled &&
         widget.voteMediaType != null &&
         widget.voteMediaId != null;
 
-    return DraggableScrollableSheet(
-      initialChildSize: 0.65,
-      minChildSize: 0.35,
-      maxChildSize: 0.93,
-      expand: false,
-      builder: (context, scrollController) {
-        return Container(
-          decoration: BoxDecoration(
-            color: colors.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag handle
-              _buildDragHandle(colors),
-              // Header
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _buildHeader(colors),
-              ),
-              const SizedBox(height: 16),
-              // Reasons list
-              Expanded(
-                child: reasons.isEmpty
-                    ? _buildEmptyState(colors)
-                    : ListView.builder(
-                        controller: scrollController,
-                        padding: const EdgeInsets.symmetric(horizontal: 20),
-                        itemCount: reasons.length,
-                        itemBuilder: (context, index) {
-                          return Padding(
-                            padding: EdgeInsets.only(
-                                bottom: index < reasons.length - 1 ? 10 : 0),
-                            child:
-                                _buildReasonCard(colors, reasons[index], index),
-                          );
-                        },
-                      ),
-              ),
-              // Bottom section: vote bar + add button
-              if (showVoteBar || _canAddRecommendation)
-                _buildBottomSection(colors, bottomPadding, showVoteBar),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildDragHandle(ColorScheme colors) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.72,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          const SizedBox(width: 48),
-          Container(
-            width: 40,
-            height: 4,
-            decoration: BoxDecoration(
-              color: colors.onSurfaceVariant.withOpacity(0.4),
-              borderRadius: BorderRadius.circular(2),
-            ),
+          _buildHeader(colors),
+          const SizedBox(height: 16),
+          // Reasons list
+          Expanded(
+            child: reasons.isEmpty
+                ? _buildEmptyState(colors)
+                : ListView.builder(
+                    padding: EdgeInsets.zero,
+                    itemCount: reasons.length,
+                    itemBuilder: (context, index) {
+                      return Padding(
+                        padding: EdgeInsets.only(
+                            bottom: index < reasons.length - 1 ? 10 : 0),
+                        child: _buildReasonCard(colors, reasons[index], index),
+                      );
+                    },
+                  ),
           ),
-          IconButton(
-            onPressed: () => Navigator.of(context).pop(),
-            icon: Icon(Icons.close_rounded, color: colors.onSurfaceVariant),
-          ),
+          // Bottom section: vote bar + add button
+          if (showVoteBar || _canAddRecommendation)
+            _buildBottomSection(colors, showVoteBar),
         ],
       ),
     );
@@ -475,20 +332,28 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AnymeXText(title,
+              AnymeXText(
+                title,
                 variant: TextVariant.bold,
                 size: 14,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 4),
-              AnymeXText(count == 1 ? context.l10n.n1Recommendation : context.l10n.recommendations2(count.toString()),
+              AnymeXText(
+                count == 1
+                    ? context.l10n.n1Recommendation
+                    : context.l10n.recommendations2(count.toString()),
                 size: 12,
                 color: colors.onSurfaceVariant,
                 variant: TextVariant.semiBold,
               ),
             ],
           ),
+        ),
+        IconButton(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: Icon(Icons.close_rounded, color: colors.onSurfaceVariant),
         ),
       ],
     );
@@ -502,7 +367,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.rate_review_outlined,
-                size: 48, color: colors.onSurfaceVariant.withOpacity(0.4)),
+                size: 48, color: colors.onSurfaceVariant.opaque(0.4, iReallyMeanIt: true)),
             const SizedBox(height: 16),
             AnymeXText(context.l10n.noRecommendationsYet,
               size: 14,
@@ -511,7 +376,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
             const SizedBox(height: 6),
             AnymeXText(context.l10n.beTheFirstToRecommendThis,
               size: 12,
-              color: colors.onSurfaceVariant.withOpacity(0.7),
+              color: colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
             ),
           ],
         ),
@@ -548,11 +413,11 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isMine
-            ? colors.primaryContainer.withOpacity(0.25)
+            ? colors.primaryContainer.opaque(0.25, iReallyMeanIt: true)
             : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         border:
-            isMine ? Border.all(color: colors.primary.withOpacity(0.2)) : null,
+            isMine ? Border.all(color: colors.primary.opaque(0.2, iReallyMeanIt: true)) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,9 +426,8 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
           Row(
             children: [
               // Avatar
-              _ReasonAvatar(
+              AnymeXDecoratedAvatar(
                 avatarUrl: avatarUrl,
-                fallbackLetter: fallbackLetter,
                 size: 36,
               ),
               const SizedBox(width: 10),
@@ -628,7 +492,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: colors.primaryContainer.withOpacity(0.4),
+                              color: colors.primaryContainer.opaque(0.4, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: AnymeXText(context.l10n.you,
@@ -723,14 +587,13 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
     );
   }
 
-  Widget _buildBottomSection(
-      ColorScheme colors, double bottomPadding, bool showVoteBar) {
+  Widget _buildBottomSection(ColorScheme colors, bool showVoteBar) {
     return Container(
-      padding: EdgeInsets.fromLTRB(20, 12, 20, 12 + bottomPadding),
+      padding: const EdgeInsets.only(top: 12),
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(
-          top: BorderSide(color: colors.outlineVariant.withOpacity(0.3)),
+          top: BorderSide(color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true)),
         ),
       ),
       child: Column(
@@ -743,26 +606,30 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
           ],
           // Add recommendation button — hidden when not logged in or bot env not set
           if (_canAddRecommendation && !_hasMyReason)
-            SizedBox(
+            AnymeXButton(
               width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: () {
-                  Navigator.of(context).pop();
-                  RecommendSheet.show(
-                    context,
-                    widget.item.media,
-                    widget.mediaItemType,
-                    existingEntry: widget.item.rawJson,
-                  );
-                },
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: AnymeXText(context.l10n.addYourRecommendation),
-                style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+              height: 46,
+              borderRadius: BorderRadius.circular(12),
+              onTap: () {
+                Navigator.of(context).pop();
+                RecommendSheet.show(
+                  context,
+                  widget.item.media,
+                  widget.mediaItemType,
+                  existingEntry: widget.item.rawJson,
+                );
+              },
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add_rounded, size: 18, color: colors.onPrimary),
+                  const SizedBox(width: 6),
+                  AnymeXText(
+                    context.l10n.addYourRecommendation,
+                    variant: TextVariant.semiBold,
+                    color: colors.onPrimary,
                   ),
-                ),
+                ],
               ),
             ),
         ],
@@ -778,18 +645,15 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.opaque(0.35),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.outline.withOpacity(0.12)),
+        border: Border.all(color: colors.outline.opaque(0.12, iReallyMeanIt: true)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: _voteLoading
-          ? Center(
+          ? const Center(
               child: SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colors.primary,
-                ),
+                child: AnymeXProgressIndicator(),
               ),
             )
           : Row(
@@ -838,47 +702,109 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
 // Helper widgets
 // ─────────────────────────────────────────────
 
-class _ReasonAvatar extends StatelessWidget {
-  final String? avatarUrl;
-  final String fallbackLetter;
-  final double size;
+class EditReasonForm extends StatefulWidget {
+  final String initialText;
+  final String? hintText;
+  final Future<void> Function(String newReason) onSave;
 
-  const _ReasonAvatar({
-    required this.avatarUrl,
-    required this.fallbackLetter,
-    required this.size,
+  const EditReasonForm({
+    super.key,
+    required this.initialText,
+    this.hintText,
+    required this.onSave,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final hasAvatar = avatarUrl != null && avatarUrl!.isNotEmpty;
+  State<EditReasonForm> createState() => _EditReasonFormState();
+}
 
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: colors.primaryContainer,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hasAvatar
-          ? AnymeXImage(
-              imageUrl: avatarUrl!,
-              width: size,
-              height: size,
-              radius: size / 2,
-            )
-          : Center(
-              child: AnymeXText(
-                fallbackLetter.toUpperCase(),
-                style: TextStyle(
-                  fontSize: size * 0.44,
-                  fontWeight: FontWeight.w700,
-                  color: colors.onPrimaryContainer,
-                ),
-              ),
+class _EditReasonFormState extends State<EditReasonForm> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialText);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(Icons.edit_rounded, color: colors.tertiary, size: 20),
+            const SizedBox(width: 8),
+            AnymeXText(
+              context.l10n.editReason,
+              variant: TextVariant.semiBold,
+              size: 15,
+              color: colors.onSurface,
             ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _controller,
+          minLines: 3,
+          maxLines: 6,
+          maxLength: 700,
+          autofocus: true,
+          decoration: InputDecoration(
+            hintText: widget.hintText ?? context.l10n.whyAreYouRecommendingThisMin,
+            filled: true,
+            fillColor: colors.surfaceContainerLow,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.outlineVariant),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.outlineVariant),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: colors.primary, width: 1.5),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        AnymeXButton(
+          width: double.infinity,
+          height: 46,
+          borderRadius: BorderRadius.circular(12),
+          onTap: () {
+            final newReason = _controller.text.trim();
+            if (newReason.length < 30) {
+              warningSnackBar(context.l10n.pleaseWriteAtLeast30Characters);
+              return;
+            }
+            Navigator.of(context).pop();
+            widget.onSave(newReason);
+          },
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.save_rounded, size: 18, color: colors.onPrimary),
+              const SizedBox(width: 6),
+              AnymeXText(
+                context.l10n.saveChanges2,
+                variant: TextVariant.semiBold,
+                color: colors.onPrimary,
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -900,7 +826,7 @@ class _ReasonsVoteButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
 
     final activeColor = isUpvote ? colors.primary : colors.error;
     final activeBgColor = isUpvote
@@ -920,7 +846,7 @@ class _ReasonsVoteButton extends StatelessWidget {
             color: active ? activeBgColor : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border:
-                active ? Border.all(color: activeColor.withOpacity(0.2)) : null,
+                active ? Border.all(color: activeColor.opaque(0.2, iReallyMeanIt: true)) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

@@ -2,6 +2,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/search/widgets/search_filter_kit.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex_extension_runtime_bridge/Services/Mangayomi/Eval/dart/model/filter.dart';
@@ -137,7 +138,7 @@ class ExtensionFilterSheetState extends State<ExtensionFilterSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final horizontalPad = widget.isInSheet ? 0.0 : 16.0;
     final bottomPad = widget.isInSheet ? 72.0 : 88.0;
 
@@ -218,7 +219,7 @@ class ExtensionFilterSheetState extends State<ExtensionFilterSheet> {
         child: AnymeXText.bold(
           f.name,
           size: 14,
-          color: Theme.of(context).colorScheme.primary,
+          color: context.colors.primary,
         ),
       );
     }
@@ -376,7 +377,7 @@ class ExtensionFilterSheetState extends State<ExtensionFilterSheet> {
   }
 
   Widget _buildText(int i, TextFilter f) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TextFormField(
@@ -431,25 +432,13 @@ class ExtensionFilterSheetState extends State<ExtensionFilterSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 6),
-            TextField(
+            AnymeXSearchBar(
               onChanged: (val) =>
                   setState(() => _groupQueries[idx] = val.trim()),
-              decoration: InputDecoration(
-                hintText: context.l10n.search2(group.name.toLowerCase()),
-                prefixIcon: const Icon(Icons.search_rounded, size: 18),
-                isDense: true,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                filled: true,
-                fillColor: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerHighest
-                    .opaque(0.35, iReallyMeanIt: true),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  borderSide: BorderSide.none,
-                ),
-              ),
+              hintText: context.l10n.search2(group.name.toLowerCase()),
+              borderRadius: 12,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             ),
             const SizedBox(height: 10),
             if (flatItems.isEmpty && subGroups.isEmpty)

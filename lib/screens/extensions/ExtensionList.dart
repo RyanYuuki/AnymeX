@@ -540,9 +540,8 @@ class _ExtensionListState extends State<ExtensionList>
         context.l10n.holdAndDragAnyItemTo,
         style: TextStyle(
           fontSize: 11,
-          color: Colors.grey.withValues(alpha: 0.55),
+          color: Colors.grey.opaque(0.55, iReallyMeanIt: true),
           fontStyle: FontStyle.italic,
-          fontFamily: 'Linotte',
         ),
       ),
     );

@@ -5,12 +5,15 @@ import 'package:anymex/screens/profile/user_profile_page.dart';
 import 'package:anymex/screens/profile/profile_page.dart';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/services/commentum_service.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class SocialTab extends StatefulWidget {
   final int userId;
@@ -160,7 +163,13 @@ class SocialTabState extends State<SocialTab> {
     if (_socialLoading) {
       return const Padding(
         padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 40),
-        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        child: Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: AnymeXProgressIndicator(),
+          ),
+        ),
       );
     }
 
@@ -176,46 +185,24 @@ class SocialTabState extends State<SocialTab> {
           child: Row(
             children: [
               Expanded(
-                child: SegmentedButton<int>(
-                  style: SegmentedButton.styleFrom(
-                    backgroundColor: context.theme.colorScheme.surface,
-                    selectedBackgroundColor:
-                        context.theme.colorScheme.primaryContainer,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                  ),
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
+                child: AnymeXSegmentedButtonGroup<int>(
+                  selected: _socialSubTab,
+                  height: 44,
+                  items: [
+                    (
                       value: 0,
-                      label: AnymeXText(
-                        context.l10n.following(_followingTotal),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _socialSubTab == 0
-                              ? context.theme.colorScheme.onPrimaryContainer
-                              : context.theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      title: context.l10n.following(_followingTotal),
+                      icon: null,
                     ),
-                    ButtonSegment(
+                    (
                       value: 1,
-                      label: AnymeXText(
-                        context.l10n.followers(_followersTotal),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: _socialSubTab == 1
-                              ? context.theme.colorScheme.onPrimaryContainer
-                              : context.theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+                      title: context.l10n.followers(_followersTotal),
+                      icon: null,
                     ),
                   ],
-                  selected: {_socialSubTab},
-                  onSelectionChanged: (Set<int> newSelection) {
+                  onSelected: (next) {
                     setState(() {
-                      _socialSubTab = newSelection.first;
+                      _socialSubTab = next;
                     });
                   },
                 ),
@@ -228,14 +215,14 @@ class SocialTabState extends State<SocialTab> {
                   _socialListMode
                       ? Icons.grid_view_rounded
                       : Icons.view_list_rounded,
-                  color: context.theme.colorScheme.onSurfaceVariant,
+                  color: context.colors.onSurfaceVariant,
                   size: 22,
                 ),
                 tooltip: _socialListMode
                     ? context.l10n.gridViewLabel
                     : context.l10n.listViewLabel,
                 style: IconButton.styleFrom(
-                  backgroundColor: context.theme.colorScheme.surfaceContainer,
+                  backgroundColor: context.colors.surfaceContainer,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
@@ -254,8 +241,8 @@ class SocialTabState extends State<SocialTab> {
                     ? context.l10n.notFollowingAnyone
                     : context.l10n.noFollowers,
                 style: TextStyle(
-                  color: context.theme.colorScheme.onSurfaceVariant
-                      .withOpacity(0.6),
+                  color: context.colors.onSurfaceVariant
+                      .opaque(0.6, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -289,27 +276,20 @@ class SocialTabState extends State<SocialTab> {
                           children: [
                             // Banner image
                             if (user.bannerImage != null)
-                              CachedNetworkImage(
+                              AnymeXImage(
                                 imageUrl: user.bannerImage!,
                                 fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  color: context
-                                      .theme.colorScheme.surfaceContainerHigh,
-                                ),
+                                radius: 0,
                               )
                             else if (user.avatarUrl != null)
-                              CachedNetworkImage(
+                              AnymeXImage(
                                 imageUrl: user.avatarUrl!,
                                 fit: BoxFit.cover,
-                                errorWidget: (_, __, ___) => Container(
-                                  color: context
-                                      .theme.colorScheme.surfaceContainerHigh,
-                                ),
+                                radius: 0,
                               )
                             else
                               Container(
-                                color: context
-                                    .theme.colorScheme.surfaceContainerHigh,
+                                color: context.colors.surfaceContainerHigh,
                               ),
                             // Gradient overlay
                             Container(
@@ -318,10 +298,10 @@ class SocialTabState extends State<SocialTab> {
                                   begin: Alignment.centerLeft,
                                   end: Alignment.centerRight,
                                   colors: [
-                                    context.theme.colorScheme.surface
-                                        .withOpacity(0.9),
-                                    context.theme.colorScheme.surface
-                                        .withOpacity(0.4),
+                                    context.colors.surface
+                                        .opaque(0.9, iReallyMeanIt: true),
+                                    context.colors.surface
+                                        .opaque(0.4, iReallyMeanIt: true),
                                     Colors.transparent,
                                   ],
                                 ),
@@ -348,7 +328,7 @@ class SocialTabState extends State<SocialTab> {
                                       size: 15,
                                       variant: TextVariant.bold,
                                       color:
-                                          context.theme.colorScheme.onSurface,
+                                          context.colors.onSurface,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       isMarquee: true,
@@ -405,8 +385,8 @@ class SocialTabState extends State<SocialTab> {
                         padding: const EdgeInsets.symmetric(
                             vertical: 10, horizontal: 6),
                         decoration: BoxDecoration(
-                          color: context.theme.colorScheme.surfaceContainerHigh
-                              .withOpacity(0.45),
+                          color: context.colors.surfaceContainerHigh
+                              .opaque(0.45, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
@@ -426,7 +406,7 @@ class SocialTabState extends State<SocialTab> {
                                 user.name,
                                 size: 11.5,
                                 variant: TextVariant.bold,
-                                color: context.theme.colorScheme.onSurface,
+                                color: context.colors.onSurface,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 textAlign: TextAlign.center,
@@ -445,7 +425,13 @@ class SocialTabState extends State<SocialTab> {
         if (_socialLoadingMore)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 20),
-            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            child: Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: AnymeXProgressIndicator(),
+              ),
+            ),
           ),
         if (!_socialLoadingMore && !_activeSocialHasMore && list.isNotEmpty)
           Padding(
@@ -455,8 +441,8 @@ class SocialTabState extends State<SocialTab> {
                 context.l10n.noMoreUsers,
                 style: TextStyle(
                   fontSize: 12,
-                  color: context.theme.colorScheme.onSurfaceVariant
-                      .withOpacity(0.6),
+                  color: context.colors.onSurfaceVariant
+                      .opaque(0.6, iReallyMeanIt: true),
                 ),
               ),
             ),

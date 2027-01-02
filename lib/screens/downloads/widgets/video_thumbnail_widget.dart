@@ -1,8 +1,9 @@
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:anymex/utils/local_thumbnail_service.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class VideoThumbnailWidget extends StatefulWidget {
   final String videoPath;
   final double width;
@@ -65,20 +66,13 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
                 snapshot.hasData &&
                 snapshot.data != null) {
               final path = snapshot.data!;
-              return Image.file(
-                File(path),
+              return AnymeXImage(
+                imageUrl: path,
                 width: widget.width,
                 height: widget.height,
                 fit: BoxFit.cover,
-                frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
-                  if (wasSynchronouslyLoaded) return child;
-                  return AnimatedOpacity(
-                    opacity: frame == null ? 0 : 1,
-                    duration: const Duration(milliseconds: 250),
-                    curve: Curves.easeOut,
-                    child: child,
-                  );
-                },
+                radius: 0,
+                fadeInDuration: const Duration(milliseconds: 250),
               );
             }
 
@@ -116,12 +110,12 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer.withOpacity(0.5),
+            color: theme.colorScheme.surfaceContainer.opaque(0.5, iReallyMeanIt: true),
           ),
           child: Center(
             child: Icon(
               Icons.play_circle_fill_rounded,
-              color: theme.colorScheme.primary.withOpacity(0.4),
+              color: theme.colorScheme.primary.opaque(0.4, iReallyMeanIt: true),
               size: 20,
             ),
           ),

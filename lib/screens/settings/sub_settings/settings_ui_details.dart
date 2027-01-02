@@ -415,7 +415,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                     margin: const EdgeInsets.symmetric(vertical: 4),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHigh
-                          .withValues(alpha: 0.5),
+                          .opaque(0.5, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: ListTile(
@@ -515,7 +515,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
           borderRadius: BorderRadius.circular(cardRadius),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
+              color: Colors.black.opaque(0.4, iReallyMeanIt: true),
               blurRadius: 28,
               offset: const Offset(0, 10),
             ),
@@ -533,7 +533,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
           borderRadius: BorderRadius.circular(cardRadius),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.4),
+              color: Colors.black.opaque(0.4, iReallyMeanIt: true),
               blurRadius: 28,
               offset: const Offset(0, 10),
             ),
@@ -557,7 +557,7 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
             AnymeXScaffold.parseColor(media.color) ?? colors.primary;
         final baseArtworkColor = tintBlur ? colors.primary : sampleColor;
         final gradientBgColor = Color.alphaBlend(
-          baseArtworkColor.withValues(alpha: isDark ? 0.22 : 0.12),
+          baseArtworkColor.opaque(isDark ? 0.22 : 0.12, iReallyMeanIt: true),
           colors.surface,
         );
 
@@ -864,9 +864,9 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        colors.surface.withValues(alpha: 0.35),
-                        colors.surface.withValues(alpha: 0.60),
-                        colors.surface.withValues(alpha: 0.88),
+                        colors.surface.opaque(0.35, iReallyMeanIt: true),
+                        colors.surface.opaque(0.60, iReallyMeanIt: true),
+                        colors.surface.opaque(0.88, iReallyMeanIt: true),
                       ],
                       stops: const [0.0, 0.45, 1.0],
                     ),
@@ -901,12 +901,9 @@ class _SettingsUiDetailsState extends State<SettingsUiDetails> {
                       end: Alignment.bottomCenter,
                       stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
                       colors: [
-                        gradientBgColor.withValues(
-                            alpha: isDark ? 0.30 : 0.10),
-                        gradientBgColor.withValues(
-                            alpha: isDark ? 0.55 : 0.25),
-                        gradientBgColor.withValues(
-                            alpha: isDark ? 0.85 : 0.65),
+                        gradientBgColor.opaque(isDark ? 0.30 : 0.10, iReallyMeanIt: true),
+                        gradientBgColor.opaque(isDark ? 0.55 : 0.25, iReallyMeanIt: true),
+                        gradientBgColor.opaque(isDark ? 0.85 : 0.65, iReallyMeanIt: true),
                         gradientBgColor,
                         gradientBgColor,
                       ],

@@ -4,6 +4,7 @@ import 'package:anymex/database/isar_models/track.dart' as model;
 import 'package:anymex/screens/anime/watch/controls/widgets/episodes_pane.dart';
 import 'package:anymex/screens/anime/watch/controls/widgets/watch_settings_pane.dart';
 import 'package:anymex/utils/online_subtitles.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
@@ -18,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 enum _SubtitleTab { source, embedded, online }
 
 class TracksPopup extends StatelessWidget {
@@ -331,7 +333,7 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
         Expanded(
           child: Obx(() {
             if (_isSearchingOnline.value) {
-              return const Center(child: CircularProgressIndicator());
+              return const Center(child: AnymeXProgressIndicator());
             }
             if (_onlineResults.isEmpty) {
               return _buildEmpty(
@@ -372,7 +374,7 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
                         const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: AnymeXProgressIndicator(strokeWidth: 2),
                         ),
                       ],
                     ],
@@ -397,12 +399,12 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 48, color: cs.onSurface.withOpacity(0.3)),
+          Icon(icon, size: 48, color: cs.onSurface.opaque(0.3, iReallyMeanIt: true)),
           const SizedBox(height: 16),
           AnymeXText(
             message,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: cs.onSurface.withOpacity(0.5),
+              color: cs.onSurface.opaque(0.5, iReallyMeanIt: true),
             ),
           ),
         ],

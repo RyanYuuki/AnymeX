@@ -11,6 +11,7 @@ import 'package:anymex/screens/anime/widgets/episode/episode_style_registry.dart
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/string_extensions.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/common/media_entry_tiles/media_entry_tile_themes.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -129,8 +130,8 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                 child: Container(
                   width: double.infinity,
                   height: double.infinity,
-                  color: context.theme.colorScheme.scrim
-                      .withValues(alpha: _overlayAnimation.value),
+                  color: context.colors.scrim
+                      .opaque(_overlayAnimation.value, iReallyMeanIt: true),
                 ),
               ),
               ValueListenableBuilder<bool>(
@@ -153,30 +154,30 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                       height: double.infinity,
                       decoration: BoxDecoration(
                         color: widget.backgroundColor ??
-                            context.theme.colorScheme.surfaceContainer
-                                .withValues(alpha: 0.82),
+                            context.colors.surfaceContainer
+                                .opaque(0.82, iReallyMeanIt: true),
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(24),
                           bottomLeft: Radius.circular(24),
                         ),
                         border: Border(
                           left: BorderSide(
-                            color: context.theme.colorScheme.outlineVariant
-                                .withValues(alpha: 0.2),
+                            color: context.colors.outlineVariant
+                                .opaque(0.2, iReallyMeanIt: true),
                             width: 1.0,
                           ),
                         ),
                         boxShadow: [
                           BoxShadow(
                             color: widget.shadowColor ??
-                                context.theme.colorScheme.shadow
-                                    .withValues(alpha: 0.3),
+                                context.colors.shadow
+                                    .opaque(0.3, iReallyMeanIt: true),
                             blurRadius: 20,
                             offset: const Offset(-4, 0),
                           ),
                           BoxShadow(
-                            color: context.theme.colorScheme.primary
-                                .withValues(alpha: 0.1),
+                            color: context.colors.primary
+                                .opaque(0.1, iReallyMeanIt: true),
                             blurRadius: 30,
                             offset: const Offset(-8, 0),
                           ),
@@ -436,7 +437,7 @@ class _EpisodesPaneState extends State<EpisodesPane> {
     BuildContext context,
     List<TorrentFileStat> torrentFiles,
   ) {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     final activeFileId = controller.currentTorrentFile.value?.id;
     final splitPaths = torrentFiles
         .map((f) => f.path
@@ -491,53 +492,33 @@ class _EpisodesPaneState extends State<EpisodesPane> {
             folderFiles.any((file) => file.id == activeFileId);
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Theme(
-              data: Theme.of(context).copyWith(
-                dividerColor: Colors.transparent,
-              ),
-              child: ExpansionTile(
-                key: PageStorageKey<String>('torrent_folder_${entry.key}'),
-                initiallyExpanded: containsActive,
-                maintainState: false,
-                backgroundColor:
-                    colors.surfaceContainerHigh.withValues(alpha: 0.55),
-                collapsedBackgroundColor:
-                    colors.surfaceContainerHigh.withValues(alpha: 0.35),
-                tilePadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                childrenPadding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
-                leading: Icon(
-                  containsActive
-                      ? Icons.folder_open_rounded
-                      : Icons.folder_rounded,
-                  color: containsActive
-                      ? colors.primary
-                      : colors.onSurfaceVariant,
-                ),
-                title: AnymeXText(
-                  entry.key,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  variant: TextVariant.semiBold,
-                  size: 14,
-                  color: containsActive ? colors.primary : colors.onSurface,
-                ),
-                subtitle: AnymeXText(
-                  '${folderFiles.length} ${folderFiles.length == 1 ? 'file' : 'files'}',
-                  size: 12,
-                  color: colors.onSurfaceVariant,
-                ),
-                children: [
-                  _buildTorrentFileCollection(
-                    context,
-                    folderFiles,
-                    activeFileId,
-                    nested: true,
-                  ),
-                ],
-              ),
+          child: AnymeXExpansionTile(
+            key: PageStorageKey<String>('torrent_folder_${entry.key}'),
+            initialExpanded: containsActive,
+            icon: containsActive
+                ? Icons.folder_open_rounded
+                : Icons.folder_rounded,
+            iconColor:
+                containsActive ? colors.primary : colors.onSurfaceVariant,
+            title: entry.key,
+            titleStyle: TextStyle(
+              fontSize: 14,
+              color: containsActive ? colors.primary : colors.onSurface,
+            ),
+            subtitle:
+                '${folderFiles.length} ${folderFiles.length == 1 ? 'file' : 'files'}',
+            subtitleStyle: TextStyle(
+              fontSize: 12,
+              color: colors.onSurfaceVariant,
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            contentMargin: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+            useContentContainer: false,
+            content: _buildTorrentFileCollection(
+              context,
+              folderFiles,
+              activeFileId,
+              nested: true,
             ),
           ),
         );

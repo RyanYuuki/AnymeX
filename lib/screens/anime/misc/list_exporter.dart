@@ -4,7 +4,11 @@ import 'dart:io';
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +17,7 @@ import 'package:hugeicons/hugeicons.dart';
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/models/Anilist/anilist_media_user.dart';
 import 'package:anymex/controllers/services/anilist/anilist_auth.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class ListExporterPage extends StatefulWidget {
   final bool isManga;
@@ -322,44 +327,10 @@ class _ListExporterPageState extends State<ListExporterPage> {
     }
   }
 
-  Widget _buildSettingsTile({
-    required String title,
-    required String subtitle,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    final colorScheme = Theme.of(context).colorScheme;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AnymeXText(title,
-                variant: TextVariant.semiBold,
-                size: 15,
-              ),
-              const SizedBox(height: 3),
-              AnymeXText(subtitle,
-                size: 12,
-                color: Colors.grey,
-              ),
-            ],
-          ),
-        ),
-        Switch(
-          value: value,
-          onChanged: onChanged,
-          activeColor: colorScheme.primary,
-        ),
-      ],
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Obx(() {
-      final colorScheme = Theme.of(context).colorScheme;
+      final colorScheme = context.colors;
       final isLoggedIn = serviceHandler.isLoggedIn.value;
       final serviceType = serviceHandler.serviceType.value;
       final serviceName =
@@ -367,37 +338,42 @@ class _ListExporterPageState extends State<ListExporterPage> {
       final isAnilist = serviceType != ServicesType.mal;
 
       return AnymeXScaffold(
-  appBar: AppBar(
-            leading: IconButton(
-              onPressed: () => Get.back(),
-              icon: const Icon(Icons.arrow_back_ios_new),
+        showHeader: true,
+        headerTitle: context.l10n.listExporterTitle(
+          widget.isManga ? context.l10n.navManga : context.l10n.anime,
+        ),
+        body: Builder(
+          builder: (ctx) => Padding(
+            padding: EdgeInsets.fromLTRB(
+              20.0,
+              AnymeXHeaderScope.of(ctx),
+              20.0,
+              0,
             ),
-            title: AnymeXText(context.l10n.listExporterTitle(widget.isManga ? context.l10n.navManga : context.l10n.anime),
-              variant: TextVariant.bold,
-              size: 18,
-              color: colorScheme.primary,
-            ),
-          ),
-  body: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 20),
+                const SizedBox(height: 12),
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainer.withOpacity(0.3),
+                    color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: colorScheme.outlineVariant.withOpacity(0.2),
+                      color: colorScheme.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                     ),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      AnymeXText(isLoggedIn
-                            ? context.l10n.readyToExportList(serviceName, widget.isManga ? context.l10n.manga : context.l10n.anime)
+                      AnymeXText(
+                        isLoggedIn
+                            ? context.l10n.readyToExportList(
+                                serviceName,
+                                widget.isManga
+                                    ? context.l10n.manga
+                                    : context.l10n.anime,
+                              )
                             : context.l10n.pleaseLoginToExportList,
                         variant: TextVariant.bold,
                         size: 18,
@@ -407,36 +383,29 @@ class _ListExporterPageState extends State<ListExporterPage> {
                       if (isLoggedIn) ...[
                         Row(
                           children: [
-                            CircleAvatar(
-                              backgroundImage: serviceHandler
-                                          .profileData.value.avatar !=
-                                      null
-                                  ? NetworkImage(
-                                      serviceHandler.profileData.value.avatar!)
-                                  : null,
-                              radius: 25,
-                              child: serviceHandler.profileData.value.avatar ==
-                                      null
-                                  ? AnymeXText(serviceHandler
-                                          .profileData.value.name?[0]
-                                          .toUpperCase() ??
-                                      '?')
-                                  : null,
+                            AnymeXDecoratedAvatar(
+                              avatarUrl: serviceHandler.profileData.value.avatar,
+                              size: 50,
                             ),
                             const SizedBox(width: 15),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  AnymeXText(serviceHandler.profileData.value.name ??
-                                            'User',
+                                  AnymeXText(
+                                    serviceHandler.profileData.value.name ??
+                                        'User',
                                     variant: TextVariant.bold,
                                     size: 16,
                                   ),
                                   const SizedBox(height: 5),
-                                  AnymeXText(context.l10n.exportingYourList((widget.isManga ? 'manga' : 'anime').toString()),
+                                  AnymeXText(
+                                    context.l10n.exportingYourList(
+                                      (widget.isManga ? 'manga' : 'anime')
+                                          .toString(),
+                                    ),
                                     size: 14,
-                                    color: Colors.grey,
+                                    color: colorScheme.onSurfaceVariant,
                                   ),
                                 ],
                               ),
@@ -448,49 +417,28 @@ class _ListExporterPageState extends State<ListExporterPage> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainer.withOpacity(0.3),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: colorScheme.outlineVariant.withOpacity(0.2),
+                AnymeXSectionBuilder(
+                  title: context.l10n.exportSettings,
+                  margin: EdgeInsets.zero,
+                  children: [
+                    AnymeXTile.toggle(
+                      title: context.l10n.updateOnImport,
+                      subtitle: context
+                          .l10n.automaticallyUpdateEntriesWhenImportingThe,
+                      value: _updateOnImport,
+                      onChanged: (val) =>
+                          setState(() => _updateOnImport = val),
                     ),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      AnymeXText(context.l10n.exportSettings,
-                        variant: TextVariant.bold,
-                        size: 16,
-                        color: colorScheme.primary,
+                    if (isAnilist)
+                      AnymeXTile.toggle(
+                        title: context.l10n.roundUpScores,
+                        subtitle: _roundUp
+                            ? context.l10n.scoresRoundedUp
+                            : context.l10n.scoresRoundedDown,
+                        value: _roundUp,
+                        onChanged: (val) => setState(() => _roundUp = val),
                       ),
-                      const SizedBox(height: 16),
-                      _buildSettingsTile(
-                        title: context.l10n.updateOnImport,
-                        subtitle:
-                            context.l10n.automaticallyUpdateEntriesWhenImportingThe,
-                        value: _updateOnImport,
-                        onChanged: (val) =>
-                            setState(() => _updateOnImport = val),
-                      ),
-                      if (isAnilist) ...[
-                        const SizedBox(height: 12),
-                        Divider(
-                          color: colorScheme.outlineVariant.withOpacity(0.2),
-                        ),
-                        const SizedBox(height: 12),
-                        _buildSettingsTile(
-                          title: context.l10n.roundUpScores,
-                          subtitle: _roundUp
-                              ? context.l10n.scoresRoundedUp
-                              : context.l10n.scoresRoundedDown,
-                          value: _roundUp,
-                          onChanged: (val) => setState(() => _roundUp = val),
-                        ),
-                      ],
-                    ],
-                  ),
+                  ],
                 ),
                 const Spacer(),
                 SizedBox(
@@ -504,8 +452,7 @@ class _ListExporterPageState extends State<ListExporterPage> {
                         ? const SizedBox(
                             height: 25,
                             width: 25,
-                            child:
-                                CircularProgressIndicator(color: Colors.white),
+                            child: AnymeXProgressIndicator(),
                           )
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -513,7 +460,13 @@ class _ListExporterPageState extends State<ListExporterPage> {
                               const Icon(HugeIcons.strokeRoundedDownload01,
                                   color: Colors.white),
                               const SizedBox(width: 10),
-                              AnymeXText(context.l10n.exportXml((serviceType == ServicesType.mal ? 'MAL' : 'AniList').toString()),
+                              AnymeXText(
+                                context.l10n.exportXml(
+                                  (serviceType == ServicesType.mal
+                                          ? 'MAL'
+                                          : 'AniList')
+                                      .toString(),
+                                ),
                                 variant: TextVariant.bold,
                                 color: Colors.white,
                                 size: 16,
@@ -525,8 +478,9 @@ class _ListExporterPageState extends State<ListExporterPage> {
                 const SizedBox(height: 30),
               ],
             ),
-          )
-);
+          ),
+        ),
+      );
     });
   }
 }

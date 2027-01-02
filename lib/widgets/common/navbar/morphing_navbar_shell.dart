@@ -376,7 +376,7 @@ class _MorphingNavBarShellState extends State<MorphingNavBarShell>
           final navContent = Container(
             decoration: BoxDecoration(
               color: theme.colorScheme.surfaceContainer
-                  .withValues(alpha: baseAlpha * surfaceOpacity),
+                  .opaque(baseAlpha * surfaceOpacity, iReallyMeanIt: true),
               borderRadius: borderRadius,
             ),
             child: child,

@@ -16,15 +16,17 @@ import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_anilist_api.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_services.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/profile/widgets/closet_page.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
 import 'package:anymex/screens/profile/compatibility/compatibility_input_page.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 String _profileUrlFor(ServicesType serviceType, Profile user) {
   final name =
@@ -132,13 +134,7 @@ void showProfileOptionsSheet(BuildContext context, Profile user) {
           ClipboardData(text: user.id.toString()),
         );
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: AnymeXText(context.l10n.userIdCopiedToClipboard),
-              backgroundColor: colors.surfaceContainerHighest,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          successSnackBar(context.l10n.userIdCopiedToClipboard);
         }
       },
     ),
@@ -173,11 +169,12 @@ void showProfileOptionsSheet(BuildContext context, Profile user) {
 
   AnymeXSheet(
     showDragHandle: true,
-    headerIcon: CircleAvatar(
-      radius: 22,
-      backgroundColor:
-          colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
-      child: Icon(Icons.more_horiz_rounded, color: colors.primary, size: 22),
+    headerIcon: AnymeXShape(
+      size: 44,
+      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+      child: Center(
+        child: Icon(Icons.more_horiz_rounded, color: colors.primary, size: 22),
+      ),
     ),
     heroTitle: context.l10n.moreOptions,
     heroSubtitle: user.name ?? serviceType.displayName,
@@ -282,11 +279,10 @@ class DesktopProfileHeader extends StatelessWidget {
                       child: IgnorePointer(
                         child: Opacity(
                           opacity: 0.6,
-                          child: CachedNetworkImage(
+                          child: AnymeXImage(
                             imageUrl: effectUrl,
                             fit: BoxFit.cover,
-                            errorWidget: (_, __, ___) =>
-                                const SizedBox.shrink(),
+                            radius: 0,
                           ),
                         ),
                       ),
@@ -346,18 +342,17 @@ class DesktopProfileHeader extends StatelessWidget {
                                 name,
                                 style: TextStyle(
                                   fontSize: 28,
-                                  fontFamily: 'Linotte',
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: -0.5,
-                                  color: context.theme.colorScheme.onSurface,
+                                  color: context.colors.onSurface,
                                   shadows: [
                                     Shadow(
-                                      color: Colors.black.withOpacity(0.7),
+                                      color: Colors.black.opaque(0.7, iReallyMeanIt: true),
                                       blurRadius: 12,
                                       offset: const Offset(0, 2),
                                     ),
                                     Shadow(
-                                      color: Colors.black.withOpacity(0.4),
+                                      color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                       blurRadius: 24,
                                       offset: const Offset(0, 4),
                                     ),
@@ -375,7 +370,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.black.withOpacity(0.4),
+                                        color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                         borderRadius: BorderRadius.circular(
                                           20,
                                         ),
@@ -428,9 +423,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                               vertical: 4,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withOpacity(
-                                                0.4,
-                                              ),
+                                              color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                             ),
@@ -464,9 +457,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withOpacity(
-                                            0.4,
-                                          ),
+                                          color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
@@ -632,10 +623,10 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                 child: IgnorePointer(
                   child: Opacity(
                     opacity: 0.6,
-                    child: CachedNetworkImage(
+                    child: AnymeXImage(
                       imageUrl: effectUrl,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      radius: 0,
                     ),
                   ),
                 ),
@@ -687,7 +678,6 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                               maxLines: 1,
                               style: const TextStyle(
                                 fontSize: 15,
-                                fontFamily: 'Linotte',
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                                 shadows: [
@@ -711,7 +701,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.4),
+                                  color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
@@ -745,7 +735,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(
@@ -775,7 +765,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(

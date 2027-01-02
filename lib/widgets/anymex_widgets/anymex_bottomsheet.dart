@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:anymex/database/data_keys/keys.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/tv_wrapper.dart';
@@ -111,7 +113,7 @@ class AnymeXSheet extends StatefulWidget {
       showDragHandle: false,
       useRootNavigator: useRootNavigator,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
+      barrierColor: Colors.black.opaque(0.55, iReallyMeanIt: true),
       enableDrag: enableDrag,
       sheetAnimationStyle: const AnimationStyle(
         duration: Duration(milliseconds: 400),
@@ -270,7 +272,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
         (immediateBlur || !_isMoving) && sheetBlurEnabled && sheetBlurAmount > 0;
 
     final baseBg = widget.backgroundColor ?? colors.surface;
-    final sheetBg = enableBlur ? baseBg.withValues(alpha: 0.72) : baseBg;
+    final sheetBg = enableBlur ? baseBg.opaque(0.72, iReallyMeanIt: true) : baseBg;
     final primaryTextColor = colors.onSurface;
     final secondaryTextColor =
         colors.onSurface.opaque(0.6, iReallyMeanIt: true);
@@ -456,43 +458,35 @@ class _AnymeXSheetState extends State<AnymeXSheet>
                 ],
                 if (widget.primaryButtonText != null) ...[
                   const SizedBox(height: 22),
-                  SizedBox(
+                  AnymeXButton(
                     width: double.infinity,
                     height: 54,
-                    child: ElevatedButton(
-                      onPressed: widget.isPrimaryLoading
-                          ? null
-                          : widget.onPrimaryPressed,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: buttonBg,
-                        foregroundColor: buttonFg,
-                        disabledBackgroundColor:
-                            buttonBg.withValues(alpha: 0.6),
-                        disabledForegroundColor:
-                            buttonFg.withValues(alpha: 0.6),
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(
-                            widget.borderRadius.clamp(18.0, 36.0),
-                          ),
-                        ),
-                      ),
-                      child: widget.isPrimaryLoading
-                          ? SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: buttonFg,
-                              ),
-                            )
-                          : AnymeXText(
-                              widget.primaryButtonText!,
-                              size: 16,
-                              variant: TextVariant.bold,
+                    onTap: widget.isPrimaryLoading
+                        ? null
+                        : widget.onPrimaryPressed,
+                    backgroundColor: buttonBg,
+                    foregroundColor: buttonFg,
+                    disabledBackgroundColor: buttonBg.opaque(0.6, iReallyMeanIt: true),
+                    disabledForegroundColor: buttonFg.opaque(0.6, iReallyMeanIt: true),
+                    elevation: 0,
+                    borderRadius: BorderRadius.circular(
+                      widget.borderRadius.clamp(18.0, 36.0),
+                    ),
+                    child: widget.isPrimaryLoading
+                        ? SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: AnymeXProgressIndicator(
+                              strokeWidth: 2.4,
                               color: buttonFg,
                             ),
-                    ),
+                          )
+                        : AnymeXText(
+                            widget.primaryButtonText!,
+                            size: 16,
+                            variant: TextVariant.bold,
+                            color: buttonFg,
+                          ),
                   ),
                 ],
                 if (widget.disclaimerText != null &&
@@ -532,7 +526,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: secondaryTextColor.withValues(alpha: 0.35),
+              color: secondaryTextColor.opaque(0.35, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -578,7 +572,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                color: Colors.black.opaque(isDark ? 0.35 : 0.12, iReallyMeanIt: true),
                 blurRadius: 30,
                 offset: const Offset(0, 10),
                 spreadRadius: -2,

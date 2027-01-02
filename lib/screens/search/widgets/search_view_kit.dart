@@ -6,6 +6,7 @@ import 'package:anymex/widgets/common/cards/card_components.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_border.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/reusable_carousel.dart';
@@ -43,7 +44,7 @@ class SearchFloatingBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final bottomPadding = MediaQuery.paddingOf(context).bottom + 14;
 
     return Positioned(
@@ -371,7 +372,7 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final isWaiting = !_resolved;
     final hasError = _resolved && _error != null;
     final data = _data ?? const [];
@@ -444,13 +445,10 @@ class _SourceSearchCarouselState extends State<SourceSearchCarousel> {
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(
+                        const SizedBox(
                           width: 11,
                           height: 11,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 1.8,
-                            color: colors.onSurfaceVariant,
-                          ),
+                          child: AnymeXProgressIndicator(strokeWidth: 1.8),
                         ),
                         const SizedBox(width: 6),
                         AnymeXText.regular(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class Ios27BoxBorder extends BoxBorder {
   final double width;
   final double edgeWidth;
@@ -63,15 +64,15 @@ class Ios27BoxBorder extends BoxBorder {
         ..style = PaintingStyle.stroke
         ..strokeWidth = edgeWidth
         ..color =
-            shadowColor ?? Colors.black.withValues(alpha: isDark ? 0.18 : 0.08);
+            shadowColor ?? Colors.black.opaque(isDark ? 0.18 : 0.08, iReallyMeanIt: true);
 
       canvas.drawRRect(outer.deflate(width + edgeWidth / 2), edgePaint);
     }
 
     final peak =
-        specularColor ?? Colors.white.withValues(alpha: isDark ? 0.40 : 0.85);
+        specularColor ?? Colors.white.opaque(isDark ? 0.40 : 0.85, iReallyMeanIt: true);
 
-    Color fade(double factor) => peak.withValues(alpha: peak.a * factor);
+    Color fade(double factor) => peak.opaque(peak.a * factor, iReallyMeanIt: true);
 
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke

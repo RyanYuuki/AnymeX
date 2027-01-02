@@ -15,9 +15,10 @@ import 'package:anymex/widgets/common/policy_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_container.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_decorated_avatar.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:material_3_expressive/material_3_expressive.dart';
@@ -28,6 +29,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comments_replies_sheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/screens/anime/widgets/comments/widgets/comment_card_parts.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/comment_input_bar.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/episode_picker_sheet.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/expandable_comment_text.dart';
@@ -322,34 +324,19 @@ class _CommentSectionState extends State<CommentSection>
   }
 
   void _showRulesAcceptanceDialog() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        title: AnymeXText(context.l10n.commentPolicy, maxLines: null),
-        content: const AnymeXText(
+    AnymeXDialog(
+      title: context.l10n.commentPolicy,
+      message:
           'To maintain a safe and friendly community, please read and accept our comment policy before posting.\n\nWe do not tolerate spam, harassment, or offensive content.',
-          maxLines: null,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.pop(context);
-              showPolicySheet(context, PolicyType.commentRules);
-            },
-            child: AnymeXText(context.l10n.readFullRules, maxLines: null),
-          ),
-          FilledButton(
-            onPressed: () {
-              General.hasAcceptedCommentRules.set(true);
-              Navigator.pop(context);
-              controller.addComment();
-            },
-            child: AnymeXText(context.l10n.acceptPost, maxLines: null),
-          ),
-        ],
-      ),
-    );
+      forceAction: true,
+      cancelText: context.l10n.readFullRules,
+      onCancel: () => showPolicySheet(context, PolicyType.commentRules),
+      confirmText: context.l10n.acceptPost,
+      onConfirm: () {
+        General.hasAcceptedCommentRules.set(true);
+        controller.addComment();
+      },
+    ).show(context);
   }
 
   @override
@@ -423,7 +410,7 @@ class _CommentSectionState extends State<CommentSection>
 
   Widget _buildEpisodeFilterChip(
       BuildContext context, CommentSectionController controller) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final isAnime = widget.media.mediaType.name == 'anime';
     final unit = isAnime ? context.l10n.playerEpisode : context.l10n.playerChapter;
 
@@ -588,7 +575,7 @@ class _CommentSectionState extends State<CommentSection>
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
                               color:
-                                  colorScheme.primary.withValues(alpha: 0.14),
+                                  colorScheme.primary.opaque(0.14, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(999),
                               child: AnymeXText(
                                 formatName,
@@ -697,16 +684,10 @@ class _CommentSectionState extends State<CommentSection>
                               height: 34,
                               child: Center(
                                 child: controller.isRefreshing.value
-                                    ? SizedBox(
+                                    ? const SizedBox(
                                         width: 15,
                                         height: 15,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                          valueColor:
-                                              AlwaysStoppedAnimation<Color>(
-                                            colorScheme.primary,
-                                          ),
-                                        ),
+                                        child: AnymeXProgressIndicator(),
                                       )
                                     : Icon(
                                         Icons.refresh_rounded,
@@ -1038,15 +1019,10 @@ class _CommentSectionState extends State<CommentSection>
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      SizedBox(
+                      const SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation<Color>(
-                            colorScheme.primary,
-                          ),
-                        ),
+                        child: AnymeXProgressIndicator(),
                       ),
                       const SizedBox(width: 12),
                       AnymeXText(
@@ -1310,7 +1286,7 @@ class _CommentSectionState extends State<CommentSection>
       CommentSectionController controller, bool effectiveLocked,
       {int depth = 0}) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final replies = comment.replies ?? [];
     final totalReplies = _countReplies(comment);
     final isCollapsed = _collapsedThreads.contains(comment.id);
@@ -1337,7 +1313,7 @@ class _CommentSectionState extends State<CommentSection>
           },
           child: AnymeXContainer(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            color: colorScheme.primary.withValues(alpha: 0.1),
+            color: colorScheme.primary.opaque(0.1, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(16),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1558,7 +1534,7 @@ class _CommentSectionState extends State<CommentSection>
       {int depth = 0,
       String? parentRole}) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
     final isSpoiler = reply.tag.toLowerCase().contains('spoiler');
     final isLocked = reply.locked == true || effectiveLocked;
     final isOwnComment = reply.userId == controller.profile.id?.toString();
@@ -1634,7 +1610,7 @@ class _CommentSectionState extends State<CommentSection>
                         if (reply.edited == true) ...[
                           const SizedBox(width: 4),
                           AnymeXText(
-                            '(edited)',
+                            '(${context.l10n.edited.toLowerCase()})',
                             color: colorScheme.onSurfaceVariant.opaque(0.6),
                             size: 10,
                             fontStyle: FontStyle.italic,
@@ -1658,7 +1634,7 @@ class _CommentSectionState extends State<CommentSection>
                   ),
                   if (reply.tag.isNotEmpty && reply.tag != 'General') ...[
                     const SizedBox(width: 8),
-                    _buildTag(context, reply.tag),
+                    buildCommentTag(context, reply.tag),
                   ],
                 ],
               ),
@@ -1695,7 +1671,7 @@ class _CommentSectionState extends State<CommentSection>
                               }
                             },
                             child: AnymeXText(
-                              'Reply',
+                              context.l10n.reply,
                               color: colorScheme.onSurfaceVariant,
                               size: 11,
                               variant: TextVariant.semiBold,
@@ -1705,37 +1681,13 @@ class _CommentSectionState extends State<CommentSection>
                           const SizedBox(width: 10),
                         ],
                         const Spacer(),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildCompactVoteButton(
-                              context: context,
-                              icon: Icons.arrow_upward_rounded,
-                              count: reply.likes,
-                              isActive: reply.userVote == 1,
-                              isUpvote: true,
-                              onTap: () => controller.handleVote(reply, 1),
-                              colorScheme: colorScheme,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(999),
-                                right: Radius.circular(4),
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            _buildCompactVoteButton(
-                              context: context,
-                              icon: Icons.arrow_downward_rounded,
-                              count: reply.dislikes,
-                              isActive: reply.userVote == -1,
-                              isUpvote: false,
-                              onTap: () => controller.handleVote(reply, -1),
-                              colorScheme: colorScheme,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(4),
-                                right: Radius.circular(999),
-                              ),
-                            ),
-                          ],
+                        buildCommentVotePair(
+                          colorScheme: colorScheme,
+                          likes: reply.likes,
+                          dislikes: reply.dislikes,
+                          userVote: reply.userVote,
+                          onUpvote: () => controller.handleVote(reply, 1),
+                          onDownvote: () => controller.handleVote(reply, -1),
                         ),
                         const SizedBox(width: 8),
                         GestureDetector(
@@ -1880,8 +1832,7 @@ class _CommentSectionState extends State<CommentSection>
                               ? const SizedBox(
                                   width: 16,
                                   height: 16,
-                                  child:
-                                      CircularProgressIndicator(strokeWidth: 2),
+                                  child: AnymeXProgressIndicator(),
                                 )
                               : const Icon(Icons.add_photo_alternate_rounded),
                           onPressed: _uploadingReplies.contains(comment.id)
@@ -1966,7 +1917,7 @@ class _CommentSectionState extends State<CommentSection>
       CommentSectionController controller,
       {bool effectiveLocked = false, int depth = 0}) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+    final colorScheme = context.colors;
 
     final isSpoiler = comment.tag.toLowerCase().contains('spoiler');
     final isOwnComment = comment.userId == controller.profile.id?.toString();
@@ -2021,7 +1972,7 @@ class _CommentSectionState extends State<CommentSection>
                         if (comment.edited == true) ...[
                           const SizedBox(width: 4),
                           AnymeXText(
-                            '(edited)',
+                            '(${context.l10n.edited.toLowerCase()})',
                             color: colorScheme.onSurfaceVariant.opaque(0.6),
                             size: 10,
                             fontStyle: FontStyle.italic,
@@ -2045,7 +1996,7 @@ class _CommentSectionState extends State<CommentSection>
                   ),
                   if (comment.tag.isNotEmpty && comment.tag != 'General') ...[
                     const SizedBox(width: 8),
-                    _buildTag(context, comment.tag),
+                    buildCommentTag(context, comment.tag),
                   ],
                 ],
               ),
@@ -2085,7 +2036,7 @@ class _CommentSectionState extends State<CommentSection>
                                 size: 12, color: colorScheme.error),
                             const SizedBox(width: 4),
                             AnymeXText(
-                              'Thread is locked',
+                              context.l10n.threadIsLocked,
                               color: colorScheme.error,
                               size: 11,
                               variant: TextVariant.semiBold,
@@ -2098,48 +2049,23 @@ class _CommentSectionState extends State<CommentSection>
                     Row(
                       children: [
                         if (!effectiveLocked) ...[
-                          Material(
-                            color: colorScheme.surfaceContainerHighest
-                                .opaque(0.45, iReallyMeanIt: true),
-                            borderRadius: BorderRadius.circular(999),
-                            clipBehavior: Clip.antiAlias,
-                            child: InkWell(
-                              onTap: () {
-                                if (!controller.isLoggedIn) {
-                                  snackBar(context.l10n.youNeedToBeLoggedIn2);
-                                  return;
-                                }
-                                if (!widget.showInlineInput) {
-                                  HapticFeedback.lightImpact();
-                                  controller.setReplyTarget(comment);
-                                  controller.focusCommentInput();
-                                } else {
-                                  controller.toggleReply(comment.id);
-                                }
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 5),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.reply_rounded,
-                                      size: 14,
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    AnymeXText(
-                                      'Reply',
-                                      color: colorScheme.onSurfaceVariant,
-                                      size: 11.5,
-                                      variant: TextVariant.semiBold,
-                                      maxLines: null,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
+                          buildCommentActionPill(
+                            context: context,
+                            label: context.l10n.reply,
+                            icon: Icons.reply_rounded,
+                            onTap: () {
+                              if (!controller.isLoggedIn) {
+                                snackBar(context.l10n.youNeedToBeLoggedIn2);
+                                return;
+                              }
+                              if (!widget.showInlineInput) {
+                                HapticFeedback.lightImpact();
+                                controller.setReplyTarget(comment);
+                                controller.focusCommentInput();
+                              } else {
+                                controller.toggleReply(comment.id);
+                              }
+                            },
                           ),
                           const SizedBox(width: 6),
                         ],
@@ -2148,95 +2074,41 @@ class _CommentSectionState extends State<CommentSection>
                             final isEditingThis =
                                 controller.activeEditComment.value?.id ==
                                     comment.id;
-                            return Material(
-                              color: isEditingThis
-                                  ? colorScheme.errorContainer
-                                      .opaque(0.55, iReallyMeanIt: true)
-                                  : colorScheme.surfaceContainerHighest
-                                      .opaque(0.45, iReallyMeanIt: true),
-                              borderRadius: BorderRadius.circular(999),
-                              clipBehavior: Clip.antiAlias,
-                              child: InkWell(
-                                onTap: () {
-                                  HapticFeedback.selectionClick();
-                                  if (isEditingThis) {
-                                    controller.cancelEdit();
-                                  } else {
-                                    controller.setEditTarget(comment);
-                                  }
-                                },
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 5),
-                                  child: AnymeXText(
-                                    isEditingThis ? 'Cancel' : 'Edit',
-                                    size: 11.5,
-                                    variant: TextVariant.semiBold,
-                                    color: isEditingThis
-                                        ? colorScheme.onErrorContainer
-                                        : colorScheme.onSurfaceVariant,
-                                    maxLines: null,
-                                  ),
-                                ),
-                              ),
+                            return buildCommentActionPill(
+                              context: context,
+                              label: isEditingThis
+                                  ? context.l10n.cancel
+                                  : context.l10n.edit,
+                              isDestructive: isEditingThis,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                if (isEditingThis) {
+                                  controller.cancelEdit();
+                                } else {
+                                  controller.setEditTarget(comment);
+                                }
+                              },
                             );
                           }),
                         ],
                         const Spacer(),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _buildCompactVoteButton(
-                              context: context,
-                              icon: Icons.arrow_upward_rounded,
-                              count: comment.likes,
-                              isActive: comment.userVote == 1,
-                              isUpvote: true,
-                              onTap: () => controller.handleVote(comment, 1),
-                              colorScheme: colorScheme,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(999),
-                                right: Radius.circular(4),
-                              ),
-                            ),
-                            const SizedBox(width: 2),
-                            _buildCompactVoteButton(
-                              context: context,
-                              icon: Icons.arrow_downward_rounded,
-                              count: comment.dislikes,
-                              isActive: comment.userVote == -1,
-                              isUpvote: false,
-                              onTap: () => controller.handleVote(comment, -1),
-                              colorScheme: colorScheme,
-                              borderRadius: const BorderRadius.horizontal(
-                                left: Radius.circular(4),
-                                right: Radius.circular(999),
-                              ),
-                            ),
-                          ],
+                        buildCommentVotePair(
+                          colorScheme: colorScheme,
+                          likes: comment.likes,
+                          dislikes: comment.dislikes,
+                          userVote: comment.userVote,
+                          onUpvote: () => controller.handleVote(comment, 1),
+                          onDownvote: () => controller.handleVote(comment, -1),
                         ),
                         const SizedBox(width: 6),
-                        Material(
-                          color: colorScheme.surfaceContainerHighest
-                              .opaque(0.4, iReallyMeanIt: true),
-                          shape: const CircleBorder(),
-                          clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => _showCommentContextMenu(
-                                context,
-                                comment,
-                                controller,
-                                isOwnComment,
-                                canModerate),
-                            child: SizedBox(
-                              width: 28,
-                              height: 28,
-                              child: Icon(
-                                Icons.more_horiz_rounded,
-                                size: 16,
-                                color: colorScheme.onSurfaceVariant,
-                              ),
-                            ),
+                        buildCommentMoreButton(
+                          colorScheme: colorScheme,
+                          onTap: () => _showCommentContextMenu(
+                            context,
+                            comment,
+                            controller,
+                            isOwnComment,
+                            canModerate,
                           ),
                         ),
                       ],
@@ -2250,113 +2122,11 @@ class _CommentSectionState extends State<CommentSection>
       ],
     );
 
-    final commentum = Get.isRegistered<CommentumService>()
-        ? Get.find<CommentumService>()
-        : null;
-    final hasNameplate = (commentum?.renderNameplates.value ?? true) &&
-        comment.nameplateTheme != null &&
-        comment.nameplateTheme!.trim().isNotEmpty;
-
-    final cardRadius = BorderRadius.circular(depth == 0 ? 22 : 18);
-
-    if (hasNameplate) {
-      String nameplateImg = comment.nameplateTheme!.trim();
-      if (nameplateImg.endsWith('.webm')) {
-        nameplateImg = nameplateImg
-            .replaceAll('asset.webm', 'static.png')
-            .replaceAll('.webm', '.png');
-      }
-
-      return AnymeXContainer(
-        margin: const EdgeInsets.symmetric(vertical: 4),
-        borderRadius: cardRadius,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: cardRadius,
-          image: DecorationImage(
-            image: CachedNetworkImageProvider(nameplateImg),
-            fit: BoxFit.cover,
-          ),
-          border: Border.all(
-            color: Colors.white.withOpacity(0.14),
-            width: 0.8,
-          ),
-        ),
-        child: AnymeXContainer(
-          padding: EdgeInsets.all(depth == 0 ? 14 : 12),
-          color: Colors.black.withOpacity(0.55),
-          child: commentContent,
-        ),
-      );
-    }
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      padding: EdgeInsets.all(depth == 0 ? 14 : 12),
-      decoration: BoxDecoration(
-        color: depth == 0
-            ? colorScheme.surfaceContainerHigh
-                .opaque(0.45, iReallyMeanIt: true)
-            : colorScheme.surfaceContainer
-                .opaque(0.38, iReallyMeanIt: true),
-        borderRadius: cardRadius,
-        border: Border.all(
-          color: colorScheme.outlineVariant.opaque(0.16, iReallyMeanIt: true),
-          width: 0.8,
-        ),
-      ),
+    return buildCommentCardShell(
+      context: context,
+      comment: comment,
+      depth: depth,
       child: commentContent,
-    );
-  }
-
-  Widget _buildCompactVoteButton({
-    required BuildContext context,
-    required IconData icon,
-    required int count,
-    required bool isActive,
-    required bool isUpvote,
-    required VoidCallback onTap,
-    required ColorScheme colorScheme,
-    required BorderRadius borderRadius,
-  }) {
-    final activeBg = isUpvote ? colorScheme.primary : colorScheme.tertiary;
-    final activeFg = isUpvote ? colorScheme.onPrimary : colorScheme.onTertiary;
-    final bgColor = isActive
-        ? activeBg
-        : colorScheme.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true);
-    final fgColor = isActive ? activeFg : colorScheme.onSurfaceVariant;
-
-    return Material(
-      color: bgColor,
-      borderRadius: borderRadius,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: borderRadius,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 13,
-                color: fgColor,
-              ),
-              const SizedBox(width: 4),
-              AnymeXText(
-                count > 999
-                    ? '${(count / 1000).toStringAsFixed(1)}k'
-                    : '$count',
-                size: 11.5,
-                variant: TextVariant.bold,
-                color: fgColor,
-                maxLines: null,
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -2421,7 +2191,7 @@ class _CommentSectionState extends State<CommentSection>
       bool isOwnComment,
       bool canModerate) {
     FocusManager.instance.primaryFocus?.unfocus();
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     AnymeXSheet.custom(
       Builder(
@@ -2456,37 +2226,19 @@ class _CommentSectionState extends State<CommentSection>
                   final translated = await TranslationService.instance
                       .translate(comment.commentText, to: lang);
                   if (!context.mounted) return;
-                  showDialog(
-                    context: context,
-                    builder: (dCtx) => AlertDialog(
-                      title: AnymeXText(
-                        dCtx.l10n.translatedLang(
-                          TranslationService.languageName(lang),
-                        ),
-                        variant: TextVariant.bold,
-                        maxLines: null,
-                      ),
-                      content: SingleChildScrollView(
-                        child: SelectableText(translated),
-                      ),
-                      actions: [
-                        TextButton(
-                          onPressed: () {
-                            Navigator.pop(dCtx);
-                            showTranslationLanguagePicker(
-                              context,
-                              allowOff: false,
-                            );
-                          },
-                          child: AnymeXText(dCtx.l10n.changeLanguage),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(dCtx),
-                          child: AnymeXText(dCtx.l10n.close),
-                        ),
-                      ],
+                  AnymeXDialog(
+                    title: context.l10n.translatedLang(
+                      TranslationService.languageName(lang),
                     ),
-                  );
+                    cancelText: context.l10n.changeLanguage,
+                    onCancel: () => showTranslationLanguagePicker(
+                      context,
+                      allowOff: false,
+                    ),
+                    confirmText: context.l10n.close,
+                    onConfirm: () {},
+                    contentWidget: SelectableText(translated),
+                  ).show(context);
                 } catch (e) {
                   if (!context.mounted) return;
                   snackBar(context.l10n.translationFailed(e.toString()));
@@ -2764,7 +2516,7 @@ class _CommentSectionState extends State<CommentSection>
     required VoidCallback onTap,
     bool isDestructive = false,
   }) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final itemColor = isDestructive ? colorScheme.error : colorScheme.onSurface;
 
     return Material(
@@ -2796,181 +2548,51 @@ class _CommentSectionState extends State<CommentSection>
       CommentSectionController controller) {
     final TextEditingController editController =
         TextEditingController(text: comment.commentText);
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: AnymeXContainer(
-          borderRadius: BorderRadius.circular(24),
-          color: colorScheme.surfaceContainerHigh,
-          border: Border.all(
-            color: colorScheme.outlineVariant.withOpacity(0.2),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  AnymeXContainer(
-                    width: 40,
-                    height: 40,
-                    borderRadius: BorderRadius.circular(12),
-                    color: colorScheme.primary.withOpacity(0.12),
-                    child: Center(
-                      child: Icon(Icons.edit_outlined,
-                          color: colorScheme.primary, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: AnymeXText(
-                      'Edit Comment',
-                      size: 18,
-                      variant: TextVariant.bold,
-                      maxLines: null,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: editController,
-                maxLines: 5,
-                minLines: 2,
-                decoration: InputDecoration(
-                  hintText: context.l10n.editYourComment,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogCtx),
-                    child: AnymeXText(context.l10n.actionCancel,
-                        color: colorScheme.onSurfaceVariant, maxLines: null),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () {
-                      if (editController.text.trim().isNotEmpty) {
-                        controller.editComment(
-                            comment, editController.text.trim());
-                        Navigator.pop(dialogCtx);
-                      }
-                    },
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child: AnymeXText(context.l10n.actionSave, maxLines: null),
-                  ),
-                ],
-              ),
-            ],
+    AnymeXDialog(
+      title: 'Edit Comment',
+      confirmText: context.l10n.actionSave,
+      cancelText: context.l10n.actionCancel,
+      autoDismiss: false,
+      onConfirm: () {
+        if (editController.text.trim().isNotEmpty) {
+          controller.editComment(comment, editController.text.trim());
+          Get.back();
+        }
+      },
+      contentWidget: TextField(
+        controller: editController,
+        maxLines: 5,
+        minLines: 2,
+        decoration: InputDecoration(
+          hintText: context.l10n.editYourComment,
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
-    );
+    ).show(context);
   }
 
   void _showDeleteDialog(BuildContext context, Comment comment,
       CommentSectionController controller) {
-    final colorScheme = Theme.of(context).colorScheme;
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        child: AnymeXContainer(
-          borderRadius: BorderRadius.circular(24),
-          color: colorScheme.surfaceContainerHigh,
-          border: Border.all(
-            color: colorScheme.outlineVariant.withOpacity(0.2),
-          ),
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  AnymeXContainer(
-                    width: 40,
-                    height: 40,
-                    borderRadius: BorderRadius.circular(12),
-                    color: colorScheme.error.withOpacity(0.12),
-                    child: Center(
-                      child: Icon(Icons.delete_outline_rounded,
-                          color: colorScheme.error, size: 22),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: AnymeXText(
-                      'Delete Comment',
-                      size: 18,
-                      variant: TextVariant.bold,
-                      maxLines: null,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              AnymeXText(
-                'Are you sure you want to delete this comment? This action cannot be undone.',
-                color: colorScheme.onSurfaceVariant,
-                size: 14,
-                maxLines: null,
-              ),
-              const SizedBox(height: 20),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogCtx),
-                    child: AnymeXText(context.l10n.actionCancel,
-                        color: colorScheme.onSurfaceVariant, maxLines: null),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed: () {
-                      controller.deleteComment(comment);
-                      Navigator.pop(dialogCtx);
-                    },
-                    style: FilledButton.styleFrom(
-                      backgroundColor: colorScheme.error,
-                      foregroundColor: colorScheme.onError,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    child:
-                        AnymeXText(context.l10n.actionDelete, maxLines: null),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+    final colorScheme = context.colors;
+    AnymeXDialog(
+      title: 'Delete Comment',
+      message:
+          'Are you sure you want to delete this comment? This action cannot be undone.',
+      confirmText: context.l10n.actionDelete,
+      cancelText: context.l10n.actionCancel,
+      onConfirm: () => controller.deleteComment(comment),
+    ).show(context);
   }
 
   void _showReportDialog(BuildContext context, Comment comment,
       CommentSectionController controller) {
     final notesController = TextEditingController();
     final selectedReason = RxnString();
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
     final reasons = <(String, String, IconData)>[
       ('spam', context.l10n.spam, Icons.mark_email_read_outlined),
       ('offensive', context.l10n.offensive, Icons.sentiment_very_dissatisfied_rounded),
@@ -3189,12 +2811,9 @@ class _CommentSectionState extends State<CommentSection>
   void _showModerationSheet(BuildContext context, Comment comment,
       CommentSectionController controller,
       {bool isOwnComment = false}) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        final colorScheme = Theme.of(context).colorScheme;
-        return AnymeXContainer(
+    final colorScheme = context.colors;
+    AnymeXSheet.custom(
+      AnymeXContainer(
           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -3310,8 +2929,8 @@ class _CommentSectionState extends State<CommentSection>
               ],
             ],
           ),
-        );
-      },
+        ),
+      context,
     );
   }
 
@@ -3319,7 +2938,7 @@ class _CommentSectionState extends State<CommentSection>
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Divider(
-        color: Theme.of(context).colorScheme.outlineVariant.withOpacity(0.3),
+        color: context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         height: 1,
       ),
     );
@@ -3342,7 +2961,7 @@ class _CommentSectionState extends State<CommentSection>
             AnymeXContainer(
               width: 40,
               height: 40,
-              color: color.withOpacity(0.1),
+              color: color.opaque(0.1, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(10),
               child: Icon(icon, color: color, size: 20),
             ),
@@ -3367,58 +2986,38 @@ class _CommentSectionState extends State<CommentSection>
     bool isDestructive = false,
   }) {
     final reasonController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: AnymeXText(title, maxLines: null),
-        content: TextField(
-          controller: reasonController,
-          maxLines: 3,
-          minLines: 1,
-          decoration: InputDecoration(
-            labelText: context.l10n.reason,
-            hintText: context.l10n.provideAReasonForThisAction,
-            border: const OutlineInputBorder(),
-          ),
+    AnymeXDialog(
+      title: title,
+      confirmText: isDestructive
+          ? context.l10n.actionDelete
+          : context.l10n.actionConfirm,
+      cancelText: context.l10n.actionCancel,
+      autoDismiss: false,
+      onConfirm: () {
+        if (reasonController.text.trim().isNotEmpty) {
+          onConfirm(reasonController.text.trim());
+          Get.back();
+          HapticFeedback.lightImpact();
+        }
+      },
+      contentWidget: TextField(
+        controller: reasonController,
+        maxLines: 3,
+        minLines: 1,
+        decoration: InputDecoration(
+          labelText: context.l10n.reason,
+          hintText: context.l10n.provideAReasonForThisAction,
+          border: const OutlineInputBorder(),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: AnymeXText(context.l10n.actionCancel, maxLines: null),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (reasonController.text.trim().isNotEmpty) {
-                onConfirm(reasonController.text.trim());
-                Navigator.pop(context);
-                HapticFeedback.lightImpact();
-              }
-            },
-            style: isDestructive
-                ? FilledButton.styleFrom(
-                    backgroundColor: context.colors.error,
-                    foregroundColor: context.colors.onError,
-                  )
-                : null,
-            child: AnymeXText(
-                isDestructive
-                    ? context.l10n.actionDelete
-                    : context.l10n.actionConfirm,
-                maxLines: null),
-          ),
-        ],
       ),
-    );
+    ).show(context);
   }
 
   void _showUserManagementSheet(BuildContext context, Comment comment,
       CommentSectionController controller) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (context) {
-        final colorScheme = Theme.of(context).colorScheme;
-        return AnymeXContainer(
+    final colorScheme = context.colors;
+    AnymeXSheet.custom(
+      AnymeXContainer(
           padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -3616,8 +3215,8 @@ class _CommentSectionState extends State<CommentSection>
               ),
             ],
           ),
-        );
-      },
+        ),
+      context,
     );
   }
 
@@ -3650,12 +3249,13 @@ class _CommentSectionState extends State<CommentSection>
 
   void _showUserInfoDialog(BuildContext context, String userId,
       CommentSectionController controller) async {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: AnymeXText(context.l10n.userInfo, maxLines: null),
-        content: FutureBuilder(
+    AnymeXDialog(
+      title: context.l10n.userInfo,
+      forceAction: true,
+      showCancelButton: false,
+      confirmText: context.l10n.actionClose,
+      onConfirm: () {},
+      contentWidget: FutureBuilder(
           future: controller.getUserInfoFromDb(userId),
           builder: (context, snapshot) {
             if (snapshot.connectionState == ConnectionState.waiting) {
@@ -3707,7 +3307,7 @@ class _CommentSectionState extends State<CommentSection>
                 user['commentum_client_type']?.toString() ??
                 '';
             final createdAt = user['created_at']?.toString() ?? '';
-            final colorScheme = Theme.of(context).colorScheme;
+            final colorScheme = context.colors;
 
             return SingleChildScrollView(
               child: Column(
@@ -3735,10 +3335,10 @@ class _CommentSectionState extends State<CommentSection>
                         AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 4),
-                          color: _getRoleColor(role).withOpacity(0.15),
+                          color: _getRoleColor(role).opaque(0.15, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: _getRoleColor(role).withOpacity(0.3),
+                            color: _getRoleColor(role).opaque(0.3, iReallyMeanIt: true),
                           ),
                           child: AnymeXText(
                             role.toUpperCase(),
@@ -3780,14 +3380,14 @@ class _CommentSectionState extends State<CommentSection>
                     width: double.infinity,
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        Navigator.pop(dialogContext);
+                        Get.back();
                         _showUserHistoryDialog(context, userId, controller);
                       },
                       icon: const Icon(Icons.history, size: 18),
                       label:
                           AnymeXText(context.l10n.viewHistory, maxLines: null),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.primary,
+                        foregroundColor: context.colors.primary,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                       ),
                     ),
@@ -3797,234 +3397,214 @@ class _CommentSectionState extends State<CommentSection>
             );
           },
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: AnymeXText(context.l10n.actionClose, maxLines: null),
-          ),
-        ],
-      ),
-    );
+    ).show(context);
   }
 
   void _showUserCommentsSheet(BuildContext context, Comment comment,
       CommentSectionController controller) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      builder: (sheetContext) {
-        final colorScheme = Theme.of(context).colorScheme;
-        return DraggableScrollableSheet(
-          initialChildSize: 0.5,
-          minChildSize: 0.3,
-          maxChildSize: 0.85,
-          expand: false,
-          builder: (context, scrollController) {
-            return AnymeXContainer(
-              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
-              color: colorScheme.surfaceContainerLow,
-              borderRadius:
-                  const BorderRadius.vertical(top: Radius.circular(20)),
-              child: Column(
+    final colorScheme = context.colors;
+    AnymeXSheet.custom(
+      Builder(
+        builder: (context) => ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.75,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
                 children: [
-                  Center(
-                    child: AnymeXContainer(
-                      width: 40,
-                      height: 4,
-                      color: colorScheme.outlineVariant,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+                  AnymeXDecoratedAvatar(
+                    avatarUrl: comment.avatarUrl,
+                    decorationUrl: comment.avatarDecoration,
+                    size: 36,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      AnymeXDecoratedAvatar(
-                        avatarUrl: comment.avatarUrl,
-                        decorationUrl: comment.avatarDecoration,
-                        size: 36,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: AnymeXText(
-                          context.l10n.usersComments(comment.username),
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleSmall
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                          maxLines: null,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: FutureBuilder(
-                      future: controller.getUserHistoryFromDb(comment.userId),
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: Padding(
-                              padding: EdgeInsets.all(24),
-                              child: ExpressiveLoadingIndicator(),
-                            ),
-                          );
-                        }
-
-                        if (!snapshot.hasData || snapshot.data == null) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.error_outline,
-                                    size: 40, color: Colors.grey),
-                                const SizedBox(height: 8),
-                                AnymeXText(context.l10n.failedToLoadComments,
-                                    maxLines: null),
-                              ],
-                            ),
-                          );
-                        }
-
-                        final data = snapshot.data!;
-                        final history = data['history'] as List<dynamic>? ?? [];
-
-                        final comments = history.where((e) {
-                          final action = (e as Map<String, dynamic>)['action']
-                                  ?.toString() ??
-                              '';
-                          return action == 'comment';
-                        }).toList();
-
-                        if (comments.isEmpty) {
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.comment_outlined,
-                                    size: 40, color: Colors.grey),
-                                const SizedBox(height: 8),
-                                AnymeXText(context.l10n.noCommentsFound,
-                                    style: const TextStyle(
-                                        fontWeight: FontWeight.w500),
-                                    maxLines: null),
-                              ],
-                            ),
-                          );
-                        }
-
-                        return ListView.separated(
-                          controller: scrollController,
-                          padding: EdgeInsets.only(
-                            bottom: MediaQuery.of(context).viewInsets.bottom,
-                          ),
-                          itemCount: comments.length,
-                          separatorBuilder: (_, __) => const Divider(height: 1),
-                          itemBuilder: (context, index) {
-                            final entry =
-                                comments[index] as Map<String, dynamic>;
-                            final content = entry['content']?.toString() ?? '';
-                            final mediaTitle =
-                                entry['media_title']?.toString() ?? '';
-                            final timestamp =
-                                entry['created_at']?.toString() ?? '';
-                            final deleted = entry['deleted'] == true;
-
-                            return Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      if (deleted)
-                                        AnymeXContainer(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          color: colorScheme.error
-                                              .withOpacity(0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          child: AnymeXText(
-                                              context.l10n.deleted2,
-                                              color: colorScheme.error,
-                                              size: 10,
-                                              variant: TextVariant.bold,
-                                              maxLines: null),
-                                        )
-                                      else
-                                        AnymeXContainer(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 6, vertical: 2),
-                                          color: colorScheme.primary
-                                              .withOpacity(0.1),
-                                          borderRadius:
-                                              BorderRadius.circular(4),
-                                          child: AnymeXText(
-                                              context.l10n.comment,
-                                              color: colorScheme.primary,
-                                              size: 10,
-                                              variant: TextVariant.bold,
-                                              maxLines: null),
-                                        ),
-                                      const Spacer(),
-                                      if (timestamp.isNotEmpty)
-                                        AnymeXText(
-                                          _formatTimestamp(timestamp),
-                                          color: colorScheme.onSurfaceVariant,
-                                          size: 10,
-                                          maxLines: null,
-                                        ),
-                                    ],
-                                  ),
-                                  if (content.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    AnymeXText(
-                                      content,
-                                      size: 13,
-                                      color: deleted
-                                          ? colorScheme.onSurfaceVariant
-                                              .withOpacity(0.5)
-                                          : colorScheme.onSurface,
-                                      maxLines: 4,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                  if (mediaTitle.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Row(
-                                      children: [
-                                        Icon(Icons.movie_outlined,
-                                            size: 12,
-                                            color: colorScheme.primary),
-                                        const SizedBox(width: 4),
-                                        Expanded(
-                                          child: AnymeXText(
-                                            'On: $mediaTitle',
-                                            size: 11,
-                                            color: colorScheme.primary,
-                                            variant: TextVariant.semiBold,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            );
-                          },
-                        );
-                      },
+                    child: AnymeXText(
+                      context.l10n.usersComments(comment.username),
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                      maxLines: null,
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    style: IconButton.styleFrom(
+                      backgroundColor: context.colors.surfaceContainerHighest
+                          .opaque(0.6, iReallyMeanIt: true),
+                      shape: const CircleBorder(),
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 20),
                   ),
                 ],
               ),
-            );
-          },
-        );
-      },
+              const SizedBox(height: 12),
+              Flexible(
+                child: FutureBuilder(
+                  future: controller.getUserHistoryFromDb(comment.userId),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(
+                        heightFactor: 1,
+                        child: Padding(
+                          padding: EdgeInsets.all(24),
+                          child: ExpressiveLoadingIndicator(),
+                        ),
+                      );
+                    }
+
+                    if (!snapshot.hasData || snapshot.data == null) {
+                      return Center(
+                        heightFactor: 1,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.error_outline,
+                                size: 40, color: Colors.grey),
+                            const SizedBox(height: 8),
+                            AnymeXText(context.l10n.failedToLoadComments,
+                                maxLines: null),
+                          ],
+                        ),
+                      );
+                    }
+
+                    final data = snapshot.data!;
+                    final history = data['history'] as List<dynamic>? ?? [];
+
+                    final comments = history.where((e) {
+                      final action =
+                          (e as Map<String, dynamic>)['action']?.toString() ??
+                              '';
+                      return action == 'comment';
+                    }).toList();
+
+                    if (comments.isEmpty) {
+                      return Center(
+                        heightFactor: 1,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.comment_outlined,
+                                size: 40, color: Colors.grey),
+                            const SizedBox(height: 8),
+                            AnymeXText(context.l10n.noCommentsFound,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w500),
+                                maxLines: null),
+                          ],
+                        ),
+                      );
+                    }
+
+                    return ListView.separated(
+                      shrinkWrap: true,
+                      padding: EdgeInsets.only(
+                        bottom: MediaQuery.of(context).viewInsets.bottom,
+                      ),
+                      itemCount: comments.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 4),
+                      itemBuilder: (context, index) {
+                        final entry = comments[index] as Map<String, dynamic>;
+                        final content = entry['content']?.toString() ?? '';
+                        final mediaTitle =
+                            entry['media_title']?.toString() ?? '';
+                        final timestamp = entry['created_at']?.toString() ?? '';
+                        final deleted = entry['deleted'] == true;
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  if (deleted)
+                                    AnymeXContainer(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      color: colorScheme.error
+                                          .opaque(0.1, iReallyMeanIt: true),
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: AnymeXText(context.l10n.deleted2,
+                                          color: colorScheme.error,
+                                          size: 10,
+                                          variant: TextVariant.bold,
+                                          maxLines: null),
+                                    )
+                                  else
+                                    AnymeXContainer(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6, vertical: 2),
+                                      color: colorScheme.primary
+                                          .opaque(0.1, iReallyMeanIt: true),
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: AnymeXText(context.l10n.comment,
+                                          color: colorScheme.primary,
+                                          size: 10,
+                                          variant: TextVariant.bold,
+                                          maxLines: null),
+                                    ),
+                                  const Spacer(),
+                                  if (timestamp.isNotEmpty)
+                                    AnymeXText(
+                                      _formatTimestamp(timestamp),
+                                      color: colorScheme.onSurfaceVariant,
+                                      size: 10,
+                                      maxLines: null,
+                                    ),
+                                ],
+                              ),
+                              if (content.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                AnymeXText(
+                                  content,
+                                  size: 13,
+                                  color: deleted
+                                      ? colorScheme.onSurfaceVariant
+                                          .opaque(0.5, iReallyMeanIt: true)
+                                      : colorScheme.onSurface,
+                                  maxLines: 4,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ],
+                              if (mediaTitle.isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(Icons.movie_outlined,
+                                        size: 12, color: colorScheme.primary),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: AnymeXText(
+                                        'On: $mediaTitle',
+                                        size: 11,
+                                        color: colorScheme.primary,
+                                        variant: TextVariant.semiBold,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -4066,11 +3646,12 @@ class _CommentSectionState extends State<CommentSection>
 
   void _showUserHistoryDialog(BuildContext context, String userId,
       CommentSectionController controller) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: AnymeXText(context.l10n.userHistory, maxLines: null),
-        content: SizedBox(
+    AnymeXDialog(
+      title: context.l10n.userHistory,
+      showCancelButton: false,
+      confirmText: context.l10n.actionClose,
+      onConfirm: () {},
+      contentWidget: SizedBox(
           width: double.maxFinite,
           child: FutureBuilder(
             future: controller.getUserHistoryFromDb(userId),
@@ -4141,11 +3722,11 @@ class _CommentSectionState extends State<CommentSection>
                       'mute' => Colors.amber,
                       'ban' ||
                       'shadow_ban' =>
-                        Theme.of(context).colorScheme.error,
+                        context.colors.error,
                       'unban' || 'unmute' => Colors.teal,
                       'moderated' => Colors.deepPurple,
-                      'comment' => Theme.of(context).colorScheme.primary,
-                      _ => Theme.of(context).colorScheme.primary,
+                      'comment' => context.colors.primary,
+                      _ => context.colors.primary,
                     };
 
                     final actionLabel = switch (action) {
@@ -4163,7 +3744,7 @@ class _CommentSectionState extends State<CommentSection>
                           AnymeXContainer(
                             width: 32,
                             height: 32,
-                            color: actionColor.withOpacity(0.1),
+                            color: actionColor.opaque(0.1, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(8),
                             child:
                                 Icon(actionIcon, size: 16, color: actionColor),
@@ -4212,7 +3793,7 @@ class _CommentSectionState extends State<CommentSection>
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onSurfaceVariant
-                                        .withOpacity(0.7),
+                                        .opaque(0.7, iReallyMeanIt: true),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -4222,7 +3803,7 @@ class _CommentSectionState extends State<CommentSection>
                                     'On: $mediaTitle',
                                     size: 10,
                                     color:
-                                        Theme.of(context).colorScheme.primary,
+                                        context.colors.primary,
                                     variant: TextVariant.semiBold,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -4235,7 +3816,7 @@ class _CommentSectionState extends State<CommentSection>
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurfaceVariant
-                                      .withOpacity(0.6),
+                                      .opaque(0.6, iReallyMeanIt: true),
                                   fontStyle: FontStyle.italic,
                                   maxLines: null,
                                 ),
@@ -4249,16 +3830,9 @@ class _CommentSectionState extends State<CommentSection>
                 ),
               );
             },
-          ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: AnymeXText(context.l10n.actionClose, maxLines: null),
-          ),
-        ],
       ),
-    );
+    ).show(context);
   }
 
   String _formatTimestamp(String isoString) {
@@ -4280,35 +3854,6 @@ class _CommentSectionState extends State<CommentSection>
     }
   }
 
-  Widget _buildTag(BuildContext context, String tag) {
-    final colorScheme = context.colors;
-
-    Color tagColor = colorScheme.primary;
-    if (tag.toLowerCase().contains('spoiler')) {
-      tagColor = Colors.red;
-    } else if (tag.toLowerCase().contains('theory')) {
-      tagColor = Colors.orange;
-    } else if (tag.toLowerCase().contains('review')) {
-      tagColor = Colors.teal;
-    }
-
-    return AnymeXContainer(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      color: tagColor.withOpacity(0.1),
-      borderRadius: BorderRadius.circular(8),
-      border: Border.all(
-        color: tagColor.withOpacity(0.2),
-        width: 1,
-      ),
-      child: AnymeXText(
-        tag,
-        color: tagColor,
-        size: 11,
-        variant: TextVariant.bold,
-        maxLines: null,
-      ),
-    );
-  }
 }
 
 Widget _buildSpoilerText({
@@ -4351,7 +3896,7 @@ Widget _buildUserProfileSheet(
           margin: const EdgeInsets.symmetric(vertical: 12),
           width: 40,
           height: 4,
-          color: colorScheme.onSurfaceVariant.withOpacity(0.3),
+          color: colorScheme.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(2),
         ),
         Padding(
@@ -4383,12 +3928,12 @@ Widget _buildUserProfileSheet(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       color: CommentumRoleConfig.getRoleColor(context, userRole)
-                          .withOpacity(0.15),
+                          .opaque(0.15, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color:
                             CommentumRoleConfig.getRoleColor(context, userRole)
-                                .withOpacity(0.3),
+                                .opaque(0.3, iReallyMeanIt: true),
                       ),
                       child: AnymeXText(
                         CommentumRoleConfig.getRoleLabel(userRole),

@@ -107,7 +107,7 @@ class TopControls extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.8),
+                    Colors.black.opaque(0.8, iReallyMeanIt: true),
                     Colors.transparent
                   ],
                 ),
@@ -393,7 +393,7 @@ class TopControls extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: isDark
-                ? theme.colorScheme.surfaceVariant.opaque(0.2)
+                ? theme.colorScheme.surfaceContainerHighest.opaque(0.2)
                 : theme.colorScheme.surfaceContainerHighest,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(

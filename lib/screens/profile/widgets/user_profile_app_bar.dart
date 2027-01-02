@@ -19,7 +19,8 @@ import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/widgets/anymex_widgets/linked_accounts_badges.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/screens/anime/widgets/comments/widgets/leaderboard_sheet.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class UserProfileAppBar extends StatefulWidget {
   final Profile user;
@@ -95,7 +96,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
           right: 8,
         ),
         decoration: BoxDecoration(
-          color: context.theme.colorScheme.surface.withOpacity(0.5),
+          color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
           shape: BoxShape.circle,
         ),
         child: IconButton(
@@ -111,13 +112,13 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
             right: 4,
           ),
           decoration: BoxDecoration(
-            color: context.theme.colorScheme.surface.withOpacity(0.5),
+            color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
             shape: BoxShape.circle,
           ),
           child: IconButton(
             icon: Icon(
               Iconsax.heart5,
-              color: context.theme.colorScheme.primary,
+              color: context.colors.primary,
               size: 20,
             ),
             tooltip: context.l10n.checkCompatibility,
@@ -137,7 +138,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
             right: 8,
           ),
           decoration: BoxDecoration(
-            color: context.theme.colorScheme.surface.withOpacity(0.5),
+            color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
             shape: BoxShape.circle,
           ),
           child: IconButton(
@@ -175,10 +176,10 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                 child: IgnorePointer(
                   child: Opacity(
                     opacity: 0.6,
-                    child: CachedNetworkImage(
+                    child: AnymeXImage(
                       imageUrl: widget.profileEffect!,
                       fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      radius: 0,
                     ),
                   ),
                 ),
@@ -235,7 +236,6 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   fontSize: 15,
-                                  fontFamily: 'Linotte',
                                   fontWeight: FontWeight.w800,
                                   color: Colors.white,
                                   shadows: [
@@ -260,8 +260,8 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: widget.isFollowingUser == true
-                                        ? context.theme.colorScheme.primary
-                                        : Colors.black.withOpacity(0.45),
+                                        ? context.colors.primary
+                                        : Colors.black.opaque(0.45, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Row(
@@ -275,7 +275,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                             strokeWidth: 2,
                                             color:
                                                 widget.isFollowingUser == true
-                                                    ? context.theme.colorScheme
+                                                    ? context.colors
                                                         .onPrimary
                                                     : Colors.white,
                                           ),
@@ -303,7 +303,6 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                                 widget.isFollowerOfUser),
                                         style: TextStyle(
                                           fontSize: 9.5,
-                                          fontFamily: 'Linotte',
                                           fontWeight: FontWeight.w700,
                                           color: widget.isFollowingUser == true
                                               ? context
@@ -354,7 +353,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withOpacity(0.4),
+                                  color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
@@ -398,7 +397,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.4),
+                                      color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Row(
@@ -435,7 +434,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withOpacity(0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(

@@ -16,6 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class Ios26PlayerControlTheme extends PlayerControlTheme {
   Ios26PlayerControlTheme();
 
@@ -300,7 +301,7 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                           overflow: TextOverflow.ellipsis,
                                           style: TextStyle(
                                             color:
-                                                Colors.white.withOpacity(0.7),
+                                                Colors.white.opaque(0.7, iReallyMeanIt: true),
                                             fontSize: 13,
                                             fontWeight: FontWeight.w500,
                                             letterSpacing: 0.2,
@@ -345,12 +346,12 @@ class Ios26PlayerControlTheme extends PlayerControlTheme {
                                                           vertical: 3),
                                                   decoration: BoxDecoration(
                                                     color: Colors.black
-                                                        .withOpacity(0.35),
+                                                        .opaque(0.35, iReallyMeanIt: true),
                                                     borderRadius:
                                                         BorderRadius.circular(8),
                                                     border: Border.all(
                                                         color: Colors.white
-                                                            .withOpacity(0.15)),
+                                                            .opaque(0.15, iReallyMeanIt: true)),
                                                   ),
                                                   child: AnymeXText(
                                                     '$pos / $dur',
@@ -631,12 +632,12 @@ class _Ios26GlassCapsule extends StatelessWidget {
             color: const Color(0x66181818),
             borderRadius: BorderRadius.circular(radius),
             border: Border.all(
-              color: Colors.white.withOpacity(0.18),
+              color: Colors.white.opaque(0.18, iReallyMeanIt: true),
               width: 1.0,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withOpacity(0.35),
+                color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                 blurRadius: 20,
                 spreadRadius: 2,
               ),
@@ -679,7 +680,7 @@ class _Ios26CapsuleIconButton extends StatelessWidget {
               child: Icon(
                 icon,
                 size: 20,
-                color: Colors.white.withOpacity(0.95),
+                color: Colors.white.opaque(0.95, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -726,12 +727,12 @@ class _Ios26GlassCircleButton extends StatelessWidget {
                       ? const Color(0x66181818)
                       : const Color(0x22181818),
                   border: Border.all(
-                    color: Colors.white.withOpacity(enabled ? 0.2 : 0.08),
+                    color: Colors.white.opaque(enabled ? 0.2 : 0.08, iReallyMeanIt: true),
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.3),
+                      color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                       blurRadius: 16,
                       spreadRadius: 1,
                     ),
@@ -740,7 +741,7 @@ class _Ios26GlassCircleButton extends StatelessWidget {
                 child: Icon(
                   icon,
                   size: size * 0.5,
-                  color: Colors.white.withOpacity(enabled ? 0.95 : 0.35),
+                  color: Colors.white.opaque(enabled ? 0.95 : 0.35, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -781,12 +782,12 @@ class _Ios26GlassMainPlayButton extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: const Color(0x77181818),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.25),
+                  color: Colors.white.opaque(0.25, iReallyMeanIt: true),
                   width: 1.2,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
+                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                     blurRadius: 22,
                     spreadRadius: 2,
                   ),
@@ -843,12 +844,12 @@ class _Ios26GlassPillButton extends StatelessWidget {
                 color: const Color(0x66181818),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.18),
+                  color: Colors.white.opaque(0.18, iReallyMeanIt: true),
                   width: 1.0,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.25),
+                    color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                     blurRadius: 14,
                     spreadRadius: 1,
                   ),
@@ -901,7 +902,7 @@ class _Ios26GlassSkipChip extends StatelessWidget {
                 color: const Color(0x66181818),
                 borderRadius: BorderRadius.circular(22),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.opaque(0.2, iReallyMeanIt: true),
                   width: 1,
                 ),
               ),
@@ -1002,7 +1003,7 @@ class _Ios26UnlockButtonState extends State<_Ios26UnlockButton>
                 color: const Color(0x66181818),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.2),
+                  color: Colors.white.opaque(0.2, iReallyMeanIt: true),
                   width: 1,
                 ),
               ),

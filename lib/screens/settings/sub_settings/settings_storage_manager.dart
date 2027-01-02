@@ -3,6 +3,7 @@ import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_backup.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
@@ -282,7 +283,7 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
       child: _isLoading
           ? const Padding(
               padding: EdgeInsets.symmetric(vertical: 28),
-              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              child: Center(child: AnymeXProgressIndicator(strokeWidth: 2)),
             )
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -308,7 +309,6 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
                               AnymeXText(
                                 _service.formatBytes(total),
                                 style: TextStyle(
-                                  fontFamily: 'Linotte',
                                   fontSize: 32,
                                   fontWeight: FontWeight.w800,
                                   height: 1.05,
@@ -373,7 +373,7 @@ class _SettingsStorageManagerState extends State<SettingsStorageManager> {
                                       ? SizedBox(
                                           width: 18,
                                           height: 18,
-                                          child: CircularProgressIndicator(
+                                          child: AnymeXProgressIndicator(
                                             strokeWidth: 2,
                                             color: colors.onPrimary,
                                           ),

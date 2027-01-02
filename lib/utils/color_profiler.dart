@@ -776,7 +776,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       );
     }
 
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     final size = MediaQuery.sizeOf(context);
     final isDesktop = _isDesktopLayout;
     final panelWidth = size.width * (isDesktop ? 0.4 : 0.6);
@@ -796,7 +796,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   duration: const Duration(milliseconds: 150),
                   color: _isComparing
                       ? Colors.transparent
-                      : colors.scrim.withValues(alpha: 0.45),
+                      : colors.scrim.opaque(0.45, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -817,7 +817,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: colors.shadow.withValues(alpha: 0.3),
+                        color: colors.shadow.opaque(0.3, iReallyMeanIt: true),
                         blurRadius: 16,
                         offset: const Offset(0, 4),
                       ),
@@ -860,25 +860,25 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   width: panelWidth,
                   height: double.infinity,
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainer.withValues(alpha: 0.82),
+                    color: colors.surfaceContainer.opaque(0.82, iReallyMeanIt: true),
                     borderRadius: const BorderRadius.only(
                       topLeft: Radius.circular(24),
                       bottomLeft: Radius.circular(24),
                     ),
                     border: Border(
                       left: BorderSide(
-                        color: colors.outlineVariant.withValues(alpha: 0.2),
+                        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                         width: 1,
                       ),
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: colors.shadow.withValues(alpha: 0.3),
+                        color: colors.shadow.opaque(0.3, iReallyMeanIt: true),
                         blurRadius: 20,
                         offset: const Offset(-4, 0),
                       ),
                       BoxShadow(
-                        color: colors.primary.withValues(alpha: 0.1),
+                        color: colors.primary.opaque(0.1, iReallyMeanIt: true),
                         blurRadius: 30,
                         offset: const Offset(-8, 0),
                       ),
@@ -918,7 +918,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   }
 
   Widget _buildDesktopLayout() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
 
     return Column(
       children: [
@@ -961,10 +961,10 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           height: 84,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            color: colors.surfaceContainerLow.withValues(alpha: 0.35),
+            color: colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
             border: Border(
               top: BorderSide(
-                color: colors.outlineVariant.withValues(alpha: 0.2),
+                color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                 width: 1,
               ),
             ),
@@ -979,10 +979,10 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                     height: 54,
                     decoration: BoxDecoration(
                       color: colors.surfaceContainerHighest
-                          .withValues(alpha: 0.45),
+                          .opaque(0.45, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
-                        color: colors.outlineVariant.withValues(alpha: 0.2),
+                        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                         width: 1,
                       ),
                     ),
@@ -1023,10 +1023,10 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                     decoration: BoxDecoration(
                       color: _isComparing
                           ? colors.primary
-                          : colors.primary.withValues(alpha: 0.12),
+                          : colors.primary.opaque(0.12, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
-                        color: colors.primary.withValues(alpha: 0.5),
+                        color: colors.primary.opaque(0.5, iReallyMeanIt: true),
                         width: 1.5,
                       ),
                     ),
@@ -1105,7 +1105,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
   }
 
   Widget _buildMobileLandscapeLayout() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
     const tabIds = ['shaders', 'presets', 'custom', 'visual'];
     return Column(
       children: [
@@ -1118,7 +1118,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                 decoration: BoxDecoration(
                   border: Border(
                     right: BorderSide(
-                      color: colors.outlineVariant.withValues(alpha: 0.2),
+                      color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                       width: 1,
                     ),
                   ),
@@ -1171,17 +1171,17 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                                 height: 48,
                                 decoration: BoxDecoration(
                                   color: colors.surfaceContainerHigh
-                                      .withValues(alpha: 0.92),
+                                      .opaque(0.92, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(24),
                                   border: Border.all(
                                     color: colors.outlineVariant
-                                        .withValues(alpha: 0.25),
+                                        .opaque(0.25, iReallyMeanIt: true),
                                     width: 1,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
                                       color:
-                                          colors.shadow.withValues(alpha: 0.22),
+                                          colors.shadow.opaque(0.22, iReallyMeanIt: true),
                                       blurRadius: 12,
                                       offset: const Offset(0, 4),
                                     ),
@@ -1228,17 +1228,17 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                                   color: _isComparing
                                       ? colors.primary
                                       : colors.surfaceContainerHigh
-                                          .withValues(alpha: 0.92),
+                                          .opaque(0.92, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(24),
                                   border: Border.all(
                                     color:
-                                        colors.primary.withValues(alpha: 0.5),
+                                        colors.primary.opaque(0.5, iReallyMeanIt: true),
                                     width: 1.5,
                                   ),
                                   boxShadow: [
                                     BoxShadow(
                                       color:
-                                          colors.shadow.withValues(alpha: 0.22),
+                                          colors.shadow.opaque(0.22, iReallyMeanIt: true),
                                       blurRadius: 12,
                                       offset: const Offset(0, 4),
                                     ),
@@ -1351,7 +1351,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           color: cardBg,
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
-            color: colors.outlineVariant.withValues(alpha: 0.2),
+            color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
           ),
         ),
         padding: EdgeInsets.all(isDesktop ? 20 : 16),
@@ -1786,19 +1786,19 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
       }
     }
     return Container(
-      color: context.theme.colorScheme.surfaceContainerHighest,
+      color: context.colors.surfaceContainerHighest,
       alignment: Alignment.center,
       child: Icon(
         Icons.movie_filter_rounded,
         size: 24,
         color:
-            context.theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+            context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
       ),
     );
   }
 
   Widget _buildPresetsTab() {
-    final colors = context.theme.colorScheme;
+    final colors = context.colors;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1958,7 +1958,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   color: cardBg,
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.2),
+                    color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                   ),
                 ),
                 child: Row(
@@ -2316,10 +2316,10 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: colors.surface.withValues(alpha: 0.90),
+              color: colors.surface.opaque(0.90, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.3),
+                color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
               ),
             ),
             child: Row(
@@ -2343,10 +2343,10 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: colors.surface.withValues(alpha: 0.90),
+            color: colors.surface.opaque(0.90, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.3),
+              color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
             ),
           ),
           child: Row(
@@ -2388,14 +2388,14 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
     final bottomBarContent = Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: colors.surface.withValues(alpha: 0.94),
+        color: colors.surface.opaque(0.94, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.3),
+          color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         ),
         boxShadow: [
           BoxShadow(
-            color: colors.shadow.withValues(alpha: 0.35),
+            color: colors.shadow.opaque(0.35, iReallyMeanIt: true),
             blurRadius: 20,
             offset: const Offset(0, 6),
           ),
@@ -2605,7 +2605,7 @@ class _ColorProfilerContentState extends State<_ColorProfilerContent> {
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: colors.shadow.withValues(alpha: 0.3),
+                      color: colors.shadow.opaque(0.3, iReallyMeanIt: true),
                       blurRadius: 16,
                       offset: const Offset(0, 4),
                     ),

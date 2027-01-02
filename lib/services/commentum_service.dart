@@ -503,7 +503,7 @@ class CommentumService extends GetxController {
         }),
       );
 
-      print('Response of upvote: ${response.body}');
+      Logger.i('Response of upvote: ${response.body}');
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         return {

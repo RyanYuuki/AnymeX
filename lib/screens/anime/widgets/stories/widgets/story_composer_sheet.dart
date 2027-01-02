@@ -3,11 +3,13 @@ import 'package:anymex/services/image_upload_service.dart';
 import 'package:anymex/screens/anime/widgets/stories/controller/stories_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 void showStoryComposerSheet(BuildContext context) {
   AnymeXSheet.custom(
     const _StoryComposerSheet(),
@@ -102,10 +104,10 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.4),
+              color: theme.colorScheme.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: theme.colorScheme.outline.withOpacity(0.15),
+                color: theme.colorScheme.outline.opaque(0.15, iReallyMeanIt: true),
               ),
             ),
             child: TextField(
@@ -122,7 +124,7 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
                 hintText: context.l10n.whatsOnYourMindAniList,
                 hintStyle: TextStyle(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.6),
+                  color: theme.colorScheme.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
                 ),
                 border: InputBorder.none,
                 counterText: '',
@@ -141,7 +143,7 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
                       ? const SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: AnymeXProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.add_photo_alternate_rounded),
                   onPressed: _isUploading ? null : _attachImage,
@@ -157,7 +159,7 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
                       ? SizedBox(
                           width: 18,
                           height: 18,
-                          child: CircularProgressIndicator(
+                          child: AnymeXProgressIndicator(
                             strokeWidth: 2,
                             color: theme.colorScheme.onPrimary,
                           ),

@@ -43,7 +43,7 @@ class AnymeXChip extends StatelessWidget {
     return AnymeXBorder(
       radius: 20,
       specularColor: isSelected
-          ? context.colors.onPrimary.withValues(alpha: 0.45)
+          ? context.colors.onPrimary.opaque(0.45, iReallyMeanIt: true)
           : null,
       child: Container(
         decoration: BoxDecoration(

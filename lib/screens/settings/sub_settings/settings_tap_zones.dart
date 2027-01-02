@@ -3,11 +3,13 @@ import 'package:anymex/models/reader/tap_zones.dart';
 import 'package:anymex/repositories/tap_zone_repository.dart';
 import 'package:anymex/screens/manga/controller/reader_controller.dart';
 
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class TapZoneSettingsScreen extends StatefulWidget {
   const TapZoneSettingsScreen({super.key});
@@ -200,7 +202,7 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
               aspectRatio: 9 / 16,
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.withOpacity(0.3)),
+                  border: Border.all(color: Colors.grey.opaque(0.3, iReallyMeanIt: true)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: ClipRRect(
@@ -234,43 +236,22 @@ class VisualZoneEditor extends StatelessWidget {
 
   void _editZone(BuildContext context, int index) async {
     final zone = layout.zones[index];
-    final selectedAction = await showModalBottomSheet<ReaderAction>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        final theme = Theme.of(context);
-        return Container(
-          margin: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer,
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(
-              color: theme.colorScheme.primary.withOpacity(0.2),
-              width: 1,
-            ),
-          ),
-          child: Column(
+    final selectedAction = await AnymeXSheet.custom<ReaderAction>(
+      Builder(
+        builder: (sheetContext) {
+          final theme = Theme.of(sheetContext);
+          return Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-             
-              Container(
-                margin: const EdgeInsets.only(top: 12),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.onSurfaceVariant.withOpacity(0.4),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-              
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
                 child: Row(
                   children: [
-                    Icon(Icons.touch_app_rounded, color: theme.colorScheme.primary, size: 22),
+                    Icon(Icons.touch_app_rounded,
+                        color: theme.colorScheme.primary, size: 22),
                     const SizedBox(width: 12),
                     AnymeXText(
-                      context.l10n.tapAction,
+                      sheetContext.l10n.tapAction,
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: theme.colorScheme.onSurface,
@@ -287,38 +268,49 @@ class VisualZoneEditor extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   children: ReaderAction.values.where((action) {
                     if (isWebtoon) {
-                      return action != ReaderAction.nextPage && action != ReaderAction.prevPage;
+                      return action != ReaderAction.nextPage &&
+                          action != ReaderAction.prevPage;
                     } else {
-                      return action != ReaderAction.scrollUp && action != ReaderAction.scrollDown;
+                      return action != ReaderAction.scrollUp &&
+                          action != ReaderAction.scrollDown;
                     }
                   }).map((action) {
                     final isSelected = action == zone.action;
                     return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                      contentPadding:
+                          const EdgeInsets.symmetric(horizontal: 20),
                       leading: Icon(
                         _getActionIcon(action),
-                        color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurfaceVariant,
+                        color: isSelected
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
                       ),
                       title: AnymeXText(
                         action.displayName,
                         style: TextStyle(
-                          color: isSelected ? theme.colorScheme.primary : theme.colorScheme.onSurface,
-                          fontWeight: isSelected ? FontWeight.w600 : FontWeight.normal,
+                          color: isSelected
+                              ? theme.colorScheme.primary
+                              : theme.colorScheme.onSurface,
+                          fontWeight:
+                              isSelected ? FontWeight.w600 : FontWeight.normal,
                         ),
                       ),
                       trailing: isSelected
-                          ? Icon(Icons.check_circle_rounded, color: theme.colorScheme.primary)
+                          ? Icon(Icons.check_circle_rounded,
+                              color: theme.colorScheme.primary)
                           : null,
-                      onTap: () => Navigator.pop(context, action),
+                      onTap: () => Navigator.pop(sheetContext, action),
                     );
                   }).toList(),
                 ),
               ),
               const SizedBox(height: 8),
             ],
-          ),
-        );
-      },
+          );
+        },
+      ),
+      context,
+      showDragHandle: true,
     );
 
     if (selectedAction != null && selectedAction != zone.action) {
@@ -366,13 +358,13 @@ class VisualZoneEditor extends StatelessWidget {
         return Stack(
           children: [
             
-            Container(color: Colors.black.withOpacity(0.05)),
+            Container(color: Colors.black.opaque(0.05, iReallyMeanIt: true)),
             
             // elegant feel ahhh
             Positioned.fill(
               child: CustomPaint(
                 painter: _GridPainter(
-                   color: Theme.of(context).dividerColor.withOpacity(0.05),
+                   color: Theme.of(context).dividerColor.opaque(0.05, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -397,9 +389,9 @@ class VisualZoneEditor extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primary.withOpacity(0.08),
+                      color: context.colors.primary.opaque(0.08, iReallyMeanIt: true),
                       border: Border.all(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.2),
+                        color: context.colors.primary.opaque(0.2, iReallyMeanIt: true),
                         width: 1,
                       ),
                       borderRadius: BorderRadius.circular(16),
@@ -410,7 +402,7 @@ class VisualZoneEditor extends StatelessWidget {
                         children: [
                           Icon(Icons.touch_app_rounded, 
                                size: 28, 
-                               color: Theme.of(context).colorScheme.primary),
+                               color: context.colors.primary),
                           const SizedBox(height: 10),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -420,7 +412,7 @@ class VisualZoneEditor extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: Theme.of(context).colorScheme.primary,
+                                color: context.colors.primary,
                                 letterSpacing: 0.5,
                               ),
                             ),
@@ -475,10 +467,10 @@ class _ElegantSegmentedControl extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest.withOpacity(0.2),
+        color: context.colors.surfaceContainerHighest.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(25),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withOpacity(0.05),
+          color: Theme.of(context).dividerColor.opaque(0.05, iReallyMeanIt: true),
         ),
       ),
       child: LayoutBuilder(
@@ -496,11 +488,11 @@ class _ElegantSegmentedControl extends StatelessWidget {
                 width: width,
                 child: Container(
                   decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.primary,
+                    color: context.colors.primary,
                     borderRadius: BorderRadius.circular(21),
                     boxShadow: [
                       BoxShadow(
-                        color: Theme.of(context).colorScheme.primary.withOpacity(0.3),
+                        color: context.colors.primary.opaque(0.3, iReallyMeanIt: true),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       )
@@ -525,8 +517,8 @@ class _ElegantSegmentedControl extends StatelessWidget {
                               data: IconThemeData(
                                 size: 18,
                                 color: isSelected 
-                                  ? Theme.of(context).colorScheme.onPrimary 
-                                  : Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.7),
+                                  ? context.colors.onPrimary 
+                                  : context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                               ),
                               child: item.icon,
                             ),
@@ -536,10 +528,9 @@ class _ElegantSegmentedControl extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                fontFamily: 'Linotte',
                                 color: isSelected 
-                                    ? Theme.of(context).colorScheme.onPrimary 
-                                    : Theme.of(context).colorScheme.onSurfaceVariant.withOpacity(0.7),
+                                    ? context.colors.onPrimary 
+                                    : context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                               ),
                               child: AnymeXText(item.title),
                             ),

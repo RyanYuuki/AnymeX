@@ -1,6 +1,7 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/screens/novel/reader/controller/reader_controller.dart';
 import 'package:anymex/utils/theme_extensions.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/common/reader_chapters_panel.dart';
@@ -143,15 +144,11 @@ class NovelBottomControls extends StatelessWidget {
           if (controller.showReadingProgress.value) ...[
             ClipRRect(
               borderRadius: BorderRadius.circular(3),
-              child: SizedBox(
-                height: 3,
-                child: LinearProgressIndicator(
-                  value: progressValue,
-                  backgroundColor: context.colors.surfaceContainerHighest,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    context.colors.primary,
-                  ),
-                ),
+              child: AnymeXLinearIndicator(
+                value: progressValue,
+                minHeight: 3,
+                backgroundColor: context.colors.surfaceContainerHighest,
+                color: context.colors.primary,
               ),
             ),
             const SizedBox(height: 10),

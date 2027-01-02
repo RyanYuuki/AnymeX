@@ -324,7 +324,7 @@ class AnymeXTile extends StatelessWidget {
       backgroundColor: backgroundColor,
       trailing: Builder(
         builder: (context) {
-          final primary = Theme.of(context).colorScheme.primary;
+          final primary = context.colors.primary;
           final label = formatValue(value);
           final size = label.length > 3 ? 44.0 : 38.0;
           return M3EShapeContainer(

@@ -24,7 +24,10 @@ import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:palette_generator/palette_generator.dart';
 import 'package:anymex/screens/profile/widgets/widgets.dart';
 import 'dart:developer';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex/services/commentum_service.dart';
 import 'package:anymex/database/comments/model/user_points.dart';
 import 'package:anymex/controllers/settings/settings.dart';
@@ -275,13 +278,7 @@ class _UserProfilePageState extends State<UserProfilePage>
     await _fetchActivities(reset: true);
     if (!mounted || !showMessage) return;
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: AnymeXText(context.l10n.activityRefreshed),
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
+    snackBar(context.l10n.activityRefreshed, duration: 1200);
   }
 
   void _loadMoreActivities() {
@@ -322,7 +319,7 @@ class _UserProfilePageState extends State<UserProfilePage>
 
   Widget _buildBody(BuildContext context, bool isDesktop) {
     if (_profileLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: AnymeXProgressIndicator());
     }
     if (_userProfile == null) {
       return Center(
@@ -379,7 +376,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                                       ?.toString() ??
                                   '0',
                               icon: IconlyBold.video,
-                              color: context.theme.colorScheme.primary,
+                              color: context.colors.primary,
                               onTap: () =>
                                   _openUserList('ANIME', user.name ?? 'User'),
                               compact: true,
@@ -393,7 +390,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                                       ?.toString() ??
                                   '0',
                               icon: IconlyBold.document,
-                              color: context.theme.colorScheme.secondary,
+                              color: context.colors.secondary,
                               onTap: () =>
                                   _openUserList('MANGA', user.name ?? 'User'),
                               compact: true,
@@ -477,7 +474,7 @@ class _UserProfilePageState extends State<UserProfilePage>
         ? colors.primary
         : (_avatarDominantColor ?? colors.primary);
     final gradientBgColor = Color.alphaBlend(
-      baseArtworkColor.withValues(alpha: isDark ? 0.20 : 0.12),
+      baseArtworkColor.opaque(isDark ? 0.20 : 0.12, iReallyMeanIt: true),
       colors.surface,
     );
 
@@ -577,12 +574,9 @@ class _UserProfilePageState extends State<UserProfilePage>
                   end: Alignment.bottomCenter,
                   stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
                   colors: [
-                    gradientBgColor.withValues(
-                        alpha: isDark ? 0.30 : 0.10),
-                    gradientBgColor.withValues(
-                        alpha: isDark ? 0.55 : 0.25),
-                    gradientBgColor.withValues(
-                        alpha: isDark ? 0.85 : 0.65),
+                    gradientBgColor.opaque(isDark ? 0.30 : 0.10, iReallyMeanIt: true),
+                    gradientBgColor.opaque(isDark ? 0.55 : 0.25, iReallyMeanIt: true),
+                    gradientBgColor.opaque(isDark ? 0.85 : 0.65, iReallyMeanIt: true),
                     gradientBgColor,
                     gradientBgColor,
                   ],
@@ -610,9 +604,9 @@ class _UserProfilePageState extends State<UserProfilePage>
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  colors.surface.withValues(alpha: 0.40),
-                  colors.surface.withValues(alpha: 0.65),
-                  colors.surface.withValues(alpha: 0.90),
+                  colors.surface.opaque(0.40, iReallyMeanIt: true),
+                  colors.surface.opaque(0.65, iReallyMeanIt: true),
+                  colors.surface.opaque(0.90, iReallyMeanIt: true),
                 ],
                 stops: const [0.0, 0.45, 1.0],
               ),
@@ -692,7 +686,7 @@ class _UserProfilePageState extends State<UserProfilePage>
           child: Padding(
             padding: EdgeInsets.symmetric(horizontal: 20.0, vertical: 40),
             child: Center(
-              child: CircularProgressIndicator(strokeWidth: 2),
+              child: AnymeXProgressIndicator(strokeWidth: 2),
             ),
           ),
         )
@@ -719,20 +713,15 @@ class _UserProfilePageState extends State<UserProfilePage>
                   icon: const Icon(Icons.add),
                   onPressed: () {
                     if (!Get.find<AnilistAuth>().isLoggedIn.value) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: AnymeXText(context.l10n.pleaseLoginFirst),
-                          duration: const Duration(milliseconds: 1500),
-                        ),
-                      );
+                      infoSnackBar(context.l10n.pleaseLoginFirst, duration: 1500);
                       return;
                     }
                     _showCreateMessageSheet(context);
                   },
                   tooltip: context.l10n.messageFriend,
                   style: IconButton.styleFrom(
-                    backgroundColor: context.theme.colorScheme.primaryContainer,
-                    foregroundColor: context.theme.colorScheme.primary,
+                    backgroundColor: context.colors.primaryContainer,
+                    foregroundColor: context.colors.primary,
                   ),
                 ),
               if (!isOwner) const SizedBox(width: 8),
@@ -865,7 +854,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                     const Padding(
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: AnymeXProgressIndicator(strokeWidth: 2),
                       ),
                     ),
                   if (!_hasMoreActivities && _activities.isNotEmpty)
@@ -905,13 +894,7 @@ class _UserProfilePageState extends State<UserProfilePage>
     setState(() {
       _activities.removeWhere((a) => a.id == activity.id);
     });
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: AnymeXText(context.l10n.activityDeleted),
-        duration: const Duration(milliseconds: 1200),
-      ),
-    );
+    snackBar(context.l10n.activityDeleted, duration: 1200);
   }
 
   Widget _buildOverviewTab(BuildContext context, Profile user) {
@@ -1080,11 +1063,11 @@ class _UserProfilePageState extends State<UserProfilePage>
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Container(
             decoration: BoxDecoration(
-              color: context.theme.colorScheme.surfaceContainerLow.withOpacity(0.35),
+              color: context.colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color:
-                    context.theme.colorScheme.outlineVariant.withOpacity(0.3),
+                    context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
               ),
             ),
             padding: const EdgeInsets.all(14),
@@ -1218,31 +1201,23 @@ class _UserProfilePageState extends State<UserProfilePage>
 
   void _showCreateMessageSheet(BuildContext context) {
     final composerKey = GlobalKey<ActivityComposerSheetState>();
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      isDismissible: false,
-      enableDrag: false,
-      backgroundColor: context.theme.colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return WillPopScope(
-          onWillPop: () => confirmDiscardComposer(
-            context,
-            composerKey: composerKey,
-            discardTitle: context.l10n.discardMessage,
-            discardMessage:
-                context.l10n.youHaveUnsentTextClosingNow,
-          ),
-          child: Padding(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.viewInsetsOf(context).bottom,
-              left: 16,
-              right: 16,
-              top: 20,
-            ),
+    AnymeXSheet(
+      customWidget: Builder(
+        builder: (context) {
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) async {
+              if (didPop) return;
+              final discard = await confirmDiscardComposer(
+                context,
+                composerKey: composerKey,
+                discardTitle: context.l10n.discardMessage,
+                discardMessage: context.l10n.youHaveUnsentTextClosingNow,
+              );
+              if (discard && context.mounted) {
+                Navigator.pop(context);
+              }
+            },
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1255,7 +1230,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
-                        color: context.theme.colorScheme.onSurface,
+                        color: context.colors.onSurface,
                       ),
                     ),
                     IconButton(
@@ -1284,7 +1259,7 @@ class _UserProfilePageState extends State<UserProfilePage>
                     bottom: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: context.theme.colorScheme.surfaceContainer,
+                    color: context.colors.surfaceContainer,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: ActivityComposerSheet(
@@ -1298,37 +1273,32 @@ class _UserProfilePageState extends State<UserProfilePage>
                         await anilistAuth.createMessageActivity(
                             widget.userId, text, isPrivate);
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: AnymeXText(isPrivate
-                                  ? Get.context!.l10n.privateMessageSentSuccess
-                                  : Get.context!.l10n.messagePostedSuccess),
-                              backgroundColor: Colors.green,
-                            ),
-                          );
+                          successSnackBar(isPrivate
+                              ? Get.context!.l10n.privateMessageSentSuccess
+                              : Get.context!.l10n.messagePostedSuccess);
                         }
                         _refreshActivityTab(showMessage: false);
                         return true;
                       } catch (e) {
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: AnymeXText(context.l10n.failedToPostMessage(e.toString())),
-                              backgroundColor: Colors.red,
-                            ),
-                          );
+                          errorSnackBar(
+                              context.l10n.failedToPostMessage(e.toString()));
                         }
                         return false;
                       }
                     },
                   ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 8),
               ],
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
+    ).show(
+      context,
+      isDismissible: false,
+      enableDrag: false,
     );
   }
 }

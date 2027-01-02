@@ -1,11 +1,10 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:anymex/widgets/common/tile_icon_shapes.dart';
-import 'package:material_3_expressive/material_3_expressive.dart';
 
 class EpisodePickerSheet extends StatefulWidget {
   final bool isAnime;
@@ -101,19 +100,20 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
       children: [
         Row(
           children: [
-            M3EShapeContainer(
-              kind: getAppAccentShapeKind(),
+            Container(
               width: 44,
               height: 44,
-              color: colors.primaryContainer,
-              child: Center(
-                child: Icon(
-                  widget.isAnime
-                      ? Icons.play_arrow_rounded
-                      : Icons.menu_book_rounded,
-                  color: colors.onPrimaryContainer,
-                  size: 22,
-                ),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color:
+                    colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
+              ),
+              child: Icon(
+                widget.isAnime
+                    ? Icons.play_arrow_rounded
+                    : Icons.menu_book_rounded,
+                color: colors.primary,
+                size: 20,
               ),
             ),
             const SizedBox(width: 14),
@@ -183,7 +183,8 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
               const SizedBox(width: 8),
             ],
             Material(
-              color: colors.surfaceContainerHighest,
+              color: colors.surfaceContainerHighest
+                  .opaque(0.6, iReallyMeanIt: true),
               shape: const CircleBorder(),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -338,46 +339,21 @@ class _EpisodePickerSheetState extends State<EpisodePickerSheet> {
           ),
         ),
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.tonal(
-                onPressed: () => Navigator.of(context).pop(null),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: AnymeXText(
-                  context.l10n.cancel,
-                  size: 14.5,
-                  variant: TextVariant.bold,
-                ),
-              ),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: AnymeXContainerButton(
+            borderRadius: BorderRadius.circular(26),
+            color: colors.primary,
+            border: BorderSide.none,
+            onTap: _confirm,
+            child: AnymeXText(
+              context.l10n.confirm,
+              size: 14,
+              variant: TextVariant.semiBold,
+              color: colors.onPrimary,
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: FilledButton(
-                onPressed: _confirm,
-                style: FilledButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  minimumSize: const Size.fromHeight(50),
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
-                child: AnymeXText(
-                  context.l10n.confirm,
-                  size: 14.5,
-                  variant: TextVariant.bold,
-                  color: colors.onPrimary,
-                ),
-              ),
-            ),
-          ],
+          ),
         ),
       ],
     );

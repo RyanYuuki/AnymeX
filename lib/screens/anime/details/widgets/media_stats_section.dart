@@ -24,6 +24,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/common/baked_blur_image.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart';
 import 'package:anymex/widgets/common/translatable_text.dart';
@@ -835,7 +836,7 @@ Widget buildStatsGrid(BuildContext context, Media media,
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: statusDotColor.withValues(alpha: 0.5),
+                          color: statusDotColor.opaque(0.5, iReallyMeanIt: true),
                           blurRadius: 4,
                         ),
                       ],
@@ -902,7 +903,7 @@ Widget _buildRankingItem(ColorScheme colors, Ranking ranking) {
       borderRadius: BorderRadius.circular(20),
       border: isRankOne
           ? Border.all(
-              color: const Color(0xFFE5A93C).withValues(alpha: 0.35),
+              color: const Color(0xFFE5A93C).opaque(0.35, iReallyMeanIt: true),
               width: 1,
             )
           : null,
@@ -1380,13 +1381,10 @@ Widget buildThemesSection(
           Center(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 16),
-              child: SizedBox(
+              child: const SizedBox(
                 width: 22,
                 height: 22,
-                child: CircularProgressIndicator(
-                  strokeWidth: 2,
-                  color: colors.primary,
-                ),
+                child: AnymeXProgressIndicator(),
               ),
             ),
           ),
@@ -1431,11 +1429,11 @@ Widget buildThemesSection(
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
                     color: (isOP ? colors.primary : colors.secondary)
-                        .withValues(alpha: 0.15),
+                        .opaque(0.15, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(6),
                     border: Border.all(
                       color: (isOP ? colors.primary : colors.secondary)
-                          .withValues(alpha: 0.3),
+                          .opaque(0.3, iReallyMeanIt: true),
                     ),
                   ),
                   child: AnymeXText(
@@ -1481,7 +1479,7 @@ Widget buildThemesSection(
                             if (theme.resolution != null) '${theme.resolution}p',
                           ].join(' • '),
                           size: 10.5,
-                          color: colors.onSurfaceVariant.withValues(alpha: 0.75),
+                          color: colors.onSurfaceVariant.opaque(0.75, iReallyMeanIt: true),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -1723,7 +1721,7 @@ Widget? buildSeasonsSection(BuildContext context, Media mediaData) {
                   height: 30,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
+                    color: Colors.black.opaque(0.55, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Row(

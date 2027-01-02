@@ -4,6 +4,8 @@ import 'package:anymex/screens/search/widgets/search_filter_kit.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_search_bar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:flutter/material.dart';
@@ -848,7 +850,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
                         ],
                       ),
                     )
-                  : const Center(child: CircularProgressIndicator()),
+                  : const Center(child: AnymeXProgressIndicator()),
             ),
           ],
         ),
@@ -1015,7 +1017,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
           ? AnymeXText.semiBold(
               '${selectedGenres.length} selected',
               size: 11.5,
-              color: Theme.of(context).colorScheme.primary,
+              color: context.colors.primary,
             )
           : null,
       child: AnymeXPills(
@@ -1154,7 +1156,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     required double max,
     required ValueChanged<RangeValues> onChanged,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1189,7 +1191,7 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
     required int divisions,
     required ValueChanged<RangeValues> onChanged,
   }) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
@@ -1233,25 +1235,13 @@ class _SearchFilterSheetState extends State<SearchFilterSheet> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 6),
-          TextField(
+          AnymeXSearchBar(
             controller: _tagSearchController,
             onChanged: (v) => setState(() => _tagQuery = v),
-            decoration: InputDecoration(
-              hintText: context.l10n.searchTags,
-              prefixIcon: const Icon(Icons.search_rounded, size: 18),
-              isDense: true,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide.none,
-              ),
-              filled: true,
-              fillColor: Theme.of(context)
-                  .colorScheme
-                  .surfaceContainerHighest
-                  .opaque(0.35, iReallyMeanIt: true),
-            ),
+            hintText: context.l10n.searchTags,
+            borderRadius: 12,
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           ),
           const SizedBox(height: 10),
           AnymeXPills(

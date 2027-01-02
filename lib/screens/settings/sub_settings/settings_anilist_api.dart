@@ -9,8 +9,13 @@ import 'package:anymex/utils/al_about_me.dart';
 import 'package:anymex/utils/markdown.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_expansion_tile.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_icon_wrapper.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_segmented_button.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/scroll_wrapper.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -452,56 +457,54 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     required String Function(T) itemLabel,
     required ValueChanged<T> onChanged,
   }) async {
-    final selected = await showModalBottomSheet<T>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetCtx) {
-        final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
-        return SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(width: 44, height: 4, margin: const EdgeInsets.only(bottom: 12),
-                decoration: BoxDecoration(color: context.colors.outline.opaque(0.45), borderRadius: BorderRadius.circular(999))),
-              Align(alignment: Alignment.centerLeft,
-                child: AnymeXText(title, style: TextStyle(color: context.colors.onSurface, fontSize: 17, fontWeight: FontWeight.w700))),
-              const SizedBox(height: 12),
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: (maxH - 90).clamp(120.0, 560.0)),
-                child: ListView.separated(
-                  shrinkWrap: true, primary: false, itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (_, index) {
-                    final item = items[index];
-                    final sel = item == value;
-                    return Material(
-                      color: sel ? context.colors.primary.opaque(0.16) : context.colors.surfaceContainer.opaque(0.72),
-                      borderRadius: BorderRadius.circular(14),
-                      child: InkWell(
+    final selected = await AnymeXSheet.custom<T>(
+      Builder(
+        builder: (sheetCtx) {
+          final maxH = MediaQuery.of(sheetCtx).size.height * 0.72;
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Align(alignment: Alignment.centerLeft,
+                  child: AnymeXText(title, style: TextStyle(color: sheetCtx.colors.onSurface, fontSize: 17, fontWeight: FontWeight.w700))),
+                const SizedBox(height: 12),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: (maxH - 90).clamp(120.0, 560.0)),
+                  child: ListView.separated(
+                    shrinkWrap: true, primary: false, itemCount: items.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final item = items[index];
+                      final sel = item == value;
+                      return Material(
+                        color: sel ? sheetCtx.colors.primary.opaque(0.16) : sheetCtx.colors.surfaceContainer.opaque(0.72),
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () => Navigator.pop(sheetCtx, item),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-                          child: Row(children: [
-                            Expanded(child: AnymeXText(itemLabel(item),
-                              style: TextStyle(color: context.colors.onSurface, fontSize: 15,
-                                fontWeight: sel ? FontWeight.w700 : FontWeight.w500))),
-                            Icon(sel ? Icons.check_circle_rounded : Icons.circle_outlined, size: 19,
-                              color: sel ? context.colors.primary : context.colors.onSurface.opaque(0.5)),
-                          ]),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.pop(sheetCtx, item),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                            child: Row(children: [
+                              Expanded(child: AnymeXText(itemLabel(item),
+                                style: TextStyle(color: sheetCtx.colors.onSurface, fontSize: 15,
+                                  fontWeight: sel ? FontWeight.w700 : FontWeight.w500))),
+                              Icon(sel ? Icons.check_circle_rounded : Icons.circle_outlined, size: 19,
+                                color: sel ? sheetCtx.colors.primary : sheetCtx.colors.onSurface.opaque(0.5)),
+                            ]),
+                          ),
                         ),
-                      ),
-                    );
-                  },
+                      );
+                    },
+                  ),
                 ),
-              ),
-            ]),
-          ),
-        );
-      },
+              ]),
+            ),
+          );
+        },
+      ),
+      context,
+      showDragHandle: true,
     );
     if (selected != null) onChanged(selected);
   }
@@ -513,12 +516,12 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     required ValueChanged<List<String>> onApply,
   }) async {
     var order = _normalizeSectionOrder(current, allowedValues);
-    await showModalBottomSheet(
-      context: context, isScrollControlled: true, backgroundColor: context.colors.surface,
-      builder: (sheetContext) => StatefulBuilder(
+    await AnymeXSheet.custom(
+      StatefulBuilder(
         builder: (context, setModalState) => SafeArea(
+          top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               Row(children: [
                 Expanded(child: AnymeXText(context.l10n.sectionOrder(title.toString()), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
@@ -538,10 +541,12 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
                     next.insert(neu, next.removeAt(old));
                     setModalState(() => order = next);
                   },
-                  itemBuilder: (_, i) => Card(
+                  itemBuilder: (_, i) => Padding(
                     key: ValueKey('section-${order[i]}'),
-                    margin: const EdgeInsets.only(bottom: 8),
-                    child: ListTile(leading: const Icon(Icons.drag_indicator_rounded), title: AnymeXText(_pretty(order[i]))),
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: AnymeXCard(
+                      child: ListTile(leading: const Icon(Icons.drag_indicator_rounded), title: AnymeXText(_pretty(order[i]))),
+                    ),
                   ),
                 ),
               ),
@@ -549,6 +554,8 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
           ),
         ),
       ),
+      context,
+      showDragHandle: true,
     );
   }
 
@@ -559,10 +566,8 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
   }) async {
     var local = List<String>.from(current);
     final inputController = TextEditingController();
-    await showModalBottomSheet(
-      context: context, isScrollControlled: true, backgroundColor: context.colors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (sheetContext) => StatefulBuilder(
+    await AnymeXSheet.custom(
+      StatefulBuilder(
         builder: (context, setModalState) {
           void addItem() {
             final next = inputController.text.trim();
@@ -575,14 +580,12 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
           return SafeArea(
             top: false,
             child: Padding(
-              padding: EdgeInsets.only(left: 16, right: 16, top: 10,
+              padding: EdgeInsets.only(left: 16, right: 16, top: 4,
                 bottom: MediaQuery.viewInsetsOf(context).bottom + 14),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(width: 44, height: 4, margin: const EdgeInsets.only(bottom: 12),
-                  decoration: BoxDecoration(color: context.colors.outline.opaque(0.45), borderRadius: BorderRadius.circular(999))),
                 Row(children: [
                   Expanded(child: AnymeXText(title, style: TextStyle(color: context.colors.onSurface, fontSize: 18, fontWeight: FontWeight.w700))),
-                  TextButton(onPressed: () { onApply(local); Navigator.pop(sheetContext); }, child: AnymeXText(context.l10n.done2)),
+                  TextButton(onPressed: () { onApply(local); Navigator.pop(context); }, child: AnymeXText(context.l10n.done2)),
                 ]),
                 const SizedBox(height: 10),
                 Row(children: [
@@ -629,6 +632,8 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
           );
         },
       ),
+      context,
+      showDragHandle: true,
     );
     inputController.dispose();
   }
@@ -639,7 +644,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       if (_loading) {
         return const Padding(
           padding: EdgeInsets.symmetric(vertical: 32),
-          child: Center(child: CircularProgressIndicator()),
+          child: Center(child: AnymeXProgressIndicator()),
         );
       }
       if (_error != null && _settings == null) {
@@ -662,7 +667,7 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
       headerTitle: context.l10n.anilistSettings2,
       body: Builder(
         builder: (ctx) => _loading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(child: AnymeXProgressIndicator())
                     : _error != null && _settings == null
                         ? _buildError()
                         : ScrollWrapper(
@@ -754,17 +759,14 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     }
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(ctx.l10n.useAlarmManager),
-        content: Text(ctx.l10n.alarmManagerWarning),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: Text(ctx.l10n.cancel)),
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(ctx.l10n.useAction)),
-        ],
+      builder: (ctx) => AnymeXDialog(
+        title: ctx.l10n.useAlarmManager,
+        message: ctx.l10n.alarmManagerWarning,
+        confirmText: ctx.l10n.useAction,
+        cancelText: ctx.l10n.cancel,
+        confirmResultGetter: () => true,
+        cancelResultGetter: () => false,
+        onConfirm: () {},
       ),
     );
     if (confirmed != true) return;
@@ -1118,18 +1120,14 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(child: AnymeXText(context.l10n.about, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: context.colors.onSurface))),
-            SegmentedButton<bool>(
-              segments: [
-                ButtonSegment(value: false, label: AnymeXText(context.l10n.edit)),
-                ButtonSegment(value: true, label: AnymeXText(context.l10n.preview)),
+            AnymeXSegmentedButtonGroup<bool>(
+              height: 36,
+              selected: _aboutPreview,
+              items: [
+                (value: false, title: context.l10n.edit, icon: null),
+                (value: true, title: context.l10n.preview, icon: null),
               ],
-              selected: {_aboutPreview}, showSelectedIcon: false,
-              onSelectionChanged: (v) => setState(() => _aboutPreview = v.first),
-              style: ButtonStyle(
-                visualDensity: VisualDensity.compact,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                textStyle: WidgetStateProperty.all(const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-              ),
+              onSelected: (v) => setState(() => _aboutPreview = v),
             ),
             if (!_aboutPreview)
               IconButton(
@@ -1217,15 +1215,17 @@ class _SettingsAnilistApiState extends State<SettingsAnilistApi> {
     ]),
   ));
 
-  Widget _buildInlineError() => Card(
-    color: context.colors.errorContainer.opaque(0.75),
-    margin: const EdgeInsets.only(bottom: 12),
-    child: ListTile(
-      leading: Icon(Icons.error_outline_rounded, color: context.colors.error),
-      title: AnymeXText(_error!, style: TextStyle(color: context.colors.onErrorContainer)),
-      trailing: IconButton(
-        onPressed: () => setState(() => _error = null),
-        icon: const Icon(Icons.close_rounded)),
+  Widget _buildInlineError() => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: AnymeXCard(
+      color: context.colors.errorContainer.opaque(0.75),
+      child: ListTile(
+        leading: Icon(Icons.error_outline_rounded, color: context.colors.error),
+        title: AnymeXText(_error!, style: TextStyle(color: context.colors.onErrorContainer)),
+        trailing: IconButton(
+          onPressed: () => setState(() => _error = null),
+          icon: const Icon(Icons.close_rounded)),
+      ),
     ),
   );
 }

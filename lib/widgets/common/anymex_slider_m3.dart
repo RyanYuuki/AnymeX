@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 @immutable
 class AnymeXSliderSegment {
@@ -46,13 +47,13 @@ class AnymeXSliderM3Theme {
   });
 
   AnymeXSliderM3Theme _resolve(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final scheme = context.colors;
     final resolvedActive = activeColor ?? scheme.primary;
     return AnymeXSliderM3Theme(
       activeColor: resolvedActive,
-      inactiveColor: inactiveColor ?? resolvedActive.withOpacity(0.2),
+      inactiveColor: inactiveColor ?? resolvedActive.opaque(0.2, iReallyMeanIt: true),
       secondaryActiveColor:
-          secondaryActiveColor ?? resolvedActive.withOpacity(0.4),
+          secondaryActiveColor ?? resolvedActive.opaque(0.4, iReallyMeanIt: true),
       height: height,
       trackHeight: trackHeight,
       outerRadius: outerRadius,

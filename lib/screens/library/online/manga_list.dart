@@ -20,8 +20,11 @@ import 'package:iconsax/iconsax.dart';
 import 'package:anymex/database/kv_helper.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_bottomsheet.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_button.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_chip.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
 import 'package:flutter/services.dart';
 
@@ -326,7 +329,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
   }
 
   void _showSortMenu(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     AnymeXSheet.custom(
       SafeArea(
         child: Padding(
@@ -343,7 +346,6 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                     AnymeXText(context.l10n.sortBy2,
                         style: TextStyle(
                           fontSize: 16,
-                          fontFamily: 'Linotte',
                           fontWeight: FontWeight.bold,
                           color: colors.onSurface,
                         )),
@@ -385,16 +387,16 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                   _MangaSortMode.title: Icons.sort_by_alpha_rounded,
                   _MangaSortMode.releaseDate: Icons.calendar_today_rounded,
                 }[mode]!;
-                return ListTile(
-                  leading: Icon(icon,
-                      color:
-                          selected ? colors.primary : colors.onSurfaceVariant),
-                  title: AnymeXText(label,
-                      style: TextStyle(
-                        fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
-                        color: selected ? colors.primary : colors.onSurface,
-                      )),
+                return AnymeXTile(
+                  icon: icon,
+                  iconColor:
+                      selected ? colors.primary : colors.onSurfaceVariant,
+                  title: label,
+                  titleStyle: TextStyle(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                    color: selected ? colors.primary : colors.onSurface,
+                  ),
+                  showChevron: false,
                   trailing: selected
                       ? Icon(Icons.check_rounded,
                           color: colors.primary, size: 20)
@@ -418,7 +420,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
   }
 
   void _showGenreFilter(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final sortedGenres = _allGenres.toList()..sort();
     final tempSelected = Set<String>.from(_selectedGenres);
 
@@ -436,7 +438,6 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                   AnymeXText(context.l10n.filterByGenre,
                       style: TextStyle(
                         fontSize: 16,
-                        fontFamily: 'Linotte',
                         fontWeight: FontWeight.bold,
                         color: colors.onSurface,
                       )),
@@ -459,16 +460,9 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                   runSpacing: 8,
                   children: sortedGenres.map((genre) {
                     final isSelected = tempSelected.contains(genre);
-                    return FilterChip(
-                      label: AnymeXText(genre,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: isSelected
-                                ? colors.onPrimaryContainer
-                                : colors.onSurfaceVariant,
-                          )),
-                      selected: isSelected,
+                    return AnymeXChip(
+                      label: genre,
+                      isSelected: isSelected,
                       onSelected: (val) {
                         setSheetState(() {
                           if (val) {
@@ -478,19 +472,6 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                           }
                         });
                       },
-                      backgroundColor: colors.surfaceContainer,
-                      selectedColor: colors.primaryContainer,
-                      checkmarkColor: colors.onPrimaryContainer,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                        side: BorderSide(
-                          color: isSelected
-                              ? colors.primary.withOpacity(0.5)
-                              : colors.outlineVariant.withOpacity(0.3),
-                        ),
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 4, vertical: 2),
                     );
                   }).toList(),
                 ),
@@ -498,23 +479,21 @@ class _AnilistMangaListState extends State<AnilistMangaList>
             ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-              child: SizedBox(
+              child: AnymeXButton(
                 width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    setState(() => _selectedGenres = Set.from(tempSelected));
-                    Navigator.pop(ctx);
-                  },
-                  style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14))),
-                  child: AnymeXText(
-                    tempSelected.isEmpty
-                        ? context.l10n.showAll
-                        : context.l10n.applyCount(tempSelected.length),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
+                height: 48,
+                backgroundColor: colors.primary,
+                borderRadius: BorderRadius.circular(14.multiplyRadius()),
+                onTap: () {
+                  setState(() => _selectedGenres = Set.from(tempSelected));
+                  Navigator.pop(ctx);
+                },
+                child: AnymeXText(
+                  tempSelected.isEmpty
+                      ? context.l10n.showAll
+                      : context.l10n.applyCount(tempSelected.length),
+                  color: colors.onPrimary,
+                  variant: TextVariant.semiBold,
                 ),
               ),
             ),
@@ -731,7 +710,7 @@ class _AnilistMangaListState extends State<AnilistMangaList>
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     final mangaList = activeMediaList;
     final orderedTabs = _isReversed ? tabs.reversed.toList() : tabs;
 
@@ -782,14 +761,14 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                       children: [
                         Icon(Iconsax.document,
                             size: 40,
-                            color: colors.onSurfaceVariant.withOpacity(0.3)),
+                            color: colors.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true)),
                         const SizedBox(height: 12),
                         AnymeXText(
                           _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
                               ? context.l10n.noMatchesFound
                               : context.l10n.noEntriesInTab(tab),
                           style: TextStyle(
-                              color: colors.onSurfaceVariant.withOpacity(0.6)),
+                              color: colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true)),
                         ),
                       ],
                     ),

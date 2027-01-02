@@ -7,6 +7,7 @@ import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class ThemeController extends GetxController {
   bool isLightMode;
   bool isSystemMode;
@@ -104,7 +105,7 @@ class ThemeController extends GetxController {
           : null,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: lightSeed.primary,
-        selectionColor: lightSeed.primary.withValues(alpha: 0.35),
+        selectionColor: lightSeed.primary.opaque(0.35, iReallyMeanIt: true),
         selectionHandleColor: lightSeed.primary,
       ),
     );
@@ -123,7 +124,7 @@ class ThemeController extends GetxController {
           : null,
       textSelectionTheme: TextSelectionThemeData(
         cursorColor: darkSeed.primary,
-        selectionColor: darkSeed.primary.withValues(alpha: 0.35),
+        selectionColor: darkSeed.primary.opaque(0.35, iReallyMeanIt: true),
         selectionHandleColor: darkSeed.primary,
       ),
     );

@@ -33,7 +33,7 @@ class SauceFinder {
         );
       }
     } catch (e) {
-      print('Error in findSauce: $e');
+      Logger.i('Error in findSauce: $e');
       return null;
     }
   }

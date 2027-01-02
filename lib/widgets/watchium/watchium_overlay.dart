@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class WatchiumOverlay extends StatelessWidget {
   const WatchiumOverlay({super.key});
 
@@ -35,7 +36,7 @@ class WatchiumOverlay extends StatelessWidget {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.7),
+                  color: Colors.black.opaque(0.7, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
@@ -75,7 +76,7 @@ class WatchiumOverlay extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.15),
+                          color: Colors.white.opaque(0.15, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: AnymeXText(context.l10n.party,
@@ -117,10 +118,10 @@ class _SyncToHostButton extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.3),
+            color: Colors.orange.opaque(0.3, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
-                color: Colors.orange.withValues(alpha: 0.6), width: 1),
+                color: Colors.orange.opaque(0.6, iReallyMeanIt: true), width: 1),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

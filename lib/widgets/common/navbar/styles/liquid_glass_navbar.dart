@@ -107,7 +107,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
     }
 
     final activeColor = theme.colorScheme.primary;
-    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.60);
+    final inactiveColor = theme.colorScheme.onSurface.opaque(0.60, iReallyMeanIt: true);
 
     final isStandaloneActive =
         _hasStandalone && widget.currentIndex == _standaloneIndex;
@@ -165,9 +165,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
     final glassSettings =
         isDark ? LiquidGlassSettings.ios27Dark : LiquidGlassSettings.ios27Light;
 
-    final indicatorColor = theme.colorScheme.primary.withValues(
-      alpha: isDark ? 0.22 : 0.15,
-    );
+    final indicatorColor = theme.colorScheme.primary.opaque(isDark ? 0.22 : 0.15, iReallyMeanIt: true);
 
     return Align(
       alignment: Alignment.bottomCenter,
@@ -248,7 +246,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
   Widget _buildSubNavItem(ThemeData theme, bool isDark, NavItem sub) {
     final active = sub.isSelected;
     final activeColor = theme.colorScheme.primary;
-    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.60);
+    final inactiveColor = theme.colorScheme.onSurface.opaque(0.60, iReallyMeanIt: true);
     final color = active ? activeColor : inactiveColor;
 
     return Tooltip(
@@ -261,17 +259,15 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
             color: active
-                ? theme.colorScheme.primary.withValues(
-                    alpha: isDark ? 0.22 : 0.15,
-                  )
+                ? theme.colorScheme.primary.opaque(isDark ? 0.22 : 0.15, iReallyMeanIt: true)
                 : (isDark
-                    ? const Color(0xFF0C0C0E).withValues(alpha: 0.45)
-                    : const Color(0xFFF7F7F8).withValues(alpha: 0.45)),
+                    ? const Color(0xFF0C0C0E).opaque(0.45, iReallyMeanIt: true)
+                    : const Color(0xFFF7F7F8).opaque(0.45, iReallyMeanIt: true)),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: active
-                  ? theme.colorScheme.primary.withValues(alpha: 0.40)
-                  : Colors.white.withValues(alpha: isDark ? 0.12 : 0.18),
+                  ? theme.colorScheme.primary.opaque(0.40, iReallyMeanIt: true)
+                  : Colors.white.opaque(isDark ? 0.12 : 0.18, iReallyMeanIt: true),
               width: 0.65,
             ),
           ),
@@ -308,7 +304,7 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
     final glassSettings =
         isDark ? LiquidGlassSettings.ios27Dark : LiquidGlassSettings.ios27Light;
     final activeColor = theme.colorScheme.primary;
-    final inactiveColor = theme.colorScheme.onSurface.withValues(alpha: 0.60);
+    final inactiveColor = theme.colorScheme.onSurface.opaque(0.60, iReallyMeanIt: true);
 
     return Align(
       alignment: Alignment.centerLeft,
@@ -349,14 +345,12 @@ class _LiquidGlassNavBarState extends State<_LiquidGlassNavBar> {
                     ),
                     decoration: BoxDecoration(
                       color: isSelected
-                          ? theme.colorScheme.primary.withValues(
-                              alpha: isDark ? 0.22 : 0.15,
-                            )
+                          ? theme.colorScheme.primary.opaque(isDark ? 0.22 : 0.15, iReallyMeanIt: true)
                           : Colors.transparent,
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
                         color: isSelected
-                            ? theme.colorScheme.primary.withValues(alpha: 0.40)
+                            ? theme.colorScheme.primary.opaque(0.40, iReallyMeanIt: true)
                             : Colors.transparent,
                         width: 0.65,
                       ),

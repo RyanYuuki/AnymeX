@@ -14,10 +14,12 @@ import 'package:anymex/utils/logger.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/common/anymex_slider_m3.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:iconsax/iconsax.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 
 class RateAndCompleteDialog extends StatefulWidget {
   final Media media;
@@ -406,7 +408,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
                         color: selected
                             ? colorScheme.primary
                             : colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.6),
+                                .opaque(0.6, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: AnymeXText(
@@ -443,7 +445,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.14),
+                color: colorScheme.primary.opaque(0.14, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: AnymeXText(
@@ -456,18 +458,12 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
           ],
         ),
         const SizedBox(height: 4),
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-          ),
-          child: Slider(
-            value: _localScore.clamp(0.0, _maxScore),
-            min: 0.0,
-            max: _maxScore,
-            divisions: _divisions,
-            onChanged: (val) => setState(() => _localScore = val),
-          ),
+        AnymeXSliderM3(
+          value: _localScore.clamp(0.0, _maxScore),
+          min: 0.0,
+          max: _maxScore,
+          divisions: _divisions,
+          onChanged: (val) => setState(() => _localScore = val),
         ),
       ],
     );
@@ -475,7 +471,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final colorScheme = context.colors;
 
     return AnymeXDialog(
       title: context.l10n.rateAndComplete,
@@ -531,7 +527,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: colorScheme.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(

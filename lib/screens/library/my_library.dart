@@ -18,6 +18,8 @@ import 'package:anymex/screens/settings/widgets/history_card_selector.dart';
 import 'package:anymex/utils/extension_utils.dart';
 import 'package:anymex/utils/function.dart';
 
+import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
+import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/exceptions/empty_library.dart';
 import 'package:anymex/widgets/helper/platform_builder.dart';
@@ -95,8 +97,7 @@ class _MyLibraryState extends State<MyLibrary>
           : (isLegacy ? 96.0 : 60.0);
       final double topOffset = statusBarHeight + appBarHeight + extraHeight;
 
-      return Scaffold(
-        extendBodyBehindAppBar: true,
+      return AnymeXScaffold(
         body: Stack(
           children: [
             CustomScrollView(
@@ -193,7 +194,7 @@ class _LibraryContent extends StatelessWidget {
         return const SliverToBoxAdapter(
           child: Padding(
             padding: EdgeInsets.only(top: 80),
-            child: Center(child: CircularProgressIndicator()),
+            child: Center(child: AnymeXProgressIndicator()),
           ),
         );
       }
