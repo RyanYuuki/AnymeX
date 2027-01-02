@@ -56,14 +56,111 @@ class AnymeXTitleBar {
     });
   }
 
+  static bool _isTogglingFullScreen = false;
+  static int _winSavedStyle = 0;
+  static bool _winWasMaximized = false;
+  static int _winSavedLeft = 0;
+  static int _winSavedTop = 0;
+  static int _winSavedRight = 0;
+  static int _winSavedBottom = 0;
+
+  static int _getMainHwnd() {
+    final active = GetActiveWindow();
+    if (active != 0) return active;
+    return GetForegroundWindow();
+  }
+
+  static void _setWindowsFullScreenNative(bool enable) {
+    final hwnd = _getMainHwnd();
+    if (hwnd == 0) return;
+
+    if (enable) {
+      _winSavedStyle = GetWindowLongPtr(hwnd, GWL_STYLE);
+      _winWasMaximized = IsZoomed(hwnd) != 0;
+      final rect = calloc<RECT>();
+      try {
+        if (GetWindowRect(hwnd, rect) != 0) {
+          _winSavedLeft = rect.ref.left;
+          _winSavedTop = rect.ref.top;
+          _winSavedRight = rect.ref.right;
+          _winSavedBottom = rect.ref.bottom;
+        }
+      } finally {
+        calloc.free(rect);
+      }
+
+      final monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+      final monitorInfo = calloc<MONITORINFO>();
+      try {
+        monitorInfo.ref.cbSize = sizeOf<MONITORINFO>();
+        if (GetMonitorInfo(monitor, monitorInfo) != 0) {
+          final rc = monitorInfo.ref.rcMonitor;
+          SetWindowLongPtr(
+            hwnd,
+            GWL_STYLE,
+            _winSavedStyle & ~WS_OVERLAPPEDWINDOW,
+          );
+          SetWindowPos(
+            hwnd,
+            HWND_TOP,
+            rc.left,
+            rc.top,
+            rc.right - rc.left,
+            rc.bottom - rc.top,
+            SWP_NOOWNERZORDER | SWP_FRAMECHANGED | SWP_ASYNCWINDOWPOS,
+          );
+        }
+      } finally {
+        calloc.free(monitorInfo);
+      }
+    } else {
+      final restoredStyle = _winSavedStyle != 0
+          ? (_winSavedStyle | WS_OVERLAPPEDWINDOW)
+          : WS_OVERLAPPEDWINDOW;
+      SetWindowLongPtr(hwnd, GWL_STYLE, restoredStyle);
+      if (_winWasMaximized) {
+        ShowWindowAsync(hwnd, SW_SHOWMAXIMIZED);
+        SetWindowPos(
+          hwnd,
+          0,
+          0,
+          0,
+          0,
+          0,
+          SWP_NOMOVE |
+              SWP_NOSIZE |
+              SWP_NOZORDER |
+              SWP_NOACTIVATE |
+              SWP_FRAMECHANGED |
+              SWP_ASYNCWINDOWPOS,
+        );
+      } else {
+        SetWindowPos(
+          hwnd,
+          0,
+          _winSavedLeft,
+          _winSavedTop,
+          _winSavedRight - _winSavedLeft,
+          _winSavedBottom - _winSavedTop,
+          SWP_NOZORDER |
+              SWP_NOACTIVATE |
+              SWP_FRAMECHANGED |
+              SWP_ASYNCWINDOWPOS,
+        );
+      }
+    }
+  }
+
   static void listenToWin32() {
-    final hwnd = GetForegroundWindow();
+    final hwnd = _getMainHwnd();
+    if (hwnd == 0) return;
 
     final placement = calloc<WINDOWPLACEMENT>();
-    GetWindowPlacement(hwnd, placement);
-
-    final isMaximized = placement.ref.showCmd == SW_SHOWMAXIMIZED;
-    AnymeXTitleBar.isMaximized.value = isMaximized;
+    placement.ref.length = sizeOf<WINDOWPLACEMENT>();
+    if (GetWindowPlacement(hwnd, placement) != 0) {
+      final isMaximized = placement.ref.showCmd == SW_SHOWMAXIMIZED;
+      AnymeXTitleBar.isMaximized.value = isMaximized;
+    }
 
     calloc.free(placement);
   }
@@ -76,21 +173,38 @@ class AnymeXTitleBar {
       );
 
   static Future<void> setFullScreen(bool enable) async {
-    final currentlyFullScreen = await windowManager.isFullScreen();
-    if (currentlyFullScreen == enable) {
-      if (isFullScreen.value != enable) {
+    if (_isTogglingFullScreen) return;
+    _isTogglingFullScreen = true;
+    try {
+      if (Platform.isWindows) {
+        if (isFullScreen.value == enable) return;
         isFullScreen.value = enable;
+        _setWindowsFullScreenNative(enable);
+        return;
       }
-      return;
+
+      final currentlyFullScreen = await windowManager.isFullScreen();
+      if (currentlyFullScreen == enable) {
+        if (isFullScreen.value != enable) {
+          isFullScreen.value = enable;
+        }
+        return;
+      }
+      isFullScreen.value = enable;
+      await windowManager.setFullScreen(enable);
+    } finally {
+      _isTogglingFullScreen = false;
     }
-    await windowManager.setFullScreen(enable);
-    isFullScreen.value = enable;
-    WidgetsBinding.instance.scheduleForcedFrame();
   }
 
   static Future<void> toggleFullScreen() async {
-    await windowManager.setFullScreen(!isFullScreen.value);
-    isFullScreen.value = !isFullScreen.value;
+    if (_isTogglingFullScreen) return;
+    if (Platform.isWindows) {
+      await setFullScreen(!isFullScreen.value);
+      return;
+    }
+    final currentlyFullScreen = await windowManager.isFullScreen();
+    await setFullScreen(!currentlyFullScreen);
   }
 }
 
@@ -115,7 +229,7 @@ class _WindowListener extends WindowListener {
 
   @override
   void onWindowResized() async {
-    if (Platform.isWindows) {
+    if (Platform.isWindows && !AnymeXTitleBar._isTogglingFullScreen) {
       AnymeXTitleBar.listenToWin32();
     }
   }

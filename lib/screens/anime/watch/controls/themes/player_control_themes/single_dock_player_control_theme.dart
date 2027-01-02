@@ -10,6 +10,7 @@ import 'package:anymex/screens/anime/watch/controls/widgets/speed_popup.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_popup_menu.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_shape.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/common/tile_icon_shapes.dart';
@@ -18,6 +19,8 @@ import 'package:anymex/utils/theme_extensions.dart';
 
 class SingleDockPlayerControlTheme extends PlayerControlTheme {
   SingleDockPlayerControlTheme();
+
+  static final RxBool showBottomDockBackground = true.obs;
 
   @override
   String get id => 'default';
@@ -148,7 +151,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                           onTap: () => controller.isLocked.value = false,
                         ),
                       )
-                    else if (topIds.isNotEmpty)
+                    else if (topIds.isNotEmpty || isDesktop)
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
@@ -160,13 +163,43 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                           children: [
                             for (var i = 0; i < topIds.length; i++) ...[
                               if (i > 0) const SizedBox(width: 4),
-                              _buildIconCircle(
-                                icon: _iconForControl(topIds[i], controller),
-                                size: 48,
-                                background: Colors.transparent,
-                                color: colors.onSurface,
-                                onTap: () => triggerPlayerControlAction(
-                                    context, controller, topIds[i]),
+                              if (topIds[i] == 'autoplay_next')
+                                Obx(() => Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 6),
+                                      child: autoPlayButton(
+                                        enabled: controller
+                                            .settings.autoPlayNextEpisode,
+                                        tooltip:
+                                            context.l10n.autoPlayNextEpisode,
+                                        onTap: () => triggerPlayerControlAction(
+                                            context, controller, topIds[i]),
+                                      ),
+                                    ))
+                              else
+                                _buildIconCircle(
+                                  icon: _iconForControl(topIds[i], controller),
+                                  size: 48,
+                                  background: Colors.transparent,
+                                  color: colors.onSurface,
+                                  onTap: () => triggerPlayerControlAction(
+                                      context, controller, topIds[i]),
+                                ),
+                            ],
+                            if (isDesktop) ...[
+                              if (topIds.isNotEmpty) const SizedBox(width: 4),
+                              ValueListenableBuilder<bool>(
+                                valueListenable: AnymeXTitleBar.isFullScreen,
+                                builder: (context, isFullScreen, _) =>
+                                    _buildIconCircle(
+                                  icon: isFullScreen
+                                      ? Icons.fullscreen_exit_rounded
+                                      : Icons.fullscreen_rounded,
+                                  size: 48,
+                                  background: Colors.transparent,
+                                  color: colors.onSurface,
+                                  onTap: controller.toggleFullScreen,
+                                ),
                               ),
                             ],
                           ],
@@ -192,6 +225,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
       final isPlaying = controller.isPlaying.value;
       final isBuffering = controller.isBuffering.value;
       final isDesktop = !Platform.isAndroid && !Platform.isIOS;
+      final colors = Theme.of(context).colorScheme;
       final gap = isDesktop ? 32.0 : 20.0;
 
       return IgnorePointer(
@@ -213,26 +247,26 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                 kind: getAppAccentShapeKind(),
                 width: isDesktop ? 76 : 64,
                 height: isDesktop ? 76 : 64,
-                color: const Color(0x8C0A1216),
+                color: colors.primary,
                 child: Material(
                   type: MaterialType.transparency,
                   child: InkWell(
                     onTap: () => controller.togglePlayPause(),
                     child: Center(
                       child: isBuffering
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 28,
                               height: 28,
                               child: CircularProgressIndicator(
                                 strokeWidth: 3,
-                                color: Colors.white,
+                                color: colors.onPrimary,
                               ),
                             )
                           : Icon(
                               isPlaying
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
-                              color: Colors.white,
+                              color: colors.onPrimary,
                               size: isDesktop ? 36 : 32,
                             ),
                     ),
@@ -281,7 +315,8 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                   shouldDisplayPlayerControl(id, controller))
               .toList();
       final popupIds = resolvePlayerPopupButtonIds(decodedConfig)
-          .where((id) => shouldDisplayPlayerControl(id, controller))
+          .where((id) =>
+              isBtnVisible(id) && shouldDisplayPlayerControl(id, controller))
           .toList();
 
       final inWatchTogetherRoom = Get.isRegistered<WatchiumService>() &&
@@ -322,7 +357,8 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                    if (skipInterval != null ||
+                    if (showControls ||
+                        skipInterval != null ||
                         controller.isAutoSkipCountdownActive)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 12),
@@ -357,10 +393,13 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                     if (showControls)
                       Container(
                         padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-                        decoration: BoxDecoration(
-                          color: colors.surfaceContainer.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(32),
-                        ),
+                        decoration: showBottomDockBackground.value
+                            ? BoxDecoration(
+                                color: colors.surfaceContainer
+                                    .withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(32),
+                              )
+                            : null,
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -419,6 +458,8 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                                     rightIds: rightIds,
                                   ),
                                 ),
+                                const SizedBox(width: 4),
+                                _buildDockBackgroundToggle(context),
                                 if (popupIds.isNotEmpty) ...[
                                   const SizedBox(width: 4),
                                   _buildMoreButton(
@@ -570,6 +611,34 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
     );
   }
 
+  Widget _buildDockBackgroundToggle(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Obx(() {
+      final enabled = showBottomDockBackground.value;
+      return _wrapSpringPress(
+        (pressed) => Material(
+          color: colors.surfaceContainerHighest,
+          borderRadius: BorderRadius.circular(16),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onHighlightChanged: (active) => pressed.value = active,
+            onTap: () => showBottomDockBackground.value =
+                !showBottomDockBackground.value,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                enabled ? Icons.layers_rounded : Icons.layers_clear_rounded,
+                size: 22,
+                color: colors.onSurface,
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
   Widget _buildMoreButton(
     BuildContext context,
     PlayerController controller,
@@ -638,31 +707,62 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
               ? () => controller.isSpeedPaneOpened.value =
                   !controller.isSpeedPaneOpened.value
               : null,
-          child: (id == 'speed' ||
-                  id == 'source' ||
-                  id == 'orientation' ||
-                  id == 'autoplay_next' ||
-                  (id == 'watch_together' &&
-                      Get.isRegistered<WatchiumService>()))
+          child: id == 'autoplay_next'
               ? Obx(() {
-                  final icon = _iconForControl(id, controller);
-                  final compactText = _compactTextForControl(id, controller);
-                  final label = _labelForControl(context, id, controller);
-                  return _buildPillContent(
-                    colors: colors,
-                    icon: icon,
-                    compactText: compactText,
-                    label: label,
-                    showLabel: showLabel,
+                  final toggle = autoPlayButton(
+                    enabled: controller.settings.autoPlayNextEpisode,
+                    onTap: () =>
+                        triggerPlayerControlAction(context, controller, id),
+                    width: showLabel ? 36 : 42,
+                    height: showLabel ? 20 : 24,
+                  );
+                  if (!showLabel) {
+                    return Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: toggle,
+                    );
+                  }
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      toggle,
+                      const SizedBox(width: 8),
+                      AnymeXText(
+                        _labelForControl(context, id, controller),
+                        style: TextStyle(
+                          color: colors.onSurface,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   );
                 })
-              : _buildPillContent(
-                  colors: colors,
-                  icon: _iconForControl(id, controller),
-                  compactText: _compactTextForControl(id, controller),
-                  label: _labelForControl(context, id, controller),
-                  showLabel: showLabel,
-                ),
+              : (id == 'speed' ||
+                      id == 'source' ||
+                      id == 'orientation' ||
+                      (id == 'watch_together' &&
+                          Get.isRegistered<WatchiumService>()))
+                  ? Obx(() {
+                      final icon = _iconForControl(id, controller);
+                      final compactText =
+                          _compactTextForControl(id, controller);
+                      final label = _labelForControl(context, id, controller);
+                      return _buildPillContent(
+                        colors: colors,
+                        icon: icon,
+                        compactText: compactText,
+                        label: label,
+                        showLabel: showLabel,
+                      );
+                    })
+                  : _buildPillContent(
+                      colors: colors,
+                      icon: _iconForControl(id, controller),
+                      compactText: _compactTextForControl(id, controller),
+                      label: _labelForControl(context, id, controller),
+                      showLabel: showLabel,
+                    ),
         ),
       ),
     );

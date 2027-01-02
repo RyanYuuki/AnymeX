@@ -560,20 +560,74 @@ Map<String, Widget> buildPlayerControlButtonMap(
       compact: true,
     ),
     'autoplay_next': Obx(() {
-      final enabled = controller.settings.autoPlayNextEpisode;
-      return ControlButton(
-        icon: enabled
-            ? Icons.play_circle_filled_rounded
-            : Icons.play_circle_outline_rounded,
-        onPressed: () {
+      return autoPlayButton(
+        enabled: controller.settings.autoPlayNextEpisode,
+        tooltip: context.l10n.autoPlayNextEpisode,
+        onTap: () {
           controller.settings.autoPlayNextEpisode =
               !controller.settings.autoPlayNextEpisode;
         },
-        tooltip: context.l10n.autoPlayNextEpisode,
-        compact: true,
       );
     }),
   };
+}
+
+Widget autoPlayButton({
+  required bool enabled,
+  required VoidCallback onTap,
+  String? tooltip,
+  double width = 44,
+  double height = 24,
+}) {
+  final thumbSize = height - 4;
+  final toggle = GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    onTap: onTap,
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      curve: Curves.easeOutCubic,
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: enabled ? Colors.white : const Color(0x802B252A),
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        alignment: enabled ? Alignment.centerRight : Alignment.centerLeft,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOutCubic,
+          width: thumbSize,
+          height: thumbSize,
+          decoration: BoxDecoration(
+            color: enabled ? Colors.black : const Color(0xFFEAE6EA),
+            shape: BoxShape.circle,
+          ),
+          child: Center(
+            child: Icon(
+              enabled ? Icons.play_arrow_rounded : Icons.pause_rounded,
+              size: enabled ? thumbSize * 0.72 : thumbSize * 0.65,
+              color: enabled ? Colors.white : Colors.black,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  if (tooltip == null || tooltip.isEmpty) {
+    return toggle;
+  }
+  return Tooltip(
+    message: tooltip,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      child: toggle,
+    ),
+  );
 }
 
 bool isPlayerControlButtonEnabled(String id, PlayerController controller) {

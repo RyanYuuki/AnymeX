@@ -434,9 +434,6 @@ class SettingsSheet extends StatelessWidget {
   Widget _buildQuickActionButtons(BuildContext context) {
     final colors = context.colors;
     final currentService = serviceHandler.serviceType.value;
-    final showExtensions = (Platform.isAndroid || Platform.isIOS) ||
-        (kDebugMode &&
-            (Platform.isWindows || Platform.isMacOS || Platform.isLinux));
     final extensionCount =
         Get.find<SourceController>().extensionUpdatesCount.value;
 
@@ -474,21 +471,20 @@ class SettingsSheet extends StatelessWidget {
         isPrimary: true,
         badgeCount: 0,
       ),
-      if (showExtensions)
-        (
-          label: context.l10n.navExtensions,
-          icon: Icon(
-            Icons.extension_rounded,
-            size: 20,
-            color: colors.primary,
-          ),
-          onTap: () {
-            Get.back();
-            navigate(() => const ExtensionScreen());
-          },
-          isPrimary: false,
-          badgeCount: extensionCount,
+      (
+        label: context.l10n.navExtensions,
+        icon: Icon(
+          Icons.extension_rounded,
+          size: 20,
+          color: colors.primary,
         ),
+        onTap: () {
+          Get.back();
+          navigate(() => const ExtensionScreen());
+        },
+        isPrimary: false,
+        badgeCount: extensionCount,
+      ),
       (
         label: context.l10n.labelDownloads,
         icon: Icon(

@@ -130,7 +130,7 @@ class _ProgressSliderState extends State<ProgressSlider> {
         }
       }
 
-      final isBlocked = duration <= 0 || controller.isLoadingVideo.value;
+      final isBlocked = duration <= 0;
 
       return IgnorePointer(
         ignoring: isFollowMode() || isBlocked,

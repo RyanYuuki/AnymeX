@@ -1,26 +1,24 @@
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'dart:io';
 
-import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/screens/settings/sub_settings/card_customizer_page.dart';
+import 'package:anymex/screens/settings/sub_settings/settings_navbar.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_blur.dart';
-import 'package:anymex/screens/settings/sub_settings/settings_ui_components.dart';
 import 'package:anymex/screens/settings/sub_settings/settings_ui_details.dart';
+import 'package:anymex/screens/settings/widgets/ui_scale_setting_card.dart';
 import 'package:anymex/utils/function.dart';
+import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
-import 'package:anymex/widgets/common/anymex_pills.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
-import 'package:anymex/widgets/helper/platform_builder.dart';
-import 'package:anymex/widgets/non_widgets/snackbar.dart';
+import 'package:anymex/widgets/common/tile_icon_shapes.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_iconly/flutter_iconly.dart';
 import 'package:get/get.dart';
 import 'package:hugeicons/hugeicons.dart';
-import 'package:iconsax/iconsax.dart';
 
 class SettingsUi extends StatefulWidget {
   const SettingsUi({super.key});
@@ -46,9 +44,6 @@ class _SettingsUiState extends State<SettingsUi> {
       case 'cardRoundness':
         settings.cardRoundness = value;
         break;
-      case 'bottomNavBarMargin':
-        settings.bottomNavBarMargin = value;
-        break;
       case 'animation':
         settings.animationDuration = value.toInt();
     }
@@ -67,22 +62,23 @@ class _SettingsUiState extends State<SettingsUi> {
                   () => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildGeneralSection(context),
+                      const SizedBox(height: 12),
                       AnymeXSectionBuilder(
                         title: context.l10n.interfaceStyling,
                         children: [
                           AnymeXTile(
-                            icon: HugeIcons.strokeRoundedShapes,
-                            title: context.l10n.uiComponents,
+                            icon: Icons.navigation_rounded,
+                            title: context.l10n.navBar,
                             subtitle:
-                                context.l10n.customizeHistoryCardCarouselNav,
-                            onTap: () =>
-                                navigate(() => const SettingsUiComponents()),
+                                'Style, layout, tab order, opacity & margin',
+                            onTap: () => navigate(() => const SettingsNavBar()),
                           ),
                           AnymeXTile(
                             icon: Icons.tune_rounded,
                             title: context.l10n.cardCustomizer,
-                            subtitle: context
-                                .l10n.customizeCarouselCardStylesGeometry,
+                            subtitle:
+                                'Cards, history & carousel styles and geometry',
                             onTap: () =>
                                 navigate(() => const CardCustomizerPage()),
                           ),
@@ -103,87 +99,10 @@ class _SettingsUiState extends State<SettingsUi> {
                           ),
                         ],
                       ),
+                      const SizedBox(height: 12),
                       AnymeXSectionBuilder(
-                        title: context.l10n.navigationHomeLayout,
+                        title: 'Home Layout',
                         children: [
-                          AnymeXTile.pills<bool>(
-                            icon: Icons.view_sidebar_rounded,
-                            title: context.l10n.navBarLayout,
-                            value: settings.useLegacyNavbar,
-                            options: const [false, true],
-                            optionLabelTransformer: (isLegacy) => isLegacy
-                                ? context.l10n.navLayoutLegacy
-                                : context.l10n.navLayoutModern,
-                            optionDescriptionTransformer: (isLegacy) => isLegacy
-                                ? context.l10n.navLayoutLegacyDesc
-                                : context.l10n.navLayoutModernDesc,
-                            onChanged: (isLegacy) {
-                              settings.useLegacyNavbar = isLegacy;
-                            },
-                          ),
-                          AnymeXTile(
-                            icon: Icons.reorder_rounded,
-                            title: context.l10n.reorderNavigationTabs,
-                            subtitle:
-                                context.l10n.dragAndDropToReorderNavigation,
-                            onTap: () => _showReorderTabsDialog(context),
-                          ),
-                          Builder(builder: (context) {
-                            final tabs = settings.navigationTabOrder;
-                            final activeDefault =
-                                tabs.contains(settings.defaultHomeTab)
-                                    ? settings.defaultHomeTab
-                                    : tabs.first;
-                            return AnymeXTile.pills<String>(
-                              icon: Icons.home_outlined,
-                              title: context.l10n.defaultHomeTab,
-                              value: activeDefault,
-                              options: tabs,
-                              wrap: true,
-                              expand: false,
-                              pillStyle: PillStyle.expressive,
-                              optionLabelTransformer: (tab) => tab,
-                              onChanged: (tab) {
-                                settings.defaultHomeTab = tab;
-                              },
-                            );
-                          }),
-                          AnymeXTile.toggle(
-                            icon: Icons.colorize,
-                            title: context.l10n.translucentNav,
-                            subtitle:
-                                context.l10n.enableTranslucentNavigationBar,
-                            value: settings.transculentBar,
-                            onChanged: (val) {
-                              settings.transculentBar = val;
-                            },
-                          ),
-                          PlatformBuilder(
-                            androidBuilder: AnymeXTile.slider(
-                              icon: Icons.margin_rounded,
-                              title: context.l10n.bottomNavBarMargin,
-                              subtitle: context.l10n
-                                  .adjustHorizontalMarginOfBottomNavigation,
-                              value: settings.bottomNavBarMargin,
-                              min: 0,
-                              max: 100,
-                              divisions: 100,
-                              onChanged: (value) => handleSliderChange(
-                                  'bottomNavBarMargin', value),
-                            ),
-                            desktopBuilder: AnymeXTile.slider(
-                              icon: Icons.margin_rounded,
-                              title: context.l10n.bottomNavBarMargin,
-                              subtitle: context
-                                  .l10n.adjustBottomBarMarginMediaDetails,
-                              value: settings.bottomNavBarMargin,
-                              min: 0,
-                              max: 100,
-                              divisions: 100,
-                              onChanged: (value) => handleSliderChange(
-                                  'bottomNavBarMargin', value),
-                            ),
-                          ),
                           AnymeXTile.toggle(
                             icon: Icons.view_headline_rounded,
                             title: context.l10n.useLegacyHeader,
@@ -307,306 +226,119 @@ class _SettingsUiState extends State<SettingsUi> {
     );
   }
 
-  void _showReorderTabsDialog(BuildContext context) {
-    final serviceType = Get.find<ServiceHandler>().serviceType.value;
-    final isSimkl = serviceType == ServicesType.simkl;
-    final isOffline = serviceType == ServicesType.offline;
-    final isLegacy = settings.useLegacyNavbar;
-    final allPossibleTabs = isOffline
-        ? [
-            'Home',
-            'Anime',
-            'Manga',
-            'Novel',
-            'Library',
-            'Stats',
-            'Extensions',
-          ]
-        : (isLegacy
-            ? [
-                'Home',
-                'Anime',
-                'Manga',
-                'Novel',
-                'Library',
-                'Stats',
-                'Extensions'
-              ]
-            : [
-                'Home',
-                'Discover',
-                'Library',
-                'History',
-                'Stats',
-                'Extensions'
-              ]);
-    final visibleTabs = settings.navigationTabOrder
-        .where((t) => allPossibleTabs.contains(t))
-        .toList();
+  Widget _buildGeneralSection(BuildContext context) {
+    final colors = context.colors;
+    final currentTileStyle =
+        settings.tileStyle == 1 ? TileStyle.modern : TileStyle.classic;
+    final isModern = currentTileStyle == TileStyle.modern;
 
-    final hiddenTabs =
-        allPossibleTabs.where((t) => !visibleTabs.contains(t)).toList();
-
-    const tabIcons = {
-      'Home': Icons.home_rounded,
-      'Discover': Iconsax.discover_13,
-      'Anime': Icons.movie_rounded,
-      'Manga': Icons.menu_book_rounded,
-      'Novel': Icons.auto_stories_rounded,
-      'Library': Icons.video_library_rounded,
-      'History': Iconsax.clock,
-      'Stats': IconlyBold.chart,
-      'Extensions': Icons.extension_rounded,
-    };
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final theme = Theme.of(context);
-
-            return AnymeXDialog(
-              title: context.l10n.reorderNavigationTabs,
-              contentWidget: SizedBox(
-                width: double.maxFinite,
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: AnymeXText(
-                          context.l10n.visibleTabs,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.primary,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      if (visibleTabs.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          child: AnymeXText(context.l10n.noVisibleTabs),
-                        )
-                      else
-                        ReorderableListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          buildDefaultDragHandles: false,
-                          padding: const EdgeInsets.symmetric(vertical: 4),
-                          itemCount: visibleTabs.length,
-                          onReorder: (oldIndex, newIndex) {
-                            setDialogState(() {
-                              if (newIndex > oldIndex) newIndex--;
-                              final item = visibleTabs.removeAt(oldIndex);
-                              visibleTabs.insert(newIndex, item);
-                            });
-                          },
-                          proxyDecorator: (child, index, animation) {
-                            return AnimatedBuilder(
-                              animation: animation,
-                              builder: (context, _) {
-                                final t =
-                                    Curves.easeOut.transform(animation.value);
-                                return Transform.scale(
-                                  scale: 1.0 + (0.03 * t),
-                                  child: Material(
-                                    color: Colors.transparent,
-                                    elevation: 6 * t,
-                                    borderRadius: BorderRadius.circular(14),
-                                    shadowColor: theme.colorScheme.primary
-                                        .withValues(alpha: 0.3),
-                                    child: child,
-                                  ),
-                                );
-                              },
-                              child: child,
-                            );
-                          },
-                          itemBuilder: (context, i) {
-                            final tab = visibleTabs[i];
-                            return Container(
-                              key: ValueKey(tab),
-                              width: double.infinity,
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHigh,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: ListTile(
-                                contentPadding:
-                                    const EdgeInsets.only(left: 12, right: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                leading: Container(
-                                  width: 32,
-                                  height: 32,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: theme.colorScheme.primary
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: AnymeXText(
-                                    '${i + 1}',
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      color: theme.colorScheme.primary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Icon(
-                                      tabIcons[tab] ?? Icons.circle_outlined,
-                                      size: 18,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                    ),
-                                    const SizedBox(width: 10),
-                                    AnymeXText(
-                                      isSimkl
-                                          ? (tab == 'Anime'
-                                              ? 'Movies'
-                                              : (tab == 'Manga'
-                                                  ? 'Series'
-                                                  : tab))
-                                          : tab,
-                                      variant: TextVariant.semiBold,
-                                    ),
-                                  ],
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(
-                                          Icons.visibility_off_rounded,
-                                          size: 20),
-                                      color: theme.colorScheme.error,
-                                      onPressed: () {
-                                        if (visibleTabs.length <= 2) {
-                                          snackBar(context
-                                              .l10n.atLeast2TabsMustRemain);
-                                          return;
-                                        }
-                                        setDialogState(() {
-                                          visibleTabs.remove(tab);
-                                          hiddenTabs.add(tab);
-                                        });
-                                      },
-                                    ),
-                                    ReorderableDragStartListener(
-                                      index: i,
-                                      child: Icon(
-                                        Icons.drag_indicator_rounded,
-                                        color: theme
-                                            .colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.6),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      const SizedBox(height: 16),
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 8.0),
-                        child: AnymeXText(
-                          context.l10n.hiddenTabs,
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                      if (hiddenTabs.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 8.0),
-                          child: AnymeXText(
-                            context.l10n.noHiddenTabs,
-                            style: TextStyle(
-                              color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.6),
-                              fontSize: 13,
-                            ),
-                          ),
-                        )
-                      else
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: hiddenTabs.length,
-                          itemBuilder: (context, i) {
-                            final tab = hiddenTabs[i];
-                            return Container(
-                              margin: const EdgeInsets.symmetric(vertical: 4),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.surfaceContainerHigh
-                                    .withValues(alpha: 0.5),
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: ListTile(
-                                contentPadding:
-                                    const EdgeInsets.only(left: 12, right: 8),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                title: Row(
-                                  children: [
-                                    Icon(
-                                      tabIcons[tab] ?? Icons.circle_outlined,
-                                      size: 18,
-                                      color: theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.6),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    AnymeXText(
-                                      isSimkl
-                                          ? (tab == 'Anime'
-                                              ? 'Movies'
-                                              : (tab == 'Manga'
-                                                  ? 'Series'
-                                                  : tab))
-                                          : tab,
-                                      variant: TextVariant.semiBold,
-                                      color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.6),
-                                    ),
-                                  ],
-                                ),
-                                trailing: IconButton(
-                                  icon: const Icon(Icons.visibility_rounded,
-                                      size: 20),
-                                  color: theme.colorScheme.primary,
-                                  onPressed: () {
-                                    setDialogState(() {
-                                      hiddenTabs.remove(tab);
-                                      visibleTabs.add(tab);
-                                    });
-                                  },
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                    ],
-                  ),
+    return AnymeXSectionBuilder(
+      title: 'General',
+      style: currentTileStyle,
+      children: [
+        UiScaleSettingCard(
+          useIosBorder: false,
+          backgroundColor: isModern
+              ? colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true)
+              : Colors.transparent,
+          borderRadius: BorderRadius.vertical(
+            top: const Radius.circular(18),
+            bottom: Radius.circular(isModern ? 4 : 0),
+          ),
+        ),
+        AnymeXTile(
+          icon: getTileIconShapeIcon(settings.tileIconShape),
+          iconShape: getAppAccentShapeKind(),
+          title: 'Accent Shape',
+          subtitle:
+              '${getTileIconShapeName(settings.tileIconShape)} • Tiles, badges, player & sheets',
+          trailing: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: colors.primary.opaque(0.12, iReallyMeanIt: true),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnymeXText(
+                  getTileIconShapeName(settings.tileIconShape),
+                  size: 11.5,
+                  variant: TextVariant.semiBold,
+                  color: colors.primary,
                 ),
-              ),
-              confirmText: context.l10n.save,
-              onConfirm: () {
-                settings.navigationTabOrder = visibleTabs;
-                setState(() {});
+                const SizedBox(width: 4),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 16,
+                  color: colors.primary,
+                ),
+              ],
+            ),
+          ),
+          style: currentTileStyle,
+          onTap: () => _showTileIconShapeDialog(context),
+        ),
+        AnymeXTile.pills<int>(
+          icon: Icons.dashboard_customize_rounded,
+          title: 'Tile Style',
+          value: settings.tileStyle,
+          options: const [0, 1],
+          style: currentTileStyle,
+          optionLabelTransformer: (v) => v == 1 ? 'M3 Expressive' : 'Classic',
+          onChanged: (v) {
+            settings.tileStyle = v;
+          },
+        ),
+        AnymeXTile.pills<bool>(
+          icon: Icons.arrow_back_ios_rounded,
+          title: 'Nested Header',
+          value: settings.nestedHeaderBackOutside,
+          options: const [false, true],
+          style: currentTileStyle,
+          optionLabelTransformer: (outside) => outside ? 'Outside' : 'Inside',
+          onChanged: (outside) {
+            settings.nestedHeaderBackOutside = outside;
+          },
+        ),
+      ],
+    );
+  }
+
+  void _showTileIconShapeDialog(BuildContext context) {
+    final desktop = MediaQuery.sizeOf(context).width > 600;
+
+    AnymeXDialog(
+      title: context.l10n.tileIconShapes,
+      showCancelButton: false,
+      confirmText: context.l10n.done,
+      width: desktop ? 520.0 : MediaQuery.sizeOf(context).width * 0.92,
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+      onConfirm: () {},
+      contentWidget: Obx(() {
+        final currentShape = settings.tileIconShape;
+        final currentTileStyle =
+            settings.tileStyle == 1 ? TileStyle.modern : TileStyle.classic;
+
+        return AnymeXSectionBuilder(
+          margin: EdgeInsets.zero,
+          style: currentTileStyle,
+          children: List.generate(totalTileIconShapes, (i) {
+            final isSelected = currentShape == i;
+            return AnymeXTile.radio(
+              icon: getTileIconShapeIcon(i),
+              iconShape: getTileIconShapeKind(i),
+              title: getTileIconShapeName(i),
+              subtitle: getTileIconShapeDescription(i),
+              selected: isSelected,
+              style: currentTileStyle,
+              onTap: () {
+                settings.tileIconShape = i;
               },
             );
-          },
+          }),
         );
-      },
-    );
+      }),
+    ).show(context);
   }
 }

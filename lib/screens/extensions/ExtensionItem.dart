@@ -7,6 +7,7 @@ import 'package:anymex/controllers/settings/settings.dart';
 import 'package:anymex/controllers/source/source_controller.dart';
 import 'package:anymex/screens/extensions/ExtensionList.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
+import 'package:anymex/screens/extensions/widgets/cs_uitree_dialog.dart';
 import 'package:anymex/screens/extensions/widgets/plugin_manager.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/language.dart';
@@ -192,8 +193,12 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
 
   Future<void> _handleOpenSettings() async {
     final source = widget.source;
-    if (source is CloudStreamSource && source.hasSettings) {
-      await CloudStreamSourceMethods(source).openNativeSettings();
+    if (source is CloudStreamSource) {
+      if (Platform.isAndroid && source.hasSettings) {
+        await CloudStreamSourceMethods(source).openNativeSettings();
+      } else if (!Platform.isAndroid) {
+        await showCsUiTreeSettings(context, source);
+      }
     } else {
       navigate(() => SourcePreferenceScreen(source: source));
     }
@@ -523,10 +528,6 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       );
     }
 
-    final hasSettings =
-        (widget.source is CloudStreamSource && Platform.isAndroid) ||
-            widget.source is CloudStreamSource == false;
-
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -536,25 +537,23 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           tooltip: context.l10n.delete,
           iconSize: 17,
           onTap: () => _onActionTap(false),
-          borderRadius: BorderRadius.horizontal(
-            left: const Radius.circular(16),
-            right: Radius.circular(hasSettings ? 5 : 16),
+          borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(16),
+            right: Radius.circular(5),
           ),
         ),
-        if (hasSettings) ...[
-          const SizedBox(width: 2),
-          _actionButton(
-            icon: Iconsax.setting,
-            color: theme.secondary,
-            tooltip: context.l10n.settings,
-            iconSize: 17,
-            onTap: _handleOpenSettings,
-            borderRadius: const BorderRadius.horizontal(
-              left: Radius.circular(5),
-              right: Radius.circular(16),
-            ),
+        const SizedBox(width: 2),
+        _actionButton(
+          icon: Iconsax.setting,
+          color: theme.secondary,
+          tooltip: context.l10n.settings,
+          iconSize: 17,
+          onTap: _handleOpenSettings,
+          borderRadius: const BorderRadius.horizontal(
+            left: Radius.circular(5),
+            right: Radius.circular(16),
           ),
-        ],
+        ),
       ],
     );
   }

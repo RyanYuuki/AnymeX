@@ -53,7 +53,7 @@ class ConnectedGroupNavBarStyle extends NavBarStyleDef {
                 ? theme.colorScheme.onPrimary
                 : theme.colorScheme.onSurfaceVariant;
             final bgColor = isSelected
-                ? theme.colorScheme.primary.opaque(0.75, iReallyMeanIt: true)
+                ? theme.colorScheme.primary
                 : theme.colorScheme.surfaceContainerHighest
                     .opaque(0.3, iReallyMeanIt: true);
 
@@ -159,7 +159,7 @@ class ConnectedGroupNavBarStyle extends NavBarStyleDef {
                     ? theme.colorScheme.onPrimary
                     : theme.colorScheme.onSurfaceVariant;
                 final bgColor = isSelected
-                    ? theme.colorScheme.primary.opaque(0.75, iReallyMeanIt: true)
+                    ? theme.colorScheme.primary
                     : theme.colorScheme.surfaceContainerHighest
                         .opaque(0.3, iReallyMeanIt: true);
 

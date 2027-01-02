@@ -18,6 +18,8 @@ class ThemeController extends GetxController {
   late int selectedVariantIndex;
   String appFontFamily;
   double fontScale;
+  double uiScale;
+  bool ignoreSystemFontScale;
 
   Timer? _debounce;
 
@@ -31,7 +33,10 @@ class ThemeController extends GetxController {
         selectedVariantIndex = ThemeKeys.selectedVariantIndex.get<int>(0),
         currentThemeMode = ThemeKeys.themeMode.get<String>("default"),
         appFontFamily = UISettingsKeys.appFontFamily.get<String>(''),
-        fontScale = UISettingsKeys.appFontScale.get<double>(1.0) {
+        fontScale = UISettingsKeys.appFontScale.get<double>(1.0),
+        uiScale = UISettingsKeys.uiScale.get<double>(1.0),
+        ignoreSystemFontScale =
+            UISettingsKeys.ignoreSystemFontScale.get<bool>(false) {
     _determineSeedColor();
     _applyTheme();
   }
@@ -245,6 +250,19 @@ class ThemeController extends GetxController {
     update();
   }
 
+  void setUiScale(double scale) {
+    final clamped = scale.clamp(0.75, 1.25);
+    uiScale = clamped;
+    UISettingsKeys.uiScale.set(clamped);
+    update();
+  }
+
+  void setIgnoreSystemFontScale(bool ignore) {
+    ignoreSystemFontScale = ignore;
+    UISettingsKeys.ignoreSystemFontScale.set(ignore);
+    update();
+  }
+
   void clearCache() {
     ThemeKeys.isLightMode.delete();
     ThemeKeys.isSystemMode.delete();
@@ -254,8 +272,12 @@ class ThemeController extends GetxController {
     ThemeKeys.customColorIndex.delete();
     UISettingsKeys.appFontFamily.delete();
     UISettingsKeys.appFontScale.delete();
+    UISettingsKeys.uiScale.delete();
+    UISettingsKeys.ignoreSystemFontScale.delete();
     appFontFamily = '';
     fontScale = 1.0;
+    uiScale = 1.0;
+    ignoreSystemFontScale = false;
     isLightMode = false;
     isSystemMode = false;
     ThemeKeys.isSystemMode.set(isSystemMode);

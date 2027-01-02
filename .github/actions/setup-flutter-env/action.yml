@@ -1,0 +1,79 @@
+name: Setup Flutter, Pub Cache & Rust
+description: Single source of truth for Flutter SDK (x64 & ARM64), Pub hosted cache, and Rust cache
+inputs:
+  arch:
+    description: Target runner architecture (x64, arm64, split, universal)
+    required: false
+    default: x64
+  platform:
+    description: Platform name (android, ios, linux, windows, macos)
+    required: true
+  versions-file:
+    description: Path to ci-versions.env
+    required: false
+    default: .github/ci-versions.env
+
+runs:
+  using: composite
+  steps:
+    - name: Load CI versions
+      id: ver
+      shell: bash
+      run: |
+        source "${{ inputs.versions-file }}"
+        echo "flutter=$FLUTTER_VERSION" >> "$GITHUB_OUTPUT"
+        echo "zsign=$ZSIGN_VERSION" >> "$GITHUB_OUTPUT"
+        echo "FLUTTER_VERSION=$FLUTTER_VERSION" >> "$GITHUB_ENV"
+        echo "ZSIGN_VERSION=$ZSIGN_VERSION" >> "$GITHUB_ENV"
+
+    - name: Install Rust
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        toolchain: stable
+
+    - name: Cache Rust
+      uses: Swatinem/rust-cache@v2
+      with:
+        cache-on-failure: true
+
+    - name: Setup Flutter (prebuilt)
+      if: inputs.arch != 'arm64' || inputs.platform == 'macos' || inputs.platform == 'ios'
+      uses: subosito/flutter-action@v2
+      with:
+        flutter-version: ${{ steps.ver.outputs.flutter }}
+        cache: true
+
+    - name: Cache Flutter SDK (ARM64)
+      if: (inputs.platform == 'linux' || inputs.platform == 'windows') && inputs.arch == 'arm64'
+      uses: actions/cache@v4
+      with:
+        path: ~/flutter
+        key: flutter-sdk-${{ runner.os }}-arm64-${{ steps.ver.outputs.flutter }}
+
+    - name: Install Flutter (ARM64 via git)
+      if: (inputs.platform == 'linux' || inputs.platform == 'windows') && inputs.arch == 'arm64'
+      shell: bash
+      run: |
+        if [ ! -d "$HOME/flutter/bin" ]; then
+          git clone --depth 1 --branch "${{ steps.ver.outputs.flutter }}" https://github.com/flutter/flutter.git "$HOME/flutter"
+        fi
+        if command -v cygpath >/dev/null 2>&1; then
+          cygpath -w "$HOME/flutter/bin" >> "$GITHUB_PATH"
+        else
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+        fi
+        "$HOME/flutter/bin/flutter" --version
+        if [ "${{ inputs.platform }}" = "linux" ]; then
+          "$HOME/flutter/bin/flutter" precache --linux
+        else
+          "$HOME/flutter/bin/flutter" precache --windows
+        fi
+
+    - name: Cache Pub hosted packages
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/.pub-cache/hosted
+          ~/AppData/Local/Pub/Cache/hosted
+        key: pub-hosted-${{ runner.os }}-${{ inputs.arch }}-${{ hashFiles('pubspec.lock') }}
+        restore-keys: pub-hosted-${{ runner.os }}-${{ inputs.arch }}-

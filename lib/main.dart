@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:anymex/services/background/anilist_background_sync.dart';
 import 'package:anymex/screens/downloads/controller/download_search_controller.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_badge.dart';
+import 'package:anymex/widgets/common/ui_scale_viewport.dart';
 import 'package:rhttp/rhttp.dart';
 import 'package:anymex/controllers/cacher/cache_controller.dart';
 import 'package:anymex/screens/downloads/controller/download_controller.dart';
@@ -54,6 +55,7 @@ import 'package:anymex/services/shortcuts/shortcut_action.dart';
 import 'package:anymex/services/shortcuts/shortcut_service.dart';
 import 'package:anymex/screens/manga/home_page.dart';
 import 'package:anymex/screens/novel/home_page.dart';
+import 'package:anymex/screens/onboarding/onboarding_screen.dart';
 import 'package:anymex/services/upscale/shader_registry.dart';
 import 'package:anymex/widgets/common/lazy_indexed_stack.dart';
 import 'package:anymex/widgets/common/media_mode_selector.dart';
@@ -165,12 +167,14 @@ void initDeepLinkListener(List<String> args) async {
     final initialUri = await appLinks.getInitialLink();
     if (initialUri != null) Deeplink.handleDeepLink(initialUri);
   } catch (err) {
-    errorSnackBar(Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
+    errorSnackBar(
+        Get.context!.l10n.errorGettingInitialDeepLink(err.toString()));
   }
 
   appLinks.uriLinkStream.listen(
     (uri) => Deeplink.handleDeepLink(uri),
-    onError: (err) => errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
+    onError: (err) =>
+        errorSnackBar(Get.context!.l10n.errorOpeningLink(err.toString())),
   );
 }
 
@@ -284,7 +288,8 @@ void main(List<String> args) async {
                 const SizedBox(height: 12),
                 Text(
                   Get.context?.l10n.errorGeneric ?? 'Something went wrong',
-                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold, fontSize: 14),
                 ),
                 const SizedBox(height: 8),
                 TextButton(
@@ -334,12 +339,16 @@ void _initializeGetxController() {
     }
   }
 
-  register('ThemeController', () => Get.put(ThemeController(), permanent: true));
+  register(
+      'ThemeController', () => Get.put(ThemeController(), permanent: true));
   register('Settings', () => Get.put(Settings()));
   register('LocaleController', () => Get.put(LocaleController()));
-  register('OfflineStorageController', () => Get.put(OfflineStorageController()));
-  register('LocalLibraryController', () => Get.put(LocalLibraryController(), permanent: true));
-  register('SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
+  register(
+      'OfflineStorageController', () => Get.put(OfflineStorageController()));
+  register('LocalLibraryController',
+      () => Get.put(LocalLibraryController(), permanent: true));
+  register(
+      'SectionRegistry', () => Get.put(SectionRegistry(), permanent: true));
   register('AnilistAuth', () => Get.put(AnilistAuth()));
   register('CommunityService', () => Get.put(CommunityService()));
   register('AnilistData', () => Get.put(AnilistData()));
@@ -361,18 +370,28 @@ void _initializeGetxController() {
   register('GreetingController', () => Get.put(GreetingController()));
   register('CommentumService', () => Get.put(CommentumService()));
   register('CommentPreloader', () => Get.put(CommentPreloader()));
-  register('WatchiumService', () => Get.put(WatchiumService(), permanent: true));
-  register('GistSyncController', () => Get.put(GistSyncController(), permanent: true));
-  register('CloudSyncController', () => Get.put(CloudSyncController(), permanent: true));
-  register('DownloadController', () => Get.put(DownloadController(), permanent: true));
-  register('NotificationService', () => Get.put(NotificationService(), permanent: true));
-  register('AnilistNotificationService', () => Get.put(AnilistNotificationService(), permanent: true));
-  register('NotificationController', () => Get.put(NotificationController(), permanent: true));
+  register(
+      'WatchiumService', () => Get.put(WatchiumService(), permanent: true));
+  register('GistSyncController',
+      () => Get.put(GistSyncController(), permanent: true));
+  register('CloudSyncController',
+      () => Get.put(CloudSyncController(), permanent: true));
+  register('DownloadController',
+      () => Get.put(DownloadController(), permanent: true));
+  register('NotificationService',
+      () => Get.put(NotificationService(), permanent: true));
+  register('AnilistNotificationService',
+      () => Get.put(AnilistNotificationService(), permanent: true));
+  register('NotificationController',
+      () => Get.put(NotificationController(), permanent: true));
   register('StatsTracker', () => Get.put(StatsTracker()));
-  register('ShortcutService', () => Get.put(ShortcutService(), permanent: true));
+  register(
+      'ShortcutService', () => Get.put(ShortcutService(), permanent: true));
   register('CacheController', () => Get.lazyPut(() => CacheController()));
-  register('MediaModeController', () => Get.lazyPut(() => MediaModeController()));
-  register('DownloadSearchController', () => Get.lazyPut(() => DownloadSearchController()));
+  register(
+      'MediaModeController', () => Get.lazyPut(() => MediaModeController()));
+  register('DownloadSearchController',
+      () => Get.lazyPut(() => DownloadSearchController()));
 
   unawaited(
     safeCall(
@@ -516,7 +535,11 @@ class _MainAppState extends State<MainApp> {
           darkTheme: themeCtrl.darkTheme,
           themeMode: themeCtrl.themeMode,
           home: _showMainApp
-              ? const FilterScreen()
+              ? (General.isFirstTime.get<bool>(true)
+                  ? OnboardingScreen(
+                      onComplete: () => setState(() {}),
+                    )
+                  : const FilterScreen())
               : (kDebugMode
                   ? GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -528,19 +551,14 @@ class _MainAppState extends State<MainApp> {
             if (child == null) return const SizedBox.shrink();
             final isDesktop = AnymeXTitleBar.isSupported;
             final userScale = themeCtrl.fontScale;
-            final isDefaultScale = (userScale - 1.0).abs() < 0.001;
+            final uiScale = themeCtrl.uiScale;
+            final ignoreSystemFontScale = themeCtrl.ignoreSystemFontScale;
 
             if (PlatformDispatcher.instance.views.length > 1) {
-              if (isDefaultScale) return child;
-              final mediaQuery = MediaQuery.of(context);
-              final clampedMediaQuery = mediaQuery.copyWith(
-                textScaler: TextScaler.linear(
-                  (mediaQuery.textScaler.scale(1.0) * userScale)
-                      .clamp(0.70, 1.80),
-                ),
-              );
-              return MediaQuery(
-                data: clampedMediaQuery,
+              return UiScaleViewport(
+                scale: uiScale,
+                fontScale: userScale,
+                ignoreSystemFontScale: ignoreSystemFontScale,
                 child: child,
               );
             }
@@ -558,7 +576,12 @@ class _MainAppState extends State<MainApp> {
                                 top: isFullScreen ? 0.0 : 40.0,
                               ),
                             ),
-                            child: bodyChild!,
+                            child: UiScaleViewport(
+                              scale: uiScale,
+                              fontScale: userScale,
+                              ignoreSystemFontScale: ignoreSystemFontScale,
+                              child: bodyChild!,
+                            ),
                           );
                         },
                         child: RepaintBoundary(child: child),
@@ -574,26 +597,17 @@ class _MainAppState extends State<MainApp> {
                   )
                 : Stack(
                     children: [
-                      child,
+                      UiScaleViewport(
+                        scale: uiScale,
+                        fontScale: userScale,
+                        ignoreSystemFontScale: ignoreSystemFontScale,
+                        child: child,
+                      ),
                       const FpsMeter(),
                     ],
                   );
 
-            if (isDefaultScale) {
-              return content;
-            }
-
-            final mediaQuery = MediaQuery.of(context);
-            final clampedMediaQuery = mediaQuery.copyWith(
-              textScaler: TextScaler.linear(
-                (mediaQuery.textScaler.scale(1.0) * userScale)
-                    .clamp(0.70, 1.80),
-              ),
-            );
-            return MediaQuery(
-              data: clampedMediaQuery,
-              child: content,
-            );
+            return content;
           },
           enableLog: true,
           logWriterCallback: (text, {isError = false}) async {
@@ -747,7 +761,8 @@ class _FilterScreenState extends State<FilterScreen> {
         KvHelper.get<String>('last_seen_app_version', defaultVal: '');
     if (lastSeen.isNotEmpty && lastSeen != current) {
       if (context.mounted) {
-        snackBar(Get.context!.l10n.updatedToV(current.toString()), title: Get.context!.l10n.whatSNew);
+        snackBar(Get.context!.l10n.updatedToV(current.toString()),
+            title: Get.context!.l10n.whatSNew);
       }
     }
     KvHelper.set('last_seen_app_version', current);
@@ -834,11 +849,14 @@ class _FilterScreenState extends State<FilterScreen> {
     }
 
     if (_mobileSelectedIndex == index) {
-      PrimaryScrollController.maybeOf(context)?.animateTo(
-        0,
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-      );
+      final scrollController = PrimaryScrollController.maybeOf(context);
+      if (scrollController != null && scrollController.hasClients) {
+        scrollController.animateTo(
+          0,
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOutCubic,
+        );
+      }
       return;
     }
     HapticFeedback.lightImpact();
@@ -1045,13 +1063,16 @@ class _FilterScreenState extends State<FilterScreen> {
   @override
   Widget build(BuildContext context) {
     final authService = Get.put(ServiceHandler());
+    final settings = Get.find<Settings>();
+    final isSmallScreen = MediaQuery.sizeOf(context).width <= 600;
     return AnymeXScaffold(
-        resizeToAvoidBottomInset: false,
-        body: PlatformBuilder(
-          strictMode: false,
-          desktopBuilder: _buildDesktopLayout(context, authService),
-          androidBuilder: _buildAndroidLayout(authService),
-        ));
+      resizeToAvoidBottomInset: false,
+      body: isSmallScreen
+          ? _buildAndroidLayout(authService)
+          : Obx(() => settings.desktopVerticalNavBar
+              ? _buildDesktopLayout(context, authService)
+              : _buildAndroidLayout(authService)),
+    );
   }
 
   Widget _buildDesktopLayout(BuildContext context, ServiceHandler authService) {
@@ -1068,8 +1089,9 @@ class _FilterScreenState extends State<FilterScreen> {
             Get.find<LocaleController>().currentLocale.value;
             final mediaModeController = Get.put(MediaModeController());
             final _ = mediaModeController.rxMode.value;
-            final isSimkl = authService.serviceType.value == ServicesType.simkl ||
-                authService.serviceType.value == ServicesType.trakt;
+            final isSimkl =
+                authService.serviceType.value == ServicesType.simkl ||
+                    authService.serviceType.value == ServicesType.trakt;
             final navTabs = _getNavTabs(authService, settings);
             final navRailWidth = settings.navBarStyle >= 2 ? 132.0 : 120.0;
             final validIndex = _selectedIndex.clamp(0, navTabs.length);
@@ -1120,8 +1142,8 @@ class _FilterScreenState extends State<FilterScreen> {
                                           borderRadius:
                                               BorderRadius.circular(21),
                                           child: AnymeXImage(
-                                              width: 40,
-                                              height: 40,
+                                              width: 42,
+                                              height: 42,
                                               fit: BoxFit.cover,
                                               radius: 0,
                                               imageUrl: authService.profileData
@@ -1130,7 +1152,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                         )
                                       : const Icon(
                                           IconlyBold.profile,
-                                          size: 22,
+                                          size: 26,
                                         ));
                               if (unread > 0) {
                                 return AnymeXBadge(

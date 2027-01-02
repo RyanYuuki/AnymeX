@@ -36,7 +36,9 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key});
+  final VoidCallback? onComplete;
+
+  const OnboardingScreen({super.key, this.onComplete});
 
   static Future<void> show(BuildContext context) {
     return Navigator.of(context).push(
@@ -289,6 +291,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         if (_trackNovels && service.supportsManga && !hasAnime) 'Novel',
         'Library',
         'Stats',
+        if (isDesktop) 'Extensions',
       ];
     } else {
       final showDiscover =
@@ -299,6 +302,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         'Library',
         'History',
         'Stats',
+        if (isDesktop) 'Extensions',
       ];
     }
 
@@ -317,7 +321,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     General.autoSwitchToComplete.set(_autoSwitchToComplete);
     General.promptToRateOnCompletion.set(_promptToRateOnCompletion);
     General.isFirstTime.set(false);
-    if (mounted) {
+    if (widget.onComplete != null) {
+      widget.onComplete!();
+    } else if (mounted) {
       Navigator.of(context).pop();
     }
   }

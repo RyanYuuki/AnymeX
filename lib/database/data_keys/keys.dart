@@ -67,6 +67,7 @@ enum ThemeKeys {
   customHexColor,
   customLogos,
   selectedCustomLogoId,
+  selectedAppIcon,
 }
 
 enum PlayerKeys {
@@ -387,12 +388,15 @@ enum UISettingsKeys {
   enableImmersiveMode,
   navBarStyle,
   navBarCollapseAnimation,
+  desktopVerticalNavBar,
   seasonalEffect,
   tileStyle,
   tileIconShape,
   nestedHeaderBackOutside,
   appFontFamily,
   appFontScale,
+  uiScale,
+  ignoreSystemFontScale,
   bottomNavBarMargin,
   useLegacyNavbar,
   defaultHomeTab,

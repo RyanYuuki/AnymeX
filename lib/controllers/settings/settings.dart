@@ -767,6 +767,16 @@ class Settings extends GetxController {
     UISettingsKeys.navBarCollapseAnimation.set(value);
   }
 
+  bool get desktopVerticalNavBar {
+    uiSettings.value;
+    return UISettingsKeys.desktopVerticalNavBar.get<bool>(true);
+  }
+
+  set desktopVerticalNavBar(bool value) {
+    UISettingsKeys.desktopVerticalNavBar.set(value);
+    uiSettings.update((s) => s?.desktopVerticalNavBar = value);
+  }
+
   int get seasonalEffect => _getUISetting((s) => s.seasonalEffect);
   set seasonalEffect(int value) {
     uiSettings.update((s) => s?.seasonalEffect = value);

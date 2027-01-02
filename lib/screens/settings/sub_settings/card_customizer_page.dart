@@ -1,17 +1,23 @@
 import 'package:anymex/controllers/service_handler/service_handler.dart';
 import 'package:anymex/controllers/settings/settings.dart';
+import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/models/custom_card_style.dart';
 import 'package:anymex/models/models_convertor/carousel/carousel_data.dart';
+import 'package:anymex/screens/settings/widgets/history_card_gate.dart';
+import 'package:anymex/screens/settings/widgets/history_card_selector.dart';
 import 'package:anymex/utils/fallback/fallback_anime.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_section_builder.dart';
+import 'package:anymex/widgets/anymex_widgets/anymex_tabbar.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_tile.dart';
 import 'package:anymex/widgets/common/anymex_pills.dart';
 import 'package:anymex/widgets/common/anymex_scaffold.dart';
 import 'package:anymex/widgets/common/cards/card_gate.dart';
 import 'package:anymex/widgets/common/cards/media_cards.dart';
+import 'package:anymex/widgets/common/carousel/carousel_style_registry.dart';
+import 'package:anymex/widgets/common/carousel/carousel_types.dart';
 import 'package:anymex_extension_runtime_bridge/Models/Source.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -40,6 +46,9 @@ class _CardPreviewCase {
 class _CardCustomizerPageState extends State<CardCustomizerPage> {
   final settings = Get.find<Settings>();
   late final List<_CardPreviewCase> _sampleCards;
+  int _selectedTab = 0;
+
+  List<Media> get _sampleHeroMedia => trendingAnimes.take(5).toList();
 
   static const _styleOptions = [
     'Default',
@@ -280,30 +289,213 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
     return AnymeXScaffold(
       showHeader: true,
       headerTitle: context.l10n.cardCustomizer,
-      headerAction: IconButton(
-        tooltip: context.l10n.resetToDefault2,
-        icon: const Icon(Icons.refresh_rounded),
-        onPressed: _reset,
-      ),
+      headerAction: _selectedTab == 0
+          ? IconButton(
+              tooltip: context.l10n.resetToDefault2,
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _reset,
+            )
+          : null,
       body: Builder(
         builder: (ctx) => SingleChildScrollView(
           padding:
               EdgeInsets.fromLTRB(16.0, AnymeXHeaderScope.of(ctx), 16.0, 36.0),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _buildLivePreview(desktop),
-              const SizedBox(height: 20),
-              _buildStylesSection(),
-              const SizedBox(height: 20),
-              _buildDataSection(),
-              const SizedBox(height: 20),
-              _buildSizingSection(),
+              AnymeXTabBar(
+                selectTabs: [
+                  'Cards',
+                  context.l10n.history,
+                  context.l10n.carousel,
+                ],
+                icons: const [
+                  Icons.style_rounded,
+                  Icons.history_rounded,
+                  Icons.view_carousel_rounded,
+                ],
+                selectedIndex: _selectedTab,
+                onTabSelected: (idx) => setState(() => _selectedTab = idx),
+                theme: AnymeXTabBarTheme.expandingCapsule,
+                size: AnymeXTabBarSize.m,
+              ),
+              const SizedBox(height: 16),
+              if (_selectedTab == 0) ...[
+                _buildLivePreview(desktop),
+                const SizedBox(height: 20),
+                _buildStylesSection(),
+                const SizedBox(height: 20),
+                _buildDataSection(),
+                const SizedBox(height: 20),
+                _buildSizingSection(),
+              ] else if (_selectedTab == 1)
+                _buildHistoryTab(desktop)
+              else
+                _buildCarouselTab(),
             ],
           ),
         ),
       ),
     );
+  }
+
+  Widget _buildPreviewShell({
+    required String activeStyleName,
+    required Widget child,
+    EdgeInsetsGeometry padding =
+        const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+  }) {
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: context.colors.surfaceContainer.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: context.colors.outlineVariant.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+            child: Row(
+              children: [
+                Icon(Icons.visibility_outlined,
+                    size: 16, color: context.colors.primary),
+                const SizedBox(width: 8),
+                AnymeXText(
+                  context.l10n.livePreview,
+                  size: 13,
+                  variant: TextVariant.bold,
+                  color: context.colors.primary,
+                ),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: context.colors.primary.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: AnymeXText(
+                    activeStyleName,
+                    size: 11,
+                    variant: TextVariant.bold,
+                    color: context.colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          child,
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHistoryTab(bool desktop) {
+    final cardWidth = desktop ? 360.0 : 300.0;
+    final sampleHistory = HistoryCardSelector.sampleDataList;
+
+    return Obx(() {
+      final activeIndex = settings.historyCardStyle
+          .clamp(0, HistoryCardStyle.values.length - 1);
+      final activeStyle = HistoryCardStyle.values[activeIndex];
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildPreviewShell(
+            activeStyleName: activeStyle.displayName,
+            child: SizedBox(
+              height: getHistoryCardHeight(activeStyle, context),
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.only(left: 4, right: 4),
+                itemCount: sampleHistory.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 14),
+                itemBuilder: (context, index) => SizedBox(
+                  width: cardWidth,
+                  child: HistoryCardGate(
+                    data: sampleHistory[index],
+                    cardStyle: activeStyle,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AnymeXSectionBuilder(
+            title: context.l10n.history,
+            children: [
+              AnymeXTile.pills<int>(
+                icon: Iconsax.category,
+                title: context.l10n.presetStyle,
+                value: activeIndex,
+                options: [
+                  for (var i = 0; i < HistoryCardStyle.values.length; i++) i,
+                ],
+                optionLabelTransformer: (i) =>
+                    HistoryCardStyle.values[i].displayName,
+                onChanged: (i) => settings.historyCardStyle = i,
+                expand: false,
+                wrap: true,
+                pillStyle: PillStyle.expressiveAlt,
+              ),
+            ],
+          ),
+        ],
+      );
+    });
+  }
+
+  Widget _buildCarouselTab() {
+    return Obx(() {
+      final activeIndex =
+          CarouselStyleRegistry.normalizeIndex(settings.carouselStyle);
+      final activeStyle = CarouselStyleRegistry.styles[activeIndex];
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildPreviewShell(
+            activeStyleName: activeStyle.name,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: CarouselStyleRegistry.build(
+                selectedIndex: activeIndex,
+                data: _sampleHeroMedia,
+                carouselType: CarouselType.anime,
+              ),
+            ),
+          ),
+          const SizedBox(height: 20),
+          AnymeXSectionBuilder(
+            title: context.l10n.carousel,
+            children: [
+              AnymeXTile.pills<int>(
+                icon: Iconsax.category,
+                title: context.l10n.presetStyle,
+                value: activeIndex,
+                options: [
+                  for (var i = 0; i < CarouselStyleRegistry.styles.length; i++)
+                    i,
+                ],
+                optionLabelTransformer: (i) =>
+                    CarouselStyleRegistry.styles[i].name,
+                onChanged: (i) => settings.carouselStyle = i,
+                expand: false,
+                wrap: true,
+                pillStyle: PillStyle.expressiveAlt,
+              ),
+            ],
+          ),
+        ],
+      );
+    });
   }
 
   Widget _buildLivePreview(bool desktop) {
@@ -313,70 +505,26 @@ class _CardCustomizerPageState extends State<CardCustomizerPage> {
       final previewHeight = config.getCardHeight(styleIdx, desktop) + 15;
       final activeStyleName = _styleNameFromIndex(styleIdx);
 
-      return Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
-        decoration: BoxDecoration(
-          color: context.colors.surfaceContainer.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: context.colors.outlineVariant.withValues(alpha: 0.25),
+      return _buildPreviewShell(
+        activeStyleName: activeStyleName,
+        child: SizedBox(
+          height: previewHeight,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            padding: const EdgeInsets.only(left: 10, top: 5, bottom: 10),
+            itemCount: _sampleCards.length,
+            itemBuilder: (context, index) {
+              final sample = _sampleCards[index];
+              return MediaCardGate(
+                cardStyleIndex: styleIdx,
+                itemData: sample.data,
+                tag: 'preview-card-$index',
+                variant: sample.variant,
+                type: sample.type,
+              );
+            },
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Row(
-                children: [
-                  Icon(Icons.visibility_outlined,
-                      size: 16, color: context.colors.primary),
-                  const SizedBox(width: 8),
-                  AnymeXText(
-                    context.l10n.livePreview,
-                    size: 13,
-                    variant: TextVariant.bold,
-                    color: context.colors.primary,
-                  ),
-                  const Spacer(),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: context.colors.primary.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: AnymeXText(
-                      activeStyleName,
-                      size: 11,
-                      variant: TextVariant.bold,
-                      color: context.colors.primary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: previewHeight,
-              child: ListView.builder(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.only(left: 10, top: 5, bottom: 10),
-                itemCount: _sampleCards.length,
-                itemBuilder: (context, index) {
-                  final sample = _sampleCards[index];
-                  return MediaCardGate(
-                    cardStyleIndex: styleIdx,
-                    itemData: sample.data,
-                    tag: 'preview-card-$index',
-                    variant: sample.variant,
-                    type: sample.type,
-                  );
-                },
-              ),
-            ),
-          ],
         ),
       );
     });

@@ -1,0 +1,73 @@
+name: Build macOS (Universal)
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - uses: ./.github/actions/setup-flutter-env
+        with:
+          platform: macos
+          arch: universal
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-macos-${{ hashFiles('macos/Podfile.lock') }}
+          restore-keys: pods-${{ runner.os }}-macos-
+
+      - uses: ./.github/actions/setup-env
+        with:
+          secrets-json: ${{ toJSON(secrets) }}
+
+      - name: Build macOS Universal DMG
+        run: |
+          if ! command -v mvn &> /dev/null; then
+            brew install maven
+          fi
+          rm -rf "${PUB_CACHE:-$HOME/.pub-cache}/git"
+          flutter pub get
+
+          # macos-latest ships a partial x86_64 rust-std; repair it so universal builds work
+          host=$(rustc -vV | awk '/^host:/{print $2}')
+          if ! rustup target list --installed --toolchain stable | grep -qx 'x86_64-apple-darwin'; then
+            if [ "$host" != "x86_64-apple-darwin" ]; then
+              rm -rf "$(rustc --print sysroot)/lib/rustlib/x86_64-apple-darwin"
+            fi
+            if ! rustup target add --toolchain stable aarch64-apple-darwin x86_64-apple-darwin; then
+              rustup toolchain uninstall stable
+              rustup toolchain install stable --profile minimal \
+                --target aarch64-apple-darwin \
+                --target x86_64-apple-darwin
+            fi
+          fi
+          rustup target add --toolchain stable aarch64-apple-darwin
+          rustup target list --installed --toolchain stable
+
+          flutter build macos --release
+
+          APP_PATH=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -n 1)
+          [ -z "$APP_PATH" ] && echo "❌ Error: No .app found!" && exit 1
+          echo "Found app: $APP_PATH"
+          lipo -info "$APP_PATH/Contents/MacOS/"* 2>/dev/null || true
+
+          APP_NAME=$(basename "$APP_PATH" .app)
+          mkdir -p build/macos/Release temp_dir
+          cp -R "$APP_PATH" temp_dir/
+          ln -s /Applications temp_dir/Applications
+          hdiutil create -volname "$APP_NAME" -srcfolder temp_dir -ov -format UDZO build/macos/Release/AnymeX.dmg
+          rm -rf temp_dir
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: build/macos/Release/AnymeX.dmg

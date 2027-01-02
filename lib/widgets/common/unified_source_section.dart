@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:anymex/l10n/l10n_extension.dart';
+import 'package:anymex/screens/extensions/widgets/cs_uitree_dialog.dart';
 import 'package:anymex/models/Media/media.dart';
 import 'package:anymex/screens/anime/widgets/wrongtitle_modal.dart';
 import 'package:anymex/screens/extensions/ExtensionSettings/ExtensionSettings.dart';
@@ -33,9 +36,11 @@ class UnifiedSourceSection extends StatelessWidget {
 
   void _openSourcePreferences(BuildContext context) async {
     if (activeSource is CloudStreamSource) {
-      if ((activeSource as CloudStreamSource).hasSettings) {
-        await CloudStreamSourceMethods(activeSource as CloudStreamSource)
-            .openNativeSettings();
+      final csSource = activeSource as CloudStreamSource;
+      if (Platform.isAndroid && csSource.hasSettings) {
+        await CloudStreamSourceMethods(csSource).openNativeSettings();
+      } else if (!Platform.isAndroid) {
+        await showCsUiTreeSettings(context, csSource);
       }
       return;
     }
