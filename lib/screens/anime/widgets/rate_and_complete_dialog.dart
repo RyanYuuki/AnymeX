@@ -37,8 +37,20 @@ class RateAndCompleteDialog extends StatefulWidget {
   /// A releasing/ongoing title must not prompt (or be marked completed)
   /// just because the user caught up with the latest episode/chapter.
   static bool isFinishedStatus(String? status) {
-    final upper = (status ?? '').trim().toUpperCase();
-    return upper == 'FINISHED' || upper == 'COMPLETED';
+    final s = (status ?? '').trim().toLowerCase();
+    if (s.isEmpty) return false;
+    final isOngoing = s.contains('releasing') ||
+        (s.contains('airing') && !s.contains('finish')) ||
+        s.contains('current') ||
+        s.contains('ongoing') ||
+        s.contains('upcoming') ||
+        s.contains('tba');
+    if (isOngoing) return false;
+    return s.contains('finish') ||
+        s.contains('completed') ||
+        s.contains('released') ||
+        s.contains('ended') ||
+        s == 'complete';
   }
 
   static bool isAlreadyCompletedAndRated(

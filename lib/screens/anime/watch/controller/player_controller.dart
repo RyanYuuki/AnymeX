@@ -27,7 +27,6 @@ import 'package:anymex/models/player/player_adaptor.dart';
 import 'package:anymex/screens/anime/watch/controller/player_utils.dart';
 import 'package:anymex/utils/external_player.dart';
 import 'package:anymex/utils/pip_controller.dart';
-import 'package:anymex/utils/theme_extensions.dart';
 import 'package:anymex/screens/anime/watch/preview/seek_preview_engine.dart';
 import 'package:anymex/screens/anime/watch/chapters/models/playback_chapter.dart';
 import 'package:anymex/screens/anime/watch/chapters/services/intro_db_service.dart';
@@ -57,7 +56,6 @@ import 'package:anymex/controllers/services/torrent/torrent_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_titlebar.dart';
 import 'package:anymex/utils/app_directories.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_dialog.dart';
-import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_toast.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:anymex_extension_runtime_bridge/anymex_extension_runtime_bridge.dart'
@@ -95,36 +93,48 @@ extension PlayerControllerExtensions on PlayerController {
     return files[idx - 1];
   }
 
+  int _resolveCurrentEpisodeIndex() {
+    if (_currentEpisodeIndex >= 0 &&
+        _currentEpisodeIndex < episodeList.length &&
+        episodeList[_currentEpisodeIndex].isSameEpisode(currentEpisode.value)) {
+      return _currentEpisodeIndex;
+    }
+    final idx = episodeList.indexWhere((e) => identical(e, currentEpisode.value));
+    if (idx != -1) {
+      _currentEpisodeIndex = idx;
+      return idx;
+    }
+    final idx2 =
+        episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+    _currentEpisodeIndex = idx2;
+    return idx2;
+  }
+
   bool get hasNextEpisode {
     if (nextTorrentFile != null) return true;
-    final index =
-        episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+    final index = _resolveCurrentEpisodeIndex();
     return index != -1 && index < episodeList.length - 1;
   }
 
   bool get hasPreviousEpisode {
     if (previousTorrentFile != null) return true;
-    final index =
-        episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+    final index = _resolveCurrentEpisodeIndex();
     return index > 0;
   }
 
   Episode? get nextEpisode {
-    final index =
-        episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+    final index = _resolveCurrentEpisodeIndex();
     if (index == -1 || index >= episodeList.length - 1) return null;
     return episodeList[index + 1];
   }
 
   Episode? get previousEpisode {
-    final index =
-        episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+    final index = _resolveCurrentEpisodeIndex();
     if (index <= 0) return null;
     return episodeList[index - 1];
   }
 
-  int get currentEpisodeIndex =>
-      episodeList.indexWhere((e) => e.isSameEpisode(currentEpisode.value));
+  int get currentEpisodeIndex => _resolveCurrentEpisodeIndex();
 }
 
 class ActiveServerStream {
@@ -161,6 +171,7 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   static final _newlineRx = RegExp(r'\\[nN]');
 
   Rx<Episode> currentEpisode = Rx<Episode>(Episode(number: '1'));
+  int _currentEpisodeIndex = -1;
   final _mediaSession = FlutterMediaSession();
   bool _isMediaSessionActive = false;
   DateTime? _lastMediaSessionPositionUpdate;
@@ -212,6 +223,15 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     if (activeServerStream != null) {
       _attachServerStream(activeServerStream);
     }
+    ever(currentEpisode, (Episode ep) {
+      final idx = episodeList.indexWhere((e) => identical(e, ep));
+      _currentEpisodeIndex =
+          idx != -1 ? idx : episodeList.indexWhere((e) => e.isSameEpisode(ep));
+    });
+    final initialIdx = episodeList.indexWhere((e) => identical(e, episode));
+    _currentEpisodeIndex = initialIdx != -1
+        ? initialIdx
+        : episodeList.indexWhere((e) => e.isSameEpisode(episode));
   }
 
   void _attachServerStream(ActiveServerStream stream) {
@@ -423,7 +443,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   RxMap<String, int> customSettings = <String, int>{}.obs;
   bool _hasTrackedInitialOnline = false;
   bool _hasTrackedCompletedOnline = false;
-  bool _playbackCompleted = false;
   bool _hasTrackedInitialLocal = false;
   bool _wasAlreadyCompletedAndRated = false;
   Future<dynamic>? _routeCompleted;
@@ -1995,21 +2014,8 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
     _playerSubscriptions.add(_basePlayer.completedStream.listen((e) {
       if (_isReloadingPlayer.value) return;
-      if (e) {
-        // The last position emitted before completion is short of the
-        // duration, so save as fully watched instead of e.g. 99%.
-        _playbackCompleted = true;
-        if (episodeDuration.value > Duration.zero) {
-          currentPosition.value = episodeDuration.value;
-          currentEpisode.value.timeStampInMilliseconds =
-              episodeDuration.value.inMilliseconds;
-          currentEpisode.value.durationInMilliseconds =
-              episodeDuration.value.inMilliseconds;
-        }
-      }
       if (e && !isOffline.value) {
-        final canAdvance = hasNextEpisode &&
-            _isAfterCurrentEpisode(nextEpisode!);
+        final canAdvance = hasNextEpisode;
         if (canAdvance) {
           if (settings.autoPlayNextEpisode) {
             navigator(true);
@@ -3586,16 +3592,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
     return isLabelMatch;
   }
 
-  /// Guards autoplay/next against list-position matches that would jump
-  /// backwards (e.g. duplicate episode numbers across seasons matching an
-  /// earlier entry): only advance to a strictly later episode number.
-  bool _isAfterCurrentEpisode(Episode target) {
-    final targetNum = double.tryParse(target.number.trim());
-    final currentNum = double.tryParse(currentEpisode.value.number.trim());
-    if (targetNum == null || currentNum == null) return true;
-    return targetNum > currentNum;
-  }
-
   void navigator(bool forward) {
     if (forward) {
       if (nextTorrentFile != null) {
@@ -3605,14 +3601,12 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
       }
       if (playerSettings.autoSkipFiller) {
         final targetEpisode = _getNextNonFillerEpisode();
-        if (targetEpisode != null &&
-            _isAfterCurrentEpisode(targetEpisode)) {
+        if (targetEpisode != null) {
           changeEpisode(targetEpisode);
-        } else if (hasNextEpisode &&
-            _isAfterCurrentEpisode(nextEpisode!)) {
+        } else if (hasNextEpisode) {
           changeEpisode(nextEpisode!);
         }
-      } else if (hasNextEpisode && _isAfterCurrentEpisode(nextEpisode!)) {
+      } else if (hasNextEpisode) {
         changeEpisode(nextEpisode!);
       }
     } else if (previousTorrentFile != null) {
@@ -3663,7 +3657,6 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
   }
 
   void resetListeners() {
-    _playbackCompleted = false;
     currentPosition.value = Duration.zero;
     episodeDuration.value = Duration.zero;
     bufferred.value = Duration.zero;
@@ -3958,22 +3951,16 @@ class PlayerController extends GetxController with WidgetsBindingObserver {
 
   Future<void> _trackLocally({bool syncToCloud = true}) async {
     if (isOffline.value) {
-      final offlineProgress = _playbackCompleted &&
-              episodeDuration.value.inMilliseconds > 0
-          ? episodeDuration.value.inMilliseconds
-          : currentPosition.value.inMilliseconds;
-      DynamicKeys.offlineVideoProgress.set(offlineVideoPath, offlineProgress);
+      DynamicKeys.offlineVideoProgress
+          .set(offlineVideoPath, currentPosition.value.inMilliseconds);
       return;
     }
 
     try {
       final episode = currentEpisode.value;
-      final currentTimestamp = _playbackCompleted &&
-              episodeDuration.value.inMilliseconds > 0
-          ? episodeDuration.value.inMilliseconds
-          : currentPosition.value.inMilliseconds > 0
-              ? currentPosition.value.inMilliseconds
-              : (episode.timeStampInMilliseconds ?? 0);
+      final currentTimestamp = currentPosition.value.inMilliseconds > 0
+          ? currentPosition.value.inMilliseconds
+          : (episode.timeStampInMilliseconds ?? 0);
       final totalDuration = episodeDuration.value.inMilliseconds > 0
           ? episodeDuration.value.inMilliseconds
           : (episode.durationInMilliseconds ?? 0);

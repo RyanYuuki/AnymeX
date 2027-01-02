@@ -190,8 +190,12 @@ class _ChapterSliverSectionState extends State<ChapterSliverSection> {
         if (matching != null) return matching;
       }
 
-      final candidate = chapters
-          .firstWhereOrNull((e) => e.number?.toInt() == userProgress + 1);
+      final nextCandidates = chapters
+          .where((e) => (e.number?.toInt() ?? 0) > userProgress)
+          .toList()
+        ..sort((a, b) =>
+            (a.number?.toInt() ?? 0).compareTo(b.number?.toInt() ?? 0));
+      final candidate = nextCandidates.isNotEmpty ? nextCandidates.first : null;
       return candidate ??
           chapters
               .firstWhereOrNull((e) => e.number?.toInt() == userProgress) ??
