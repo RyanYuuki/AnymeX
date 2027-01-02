@@ -53,6 +53,32 @@ class DownloadController extends GetxController {
   final Map<String, double> _lastSpeedProgress = {};
   final Map<String, int> _lastSpeedBytes = {};
 
+  /// Serializes metadata.json read-modify-write so concurrent episode downloads
+  /// don't clobber each other's metadata. Without this, two downloads finishing
+  /// near-simultaneously both read the same metadata, each adds their episode,
+  /// and the second write overwrites the first — losing an episode's details.
+  final Queue<Completer<void>> _metaWriteQueue = Queue();
+  bool _metaWriteLocked = false;
+
+  Future<void> _acquireMetaWriteLock() async {
+    final completer = Completer<void>();
+    _metaWriteQueue.add(completer);
+    if (!_metaWriteLocked) {
+      _metaWriteLocked = true;
+      completer.complete();
+    }
+    return completer.future;
+  }
+
+  void _releaseMetaWriteLock() {
+    _metaWriteQueue.removeFirst();
+    if (_metaWriteQueue.isNotEmpty) {
+      _metaWriteQueue.first.complete();
+    } else {
+      _metaWriteLocked = false;
+    }
+  }
+
   void _updateSpeed(String taskId, double progress,
       {int? bytes, required bool isManga}) {
     final now = DateTime.now();
@@ -1762,66 +1788,71 @@ class DownloadController extends GetxController {
 
   Future<void> _writeEpisodeMeta(
       ActiveDownloadTask task, String fileName) async {
-    final root = await _getRootDir();
-    final mediaDir = await _getMediaDirPath(
-      task.mediaTitle,
-      task.extensionName,
-      mediaType: 'Anime',
-      mediaId: task.media?.mediaId,
-    );
-    final metaFile = File(p.join(mediaDir, 'metadata.json'));
+    await _acquireMetaWriteLock();
+    try {
+      final root = await _getRootDir();
+      final mediaDir = await _getMediaDirPath(
+        task.mediaTitle,
+        task.extensionName,
+        mediaType: 'Anime',
+        mediaId: task.media?.mediaId,
+      );
+      final metaFile = File(p.join(mediaDir, 'metadata.json'));
 
-    DownloadedMediaMeta meta;
-    if (await metaFile.exists()) {
-      try {
-        final raw =
-            jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-        meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
-      } catch (e) {
+      DownloadedMediaMeta meta;
+      if (await metaFile.exists()) {
+        try {
+          final raw =
+              jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+          meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
+        } catch (e) {
+          meta = const DownloadedMediaMeta(episodes: []);
+        }
+      } else {
         meta = const DownloadedMediaMeta(episodes: []);
       }
-    } else {
-      meta = const DownloadedMediaMeta(episodes: []);
-    }
 
-    final sortMap = task.episode.sortMap;
-    final alreadyExists = meta.episodes.any(
-      (e) => e.number == task.episode.number && _mapsEqual(e.sortMap, sortMap),
-    );
-
-    if (!alreadyExists) {
-      final updatedEps = [
-        ...meta.episodes,
-        DownloadedEpisodeMeta(
-          episode: task.episode,
-          fileName: fileName,
-          downloadedAt: DateTime.now().millisecondsSinceEpoch,
-          filePath: task.filePath ?? '',
-          quality: task.videoQuality,
-          subtitles: task.subtitles,
-          audios: task.audios,
-        ),
-      ];
-      updatedEps.sort((a, b) {
-        final sa = (int.tryParse(a.sortMap['season'] ?? '0') ?? 0);
-        final sb = (int.tryParse(b.sortMap['season'] ?? '0') ?? 0);
-        if (sa != sb) return sa.compareTo(sb);
-        return (double.tryParse(a.number) ?? 0)
-            .compareTo(double.tryParse(b.number) ?? 0);
-      });
-      meta = DownloadedMediaMeta(
-        episodes: updatedEps,
-        watchedProgress: meta.watchedProgress,
-        media: meta.media ?? task.media,
-        layoutVersion: meta.layoutVersion,
+      final sortMap = task.episode.sortMap;
+      final alreadyExists = meta.episodes.any(
+        (e) => e.number == task.episode.number && _mapsEqual(e.sortMap, sortMap),
       );
-    }
 
-    await metaFile.writeAsString(
-      jsonEncode(meta.toJson(rootPath: root.path)),
-      flush: true,
-    );
-    mediaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
+      if (!alreadyExists) {
+        final updatedEps = [
+          ...meta.episodes,
+          DownloadedEpisodeMeta(
+            episode: task.episode,
+            fileName: fileName,
+            downloadedAt: DateTime.now().millisecondsSinceEpoch,
+            filePath: task.filePath ?? '',
+            quality: task.videoQuality,
+            subtitles: task.subtitles,
+            audios: task.audios,
+          ),
+        ];
+        updatedEps.sort((a, b) {
+          final sa = (int.tryParse(a.sortMap['season'] ?? '0') ?? 0);
+          final sb = (int.tryParse(b.sortMap['season'] ?? '0') ?? 0);
+          if (sa != sb) return sa.compareTo(sb);
+          return (double.tryParse(a.number) ?? 0)
+              .compareTo(double.tryParse(b.number) ?? 0);
+        });
+        meta = DownloadedMediaMeta(
+          episodes: updatedEps,
+          watchedProgress: meta.watchedProgress,
+          media: meta.media ?? task.media,
+          layoutVersion: meta.layoutVersion,
+        );
+      }
+
+      await metaFile.writeAsString(
+        jsonEncode(meta.toJson(rootPath: root.path)),
+        flush: true,
+      );
+      mediaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<void> setMediaMeta(String ext, String title, OfflineMedia media,
