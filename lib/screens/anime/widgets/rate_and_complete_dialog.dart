@@ -33,6 +33,23 @@ class RateAndCompleteDialog extends StatefulWidget {
     this.season,
   });
 
+  static bool isFinishedStatus(String? status) {
+    final s = (status ?? '').trim().toLowerCase();
+    if (s.isEmpty) return false;
+    final isOngoing = s.contains('releasing') ||
+        (s.contains('airing') && !s.contains('finish')) ||
+        s.contains('current') ||
+        s.contains('ongoing') ||
+        s.contains('upcoming') ||
+        s.contains('tba');
+    if (isOngoing) return false;
+    return s.contains('finish') ||
+        s.contains('completed') ||
+        s.contains('released') ||
+        s.contains('ended') ||
+        s == 'complete';
+  }
+
   static bool isAlreadyCompletedAndRated(
     Media media, {
     required bool isAnime,
@@ -67,6 +84,7 @@ class RateAndCompleteDialog extends StatefulWidget {
     Future<dynamic>? routeCompleted,
   }) {
     if (alreadyCompletedAndRated || progress <= 0) return;
+    if (!isFinishedStatus(media.status)) return;
     if (!General.promptToRateOnCompletion.get<bool>(true)) return;
 
     if (media.serviceType == ServicesType.extensions) {
@@ -130,6 +148,7 @@ class RateAndCompleteDialog extends StatefulWidget {
     Future<dynamic>? routeCompleted,
   }) {
     Future<void> showWhenReady() async {
+      if (!isFinishedStatus(media.status)) return;
       if (routeCompleted != null) {
         try {
           await routeCompleted;

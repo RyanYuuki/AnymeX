@@ -489,9 +489,18 @@ bool hasReachedFinalMediaProgress({
     }
   }
 
-  final upperStatus = (mediaStatus ?? '').trim().toUpperCase();
-  final mediaFinished =
-      upperStatus == 'COMPLETED' || upperStatus == 'FINISHED';
+  final statusLower = (mediaStatus ?? '').trim().toLowerCase();
+  final isOngoing = statusLower.contains('releasing') ||
+      (statusLower.contains('airing') && !statusLower.contains('finish')) ||
+      statusLower.contains('current') ||
+      statusLower.contains('ongoing') ||
+      statusLower.contains('upcoming') ||
+      statusLower.contains('tba');
+  final mediaFinished = !isOngoing &&
+      (statusLower.contains('finish') ||
+          statusLower.contains('completed') ||
+          statusLower.contains('released') ||
+          statusLower.contains('ended'));
   return mediaFinished && !hasNextItem;
 }
 

@@ -1151,7 +1151,7 @@ class _AvatarWithBadge extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: badgeColor,
                 border: Border.all(
-                  color: Theme.of(context).scaffoldBackgroundColor,
+                  color: context.colors.surface,
                   width: 2,
                 ),
                 shadow: BoxShadow(
@@ -1230,7 +1230,7 @@ class _AnilistNotificationCard extends StatelessWidget {
                         color: badgeColor,
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: Theme.of(context).scaffoldBackgroundColor,
+                          color: context.colors.surface,
                           width: 2,
                         ),
                       ),

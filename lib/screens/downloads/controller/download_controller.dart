@@ -53,6 +53,28 @@ class DownloadController extends GetxController {
   final Map<String, double> _lastSpeedProgress = {};
   final Map<String, int> _lastSpeedBytes = {};
 
+  final Queue<Completer<void>> _metaWriteQueue = Queue();
+  bool _metaWriteLocked = false;
+
+  Future<void> _acquireMetaWriteLock() async {
+    final completer = Completer<void>();
+    _metaWriteQueue.add(completer);
+    if (!_metaWriteLocked) {
+      _metaWriteLocked = true;
+      completer.complete();
+    }
+    return completer.future;
+  }
+
+  void _releaseMetaWriteLock() {
+    _metaWriteQueue.removeFirst();
+    if (_metaWriteQueue.isNotEmpty) {
+      _metaWriteQueue.first.complete();
+    } else {
+      _metaWriteLocked = false;
+    }
+  }
+
   void _updateSpeed(String taskId, double progress,
       {int? bytes, required bool isManga}) {
     final now = DateTime.now();
@@ -1433,65 +1455,70 @@ class DownloadController extends GetxController {
 
   Future<void> _writeChapterMeta(
       ActiveMangaDownloadTask task, String imageDir, int pageCount) async {
-    final root = await _getRootDir();
-    final mediaDir = await _getMangaMediaDirPath(
-      task.mediaTitle,
-      task.extensionName,
-      mediaId: task.media?.mediaId,
-    );
-    final metaFile = File(p.join(mediaDir, 'metadata.json'));
+    await _acquireMetaWriteLock();
+    try {
+      final root = await _getRootDir();
+      final mediaDir = await _getMangaMediaDirPath(
+        task.mediaTitle,
+        task.extensionName,
+        mediaId: task.media?.mediaId,
+      );
+      final metaFile = File(p.join(mediaDir, 'metadata.json'));
 
-    DownloadedMangaMeta meta;
-    if (await metaFile.exists()) {
-      try {
-        final raw =
-            jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-        meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
-      } catch (_) {
+      DownloadedMangaMeta meta;
+      if (await metaFile.exists()) {
+        try {
+          final raw =
+              jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+          meta = DownloadedMangaMeta.fromJson(raw, rootPath: root.path);
+        } catch (_) {
+          meta = const DownloadedMangaMeta(chapters: []);
+        }
+      } else {
         meta = const DownloadedMangaMeta(chapters: []);
       }
-    } else {
-      meta = const DownloadedMangaMeta(chapters: []);
+
+      final chapterNum = task.chapter.number;
+      final scanlator = task.chapter.scanlator?.trim().toLowerCase() ?? '';
+      final existingIdx = meta.chapters.indexWhere(
+        (c) =>
+            c.chapter.number == chapterNum &&
+            (c.chapter.scanlator?.trim().toLowerCase() ?? '') == scanlator,
+      );
+      final updatedEntry = DownloadedChapterMeta(
+        chapter: task.chapter
+          ..localPath = imageDir
+          ..link = (task.chapter.link != null && task.chapter.link!.isNotEmpty)
+              ? task.chapter.link
+              : imageDir,
+        imageDir: imageDir,
+        pageCount: pageCount,
+        downloadedAt: DateTime.now().millisecondsSinceEpoch,
+      );
+
+      final updatedChapters = [...meta.chapters];
+      if (existingIdx != -1) {
+        updatedChapters[existingIdx] = updatedEntry;
+      } else {
+        updatedChapters.add(updatedEntry);
+      }
+      updatedChapters.sort(
+          (a, b) => (a.chapter.number ?? 0).compareTo(b.chapter.number ?? 0));
+      meta = DownloadedMangaMeta(
+        chapters: updatedChapters,
+        media: meta.media ?? task.media,
+        layoutVersion: meta.layoutVersion,
+      );
+
+      await metaFile.writeAsString(
+        jsonEncode(meta.toJson(rootPath: root.path)),
+        flush: true,
+      );
+      mangaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
+      await _loadIndex();
+    } finally {
+      _releaseMetaWriteLock();
     }
-
-    final chapterNum = task.chapter.number;
-    final scanlator = task.chapter.scanlator?.trim().toLowerCase() ?? '';
-    final existingIdx = meta.chapters.indexWhere(
-      (c) =>
-          c.chapter.number == chapterNum &&
-          (c.chapter.scanlator?.trim().toLowerCase() ?? '') == scanlator,
-    );
-    final updatedEntry = DownloadedChapterMeta(
-      chapter: task.chapter
-        ..localPath = imageDir
-        ..link = (task.chapter.link != null && task.chapter.link!.isNotEmpty)
-            ? task.chapter.link
-            : imageDir,
-      imageDir: imageDir,
-      pageCount: pageCount,
-      downloadedAt: DateTime.now().millisecondsSinceEpoch,
-    );
-
-    final updatedChapters = [...meta.chapters];
-    if (existingIdx != -1) {
-      updatedChapters[existingIdx] = updatedEntry;
-    } else {
-      updatedChapters.add(updatedEntry);
-    }
-    updatedChapters.sort(
-        (a, b) => (a.chapter.number ?? 0).compareTo(b.chapter.number ?? 0));
-    meta = DownloadedMangaMeta(
-      chapters: updatedChapters,
-      media: meta.media ?? task.media,
-      layoutVersion: meta.layoutVersion,
-    );
-
-    await metaFile.writeAsString(
-      jsonEncode(meta.toJson(rootPath: root.path)),
-      flush: true,
-    );
-    mangaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
-    await _loadIndex();
   }
 
   Future<void> cancelMangaDownload(String taskId) async {
@@ -1762,70 +1789,77 @@ class DownloadController extends GetxController {
 
   Future<void> _writeEpisodeMeta(
       ActiveDownloadTask task, String fileName) async {
-    final root = await _getRootDir();
-    final mediaDir = await _getMediaDirPath(
-      task.mediaTitle,
-      task.extensionName,
-      mediaType: 'Anime',
-      mediaId: task.media?.mediaId,
-    );
-    final metaFile = File(p.join(mediaDir, 'metadata.json'));
+    await _acquireMetaWriteLock();
+    try {
+      final root = await _getRootDir();
+      final mediaDir = await _getMediaDirPath(
+        task.mediaTitle,
+        task.extensionName,
+        mediaType: 'Anime',
+        mediaId: task.media?.mediaId,
+      );
+      final metaFile = File(p.join(mediaDir, 'metadata.json'));
 
-    DownloadedMediaMeta meta;
-    if (await metaFile.exists()) {
-      try {
-        final raw =
-            jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
-        meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
-      } catch (e) {
+      DownloadedMediaMeta meta;
+      if (await metaFile.exists()) {
+        try {
+          final raw =
+              jsonDecode(await metaFile.readAsString()) as Map<String, dynamic>;
+          meta = DownloadedMediaMeta.fromJson(raw, rootPath: root.path);
+        } catch (e) {
+          meta = const DownloadedMediaMeta(episodes: []);
+        }
+      } else {
         meta = const DownloadedMediaMeta(episodes: []);
       }
-    } else {
-      meta = const DownloadedMediaMeta(episodes: []);
-    }
 
-    final sortMap = task.episode.sortMap;
-    final alreadyExists = meta.episodes.any(
-      (e) => e.number == task.episode.number && _mapsEqual(e.sortMap, sortMap),
-    );
-
-    if (!alreadyExists) {
-      final updatedEps = [
-        ...meta.episodes,
-        DownloadedEpisodeMeta(
-          episode: task.episode,
-          fileName: fileName,
-          downloadedAt: DateTime.now().millisecondsSinceEpoch,
-          filePath: task.filePath ?? '',
-          quality: task.videoQuality,
-          subtitles: task.subtitles,
-          audios: task.audios,
-        ),
-      ];
-      updatedEps.sort((a, b) {
-        final sa = (int.tryParse(a.sortMap['season'] ?? '0') ?? 0);
-        final sb = (int.tryParse(b.sortMap['season'] ?? '0') ?? 0);
-        if (sa != sb) return sa.compareTo(sb);
-        return (double.tryParse(a.number) ?? 0)
-            .compareTo(double.tryParse(b.number) ?? 0);
-      });
-      meta = DownloadedMediaMeta(
-        episodes: updatedEps,
-        watchedProgress: meta.watchedProgress,
-        media: meta.media ?? task.media,
-        layoutVersion: meta.layoutVersion,
+      final sortMap = task.episode.sortMap;
+      final alreadyExists = meta.episodes.any(
+        (e) => e.number == task.episode.number && _mapsEqual(e.sortMap, sortMap),
       );
-    }
 
-    await metaFile.writeAsString(
-      jsonEncode(meta.toJson(rootPath: root.path)),
-      flush: true,
-    );
-    mediaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
+      if (!alreadyExists) {
+        final updatedEps = [
+          ...meta.episodes,
+          DownloadedEpisodeMeta(
+            episode: task.episode,
+            fileName: fileName,
+            downloadedAt: DateTime.now().millisecondsSinceEpoch,
+            filePath: task.filePath ?? '',
+            quality: task.videoQuality,
+            subtitles: task.subtitles,
+            audios: task.audios,
+          ),
+        ];
+        updatedEps.sort((a, b) {
+          final sa = (int.tryParse(a.sortMap['season'] ?? '0') ?? 0);
+          final sb = (int.tryParse(b.sortMap['season'] ?? '0') ?? 0);
+          if (sa != sb) return sa.compareTo(sb);
+          return (double.tryParse(a.number) ?? 0)
+              .compareTo(double.tryParse(b.number) ?? 0);
+        });
+        meta = DownloadedMediaMeta(
+          episodes: updatedEps,
+          watchedProgress: meta.watchedProgress,
+          media: meta.media ?? task.media,
+          layoutVersion: meta.layoutVersion,
+        );
+      }
+
+      await metaFile.writeAsString(
+        jsonEncode(meta.toJson(rootPath: root.path)),
+        flush: true,
+      );
+      mediaMetaCache[_cacheKey(task.extensionName, task.mediaTitle)] = meta;
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<void> setMediaMeta(String ext, String title, OfflineMedia media,
       {String mediaType = 'Anime'}) async {
+    await _acquireMetaWriteLock();
+    try {
     final root = await _getRootDir();
     final mediaDir = await _getMediaDirPath(
       title,
@@ -1895,6 +1929,9 @@ class DownloadController extends GetxController {
         flush: true,
       );
       mangaMetaCache[_cacheKey(ext, title)] = meta;
+    }
+    } finally {
+      _releaseMetaWriteLock();
     }
   }
 
@@ -2833,6 +2870,8 @@ class DownloadController extends GetxController {
     int timestampMs,
     int durationMs,
   ) async {
+    await _acquireMetaWriteLock();
+    try {
     final root = await _getRootDir();
     final resolved = await DownloadPaths.findTitleDir(
       rootPath: root.path,
@@ -2870,6 +2909,9 @@ class DownloadController extends GetxController {
     );
     mediaMetaCache[_cacheKey(targetExt, title)] = updated;
     await _loadIndex();
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<void> updateChapterProgress(
@@ -2879,6 +2921,8 @@ class DownloadController extends GetxController {
     int pageNumber,
     int totalPages,
   ) async {
+    await _acquireMetaWriteLock();
+    try {
     final root = await _getRootDir();
     final resolved = await DownloadPaths.findTitleDir(
       rootPath: root.path,
@@ -2915,6 +2959,9 @@ class DownloadController extends GetxController {
       flush: true,
     );
     mangaMetaCache[_cacheKey(targetExt, title)] = updated;
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<DownloadedMediaMeta?> getMediaMeta(String ext, String title) async {
@@ -2984,6 +3031,8 @@ class DownloadController extends GetxController {
 
   Future<void> deleteEpisode(String ext, String title, String epNumber,
       Map<String, String> sortMap) async {
+    await _acquireMetaWriteLock();
+    try {
     final root = await _getRootDir();
     final resolved = await DownloadPaths.findTitleDir(
       rootPath: root.path,
@@ -3031,10 +3080,15 @@ class DownloadController extends GetxController {
     );
     mediaMetaCache[_cacheKey(targetExt, title)] = meta;
     await _loadIndex();
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<void> deleteChapter(
       String ext, String title, double? chapterNum) async {
+    await _acquireMetaWriteLock();
+    try {
     final root = await _getRootDir();
     final resolved = await DownloadPaths.findTitleDir(
       rootPath: root.path,
@@ -3073,6 +3127,9 @@ class DownloadController extends GetxController {
     );
     mangaMetaCache[_cacheKey(targetExt, title)] = meta;
     await _loadIndex();
+    } finally {
+      _releaseMetaWriteLock();
+    }
   }
 
   Future<void> _removeFromGlobalIndex(String ext, String title) async {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:anymex/l10n/l10n_extension.dart';
 import 'package:anymex/utils/function.dart';
 import 'package:anymex/widgets/non_widgets/snackbar.dart';
@@ -25,6 +27,12 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
   bool _synced = false;
   bool _initialLoad = true;
   String? _initialClearance;
+  bool _loadFailed = false;
+  bool _mainFrameError = false;
+  String? _loadErrorDescription;
+  Timer? _loadTimer;
+
+  static const _loadTimeout = Duration(seconds: 60);
 
   Uri get _parsedUri => Uri.parse(widget.url);
 
@@ -44,13 +52,24 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
       ..setNavigationDelegate(
         NavigationDelegate(
           onPageStarted: (url) {
-            if (mounted) setState(() => _isLoading = true);
+            _startLoadTimer();
+            if (mounted) {
+              setState(() {
+                _isLoading = true;
+                _loadFailed = false;
+                _mainFrameError = false;
+                _loadErrorDescription = null;
+              });
+            }
           },
           onPageFinished: (url) async {
+            _cancelLoadTimer();
             if (mounted) {
               setState(() {
                 _isLoading = false;
                 _progress = 1.0;
+                _loadFailed = _mainFrameError;
+                if (!_loadFailed) _loadErrorDescription = null;
               });
             }
 
@@ -62,6 +81,12 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
               await Future.delayed(const Duration(milliseconds: 600));
               if (!context.mounted) return;
               Navigator.of(context).pop(true);
+            }
+          },
+          onWebResourceError: (error) {
+            final isMainFrame = error.isForMainFrame ?? _isLoading;
+            if (isMainFrame) {
+              _markLoadFailed(error.description);
             }
           },
           onProgress: (progress) {
@@ -80,7 +105,74 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
       _controller.setUserAgent(userAgent);
     }
 
-    _controller.loadRequest(Uri.parse(widget.url));
+    _loadInitialUrl();
+  }
+
+  Future<void> _loadInitialUrl() async {
+    _startLoadTimer();
+    try {
+      await _controller.loadRequest(Uri.parse(widget.url));
+    } catch (_) {
+      _markLoadFailed();
+    }
+  }
+
+  Future<void> _retryLoad() async {
+    if (mounted) {
+      setState(() {
+        _loadFailed = false;
+        _mainFrameError = false;
+        _loadErrorDescription = null;
+        _isLoading = true;
+        _progress = 0;
+      });
+    }
+    _startLoadTimer();
+    try {
+      await _controller.reload();
+    } catch (_) {
+      try {
+        await _controller.loadRequest(Uri.parse(widget.url));
+      } catch (_) {
+        _markLoadFailed();
+      }
+    }
+  }
+
+  void _startLoadTimer() {
+    _loadTimer?.cancel();
+    _loadTimer = Timer(_loadTimeout, () {
+      if (!mounted || !_isLoading) return;
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+        _loadErrorDescription = null;
+      });
+    });
+  }
+
+  void _cancelLoadTimer() {
+    _loadTimer?.cancel();
+    _loadTimer = null;
+  }
+
+  void _markLoadFailed([String? description]) {
+    _cancelLoadTimer();
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+      _progress = 0;
+      _loadFailed = true;
+      _mainFrameError = true;
+      _loadErrorDescription =
+          (description == null || description.isEmpty) ? null : description;
+    });
+  }
+
+  @override
+  void dispose() {
+    _cancelLoadTimer();
+    super.dispose();
   }
 
   Future<void> _initCookieBaseline() async {
@@ -313,11 +405,74 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
               ),
             ),
             Expanded(
-              child: WebViewWidget(
-                controller: _controller,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  WebViewWidget(
+                    controller: _controller,
+                  ),
+                  if (_loadFailed) _buildLoadError(colors),
+                ],
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLoadError(ColorScheme colors) {
+    return ColoredBox(
+      color: colors.surface,
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.cloud_off_rounded,
+                size: 40,
+                color: colors.onSurfaceVariant,
+              ),
+              const SizedBox(height: 16),
+              AnymeXText(
+                context.l10n.somethingWentWrong,
+                style: TextStyle(
+                  color: colors.onSurface,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              AnymeXText(
+                _displayHost,
+                style: TextStyle(
+                  color: colors.onSurfaceVariant,
+                  fontSize: 13,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              if (_loadErrorDescription != null) ...[
+                const SizedBox(height: 8),
+                AnymeXText(
+                  _loadErrorDescription!,
+                  style: TextStyle(
+                    color: colors.onSurfaceVariant,
+                    fontSize: 12,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _retryLoad,
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: AnymeXText(context.l10n.retry),
+              ),
+            ],
+          ),
         ),
       ),
     );

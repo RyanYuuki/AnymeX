@@ -153,7 +153,7 @@ class _AnymeXHistoryPageState extends State<AnymeXHistoryPage> {
   }
 
   Widget _buildSettingsButton(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
+    final colors = context.colors;
     return GestureDetector(
       onTap: () => navigate(
         () => CustomListsEditor(type: _mediaModeController.mode),

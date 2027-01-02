@@ -8,4 +8,17 @@ abstract class ReaderControlTheme {
   Widget buildTopControls(BuildContext context, ReaderController controller);
   Widget buildBottomControls(BuildContext context, ReaderController controller);
   Widget buildCenterControls(BuildContext context, ReaderController controller);
+
+  Future<void> showPageActionsSheet({
+    required BuildContext context,
+    required ReaderController controller,
+    required Widget preview,
+    required String pageUrl,
+    required Map<String, String>? headers,
+    required int pageNumber,
+    required int totalPages,
+    required VoidCallback onSave,
+    required VoidCallback onShare,
+    required VoidCallback onCopy,
+  });
 }

@@ -360,8 +360,11 @@ class _EpisodeListBuilderState extends State<EpisodeListBuilder>
     }
 
     final savedData = offlineStorage.getAnimeById(widget.anilistData?.id ?? '');
-    final nextEpisode = widget.episodeList
-        .firstWhereOrNull((e) => e.number.toInt() == (userProgress.value + 1));
+    final candidates = widget.episodeList
+        .where((e) => e.number.toInt() > userProgress.value)
+        .toList()
+      ..sort((a, b) => a.number.toInt().compareTo(b.number.toInt()));
+    final nextEpisode = candidates.isNotEmpty ? candidates.first : null;
     final fallbackEP = widget.episodeList
         .firstWhereOrNull((e) => e.number.toInt() == userProgress.value);
     final saved = savedData?.currentEpisode;
