@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class SettingsEpisodeMetadata extends StatefulWidget {
   const SettingsEpisodeMetadata({super.key});
 
@@ -104,10 +105,10 @@ class _SettingsEpisodeMetadataState extends State<SettingsEpisodeMetadata> {
                           margin: const EdgeInsets.only(bottom: 8.0),
                           decoration: BoxDecoration(
                             color:
-                                cs.surfaceContainerHigh.withValues(alpha: 0.5),
+                                cs.surfaceContainerHigh.opaque(0.5, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(16),
                             border: Border.all(
-                              color: cs.outlineVariant.withValues(alpha: 0.3),
+                              color: cs.outlineVariant.opaque(0.3, iReallyMeanIt: true),
                             ),
                           ),
                           child: ListTile(

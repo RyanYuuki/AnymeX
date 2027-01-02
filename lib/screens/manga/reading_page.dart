@@ -329,7 +329,7 @@ class _ReadingPageState extends State<ReadingPage> {
                           child: GestureDetector(
                             onTap: () => controller.showComments.value = false,
                             child: Container(
-                              color: Colors.black.withValues(alpha: 0.35),
+                              color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                             ),
                           ),
                         ),

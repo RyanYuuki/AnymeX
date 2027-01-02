@@ -22,10 +22,10 @@ Widget buildCommentTag(BuildContext context, String tag) {
 
   return AnymeXContainer(
     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-    color: tagColor.withValues(alpha: 0.1),
+    color: tagColor.opaque(0.1, iReallyMeanIt: true),
     borderRadius: BorderRadius.circular(8),
     border: Border.all(
-      color: tagColor.withValues(alpha: 0.2),
+      color: tagColor.opaque(0.2, iReallyMeanIt: true),
       width: 1,
     ),
     child: AnymeXText(
@@ -231,13 +231,13 @@ Widget buildCommentCardShell({
           fit: BoxFit.cover,
         ),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: Colors.white.opaque(0.14, iReallyMeanIt: true),
           width: 0.8,
         ),
       ),
       child: AnymeXContainer(
         padding: cardPadding,
-        color: Colors.black.withValues(alpha: 0.55),
+        color: Colors.black.opaque(0.55, iReallyMeanIt: true),
         child: child,
       ),
     );

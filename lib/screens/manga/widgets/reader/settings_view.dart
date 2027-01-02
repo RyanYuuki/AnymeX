@@ -211,7 +211,7 @@ class ReaderSettings {
                                     ? Theme.of(context)
                                         .colorScheme
                                         .primary
-                                        .withValues(alpha: 0.2)
+                                        .opaque(0.2, iReallyMeanIt: true)
                                     : Theme.of(context)
                                         .colorScheme
                                         .surfaceContainer,

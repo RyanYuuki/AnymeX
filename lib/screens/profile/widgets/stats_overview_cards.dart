@@ -130,15 +130,15 @@ class DesktopStatsGrid extends StatelessWidget {
               child: AnymeXContainer(
                 clipBehavior: Clip.antiAlias,
                 color: context.colors.surfaceContainerHigh
-                    .withValues(alpha: 0.3),
+                    .opaque(0.3, iReallyMeanIt: true),
                 radius: 16,
                 border: Border.all(
-                  color: context.colors.outlineVariant.withValues(alpha: 0.15),
+                  color: context.colors.outlineVariant.opaque(0.15, iReallyMeanIt: true),
                   width: 1.0,
                 ),
                 shadow: hasThumbs
                     ? BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.45),
+                        color: Colors.black.opaque(0.45, iReallyMeanIt: true),
                         blurRadius: 20,
                         spreadRadius: 2,
                         offset: const Offset(0, 8),
@@ -158,7 +158,7 @@ class DesktopStatsGrid extends StatelessWidget {
                       Positioned.fill(
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
+                            color: Colors.black.opaque(0.55, iReallyMeanIt: true),
                           ),
                         ),
                       ),
@@ -175,9 +175,9 @@ class DesktopStatsGrid extends StatelessWidget {
                             variant: TextVariant.semiBold,
                             size: 9,
                             color: hasThumbs
-                                ? Colors.white.withValues(alpha: 0.7)
+                                ? Colors.white.opaque(0.7, iReallyMeanIt: true)
                                 : context.colors.onSurfaceVariant
-                                    .withValues(alpha: 0.6),
+                                    .opaque(0.6, iReallyMeanIt: true),
                             style: const TextStyle(letterSpacing: 1.2),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
@@ -202,9 +202,9 @@ class DesktopStatsGrid extends StatelessWidget {
                             isMarquee: true,
                             size: 11,
                             color: hasThumbs
-                                ? Colors.white.withValues(alpha: 0.8)
+                                ? Colors.white.opaque(0.8, iReallyMeanIt: true)
                                 : context.colors.onSurfaceVariant
-                                    .withValues(alpha: 0.8),
+                                    .opaque(0.8, iReallyMeanIt: true),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -218,7 +218,7 @@ class DesktopStatsGrid extends StatelessWidget {
                         child: Icon(
                           Icons.arrow_outward_rounded,
                           size: 14,
-                          color: Colors.white.withValues(alpha: 0.7),
+                          color: Colors.white.opaque(0.7, iReallyMeanIt: true),
                         ),
                       ),
                   ],
@@ -283,7 +283,7 @@ class ScoreCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(compact ? 10 : 12),
       decoration: BoxDecoration(
-        color: context.colors.secondaryContainer.withValues(alpha: 0.35),
+        color: context.colors.secondaryContainer.opaque(0.35, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(compact ? 14 : 16),
       ),
       child: Row(
@@ -387,13 +387,13 @@ class _PressableHighlightCard extends StatelessWidget {
     return AnymexOnTap(
       onTap: onTap,
       child: AnymeXContainer(
-        color: colors.surfaceContainer.withValues(alpha: 0.35),
+        color: colors.surfaceContainer.opaque(0.35, iReallyMeanIt: true),
         radius: radius,
         clipBehavior: Clip.antiAlias,
         border: Border.all(
           color: imageUrl != null
-              ? colors.outlineVariant.withValues(alpha: 0.15)
-              : colors.outlineVariant.withValues(alpha: 0.3),
+              ? colors.outlineVariant.opaque(0.15, iReallyMeanIt: true)
+              : colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         ),
         child: Stack(
           fit: StackFit.passthrough,
@@ -410,7 +410,7 @@ class _PressableHighlightCard extends StatelessWidget {
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.55),
+                    color: Colors.black.opaque(0.55, iReallyMeanIt: true),
                   ),
                 ),
               ),
@@ -426,7 +426,7 @@ class _PressableHighlightCard extends StatelessWidget {
                     Icon(
                       icon,
                       color: imageUrl != null
-                          ? Colors.white.withValues(alpha: 0.9)
+                          ? Colors.white.opaque(0.9, iReallyMeanIt: true)
                           : color,
                       size: compact ? 18 : 28,
                     ),
@@ -444,7 +444,7 @@ class _PressableHighlightCard extends StatelessWidget {
                       variant: TextVariant.semiBold,
                       size: compact ? 10 : 12,
                       color: imageUrl != null
-                          ? Colors.white.withValues(alpha: 0.8)
+                          ? Colors.white.opaque(0.8, iReallyMeanIt: true)
                           : colors.onSurfaceVariant,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -460,7 +460,7 @@ class _PressableHighlightCard extends StatelessWidget {
                 child: Icon(
                   Icons.arrow_outward_rounded,
                   size: 14,
-                  color: Colors.white.withValues(alpha: 0.7),
+                  color: Colors.white.opaque(0.7, iReallyMeanIt: true),
                 ),
               ),
           ],

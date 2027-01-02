@@ -9,6 +9,7 @@ import 'package:anymex/controllers/network/network_manager.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class CloudflareBypassWebView extends StatefulWidget {
   final String url;
 
@@ -194,7 +195,7 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
                 color: colors.surfaceContainer,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.12),
+                    color: Colors.black.opaque(0.12, iReallyMeanIt: true),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),
@@ -211,7 +212,7 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.12),
+                      color: colors.primary.opaque(0.12, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(
@@ -236,7 +237,7 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
                         AnymeXText(
                           _displayHost,
                           style: TextStyle(
-                            color: colors.onSurface.withValues(alpha: 0.55),
+                            color: colors.onSurface.opaque(0.55, iReallyMeanIt: true),
                             fontSize: 11,
                           ),
                           maxLines: 1,
@@ -294,19 +295,19 @@ class _CloudflareBypassWebViewState extends State<CloudflareBypassWebView> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: colors.primaryContainer.withValues(alpha: 0.35),
+              color: colors.primaryContainer.opaque(0.35, iReallyMeanIt: true),
               child: Row(
                 children: [
                   Icon(Icons.info_outline_rounded,
                       size: 14,
-                      color: colors.onPrimaryContainer.withValues(alpha: 0.8)),
+                      color: colors.onPrimaryContainer.opaque(0.8, iReallyMeanIt: true)),
                   const SizedBox(width: 8),
                   Expanded(
                     child: AnymeXText(
                       context.l10n.completeAnyCloudflareChallengeThenTap,
                       style: TextStyle(
                         fontSize: 11,
-                        color: colors.onPrimaryContainer.withValues(alpha: 0.8),
+                        color: colors.onPrimaryContainer.opaque(0.8, iReallyMeanIt: true),
                       ),
                     ),
                   ),

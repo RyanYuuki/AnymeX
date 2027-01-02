@@ -521,7 +521,7 @@ class MediaModeSelector extends StatelessWidget {
 
     final iconColor = isSelected
         ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface.withValues(alpha: 0.6);
+        : theme.colorScheme.onSurface.opaque(0.6, iReallyMeanIt: true);
 
     return Center(
       child: Row(
@@ -645,7 +645,7 @@ class MediaModeSelector extends StatelessWidget {
 
     final iconColor = isSelected
         ? theme.colorScheme.onPrimary
-        : theme.colorScheme.onSurface.withValues(alpha: 0.6);
+        : theme.colorScheme.onSurface.opaque(0.6, iReallyMeanIt: true);
 
     return Center(
       child: Row(

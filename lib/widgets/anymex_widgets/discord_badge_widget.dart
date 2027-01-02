@@ -79,9 +79,9 @@ class DiscordBadgeWidget extends StatelessWidget {
                 width: 64,
                 height: 64,
                 shape: BoxShape.circle,
-                color: badge.badgeColor.withValues(alpha: 0.12),
+                color: badge.badgeColor.opaque(0.12, iReallyMeanIt: true),
                 border: Border.all(
-                  color: badge.badgeColor.withValues(alpha: 0.35),
+                  color: badge.badgeColor.opaque(0.35, iReallyMeanIt: true),
                   width: 2,
                 ),
                 padding: const EdgeInsets.all(12),
@@ -110,10 +110,10 @@ class DiscordBadgeWidget extends StatelessWidget {
               const SizedBox(height: 8),
               AnymeXContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                color: badge.badgeColor.withValues(alpha: 0.15),
+                color: badge.badgeColor.opaque(0.15, iReallyMeanIt: true),
                 radius: 12,
                 border: Border.all(
-                  color: badge.badgeColor.withValues(alpha: 0.3),
+                  color: badge.badgeColor.opaque(0.3, iReallyMeanIt: true),
                 ),
                 child: AnymeXText(
                   badge.id.toUpperCase(),

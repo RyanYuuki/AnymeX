@@ -951,7 +951,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
                       );
                     },
                     variant: ButtonVariant.outline,
-                    borderColor: theme.colorScheme.primary.withValues(alpha: 0.4),
+                    borderColor: theme.colorScheme.primary.opaque(0.4, iReallyMeanIt: true),
                     foregroundColor: theme.colorScheme.primary,
                     elevation: 0,
                     height: 36,
@@ -977,7 +977,7 @@ class _WatchiumPageState extends State<WatchiumPage> {
                     snackBar(context.l10n.leftTheRoom);
                   },
                   variant: ButtonVariant.outline,
-                  borderColor: theme.colorScheme.error.withValues(alpha: 0.4),
+                  borderColor: theme.colorScheme.error.opaque(0.4, iReallyMeanIt: true),
                   foregroundColor: theme.colorScheme.error,
                   elevation: 0,
                   height: 36,

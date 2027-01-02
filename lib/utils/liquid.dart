@@ -624,7 +624,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.arrow_back, color: Colors.white),
               style: IconButton.styleFrom(
-                backgroundColor: Colors.black.withValues(alpha: 0.5),
+                backgroundColor: Colors.black.opaque(0.5, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -642,10 +642,10 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                     maxHeight: MediaQuery.sizeOf(context).height * 0.55,
                   ),
                   decoration: BoxDecoration(
-                    color: colorScheme.surface.withValues(alpha: 0.85),
+                    color: colorScheme.surface.opaque(0.85, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
-                      color: colorScheme.outline.withValues(alpha: 0.15),
+                      color: colorScheme.outline.opaque(0.15, iReallyMeanIt: true),
                     ),
                   ),
                   child: SingleChildScrollView(
@@ -669,7 +669,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                     color: blurStyle == 0
                                         ? colorScheme.primary
                                         : colorScheme.surfaceContainerHighest
-                                            .withValues(alpha: 0.5),
+                                            .opaque(0.5, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   alignment: Alignment.center,
@@ -701,7 +701,7 @@ class _LiquidPreviewPageState extends State<LiquidPreviewPage> {
                                     color: blurStyle == 1
                                         ? colorScheme.primary
                                         : colorScheme.surfaceContainerHighest
-                                            .withValues(alpha: 0.5),
+                                            .opaque(0.5, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   alignment: Alignment.center,

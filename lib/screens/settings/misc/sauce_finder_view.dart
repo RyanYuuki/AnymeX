@@ -229,7 +229,7 @@ class _SauceFinderViewState extends State<SauceFinderView> {
         width: double.infinity,
         height: 280,
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.3),
+          color: colorScheme.surfaceContainerLowest.opaque(0.3, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: colorScheme.outline.opaque(0.2),
@@ -382,10 +382,10 @@ class _SauceFinderViewState extends State<SauceFinderView> {
           width: double.infinity,
           height: 48,
           decoration: BoxDecoration(
-              color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
+              color: colorScheme.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                  color: colorScheme.outline.withValues(alpha: 0.5))),
+                  color: colorScheme.outline.opaque(0.5, iReallyMeanIt: true))),
           child: Material(
             color: Colors.transparent,
             child: InkWell(
@@ -450,7 +450,7 @@ class _SauceFinderViewState extends State<SauceFinderView> {
       width: double.infinity,
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.3),
+        color: colorScheme.surfaceContainerLowest.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -576,7 +576,7 @@ class _SauceFinderViewState extends State<SauceFinderView> {
       width: double.infinity,
       height: 300,
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.3),
+        color: colorScheme.surfaceContainerLowest.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -623,7 +623,7 @@ class _SauceFinderViewState extends State<SauceFinderView> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerLowest.withValues(alpha: 0.3),
+        color: colorScheme.surfaceContainerLowest.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
           color: colorScheme.outline.opaque(0.1),

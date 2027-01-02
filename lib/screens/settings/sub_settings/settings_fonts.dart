@@ -114,7 +114,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
 
     return AnymeXContainer(
       useIosBorder: true,
-      color: colors.surfaceContainerHighest.withValues(alpha: 0.35),
+      color: colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true),
       borderRadius: BorderRadius.circular(18),
       padding: const EdgeInsets.all(18),
       child: Column(
@@ -125,7 +125,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.15),
+                  color: colors.primary.opaque(0.15, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: AnymeXText.semiBold(
@@ -140,7 +140,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
               AnymeXText(
                 context.l10n.scale(((currentScale * 100).round()).toString()),
                 size: 11,
-                color: colors.onSurface.withValues(alpha: 0.6),
+                color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
               ),
             ],
           ),
@@ -165,7 +165,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
               fontFamily: currentFont,
               fontSize: 13.5,
               height: 1.45,
-              color: colors.onSurface.withValues(alpha: 0.75),
+              color: colors.onSurface.opaque(0.75, iReallyMeanIt: true),
             ),
           ),
           const SizedBox(height: 12),
@@ -243,7 +243,7 @@ class _SettingsFontsState extends State<SettingsFonts> {
                       decoration: BoxDecoration(
                         color: isSelected
                             ? colors.primary
-                            : colors.surfaceContainerHighest.withValues(alpha: 0.4),
+                            : colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: AnymeXText.semiBold(

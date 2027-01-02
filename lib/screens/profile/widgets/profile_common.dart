@@ -157,7 +157,7 @@ class PlaceholderTab extends StatelessWidget {
             Icon(
               icon,
               size: 48,
-              color: context.colors.onSurfaceVariant.withValues(alpha: 0.3),
+              color: context.colors.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true),
             ),
             const SizedBox(height: 16),
             AnymeXText(
@@ -171,7 +171,7 @@ class PlaceholderTab extends StatelessWidget {
               subtitle,
               textAlign: TextAlign.center,
               size: 13,
-              color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
+              color: context.colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
             ),
           ],
         ),

@@ -412,7 +412,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
             const SizedBox(width: 12),
             Expanded(
               child: Divider(
-                color: colors.outlineVariant.withValues(alpha: 0.45),
+                color: colors.outlineVariant.opaque(0.45, iReallyMeanIt: true),
                 thickness: 1,
               ),
             ),
@@ -468,7 +468,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                 subtitle,
                 style: TextStyle(
                   fontSize: 12,
-                  color: colors.onSurface.withValues(alpha: 0.45),
+                  color: colors.onSurface.opaque(0.45, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -506,12 +506,12 @@ class _ContributorsPageState extends State<ContributorsPage> {
             borderRadius: BorderRadius.circular(20),
             color: colors.surfaceContainerHighest.opaque(0.4),
             border: Border.all(
-              color: colors.outlineVariant.withValues(alpha: 0.45),
+              color: colors.outlineVariant.opaque(0.45, iReallyMeanIt: true),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.15),
+                color: colors.shadow.opaque(0.15, iReallyMeanIt: true),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -541,7 +541,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           end: Alignment.bottomCenter,
                           colors: [
                             Colors.transparent,
-                            colors.surfaceContainerHighest.withValues(alpha: 0.45),
+                            colors.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true),
                           ],
                         ),
                       ),
@@ -561,7 +561,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           shape: BoxShape.circle,
                           color: colors.surfaceContainerHighest,
                           border: Border.all(
-                            color: colors.primary.withValues(alpha: 0.45),
+                            color: colors.primary.opaque(0.45, iReallyMeanIt: true),
                             width: 2,
                           ),
                         ),
@@ -597,7 +597,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         style: TextStyle(
                           fontSize: 11,
                           height: 1.4,
-                          color: colors.onSurface.withValues(alpha: 0.7),
+                          color: colors.onSurface.opaque(0.7, iReallyMeanIt: true),
                         ),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
@@ -609,7 +609,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            color: colors.primary.withValues(alpha: 0.2),
+                            color: colors.primary.opaque(0.2, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: AnymeXText(
@@ -675,7 +675,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                 borderRadius: BorderRadius.circular(14),
                 color: colors.surfaceContainerLow.opaque(0.5),
                 border: Border.all(
-                  color: colors.outlineVariant.withValues(alpha: 0.35),
+                  color: colors.outlineVariant.opaque(0.35, iReallyMeanIt: true),
                   width: 1,
                 ),
               ),
@@ -737,7 +737,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.15),
+                        color: colors.primary.opaque(0.15, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
@@ -756,7 +756,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.15),
+                        color: colors.primary.opaque(0.15, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: AnymeXText(
@@ -773,7 +773,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
-                    color: colors.onSurface.withValues(alpha: 0.35),
+                    color: colors.onSurface.opaque(0.35, iReallyMeanIt: true),
                   ),
                 ],
               ),
@@ -809,7 +809,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                         borderRadius: BorderRadius.circular(14),
                         color: colors.surfaceContainerLow.opaque(0.5),
                         border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.35),
+                          color: colors.outlineVariant.opaque(0.35, iReallyMeanIt: true),
                           width: 1,
                         ),
                       ),
@@ -838,7 +838,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                                   member.role,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    color: colors.onSurface.withValues(alpha: 0.6),
+                                    color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                                   ),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -849,7 +849,7 @@ class _ContributorsPageState extends State<ContributorsPage> {
                           Icon(
                             Icons.chevron_right_rounded,
                             size: 18,
-                            color: colors.onSurface.withValues(alpha: 0.35),
+                            color: colors.onSurface.opaque(0.35, iReallyMeanIt: true),
                           ),
                         ],
                       ),

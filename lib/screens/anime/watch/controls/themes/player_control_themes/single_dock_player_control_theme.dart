@@ -68,7 +68,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                       child: Container(
                         padding: const EdgeInsets.fromLTRB(8, 8, 24, 8),
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainer.withValues(alpha: 0.9),
+                          color: colors.surfaceContainer.opaque(0.9, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(36),
                         ),
                         child: Row(
@@ -140,7 +140,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainer.withValues(alpha: 0.9),
+                          color: colors.surfaceContainer.opaque(0.9, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(36),
                         ),
                         child: _buildIconCircle(
@@ -155,7 +155,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: colors.surfaceContainer.withValues(alpha: 0.9),
+                          color: colors.surfaceContainer.opaque(0.9, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(36),
                         ),
                         child: Row(
@@ -396,7 +396,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                         decoration: showBottomDockBackground.value
                             ? BoxDecoration(
                                 color: colors.surfaceContainer
-                                    .withValues(alpha: 0.9),
+                                    .opaque(0.9, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(32),
                               )
                             : null,
@@ -428,7 +428,7 @@ class SingleDockPlayerControlTheme extends PlayerControlTheme {
                                       inactiveTrackColor:
                                           colors.surfaceContainerHighest,
                                       secondaryActiveTrackColor:
-                                          colors.primary.withValues(alpha: 0.35),
+                                          colors.primary.opaque(0.35, iReallyMeanIt: true),
                                     ),
                                   ),
                                   const SizedBox(width: 14),

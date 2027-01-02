@@ -132,13 +132,13 @@ class _AnilistAboutMeState extends State<AnilistAboutMe> {
                       'padding': '8px 12px',
                       'margin': '4px 0',
                       'background-color': _toRgba(
-                        context.colors.primary.withValues(alpha: 0.07),
+                        context.colors.primary.opaque(0.07, iReallyMeanIt: true),
                       ),
                     },
                   'hr' => {
                       'border': 'none',
                       'border-bottom':
-                          '1px solid ${_toRgba(context.colors.outlineVariant.withValues(alpha: 0.5))}',
+                          '1px solid ${_toRgba(context.colors.outlineVariant.opaque(0.5, iReallyMeanIt: true))}',
                       'margin': '12px 0',
                     },
                   _ => const {},
@@ -411,10 +411,10 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                   height: isDesktop ? 120 : 100,
                   radius: 12,
                   color: context.colors.surfaceContainerHighest
-                      .withValues(alpha: 0.5),
+                      .opaque(0.5, iReallyMeanIt: true),
                   border: Border.all(
                     color: context.colors.outlineVariant
-                        .withValues(alpha: 0.3),
+                        .opaque(0.3, iReallyMeanIt: true),
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: Row(
@@ -451,7 +451,7 @@ class _AnilistMediaCardState extends State<_AnilistMediaCard> {
                                 overflow: TextOverflow.ellipsis,
                                 size: isDesktop ? 13 : 12,
                                 color: context.colors.onSurfaceVariant
-                                    .withValues(alpha: 0.8),
+                                    .opaque(0.8, iReallyMeanIt: true),
                               ),
                             ],
                           ),

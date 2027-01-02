@@ -1011,7 +1011,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           color: theme.primary,
                           borderRadius: BorderRadius.circular(16),
                           elevation: 6,
-                          shadowColor: Colors.black.withValues(alpha: 0.35),
+                          shadowColor: Colors.black.opaque(0.35, iReallyMeanIt: true),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
                             onTap: () async {

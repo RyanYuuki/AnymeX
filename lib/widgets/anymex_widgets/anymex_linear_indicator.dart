@@ -36,7 +36,7 @@ class AnymeXLinearIndicator extends StatelessWidget {
     final progress = value?.clamp(0.0, 1.0);
     final secondaryProgress = secondaryValue?.clamp(0.0, 1.0);
     final secondaryTrack =
-        secondaryColor ?? activeColor.withValues(alpha: 0.35);
+        secondaryColor ?? activeColor.opaque(0.35, iReallyMeanIt: true);
     final resolvedAmplitude = waveAmplitude ?? 1.0;
     final resolvedWavelength = wavelength ?? 25.0;
     final resolvedSpeed = waveSpeed ?? 20.0;

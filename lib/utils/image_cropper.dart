@@ -164,7 +164,7 @@ class _CroppedNetworkImageState extends State<CroppedNetworkImage> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: colors.error.withValues(alpha: 0.12),
+                color: colors.error.opaque(0.12, iReallyMeanIt: true),
                 shape: BoxShape.circle,
               ),
               child: Icon(

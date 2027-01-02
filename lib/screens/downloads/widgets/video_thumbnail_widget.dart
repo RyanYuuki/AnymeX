@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:anymex/utils/local_thumbnail_service.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_image.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class VideoThumbnailWidget extends StatefulWidget {
   final String videoPath;
   final double width;
@@ -109,12 +110,12 @@ class _VideoThumbnailWidgetState extends State<VideoThumbnailWidget> {
           width: widget.width,
           height: widget.height,
           decoration: BoxDecoration(
-            color: theme.colorScheme.surfaceContainer.withValues(alpha: 0.5),
+            color: theme.colorScheme.surfaceContainer.opaque(0.5, iReallyMeanIt: true),
           ),
           child: Center(
             child: Icon(
               Icons.play_circle_fill_rounded,
-              color: theme.colorScheme.primary.withValues(alpha: 0.4),
+              color: theme.colorScheme.primary.opaque(0.4, iReallyMeanIt: true),
               size: 20,
             ),
           ),

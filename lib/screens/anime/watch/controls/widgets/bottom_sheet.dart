@@ -441,7 +441,7 @@ class PlayerBottomSheets {
                   borderRadius: BorderRadius.circular(32),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.25),
+                      color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                       blurRadius: 30,
                       offset: const Offset(0, 10),
                       spreadRadius: -2,

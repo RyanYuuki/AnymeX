@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class GrainTexture extends StatelessWidget {
   final Color color;
   final double opacity;
@@ -91,7 +92,7 @@ class _NoiseTileCache {
             (factor.abs() * opacity * _speckIntensity).clamp(0.0, 1.0);
 
         paint.color =
-            (factor > 0 ? Colors.white : color).withValues(alpha: alpha);
+            (factor > 0 ? Colors.white : color).opaque(alpha, iReallyMeanIt: true);
 
         canvas.drawRect(
           Rect.fromLTWH(x.toDouble(), y.toDouble(), 1.0, 1.0),

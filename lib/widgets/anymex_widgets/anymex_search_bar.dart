@@ -115,7 +115,7 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
                 icon: Icon(
                   Icons.cancel_rounded,
                   size: 18,
-                  color: colors.onSurface.withValues(alpha: 0.5),
+                  color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
                 ),
               );
             }
@@ -152,18 +152,18 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
               decoration: InputDecoration(
                 filled: true,
                 fillColor: widget.backgroundColor ??
-                    colors.surfaceContainerHighest.withValues(alpha: 0.35),
+                    colors.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true),
                 hintText: widget.hintText ?? context.l10n.searchEllipsis,
                 hintStyle: TextStyle(
                   fontSize: 13,
                   fontFamily: fontFamily,
-                  color: colors.onSurface.withValues(alpha: 0.45),
+                  color: colors.onSurface.opaque(0.45, iReallyMeanIt: true),
                 ),
                 prefixIcon: widget.prefixIcon ??
                     Icon(
                       IconlyLight.search,
                       size: 18,
-                      color: colors.onSurface.withValues(alpha: 0.5),
+                      color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
                     ),
                 suffixIcon: effectiveSuffix,
                 contentPadding: widget.contentPadding ??
@@ -172,14 +172,14 @@ class _AnymeXSearchBarState extends State<AnymeXSearchBar> {
                   borderRadius: BorderRadius.circular(widget.borderRadius),
                   borderSide: BorderSide(
                     color: widget.borderColor ??
-                        colors.onSurface.withValues(alpha: 0.08),
+                        colors.onSurface.opaque(0.08, iReallyMeanIt: true),
                     width: 0.5,
                   ),
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(widget.borderRadius),
                   borderSide: BorderSide(
-                    color: colors.primary.withValues(alpha: 0.4),
+                    color: colors.primary.opaque(0.4, iReallyMeanIt: true),
                     width: 1.2,
                   ),
                 ),

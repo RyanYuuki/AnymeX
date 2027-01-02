@@ -413,7 +413,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
       showDragHandle: true,
       headerIcon: AnymeXShape(
         size: 44,
-        color: colors.surfaceContainer.withValues(alpha: 0.45),
+        color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
         child: Center(
           child: Icon(Iconsax.filter, color: colors.primary, size: 20),
         ),
@@ -637,7 +637,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                       Icon(Iconsax.document,
                           size: 40,
                           color:
-                              colors.onSurfaceVariant.withValues(alpha: 0.3)),
+                              colors.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true)),
                       const SizedBox(height: 12),
                       AnymeXText(
                         _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
@@ -645,7 +645,7 @@ class _UserMediaListPageState extends State<UserMediaListPage>
                             : context.l10n.noEntriesInTab(name),
                         style: TextStyle(
                             color: colors.onSurfaceVariant
-                                .withValues(alpha: 0.6)),
+                                .opaque(0.6, iReallyMeanIt: true)),
                       ),
                     ],
                   ),

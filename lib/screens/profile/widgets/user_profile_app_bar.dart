@@ -96,7 +96,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
           right: 8,
         ),
         decoration: BoxDecoration(
-          color: context.colors.surface.withValues(alpha: 0.5),
+          color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
           shape: BoxShape.circle,
         ),
         child: IconButton(
@@ -112,7 +112,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
             right: 4,
           ),
           decoration: BoxDecoration(
-            color: context.colors.surface.withValues(alpha: 0.5),
+            color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
             shape: BoxShape.circle,
           ),
           child: IconButton(
@@ -138,7 +138,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
             right: 8,
           ),
           decoration: BoxDecoration(
-            color: context.colors.surface.withValues(alpha: 0.5),
+            color: context.colors.surface.opaque(0.5, iReallyMeanIt: true),
             shape: BoxShape.circle,
           ),
           child: IconButton(
@@ -261,7 +261,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                   decoration: BoxDecoration(
                                     color: widget.isFollowingUser == true
                                         ? context.colors.primary
-                                        : Colors.black.withValues(alpha: 0.45),
+                                        : Colors.black.opaque(0.45, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(999),
                                   ),
                                   child: Row(
@@ -353,7 +353,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.4),
+                                  color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
@@ -397,7 +397,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                       vertical: 4,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.4),
+                                      color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(20),
                                     ),
                                     child: Row(
@@ -434,7 +434,7 @@ class _UserProfileAppBarState extends State<UserProfileAppBar> {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(

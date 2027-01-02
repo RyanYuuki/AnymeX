@@ -209,10 +209,10 @@ class _WatchiumPartyPopupContentState
               margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.14),
+                color: Colors.orange.opaque(0.14, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: Colors.orange.withValues(alpha: 0.35),
+                  color: Colors.orange.opaque(0.35, iReallyMeanIt: true),
                 ),
               ),
               child: const Row(
@@ -876,7 +876,7 @@ class _WatchiumPartyPopupContentState
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
                     color: (ready ? Colors.green : Colors.orange)
-                        .withValues(alpha: 0.35),
+                        .opaque(0.35, iReallyMeanIt: true),
                     width: 0.8,
                   ),
                 ),

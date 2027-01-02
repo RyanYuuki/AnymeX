@@ -224,7 +224,7 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                             left: Radius.circular(buttonRadius),
                           ),
                           border: Border.all(
-                            color: context.colors.onSurface.withOpacity(0.04),
+                            color: context.colors.onSurface.opaque(0.04, iReallyMeanIt: true),
                             width: 1,
                           ),
                         ),
@@ -262,7 +262,7 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                           color: widget.isConfirmEnabled
                               ? context.colors.primary
                               : context.colors.surfaceContainerHighest
-                                  .withOpacity(0.4),
+                                  .opaque(0.4, iReallyMeanIt: true),
                           borderRadius: BorderRadius.horizontal(
                             left: Radius.circular(
                                 widget.showCancelButton ? 2 : buttonRadius),
@@ -272,7 +272,7 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                               ? [
                                   BoxShadow(
                                     color: context.colors.primary
-                                        .withOpacity(0.15),
+                                        .opaque(0.15, iReallyMeanIt: true),
                                     blurRadius: 10,
                                     offset: const Offset(0, 4),
                                   ),
@@ -286,7 +286,7 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                           size: 14,
                           color: widget.isConfirmEnabled
                               ? context.colors.onPrimary
-                              : context.colors.onSurface.withOpacity(0.4),
+                              : context.colors.onSurface.opaque(0.4, iReallyMeanIt: true),
                           variant: TextVariant.bold,
                         ),
                       ),
@@ -333,16 +333,16 @@ class _AnymeXDialogState extends State<AnymeXDialog> {
                 decoration: BoxDecoration(
                   color: widget.translucent
                       ? context.colors.surfaceContainer
-                          .withOpacity(enableBlur ? 0.5 : 0.88)
+                          .opaque(enableBlur ? 0.5 : 0.88, iReallyMeanIt: true)
                       : context.colors.surfaceContainer,
                   borderRadius: BorderRadius.circular(radius),
                   border: Border.all(
-                    color: context.colors.onSurface.withOpacity(0.08),
+                    color: context.colors.onSurface.opaque(0.08, iReallyMeanIt: true),
                     width: 1,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.2),
+                      color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                       blurRadius: 25,
                       offset: const Offset(0, 8),
                     ),

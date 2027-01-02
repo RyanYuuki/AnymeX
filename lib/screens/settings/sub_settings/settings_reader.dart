@@ -389,7 +389,7 @@ class _SettingsReaderState extends State<SettingsReader> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: bgColor.withValues(alpha: _novelBackgroundOpacity),
+              color: bgColor.opaque(_novelBackgroundOpacity, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: colors.outline.opaque(0.12)),
             ),
@@ -420,7 +420,7 @@ class _SettingsReaderState extends State<SettingsReader> {
                     height: _novelLineHeight,
                     letterSpacing: _novelLetterSpacing,
                     wordSpacing: _novelWordSpacing,
-                    color: fgColor.withValues(alpha: 0.85),
+                    color: fgColor.opaque(0.85, iReallyMeanIt: true),
                   ),
                 ),
               ],
@@ -774,8 +774,7 @@ class _SettingsReaderState extends State<SettingsReader> {
                                     decoration: BoxDecoration(
                                       color: _tapActionColor(
                                               layout.zones[i].action, colors)
-                                          .withValues(alpha: 
-                                              i == safeIndex ? 0.38 : 0.18),
+                                          .opaque(i == safeIndex ? 0.38 : 0.18, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
                                         color: i == safeIndex

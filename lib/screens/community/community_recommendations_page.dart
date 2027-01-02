@@ -314,10 +314,10 @@ class _CommunityRecommendationsPageState
                     Icon(Icons.filter_list_off_rounded,
                         size: 48,
                         color:
-                            context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
+                            context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true)),
                     const SizedBox(height: 12),
                     AnymeXText(context.l10n.noRecommendationsFound,
-                      color: context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+                      color: context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                       variant: TextVariant.semiBold,
                     ),
                   ],
@@ -534,14 +534,14 @@ class _AuthorBadge extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 100),
         child: AnymeXContainer(
           padding: const EdgeInsets.only(left: 3, right: 10, top: 3, bottom: 3),
-          color: colors.secondaryContainer.withValues(alpha: 0.85),
+          color: colors.secondaryContainer.opaque(0.85, iReallyMeanIt: true),
           radius: 50,
           border: Border.all(
-            color: colors.outline.withValues(alpha: 0.15),
+            color: colors.outline.opaque(0.15, iReallyMeanIt: true),
             width: 1,
           ),
           shadow: BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
+            color: Colors.black.opaque(0.1, iReallyMeanIt: true),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -601,7 +601,7 @@ class _VoteBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: colors.surfaceContainerLowest.opaque(0.6),
         border: Border(
-          top: BorderSide(color: colors.outline.withValues(alpha: 0.08)),
+          top: BorderSide(color: colors.outline.opaque(0.08, iReallyMeanIt: true)),
         ),
       ),
       child: isLoading
@@ -628,7 +628,7 @@ class _VoteBar extends StatelessWidget {
                   Container(
                     width: 1,
                     height: 14,
-                    color: colors.outline.withValues(alpha: 0.12),
+                    color: colors.outline.opaque(0.12, iReallyMeanIt: true),
                   ),
                   Expanded(
                     child: _VoteBtn(
@@ -718,14 +718,14 @@ class _ReasonCountBadge extends StatelessWidget {
     final colors = context.colors;
     return AnymeXContainer(
       padding: const EdgeInsets.only(left: 4, right: 8, top: 4, bottom: 4),
-      color: colors.tertiaryContainer.withValues(alpha: 0.9),
+      color: colors.tertiaryContainer.opaque(0.9, iReallyMeanIt: true),
       radius: 50,
       border: Border.all(
-        color: colors.outline.withValues(alpha: 0.15),
+        color: colors.outline.opaque(0.15, iReallyMeanIt: true),
         width: 1,
       ),
       shadow: BoxShadow(
-        color: Colors.black.withValues(alpha: 0.1),
+        color: Colors.black.opaque(0.1, iReallyMeanIt: true),
         blurRadius: 6,
         offset: const Offset(0, 2),
       ),
@@ -920,7 +920,7 @@ class _SeeAllListTile extends StatelessWidget {
                         child: AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
-                          color: colors.secondaryContainer.withValues(alpha: 0.7),
+                          color: colors.secondaryContainer.opaque(0.7, iReallyMeanIt: true),
                           radius: 12,
                           child: Row(
                             mainAxisSize: MainAxisSize.min,

@@ -9,14 +9,15 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:shimmer/shimmer.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class StoriesRow extends StatelessWidget {
   const StoriesRow({super.key});
 
   Widget _buildPlaceholder(BuildContext context) {
     final theme = Theme.of(context);
     return Shimmer.fromColors(
-      baseColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.3),
-      highlightColor: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+      baseColor: theme.colorScheme.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
+      highlightColor: theme.colorScheme.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
       child: Row(
         children: List.generate(
           5,

@@ -64,12 +64,12 @@ class _GistSyncCard extends StatelessWidget {
 
       return Container(
         decoration: BoxDecoration(
-          color: colors.surfaceContainerLow.withValues(alpha: 0.4),
+          color: colors.surfaceContainerLow.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isLogged
-                ? statusColor.withValues(alpha: 0.45)
-                : colors.outlineVariant.withValues(alpha: 0.2),
+                ? statusColor.opaque(0.45, iReallyMeanIt: true)
+                : colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
             width: 1,
           ),
         ),
@@ -229,10 +229,10 @@ class _GistSyncCard extends StatelessWidget {
                           ),
                           decoration: BoxDecoration(
                             color:
-                                colors.surfaceContainerHigh.withValues(alpha: 0.45),
+                                colors.surfaceContainerHigh.opaque(0.45, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(14),
                             border: Border.all(
-                              color: colors.outlineVariant.withValues(alpha: 0.2),
+                              color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                             ),
                           ),
                           child: Row(
@@ -394,7 +394,7 @@ class _GistSyncCard extends StatelessWidget {
       height: 44,
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: statusColor.withValues(alpha: isLogged ? 0.15 : 0.1),
+        color: statusColor.opaque(isLogged ? 0.15 : 0.1, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Icon(
@@ -427,7 +427,7 @@ class _GistSyncCard extends StatelessWidget {
                       width: 36,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: ctx.colors.outlineVariant.withValues(alpha: 0.5),
+                        color: ctx.colors.outlineVariant.opaque(0.5, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(999),
                       ),
                     ),
@@ -461,10 +461,10 @@ class _GistSyncCard extends StatelessWidget {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
                         color:
-                            ctx.colors.surfaceContainerHigh.withValues(alpha: 0.55),
+                            ctx.colors.surfaceContainerHigh.opaque(0.55, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: statusColor.withValues(alpha: 0.35),
+                          color: statusColor.opaque(0.35, iReallyMeanIt: true),
                         ),
                       ),
                       child: Column(
@@ -811,9 +811,9 @@ class _StatusPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
+        color: color.opaque(0.14, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(color: color.opaque(0.35, iReallyMeanIt: true)),
       ),
       child: AnymeXText(label,
         size: 10,

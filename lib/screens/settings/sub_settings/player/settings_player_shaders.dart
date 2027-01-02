@@ -292,7 +292,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
         color: cardBg,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.2),
+          color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
         ),
       ),
       child: Row(
@@ -346,7 +346,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                           color: cardBg,
                           borderRadius: BorderRadius.circular(24),
                           border: Border.all(
-                            color: colors.outlineVariant.withValues(alpha: 0.2),
+                            color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                           ),
                         ),
                         padding: const EdgeInsets.all(18),
@@ -509,7 +509,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                       color: cardBg,
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
-                        color: colors.outlineVariant.withValues(alpha: 0.2),
+                        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                       ),
                     ),
                     child: AnymeXText(
@@ -592,7 +592,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                                           fontSize: 12,
                                           color: isDefault
                                               ? colors.onPrimaryContainer
-                                                  .withValues(alpha: 0.8)
+                                                  .opaque(0.8, iReallyMeanIt: true)
                                               : colors.onSurfaceVariant,
                                         ),
                                       ),
@@ -659,7 +659,7 @@ class _SettingsPlayerShadersState extends State<SettingsPlayerShaders> {
                                         fontSize: 12,
                                         color: isSelected
                                             ? colors.onPrimaryContainer
-                                                .withValues(alpha: 0.8)
+                                                .opaque(0.8, iReallyMeanIt: true)
                                             : colors.onSurfaceVariant,
                                       ),
                                     ),

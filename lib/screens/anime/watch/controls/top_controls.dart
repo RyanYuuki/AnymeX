@@ -107,7 +107,7 @@ class TopControls extends StatelessWidget {
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    Colors.black.withValues(alpha: 0.8),
+                    Colors.black.opaque(0.8, iReallyMeanIt: true),
                     Colors.transparent
                   ],
                 ),

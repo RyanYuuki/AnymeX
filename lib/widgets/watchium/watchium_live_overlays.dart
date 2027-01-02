@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 /// Out-of-sync banner shown in Freedom Seek mode.
 /// Appears when the member's playback drifts from the host.
 class WatchiumSyncBanner extends StatelessWidget {
@@ -52,10 +53,10 @@ class WatchiumSyncBanner extends StatelessWidget {
             padding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.75),
+              color: Colors.black.opaque(0.75, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: Colors.orange.withValues(alpha: 0.5),
+                color: Colors.orange.opaque(0.5, iReallyMeanIt: true),
                 width: 1,
               ),
             ),
@@ -71,7 +72,7 @@ class WatchiumSyncBanner extends StatelessWidget {
                 AnymeXText(
                   context.l10n.outOfSyncWithHost,
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.9),
+                    color: Colors.white.opaque(0.9, iReallyMeanIt: true),
                     fontSize: 13,
                     fontWeight: FontWeight.w500,
                   ),
@@ -81,7 +82,7 @@ class WatchiumSyncBanner extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.2),
+                    color: Colors.orange.opaque(0.2, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: AnymeXText(
@@ -251,7 +252,7 @@ class _CommentCard extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 6),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: Colors.black.withValues(alpha: 0.65),
+            color: Colors.black.opaque(0.65, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(
@@ -412,7 +413,7 @@ class _EmojiBubble extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.3),
+        color: Colors.black.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(20),
       ),
       child: AnymeXText(

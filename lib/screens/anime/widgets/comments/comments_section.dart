@@ -575,7 +575,7 @@ class _CommentSectionState extends State<CommentSection>
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 7, vertical: 2),
                               color:
-                                  colorScheme.primary.withValues(alpha: 0.14),
+                                  colorScheme.primary.opaque(0.14, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(999),
                               child: AnymeXText(
                                 formatName,
@@ -1313,7 +1313,7 @@ class _CommentSectionState extends State<CommentSection>
           },
           child: AnymeXContainer(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            color: colorScheme.primary.withValues(alpha: 0.1),
+            color: colorScheme.primary.opaque(0.1, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(16),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -2938,7 +2938,7 @@ class _CommentSectionState extends State<CommentSection>
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Divider(
-        color: context.colors.outlineVariant.withValues(alpha: 0.3),
+        color: context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         height: 1,
       ),
     );
@@ -2961,7 +2961,7 @@ class _CommentSectionState extends State<CommentSection>
             AnymeXContainer(
               width: 40,
               height: 40,
-              color: color.withValues(alpha: 0.1),
+              color: color.opaque(0.1, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(10),
               child: Icon(icon, color: color, size: 20),
             ),
@@ -3335,10 +3335,10 @@ class _CommentSectionState extends State<CommentSection>
                         AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 4),
-                          color: _getRoleColor(role).withValues(alpha: 0.15),
+                          color: _getRoleColor(role).opaque(0.15, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
-                            color: _getRoleColor(role).withValues(alpha: 0.3),
+                            color: _getRoleColor(role).opaque(0.3, iReallyMeanIt: true),
                           ),
                           child: AnymeXText(
                             role.toUpperCase(),
@@ -3527,7 +3527,7 @@ class _CommentSectionState extends State<CommentSection>
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 6, vertical: 2),
                                       color: colorScheme.error
-                                          .withValues(alpha: 0.1),
+                                          .opaque(0.1, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(4),
                                       child: AnymeXText(context.l10n.deleted2,
                                           color: colorScheme.error,
@@ -3540,7 +3540,7 @@ class _CommentSectionState extends State<CommentSection>
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 6, vertical: 2),
                                       color: colorScheme.primary
-                                          .withValues(alpha: 0.1),
+                                          .opaque(0.1, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(4),
                                       child: AnymeXText(context.l10n.comment,
                                           color: colorScheme.primary,
@@ -3565,7 +3565,7 @@ class _CommentSectionState extends State<CommentSection>
                                   size: 13,
                                   color: deleted
                                       ? colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.5)
+                                          .opaque(0.5, iReallyMeanIt: true)
                                       : colorScheme.onSurface,
                                   maxLines: 4,
                                   overflow: TextOverflow.ellipsis,
@@ -3744,7 +3744,7 @@ class _CommentSectionState extends State<CommentSection>
                           AnymeXContainer(
                             width: 32,
                             height: 32,
-                            color: actionColor.withValues(alpha: 0.1),
+                            color: actionColor.opaque(0.1, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(8),
                             child:
                                 Icon(actionIcon, size: 16, color: actionColor),
@@ -3793,7 +3793,7 @@ class _CommentSectionState extends State<CommentSection>
                                     color: Theme.of(context)
                                         .colorScheme
                                         .onSurfaceVariant
-                                        .withValues(alpha: 0.7),
+                                        .opaque(0.7, iReallyMeanIt: true),
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                   ),
@@ -3816,7 +3816,7 @@ class _CommentSectionState extends State<CommentSection>
                                   color: Theme.of(context)
                                       .colorScheme
                                       .onSurfaceVariant
-                                      .withValues(alpha: 0.6),
+                                      .opaque(0.6, iReallyMeanIt: true),
                                   fontStyle: FontStyle.italic,
                                   maxLines: null,
                                 ),
@@ -3896,7 +3896,7 @@ Widget _buildUserProfileSheet(
           margin: const EdgeInsets.symmetric(vertical: 12),
           width: 40,
           height: 4,
-          color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+          color: colorScheme.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(2),
         ),
         Padding(
@@ -3928,12 +3928,12 @@ Widget _buildUserProfileSheet(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 3),
                       color: CommentumRoleConfig.getRoleColor(context, userRole)
-                          .withValues(alpha: 0.15),
+                          .opaque(0.15, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
                         color:
                             CommentumRoleConfig.getRoleColor(context, userRole)
-                                .withValues(alpha: 0.3),
+                                .opaque(0.3, iReallyMeanIt: true),
                       ),
                       child: AnymeXText(
                         CommentumRoleConfig.getRoleLabel(userRole),

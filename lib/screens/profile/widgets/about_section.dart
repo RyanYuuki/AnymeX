@@ -70,10 +70,10 @@ class AboutSection extends StatelessWidget {
           child: AnymeXContainer(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
-            color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
+            color: context.colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
             radius: 16,
             border: Border.all(
-              color: context.colors.outlineVariant.withValues(alpha: 0.3),
+              color: context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
             ),
             child: AnimatedSize(
               duration: const Duration(milliseconds: 220),

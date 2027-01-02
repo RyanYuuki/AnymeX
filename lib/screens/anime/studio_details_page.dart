@@ -18,7 +18,7 @@ void showStudioDetailsSheet(
   Navigator.of(context, rootNavigator: true).push(
     PageRouteBuilder(
       opaque: false,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
+      barrierColor: Colors.black.opaque(0.5, iReallyMeanIt: true),
       barrierDismissible: true,
       transitionDuration: const Duration(milliseconds: 300),
       reverseTransitionDuration: const Duration(milliseconds: 300),
@@ -141,7 +141,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: theme.onSurface.withValues(alpha: 0.2),
+                      color: theme.onSurface.opaque(0.2, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -202,13 +202,13 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                                   horizontal: 16, vertical: 8),
                               decoration: BoxDecoration(
                                   color: isFav.value
-                                      ? Colors.red.withValues(alpha: 0.2)
+                                      ? Colors.red.opaque(0.2, iReallyMeanIt: true)
                                       : theme.surfaceContainerHighest
-                                          .withValues(alpha: 0.5),
+                                          .opaque(0.5, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
                                     color: isFav.value
-                                        ? Colors.red.withValues(alpha: 0.5)
+                                        ? Colors.red.opaque(0.5, iReallyMeanIt: true)
                                         : Colors.transparent,
                                     width: 1,
                                   )),
@@ -243,7 +243,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                   height: 1,
                   indent: 20,
                   endIndent: 20,
-                  color: theme.onSurface.withValues(alpha: 0.1),
+                  color: theme.onSurface.opaque(0.1, iReallyMeanIt: true),
                 ),
                 if (_isLoading)
                   const Padding(
@@ -257,7 +257,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                       child: AnymeXText(context.l10n.noMediaFoundForThisStudio,
                         variant: TextVariant.regular,
                         size: 16,
-                        color: theme.onSurface.withValues(alpha: 0.6),
+                        color: theme.onSurface.opaque(0.6, iReallyMeanIt: true),
                       ),
                     ),
                   )
@@ -315,7 +315,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                         border: Border.all(
                           color: showOnlyOnList.value
                               ? theme.primary
-                              : theme.onSurface.withValues(alpha: 0.4),
+                              : theme.onSurface.opaque(0.4, iReallyMeanIt: true),
                           width: 2,
                         ),
                         color: showOnlyOnList.value
@@ -329,7 +329,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                     const SizedBox(width: 10),
                     AnymeXText(context.l10n.onMyList,
                       size: 14,
-                      color: theme.onSurface.withValues(alpha: 0.7),
+                      color: theme.onSurface.opaque(0.7, iReallyMeanIt: true),
                       variant: TextVariant.bold,
                     ),
                   ],
@@ -346,7 +346,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                       ? context.l10n.noMediaFoundOnYourList
                       : context.l10n.noMediaFound,
                   variant: TextVariant.semiBold,
-                  color: theme.onSurface.withValues(alpha: 0.5),
+                  color: theme.onSurface.opaque(0.5, iReallyMeanIt: true),
                 ),
               ),
             )
@@ -365,7 +365,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                       children: [
                         Expanded(
                             child:
-                                Divider(color: theme.primary.withValues(alpha: 0.3))),
+                                Divider(color: theme.primary.opaque(0.3, iReallyMeanIt: true))),
                         Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 10),
                           child: AnymeXText("$year (${mediaList.length})",
@@ -376,7 +376,7 @@ class _StudioDetailsSheetContentState extends State<StudioDetailsSheetContent> {
                         ),
                         Expanded(
                             child:
-                                Divider(color: theme.primary.withValues(alpha: 0.3))),
+                                Divider(color: theme.primary.opaque(0.3, iReallyMeanIt: true))),
                       ],
                     ),
                   ),

@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 enum _SubtitleTab { source, embedded, online }
 
 class TracksPopup extends StatelessWidget {
@@ -398,12 +399,12 @@ class _TracksPopupContentState extends State<_TracksPopupContent> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 48, color: cs.onSurface.withValues(alpha: 0.3)),
+          Icon(icon, size: 48, color: cs.onSurface.opaque(0.3, iReallyMeanIt: true)),
           const SizedBox(height: 16),
           AnymeXText(
             message,
             style: theme.textTheme.bodyLarge?.copyWith(
-              color: cs.onSurface.withValues(alpha: 0.5),
+              color: cs.onSurface.opaque(0.5, iReallyMeanIt: true),
             ),
           ),
         ],

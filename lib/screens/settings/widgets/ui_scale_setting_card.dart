@@ -52,7 +52,7 @@ class _UiScaleSettingCardState extends State<UiScaleSettingCard> {
         return AnymeXContainer(
           useIosBorder: widget.useIosBorder,
           color: widget.backgroundColor ??
-              colors.surfaceContainerHighest.withValues(alpha: 0.3),
+              colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
           borderRadius: widget.borderRadius ?? BorderRadius.circular(18),
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
           child: Column(
@@ -92,7 +92,7 @@ class _UiScaleSettingCardState extends State<UiScaleSettingCard> {
                   AnymeXContainer(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    color: colors.primary.withValues(alpha: 0.14),
+                    color: colors.primary.opaque(0.14, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(10),
                     child: AnymeXText.bold(
                       '${uiScalePercent(selectedScale)}%',
@@ -128,7 +128,7 @@ class _UiScaleSettingCardState extends State<UiScaleSettingCard> {
                     AnymeXText(
                       '${uiScalePercent(kUiScaleDefault)}%',
                       size: 11,
-                      color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+                      color: colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                     ),
                     AnymeXText(
                       '${uiScalePercent(kUiScaleMax)}%',

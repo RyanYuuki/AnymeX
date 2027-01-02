@@ -279,7 +279,7 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
                     child: Icon(
                       Icons.close_rounded,
                       size: 14,
-                      color: foregroundColor.withValues(alpha: 0.8),
+                      color: foregroundColor.opaque(0.8, iReallyMeanIt: true),
                     ),
                   ),
                 ),
@@ -409,12 +409,12 @@ class _SettingsShortcutsState extends State<SettingsShortcuts> {
           Icon(
             Icons.search_off_rounded,
             size: 56,
-            color: colors.onSurface.withValues(alpha: 0.2),
+            color: colors.onSurface.opaque(0.2, iReallyMeanIt: true),
           ),
           const SizedBox(height: 12),
           AnymeXText(
             ctx.l10n.noShortcutsMatch(query),
-            color: colors.onSurface.withValues(alpha: 0.5),
+            color: colors.onSurface.opaque(0.5, iReallyMeanIt: true),
             textAlign: TextAlign.center,
             maxLines: 3,
           ),
@@ -622,7 +622,7 @@ class _RecordDialogState extends State<_RecordDialog> {
             AnymeXText(
               l10n.recordShortcutInstructions,
               size: 12,
-              color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+              color: colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
               maxLines: 3,
             ),
           ],

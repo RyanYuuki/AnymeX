@@ -522,12 +522,12 @@ class _StoryGroupViewState extends State<_StoryGroupView>
               bottomLeft: Radius.circular(16),
             ),
             border: Border.all(
-              color: colors.outline.withValues(alpha: 0.14),
+              color: colors.outline.opaque(0.14, iReallyMeanIt: true),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: colors.shadow.withValues(alpha: 0.25),
+                color: colors.shadow.opaque(0.25, iReallyMeanIt: true),
                 blurRadius: 28,
                 offset: const Offset(0, 10),
               ),
@@ -580,7 +580,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: colors.shadow.withValues(alpha: 0.35),
+                        color: colors.shadow.opaque(0.35, iReallyMeanIt: true),
                         blurRadius: 20,
                         offset: const Offset(0, 8),
                       ),
@@ -762,7 +762,7 @@ class _StoryGroupViewState extends State<_StoryGroupView>
                     height: 48,
                     padding: const EdgeInsets.symmetric(horizontal: 18),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainer.withValues(alpha: 0.55),
+                      color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
                         color: colors.outlineVariant,
@@ -932,11 +932,11 @@ class _StoryGroupViewState extends State<_StoryGroupView>
                   scale: scale,
                   child: Icon(
                     Icons.favorite_rounded,
-                    color: context.colors.error.withValues(alpha: 0.9),
+                    color: context.colors.error.opaque(0.9, iReallyMeanIt: true),
                     size: 96,
                     shadows: [
                       BoxShadow(
-                        color: context.colors.shadow.withValues(alpha: 0.4),
+                        color: context.colors.shadow.opaque(0.4, iReallyMeanIt: true),
                         blurRadius: 20,
                       ),
                     ],

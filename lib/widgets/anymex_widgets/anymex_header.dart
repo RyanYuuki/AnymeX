@@ -79,16 +79,16 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
           padding ?? const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainer
-            .withValues(alpha: isDark ? 0.55 : 0.80),
+            .opaque(isDark ? 0.55 : 0.80, iReallyMeanIt: true),
         borderRadius: radius,
         border: Border.all(
           color: theme.colorScheme.onSurface
-              .withValues(alpha: isDark ? 0.08 : 0.12),
+              .opaque(isDark ? 0.08 : 0.12, iReallyMeanIt: true),
           width: 0.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.08 : 0.05),
+            color: Colors.black.opaque(isDark ? 0.08 : 0.05, iReallyMeanIt: true),
             blurRadius: 24,
             spreadRadius: 0,
             offset: const Offset(0, 4),
@@ -233,7 +233,7 @@ class AnymeXHeaderState extends State<AnymeXHeader> {
 
       if (canPop && backOutside) {
         final backColor = theme.colorScheme.surfaceContainer
-            .withValues(alpha: isDark ? 0.65 : 0.85);
+            .opaque(isDark ? 0.65 : 0.85, iReallyMeanIt: true);
         return Flexible(
           fit: FlexFit.loose,
           child: Row(

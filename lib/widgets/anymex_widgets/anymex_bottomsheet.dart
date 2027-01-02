@@ -113,7 +113,7 @@ class AnymeXSheet extends StatefulWidget {
       showDragHandle: false,
       useRootNavigator: useRootNavigator,
       backgroundColor: Colors.transparent,
-      barrierColor: Colors.black.withValues(alpha: 0.55),
+      barrierColor: Colors.black.opaque(0.55, iReallyMeanIt: true),
       enableDrag: enableDrag,
       sheetAnimationStyle: const AnimationStyle(
         duration: Duration(milliseconds: 400),
@@ -272,7 +272,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
         (immediateBlur || !_isMoving) && sheetBlurEnabled && sheetBlurAmount > 0;
 
     final baseBg = widget.backgroundColor ?? colors.surface;
-    final sheetBg = enableBlur ? baseBg.withValues(alpha: 0.72) : baseBg;
+    final sheetBg = enableBlur ? baseBg.opaque(0.72, iReallyMeanIt: true) : baseBg;
     final primaryTextColor = colors.onSurface;
     final secondaryTextColor =
         colors.onSurface.opaque(0.6, iReallyMeanIt: true);
@@ -466,8 +466,8 @@ class _AnymeXSheetState extends State<AnymeXSheet>
                         : widget.onPrimaryPressed,
                     backgroundColor: buttonBg,
                     foregroundColor: buttonFg,
-                    disabledBackgroundColor: buttonBg.withValues(alpha: 0.6),
-                    disabledForegroundColor: buttonFg.withValues(alpha: 0.6),
+                    disabledBackgroundColor: buttonBg.opaque(0.6, iReallyMeanIt: true),
+                    disabledForegroundColor: buttonFg.opaque(0.6, iReallyMeanIt: true),
                     elevation: 0,
                     borderRadius: BorderRadius.circular(
                       widget.borderRadius.clamp(18.0, 36.0),
@@ -526,7 +526,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
             width: 36,
             height: 4,
             decoration: BoxDecoration(
-              color: secondaryTextColor.withValues(alpha: 0.35),
+              color: secondaryTextColor.opaque(0.35, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(10),
             ),
           ),
@@ -572,7 +572,7 @@ class _AnymeXSheetState extends State<AnymeXSheet>
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                color: Colors.black.opaque(isDark ? 0.35 : 0.12, iReallyMeanIt: true),
                 blurRadius: 30,
                 offset: const Offset(0, 10),
                 spreadRadius: -2,

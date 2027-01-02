@@ -205,7 +205,7 @@ class _SettingsReaderNovelState extends State<SettingsReaderNovel> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: bgColor.withValues(alpha: _novelBackgroundOpacity),
+              color: bgColor.opaque(_novelBackgroundOpacity, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: colors.outline.opaque(0.12)),
             ),
@@ -232,7 +232,7 @@ class _SettingsReaderNovelState extends State<SettingsReaderNovel> {
                     height: _novelLineHeight,
                     letterSpacing: _novelLetterSpacing,
                     wordSpacing: _novelWordSpacing,
-                    color: fgColor.withValues(alpha: 0.85),
+                    color: fgColor.opaque(0.85, iReallyMeanIt: true),
                   ),
                 ),
               ],

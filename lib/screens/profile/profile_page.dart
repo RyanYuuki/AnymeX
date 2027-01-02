@@ -467,7 +467,7 @@ class _ProfilePageState extends State<ProfilePage>
           ? colors.primary
           : (_avatarDominantColor ?? colors.primary);
       final gradientBgColor = Color.alphaBlend(
-        baseArtworkColor.withValues(alpha: isDark ? 0.20 : 0.12),
+        baseArtworkColor.opaque(isDark ? 0.20 : 0.12, iReallyMeanIt: true),
         colors.surface,
       );
 
@@ -604,12 +604,9 @@ class _ProfilePageState extends State<ProfilePage>
                     end: Alignment.bottomCenter,
                     stops: const [0.0, 0.30, 0.60, 0.85, 1.0],
                     colors: [
-                      gradientBgColor.withValues(
-                          alpha: isDark ? 0.30 : 0.10),
-                      gradientBgColor.withValues(
-                          alpha: isDark ? 0.55 : 0.25),
-                      gradientBgColor.withValues(
-                          alpha: isDark ? 0.85 : 0.65),
+                      gradientBgColor.opaque(isDark ? 0.30 : 0.10, iReallyMeanIt: true),
+                      gradientBgColor.opaque(isDark ? 0.55 : 0.25, iReallyMeanIt: true),
+                      gradientBgColor.opaque(isDark ? 0.85 : 0.65, iReallyMeanIt: true),
                       gradientBgColor,
                       gradientBgColor,
                     ],
@@ -638,9 +635,9 @@ class _ProfilePageState extends State<ProfilePage>
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [
-                    colors.surface.withValues(alpha: 0.40),
-                    colors.surface.withValues(alpha: 0.65),
-                    colors.surface.withValues(alpha: 0.90),
+                    colors.surface.opaque(0.40, iReallyMeanIt: true),
+                    colors.surface.opaque(0.65, iReallyMeanIt: true),
+                    colors.surface.opaque(0.90, iReallyMeanIt: true),
                   ],
                   stops: const [0.0, 0.45, 1.0],
                 ),
@@ -1322,12 +1319,10 @@ class _ProfilePageState extends State<ProfilePage>
           padding: const EdgeInsets.symmetric(horizontal: 24.0),
           child: Container(
             decoration: BoxDecoration(
-              color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
+              color: context.colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: context.colors.outlineVariant.withValues(alpha: 
-                  0.3,
-                ),
+                color: context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
               ),
             ),
             padding: const EdgeInsets.all(14),

@@ -389,12 +389,12 @@ class _ThemeCard extends StatelessWidget {
         ? context.colors.primaryContainer
         : context.colors.surfaceContainerLow;
     final borderColor = selected
-        ? context.colors.primary.withValues(alpha: 0.5)
-        : context.colors.outlineVariant.withValues(alpha: 0.4);
+        ? context.colors.primary.opaque(0.5, iReallyMeanIt: true)
+        : context.colors.outlineVariant.opaque(0.4, iReallyMeanIt: true);
     final nameColor =
         selected ? context.colors.onPrimaryContainer : context.colors.onSurface;
     final idColor = selected
-        ? context.colors.onPrimaryContainer.withValues(alpha: 0.7)
+        ? context.colors.onPrimaryContainer.opaque(0.7, iReallyMeanIt: true)
         : context.colors.onSurfaceVariant;
 
     return Material(
@@ -459,10 +459,10 @@ class _ThemeCard extends StatelessWidget {
                 tooltip: context.l10n.remove,
                 icon: Icon(Icons.delete_outline_rounded,
                     size: 20,
-                    color: context.colors.error.withValues(alpha: 0.8)),
+                    color: context.colors.error.opaque(0.8, iReallyMeanIt: true)),
                 style: IconButton.styleFrom(
                   backgroundColor:
-                      context.colors.errorContainer.withValues(alpha: 0.0),
+                      context.colors.errorContainer.opaque(0.0, iReallyMeanIt: true),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(10)),
                 ),

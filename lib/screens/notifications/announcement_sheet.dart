@@ -199,39 +199,39 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
             children: [
               if ((announcement.authorName ?? '').isNotEmpty) ...[
                 Icon(Icons.person_outline_rounded,
-                    size: 14, color: colors.onSurface.withValues(alpha: 0.5)),
+                    size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
                 const SizedBox(width: 4),
                 AnymeXText(
                   announcement.authorName!,
                   size: 12,
-                  color: colors.onSurface.withValues(alpha: 0.6),
+                  color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                 ),
                 const SizedBox(width: 6),
                 AnymeXText('•',
-                    size: 12, color: colors.onSurface.withValues(alpha: 0.4)),
+                    size: 12, color: colors.onSurface.opaque(0.4, iReallyMeanIt: true)),
                 const SizedBox(width: 6),
               ],
               Icon(Icons.schedule_rounded,
-                  size: 14, color: colors.onSurface.withValues(alpha: 0.5)),
+                  size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
               const SizedBox(width: 4),
               AnymeXText(
                 announcement.publishedAt != null
                     ? timeago.format(announcement.publishedAt!)
                     : '',
                 size: 12,
-                color: colors.onSurface.withValues(alpha: 0.6),
+                color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
               ),
               const SizedBox(width: 6),
               AnymeXText('•',
-                  size: 12, color: colors.onSurface.withValues(alpha: 0.4)),
+                  size: 12, color: colors.onSurface.opaque(0.4, iReallyMeanIt: true)),
               const SizedBox(width: 6),
               Icon(Icons.visibility_outlined,
-                  size: 14, color: colors.onSurface.withValues(alpha: 0.5)),
+                  size: 14, color: colors.onSurface.opaque(0.5, iReallyMeanIt: true)),
               const SizedBox(width: 4),
               AnymeXText(
                 '${announcement.viewCount}',
                 size: 12,
-                color: colors.onSurface.withValues(alpha: 0.6),
+                color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
               ),
             ],
           ),
@@ -277,7 +277,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
   Widget _chip(BuildContext context, String label, Color color, IconData icon) {
     return AnymeXContainer(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      color: color.withValues(alpha: 0.12),
+      color: color.opaque(0.12, iReallyMeanIt: true),
       radius: 20,
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -332,7 +332,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
               child: Column(
                 children: [
                   Icon(Icons.campaign_outlined,
-                      size: 44, color: colors.onSurface.withValues(alpha: 0.3)),
+                      size: 44, color: colors.onSurface.opaque(0.3, iReallyMeanIt: true)),
                   const SizedBox(height: 12),
                   AnymeXText(context.l10n.announcementUnavailable, size: 16,
                       variant: TextVariant.semiBold),
@@ -342,7 +342,7 @@ class _AnnouncementSheetState extends State<AnnouncementSheet> {
                         ? context.l10n.couldNotLoadAnnouncement
                         : context.l10n.announcementNoLongerAvailable,
                     size: 12,
-                    color: colors.onSurface.withValues(alpha: 0.6),
+                    color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                     textAlign: TextAlign.center,
                   ),
                   if (_loadFailed) ...[

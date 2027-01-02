@@ -624,10 +624,10 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: colors.surfaceContainerHigh.withValues(alpha: 0.5),
+                  color: colors.surfaceContainerHigh.opaque(0.5, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(
-                    color: colors.outlineVariant.withValues(alpha: 0.3),
+                    color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
                   ),
                 ),
                 child: SingleChildScrollView(
@@ -667,7 +667,7 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: colors.primaryContainer.withValues(alpha: 0.6),
+              color: colors.primaryContainer.opaque(0.6, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
             ),
             child: widget.installedVersion.isNotEmpty
@@ -721,10 +721,10 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: colors.surfaceContainer.withValues(alpha: 0.3),
+        color: colors.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: colors.outlineVariant.withValues(alpha: 0.3),
+          color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         ),
       ),
       child: Column(
@@ -854,7 +854,7 @@ class _PluginReleaseSheetState extends State<_PluginReleaseSheet>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: colors.surfaceContainerHighest.withValues(alpha: 0.7),
+        color: colors.surfaceContainerHighest.opaque(0.7, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(999),
       ),
       child: AnymeXText(

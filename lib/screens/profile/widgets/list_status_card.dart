@@ -50,10 +50,10 @@ class ListStatusCard extends StatelessWidget {
 
     return AnymeXContainer(
       width: double.infinity,
-      color: colors.surfaceContainerLow.withValues(alpha: 0.35),
+      color: colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
       radius: isDesktop ? 16 : 12,
       border: Border.all(
-        color: colors.outlineVariant.withValues(alpha: 0.3),
+        color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
       ),
       padding: EdgeInsets.all(isDesktop ? 20 : 12),
       child: Column(
@@ -136,7 +136,7 @@ class ListStatusCard extends StatelessWidget {
                           variant: TextVariant.bold,
                           size: isDesktop ? 15 : 13,
                           color:
-                              count > 0 ? color : color.withValues(alpha: 0.5),
+                              count > 0 ? color : color.opaque(0.5, iReallyMeanIt: true),
                         ),
                       ],
                     ),
@@ -144,7 +144,7 @@ class ListStatusCard extends StatelessWidget {
                       Divider(
                         height: isDesktop ? 24 : 14,
                         thickness: 0.5,
-                        color: colors.outlineVariant.withValues(alpha: 0.2),
+                        color: colors.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                       ),
                   ],
                 ),

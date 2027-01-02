@@ -36,18 +36,18 @@ class _HoverActionButtonState extends State<HoverActionButton> {
           padding: widget.padding,
           decoration: BoxDecoration(
             color: _isHovered
-                ? context.colors.primaryContainer.withValues(alpha: 0.4)
-                : Colors.black.withValues(alpha: 0.4),
+                ? context.colors.primaryContainer.opaque(0.4, iReallyMeanIt: true)
+                : Colors.black.opaque(0.4, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(10.multiplyRadius()),
             border: _isHovered
                 ? Border.all(
-                    color: context.colors.primary.withValues(alpha: 0.5),
+                    color: context.colors.primary.opaque(0.5, iReallyMeanIt: true),
                   )
                 : null,
             boxShadow: _isHovered
                 ? [
                     BoxShadow(
-                      color: context.colors.primary.withValues(alpha: 0.3),
+                      color: context.colors.primary.opaque(0.3, iReallyMeanIt: true),
                       blurRadius: 10.multiplyBlur(),
                       spreadRadius: 1.multiplyGlow(),
                     )

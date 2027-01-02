@@ -102,7 +102,7 @@ class _HighlightDecoratorState extends State<HighlightDecorator> {
 
     return TweenAnimationBuilder<Color?>(
       tween: ColorTween(
-        begin: context.colors.primary.withValues(alpha: 0.5),
+        begin: context.colors.primary.opaque(0.5, iReallyMeanIt: true),
         end: Colors.transparent,
       ),
       duration: const Duration(seconds: 3),

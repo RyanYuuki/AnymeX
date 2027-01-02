@@ -761,14 +761,14 @@ class _AnilistMangaListState extends State<AnilistMangaList>
                       children: [
                         Icon(Iconsax.document,
                             size: 40,
-                            color: colors.onSurfaceVariant.withValues(alpha: 0.3)),
+                            color: colors.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true)),
                         const SizedBox(height: 12),
                         AnymeXText(
                           _searchQuery.isNotEmpty || _selectedGenres.isNotEmpty
                               ? context.l10n.noMatchesFound
                               : context.l10n.noEntriesInTab(tab),
                           style: TextStyle(
-                              color: colors.onSurfaceVariant.withValues(alpha: 0.6)),
+                              color: colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true)),
                         ),
                       ],
                     ),

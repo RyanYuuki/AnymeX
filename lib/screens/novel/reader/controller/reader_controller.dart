@@ -31,6 +31,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:vibration/vibration.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 enum LoadingState { loading, loaded, error }
 
 class NovelReaderController extends GetxController {
@@ -1618,13 +1619,13 @@ class NovelReaderController extends GetxController {
     switch (themeMode.value) {
       case 0:
         return const Color(0xFFF7F7F7)
-            .withValues(alpha: backgroundOpacity.value);
+            .opaque(backgroundOpacity.value, iReallyMeanIt: true);
       case 1:
         return const Color(0xFF111318)
-            .withValues(alpha: backgroundOpacity.value);
+            .opaque(backgroundOpacity.value, iReallyMeanIt: true);
       case 2:
         return const Color(0xFFF1E7D0)
-            .withValues(alpha: backgroundOpacity.value);
+            .opaque(backgroundOpacity.value, iReallyMeanIt: true);
       default:
         return Colors.transparent;
     }

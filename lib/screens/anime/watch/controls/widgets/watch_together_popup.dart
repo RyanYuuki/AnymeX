@@ -189,10 +189,10 @@ class _WatchTogetherPopupContentState
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.12),
+              color: Colors.green.opaque(0.12, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                  color: Colors.green.withValues(alpha: 0.3)),
+                  color: Colors.green.opaque(0.3, iReallyMeanIt: true)),
             ),
             child: const Icon(Icons.check_rounded,
                 color: Colors.green, size: 28),
@@ -213,10 +213,10 @@ class _WatchTogetherPopupContentState
               padding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.orange.withValues(alpha: 0.12),
+                color: Colors.orange.opaque(0.12, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
-                    color: Colors.orange.withValues(alpha: 0.3)),
+                    color: Colors.orange.opaque(0.3, iReallyMeanIt: true)),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,

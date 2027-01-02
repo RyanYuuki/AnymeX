@@ -642,7 +642,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                      color: colors.onSurface.withValues(alpha: 0.2),
+                      color: colors.onSurface.opaque(0.2, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(2)))),
           const SizedBox(height: 16),
           AnymeXText(widget.word,
@@ -672,7 +672,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                           style: TextStyle(
                               fontSize: 12,
                               fontStyle: FontStyle.italic,
-                              color: colors.onSurface.withValues(alpha: 0.6))),
+                              color: colors.onSurface.opaque(0.6, iReallyMeanIt: true))),
                       const SizedBox(height: 4),
                       AnymeXText(e.definition, style: const TextStyle(fontSize: 15)),
                       if (e.example != null) ...[
@@ -681,7 +681,7 @@ class _DictionarySheetState extends State<_DictionarySheet> {
                             style: TextStyle(
                                 fontSize: 13,
                                 fontStyle: FontStyle.italic,
-                                color: colors.onSurface.withValues(alpha: 0.55)))
+                                color: colors.onSurface.opaque(0.55, iReallyMeanIt: true)))
                       ],
                     ],
                   );

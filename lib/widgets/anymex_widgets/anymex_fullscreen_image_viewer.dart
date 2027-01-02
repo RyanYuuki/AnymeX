@@ -10,6 +10,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class AnymeXFullscreenImageViewer extends StatefulWidget {
   final String imageUrl;
   final String tag;
@@ -238,7 +239,7 @@ class _FullscreenImageViewerState extends State<AnymeXFullscreenImageViewer> {
                   10, MediaQuery.paddingOf(context).top + 10, 10, 20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent],
+                  colors: [Colors.black.opaque(0.8, iReallyMeanIt: true), Colors.transparent],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -275,7 +276,7 @@ class _FullscreenImageViewerState extends State<AnymeXFullscreenImageViewer> {
   Widget _buildCircleButton(
       {required IconData icon, required VoidCallback onTap}) {
     return Material(
-      color: Colors.black.withValues(alpha: 0.3),
+      color: Colors.black.opaque(0.3, iReallyMeanIt: true),
       shape: const CircleBorder(),
       clipBehavior: Clip.antiAlias,
       child: IconButton(

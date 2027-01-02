@@ -959,7 +959,7 @@ class _CompatibilityInputPageState extends State<CompatibilityInputPage> {
                     child: BackdropFilter(
                       filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
                       child: Container(
-                        color: Colors.black.withValues(alpha: 0.35),
+                        color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                         child: const Center(
                           child: AnymeXProgressIndicator(),
                         ),

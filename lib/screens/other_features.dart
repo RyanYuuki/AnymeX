@@ -163,11 +163,11 @@ class _FeatureCard extends StatelessWidget {
       inkWell: true,
       borderRadius: BorderRadius.circular(16),
       child: AnymeXCard(
-        color: cs.surfaceContainerHighest.withValues(alpha: 0.3),
+        color: cs.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: BorderSide(
-            color: cs.outline.withValues(alpha: 0.12),
+            color: cs.outline.opaque(0.12, iReallyMeanIt: true),
             width: 1,
           ),
         ),
@@ -178,7 +178,7 @@ class _FeatureCard extends StatelessWidget {
           children: [
             AnymeXContainer(
               padding: const EdgeInsets.all(12),
-              color: effectiveAccent.withValues(alpha: 0.12),
+              color: effectiveAccent.opaque(0.12, iReallyMeanIt: true),
               radius: 12,
               child: Icon(
                 icon,
@@ -198,7 +198,7 @@ class _FeatureCard extends StatelessWidget {
             AnymeXText(
               description,
               style: theme.textTheme.bodySmall?.copyWith(
-                color: cs.onSurfaceVariant.withValues(alpha: 0.8),
+                color: cs.onSurfaceVariant.opaque(0.8, iReallyMeanIt: true),
                 height: 1.3,
               ),
               maxLines: isFullWidth ? 2 : 3,

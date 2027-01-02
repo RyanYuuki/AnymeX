@@ -242,7 +242,7 @@ class SocialTabState extends State<SocialTab> {
                     : context.l10n.noFollowers,
                 style: TextStyle(
                   color: context.colors.onSurfaceVariant
-                      .withValues(alpha: 0.6),
+                      .opaque(0.6, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -299,9 +299,9 @@ class SocialTabState extends State<SocialTab> {
                                   end: Alignment.centerRight,
                                   colors: [
                                     context.colors.surface
-                                        .withValues(alpha: 0.9),
+                                        .opaque(0.9, iReallyMeanIt: true),
                                     context.colors.surface
-                                        .withValues(alpha: 0.4),
+                                        .opaque(0.4, iReallyMeanIt: true),
                                     Colors.transparent,
                                   ],
                                 ),
@@ -386,7 +386,7 @@ class SocialTabState extends State<SocialTab> {
                             vertical: 10, horizontal: 6),
                         decoration: BoxDecoration(
                           color: context.colors.surfaceContainerHigh
-                              .withValues(alpha: 0.45),
+                              .opaque(0.45, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(16),
                         ),
                         child: Column(
@@ -442,7 +442,7 @@ class SocialTabState extends State<SocialTab> {
                 style: TextStyle(
                   fontSize: 12,
                   color: context.colors.onSurfaceVariant
-                      .withValues(alpha: 0.6),
+                      .opaque(0.6, iReallyMeanIt: true),
                 ),
               ),
             ),

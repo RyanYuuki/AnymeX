@@ -643,7 +643,7 @@ class _RecommendSheetState extends State<RecommendSheet> {
                             width: double.infinity,
                             height: 42,
                             foregroundColor: colors.primary,
-                            borderColor: colors.primary.withValues(alpha: 0.35),
+                            borderColor: colors.primary.opaque(0.35, iReallyMeanIt: true),
                             borderRadius: BorderRadius.circular(12),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,

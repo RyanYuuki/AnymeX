@@ -244,7 +244,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                                     elevation: 6 * t,
                                     borderRadius: BorderRadius.circular(14),
                                     shadowColor: theme.colorScheme.primary
-                                        .withValues(alpha: 0.3),
+                                        .opaque(0.3, iReallyMeanIt: true),
                                     child: child,
                                   ),
                                 );
@@ -274,7 +274,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: theme.colorScheme.primary
-                                        .withValues(alpha: 0.12),
+                                        .opaque(0.12, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
                                   child: AnymeXText(
@@ -331,7 +331,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                                         Icons.drag_indicator_rounded,
                                         color: theme
                                             .colorScheme.onSurfaceVariant
-                                            .withValues(alpha: 0.6),
+                                            .opaque(0.6, iReallyMeanIt: true),
                                       ),
                                     ),
                                   ],
@@ -358,7 +358,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                             context.l10n.noHiddenTabs,
                             style: TextStyle(
                               color: theme.colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.6),
+                                  .opaque(0.6, iReallyMeanIt: true),
                               fontSize: 13,
                             ),
                           ),
@@ -374,7 +374,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                               margin: const EdgeInsets.symmetric(vertical: 4),
                               decoration: BoxDecoration(
                                 color: theme.colorScheme.surfaceContainerHigh
-                                    .withValues(alpha: 0.5),
+                                    .opaque(0.5, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(14),
                               ),
                               child: ListTile(
@@ -389,7 +389,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                                       tabIcons[tab] ?? Icons.circle_outlined,
                                       size: 18,
                                       color: theme.colorScheme.onSurfaceVariant
-                                          .withValues(alpha: 0.6),
+                                          .opaque(0.6, iReallyMeanIt: true),
                                     ),
                                     const SizedBox(width: 10),
                                     AnymeXText(
@@ -402,7 +402,7 @@ class _SettingsNavBarState extends State<SettingsNavBar> {
                                           : tab,
                                       variant: TextVariant.semiBold,
                                       color: theme.colorScheme.onSurface
-                                          .withValues(alpha: 0.6),
+                                          .opaque(0.6, iReallyMeanIt: true),
                                     ),
                                   ],
                                 ),

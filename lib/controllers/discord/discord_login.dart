@@ -7,6 +7,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_linear_indicator.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_progress.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class DiscordLoginPage extends StatefulWidget {
   final Function(String) onTokenExtracted;
 
@@ -347,7 +348,7 @@ class _DiscordLoginPageState extends State<DiscordLoginPage> {
                 color: const Color(0xFF2B2D31),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
+                    color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                     blurRadius: 8,
                     offset: const Offset(0, 2),
                   ),

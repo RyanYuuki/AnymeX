@@ -202,9 +202,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                         const SizedBox(height: 8),
                         AnymeXContainer(
                           radius: 16,
-                          color: colorScheme.errorContainer.withValues(alpha: 0.08),
+                          color: colorScheme.errorContainer.opaque(0.08, iReallyMeanIt: true),
                           border: Border.all(
-                            color: colorScheme.error.withValues(alpha: 0.25),
+                            color: colorScheme.error.opaque(0.25, iReallyMeanIt: true),
                           ),
                           padding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 10),
@@ -306,9 +306,9 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Colors.black.withValues(alpha: 0.35),
+                            Colors.black.opaque(0.35, iReallyMeanIt: true),
                             Colors.transparent,
-                            colorScheme.surface.withValues(alpha: 0.7),
+                            colorScheme.surface.opaque(0.7, iReallyMeanIt: true),
                             colorScheme.surface,
                           ],
                           stops: const [0.0, 0.3, 0.75, 1.0],
@@ -371,7 +371,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
                 shape: BoxShape.circle,
                 color: colorScheme.surface,
                 shadow: BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
+                  color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                   blurRadius: 10,
                   offset: const Offset(0, 3),
                 ),
@@ -396,8 +396,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            colorScheme.primary.withValues(alpha: 0.3),
-            colorScheme.secondary.withValues(alpha: 0.2),
+            colorScheme.primary.opaque(0.3, iReallyMeanIt: true),
+            colorScheme.secondary.opaque(0.2, iReallyMeanIt: true),
             colorScheme.surfaceContainerHigh,
           ],
         ),
@@ -460,7 +460,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.25),
+              color: Colors.white.opaque(0.25, iReallyMeanIt: true),
               width: 1,
             ),
             image: DecorationImage(
@@ -469,7 +469,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.2),
+                color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                 blurRadius: 8,
                 offset: const Offset(0, 2),
               ),
@@ -477,7 +477,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
           ),
           child: AnymeXContainer(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
-            color: Colors.black.withValues(alpha: 0.38),
+            color: Colors.black.opaque(0.38, iReallyMeanIt: true),
             child: nameRow,
           ),
         ),
@@ -622,8 +622,8 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
   }) {
     return AnymeXContainer(
       radius: 20,
-      color: color.withValues(alpha: 0.12),
-      border: Border.all(color: color.withValues(alpha: 0.35)),
+      color: color.opaque(0.12, iReallyMeanIt: true),
+      border: Border.all(color: color.opaque(0.35, iReallyMeanIt: true)),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5.5),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -666,7 +666,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: color.withValues(alpha: 0.12),
+            color: color.opaque(0.12, iReallyMeanIt: true),
             child: Icon(icon, color: color, size: 18),
           ),
           const SizedBox(height: 6),
@@ -718,7 +718,7 @@ class _UserCommentsSheetContentState extends State<_UserCommentsSheetContent> {
             width: 32,
             height: 32,
             radius: 16,
-            color: colorScheme.tertiary.withValues(alpha: 0.12),
+            color: colorScheme.tertiary.opaque(0.12, iReallyMeanIt: true),
             child: Icon(Icons.cake_outlined,
                 size: 18, color: colorScheme.tertiary),
           ),

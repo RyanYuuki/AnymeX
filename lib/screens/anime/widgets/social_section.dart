@@ -74,7 +74,7 @@ class SocialSection extends StatelessWidget {
                     shape: BoxShape.circle,
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
+                        color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                         blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
@@ -100,7 +100,7 @@ class SocialSection extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
+                              color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                               blurRadius: 4,
                               offset: const Offset(0, 2),
                             )
@@ -131,7 +131,7 @@ class SocialSection extends StatelessWidget {
               AnymeXText(
                 status,
                 size: 12,
-                color: theme.onSurface.withValues(alpha: 0.7),
+                color: theme.onSurface.opaque(0.7, iReallyMeanIt: true),
                 fontStyle: FontStyle.italic,
                 textAlign: TextAlign.center,
               ),
@@ -162,7 +162,7 @@ class SocialSection extends StatelessWidget {
                   AnymeXTextSpan(
                     text: " | ${totalEpisodes ?? '?'}",
                     variant: TextVariant.bold,
-                    color: theme.onSurface.withValues(alpha: 0.9),
+                    color: theme.onSurface.opaque(0.9, iReallyMeanIt: true),
                   ),
                 ],
               ),

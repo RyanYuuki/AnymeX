@@ -202,7 +202,7 @@ class _TapZoneSettingsScreenState extends State<TapZoneSettingsScreen> {
               aspectRatio: 9 / 16,
               child: Container(
                 decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey.withValues(alpha: 0.3)),
+                  border: Border.all(color: Colors.grey.opaque(0.3, iReallyMeanIt: true)),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: ClipRRect(
@@ -358,13 +358,13 @@ class VisualZoneEditor extends StatelessWidget {
         return Stack(
           children: [
             
-            Container(color: Colors.black.withValues(alpha: 0.05)),
+            Container(color: Colors.black.opaque(0.05, iReallyMeanIt: true)),
             
             // elegant feel ahhh
             Positioned.fill(
               child: CustomPaint(
                 painter: _GridPainter(
-                   color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
+                   color: Theme.of(context).dividerColor.opaque(0.05, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -389,9 +389,9 @@ class VisualZoneEditor extends StatelessWidget {
                   child: Container(
                     margin: const EdgeInsets.all(6),
                     decoration: BoxDecoration(
-                      color: context.colors.primary.withValues(alpha: 0.08),
+                      color: context.colors.primary.opaque(0.08, iReallyMeanIt: true),
                       border: Border.all(
-                        color: context.colors.primary.withValues(alpha: 0.2),
+                        color: context.colors.primary.opaque(0.2, iReallyMeanIt: true),
                         width: 1,
                       ),
                       borderRadius: BorderRadius.circular(16),
@@ -467,10 +467,10 @@ class _ElegantSegmentedControl extends StatelessWidget {
       height: 50,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHighest.withValues(alpha: 0.2),
+        color: context.colors.surfaceContainerHighest.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(25),
         border: Border.all(
-          color: Theme.of(context).dividerColor.withValues(alpha: 0.05),
+          color: Theme.of(context).dividerColor.opaque(0.05, iReallyMeanIt: true),
         ),
       ),
       child: LayoutBuilder(
@@ -492,7 +492,7 @@ class _ElegantSegmentedControl extends StatelessWidget {
                     borderRadius: BorderRadius.circular(21),
                     boxShadow: [
                       BoxShadow(
-                        color: context.colors.primary.withValues(alpha: 0.3),
+                        color: context.colors.primary.opaque(0.3, iReallyMeanIt: true),
                         blurRadius: 8,
                         offset: const Offset(0, 2),
                       )
@@ -518,7 +518,7 @@ class _ElegantSegmentedControl extends StatelessWidget {
                                 size: 18,
                                 color: isSelected 
                                   ? context.colors.onPrimary 
-                                  : context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+                                  : context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                               ),
                               child: item.icon,
                             ),
@@ -530,7 +530,7 @@ class _ElegantSegmentedControl extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: isSelected 
                                     ? context.colors.onPrimary 
-                                    : context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+                                    : context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                               ),
                               child: AnymeXText(item.title),
                             ),

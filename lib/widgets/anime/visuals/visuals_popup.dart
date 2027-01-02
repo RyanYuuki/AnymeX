@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 enum VisualSource { anilist, livechart, mal }
 
 class VisualsPopup extends StatefulWidget {
@@ -393,7 +394,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
                   10, MediaQuery.paddingOf(context).top + 10, 10, 20),
               decoration: BoxDecoration(
                 gradient: LinearGradient(
-                  colors: [Colors.black.withValues(alpha: 0.8), Colors.transparent],
+                  colors: [Colors.black.opaque(0.8, iReallyMeanIt: true), Colors.transparent],
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                 ),
@@ -410,13 +411,13 @@ class _VisualsPopupState extends State<VisualsPopup> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 8),
                       decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.1),
+                          color: Colors.white.opaque(0.1, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(30),
                           border:
-                              Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                              Border.all(color: Colors.white.opaque(0.1, iReallyMeanIt: true)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.2),
+                              color: Colors.black.opaque(0.2, iReallyMeanIt: true),
                               blurRadius: 10,
                             )
                           ]),
@@ -452,13 +453,13 @@ class _VisualsPopupState extends State<VisualsPopup> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 10, vertical: 8),
                       decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.5),
+                          color: Colors.black.opaque(0.5, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(100),
                           border:
-                              Border.all(color: Colors.white.withValues(alpha: 0.15)),
+                              Border.all(color: Colors.white.opaque(0.15, iReallyMeanIt: true)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.3),
+                              color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                               blurRadius: 20,
                               spreadRadius: 2,
                             )
@@ -506,7 +507,7 @@ class _VisualsPopupState extends State<VisualsPopup> {
         width: 50,
         height: 50,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.1),
+          color: Colors.white.opaque(0.1, iReallyMeanIt: true),
           shape: BoxShape.circle,
         ),
         child: Icon(icon, color: Colors.white),
@@ -524,16 +525,16 @@ class _VisualsPopupState extends State<VisualsPopup> {
         padding: EdgeInsets.symmetric(
             horizontal: isSelected ? 20 : 12, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? brandColor : Colors.white.withValues(alpha: 0.1),
+          color: isSelected ? brandColor : Colors.white.opaque(0.1, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(40),
           border: Border.all(
               color: isSelected
-                  ? brandColor.withValues(alpha: 0.5)
+                  ? brandColor.opaque(0.5, iReallyMeanIt: true)
                   : Colors.transparent),
           boxShadow: isSelected
               ? [
                   BoxShadow(
-                    color: brandColor.withValues(alpha: 0.6),
+                    color: brandColor.opaque(0.6, iReallyMeanIt: true),
                     blurRadius: 20,
                     spreadRadius: 2,
                   )

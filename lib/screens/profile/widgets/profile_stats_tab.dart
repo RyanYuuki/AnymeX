@@ -519,9 +519,9 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.1),
+                  color: color.opaque(0.1, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: color.withValues(alpha: 0.2)),
+                  border: Border.all(color: color.opaque(0.2, iReallyMeanIt: true)),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -533,7 +533,7 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
                     const SizedBox(width: 8),
                     AnymeXText(_getLabel(items[i]),
                         size: 13,
-                        color: color.withValues(alpha: 0.8),
+                        color: color.opaque(0.8, iReallyMeanIt: true),
                         variant: TextVariant.semiBold),
                   ],
                 ),
@@ -876,8 +876,8 @@ class _ProfileStatsTabState extends State<ProfileStatsTab> {
       Color.lerp(cs.secondary, cs.tertiary, 0.5) ?? cs.secondaryContainer,
       Color.lerp(cs.tertiary, cs.error, 0.5) ?? cs.tertiaryContainer,
       Color.lerp(cs.primary, cs.tertiary, 0.5) ?? cs.onPrimaryContainer,
-      cs.primary.withValues(alpha: 0.72),
-      cs.secondary.withValues(alpha: 0.72),
+      cs.primary.opaque(0.72, iReallyMeanIt: true),
+      cs.secondary.opaque(0.72, iReallyMeanIt: true),
     ];
     return List.generate(n, (i) => c[i % c.length]);
   }

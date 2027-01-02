@@ -196,7 +196,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
       LogLevel.error => Colors.redAccent,
       LogLevel.warning => Colors.orangeAccent,
       LogLevel.info => Colors.lightBlueAccent,
-      LogLevel.debug => theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+      LogLevel.debug => theme.colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
     };
   }
 
@@ -280,13 +280,13 @@ class _SettingsLogsState extends State<SettingsLogs> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
           color: isSelected
-              ? color.withValues(alpha: 0.2)
+              ? color.opaque(0.2, iReallyMeanIt: true)
               : theme.colorScheme.surfaceContainerHighest.opaque(0.2),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: isSelected
                 ? color
-                : theme.colorScheme.outline.withValues(alpha: 0.2),
+                : theme.colorScheme.outline.opaque(0.2, iReallyMeanIt: true),
             width: isSelected ? 1.2 : 0.6,
           ),
         ),
@@ -306,8 +306,8 @@ class _SettingsLogsState extends State<SettingsLogs> {
               padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
               decoration: BoxDecoration(
                 color: isSelected
-                    ? color.withValues(alpha: 0.25)
-                    : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.12),
+                    ? color.opaque(0.25, iReallyMeanIt: true)
+                    : theme.colorScheme.onSurfaceVariant.opaque(0.12, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: AnymeXText(
@@ -455,7 +455,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
             label: 'VERBOSE',
             count: _logcatCounts['V'] ?? 0,
             isSelected: _logcatLevel == 'V',
-            activeColor: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+            activeColor: theme.colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
             onTap: () => setState(() => _logcatLevel = 'V'),
           ),
           const SizedBox(width: 8),
@@ -489,7 +489,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
         color: theme.colorScheme.surfaceContainerHighest.opaque(0.18),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.08),
+          color: theme.colorScheme.outline.opaque(0.08, iReallyMeanIt: true),
           width: 0.5,
         ),
       ),
@@ -521,10 +521,10 @@ class _SettingsLogsState extends State<SettingsLogs> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: color.withValues(alpha: 0.18),
+                      color: color.opaque(0.18, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(6),
                       border: Border.all(
-                        color: color.withValues(alpha: 0.4),
+                        color: color.opaque(0.4, iReallyMeanIt: true),
                         width: 0.8,
                       ),
                     ),
@@ -555,7 +555,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
                     entry.formattedTimestamp,
                     style: TextStyle(
                       fontSize: 10,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+                      color: theme.colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -581,7 +581,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
                 style: TextStyle(
                   fontFamily: 'monospace',
                   fontSize: 12,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.9),
+                  color: theme.colorScheme.onSurface.opaque(0.9, iReallyMeanIt: true),
                   height: 1.35,
                 ),
               ),
@@ -615,10 +615,10 @@ class _SettingsLogsState extends State<SettingsLogs> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(8.0),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.25),
+                    color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(8),
                     border: Border.all(
-                      color: Colors.redAccent.withValues(alpha: 0.3),
+                      color: Colors.redAccent.opaque(0.3, iReallyMeanIt: true),
                       width: 0.8,
                     ),
                   ),
@@ -715,7 +715,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
             Icon(
               HugeIcons.strokeRoundedDocumentCode,
               size: 48,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+              color: theme.colorScheme.onSurfaceVariant.opaque(0.4, iReallyMeanIt: true),
             ),
             const SizedBox(height: 12),
             AnymeXText(
@@ -746,13 +746,13 @@ class _SettingsLogsState extends State<SettingsLogs> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
                   color: !_showLogcat
-                      ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                      ? theme.colorScheme.primary.opaque(0.2, iReallyMeanIt: true)
                       : theme.colorScheme.surfaceContainerHighest.opaque(0.2),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: !_showLogcat
                         ? theme.colorScheme.primary
-                        : theme.colorScheme.outline.withValues(alpha: 0.2),
+                        : theme.colorScheme.outline.opaque(0.2, iReallyMeanIt: true),
                   ),
                 ),
                 child: Center(
@@ -775,13 +775,13 @@ class _SettingsLogsState extends State<SettingsLogs> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 decoration: BoxDecoration(
                   color: _showLogcat
-                      ? theme.colorScheme.primary.withValues(alpha: 0.2)
+                      ? theme.colorScheme.primary.opaque(0.2, iReallyMeanIt: true)
                       : theme.colorScheme.surfaceContainerHighest.opaque(0.2),
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: _showLogcat
                         ? theme.colorScheme.primary
-                        : theme.colorScheme.outline.withValues(alpha: 0.2),
+                        : theme.colorScheme.outline.opaque(0.2, iReallyMeanIt: true),
                   ),
                 ),
                 child: Center(
@@ -884,7 +884,7 @@ class _SettingsLogsState extends State<SettingsLogs> {
               Icons.vertical_align_bottom_rounded,
               color: _autoScroll
                   ? theme.colorScheme.primary
-                  : theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                  : theme.colorScheme.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
               size: 20,
             ),
             onPressed: () {

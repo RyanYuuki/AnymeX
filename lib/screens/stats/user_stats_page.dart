@@ -345,7 +345,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                       AnymeXText(
                         context.l10n.otakuRankLevel,
                         size: 10,
-                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
+                        color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                       ),
                     ],
                   ),
@@ -355,7 +355,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
-                  color: context.colors.primary.withValues(alpha: 0.1),
+                  color: context.colors.primary.opaque(0.1, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: AnymeXText(
@@ -375,13 +375,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 context.l10n.levelProgress,
                 size: 11,
                 variant: TextVariant.semiBold,
-                color: context.colors.onSurfaceVariant.withValues(alpha: 0.8),
+                color: context.colors.onSurfaceVariant.opaque(0.8, iReallyMeanIt: true),
               ),
               AnymeXText(
                 '${hours.toStringAsFixed(1)}h / ${nextMaxHours}h',
                 size: 11,
                 variant: TextVariant.semiBold,
-                color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
+                color: context.colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
               ),
             ],
           ),
@@ -389,7 +389,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
           AnymeXLinearIndicator(
             value: progress,
             minHeight: 5,
-            backgroundColor: context.colors.primary.withValues(alpha: 0.08),
+            backgroundColor: context.colors.primary.opaque(0.08, iReallyMeanIt: true),
             color: context.colors.primary,
           ),
         ],
@@ -471,7 +471,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
         ImageButton(
           buttonText: favorite.title,
           backgroundColor:
-              context.colors.surfaceContainerLowest.withValues(alpha: 0.2),
+              context.colors.surfaceContainerLowest.opaque(0.2, iReallyMeanIt: true),
           subText: context.l10n.favoriteTimeSpent(timeStr),
           tagIcon: IconlyLight.bookmark,
           backgroundImage: favorite.poster ?? '',
@@ -510,13 +510,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
             children: [
               Icon(icon,
                   size: 10,
-                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
+                  color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true)),
               const SizedBox(width: 4),
               Expanded(
                 child: AnymeXText(
                   title,
                   size: 9,
-                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                   maxLines: 1,
                 ),
               ),
@@ -536,8 +536,8 @@ class _UserStatsPageState extends State<UserStatsPage> {
 
   Widget _buildHeatmapSection(BuildContext context) {
     final primary = context.colors.primary;
-    final emptyColor = context.colors.surfaceContainerHighest.withValues(alpha: 0.3);
-    final subtleText = context.colors.onSurfaceVariant.withValues(alpha: 0.5);
+    final emptyColor = context.colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true);
+    final subtleText = context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true);
 
     final Map<int, int> levelMap = {};
     final Map<int, int> amountMap = {};
@@ -721,7 +721,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                     } else {
                                       final opacity =
                                           0.15 + (level / 10.0) * 0.85;
-                                      cellColor = primary.withValues(alpha: opacity);
+                                      cellColor = primary.opaque(opacity, iReallyMeanIt: true);
                                     }
 
                                     final tooltipText =
@@ -749,7 +749,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                             border: Border.all(
                                               color: context
                                                   .colors.outlineVariant
-                                                  .withValues(alpha: 0.3),
+                                                  .opaque(0.3, iReallyMeanIt: true),
                                             ),
                                           ),
                                           textStyle: TextStyle(
@@ -841,7 +841,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                 AnymeXText(
                   context.l10n.noActivity,
                   size: 11,
-                  color: context.colors.onSurfaceVariant.withValues(alpha: 0.5),
+                  color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                 )
               else
                 AnymeXText(
@@ -907,13 +907,13 @@ class _UserStatsPageState extends State<UserStatsPage> {
                   Icon(
                     IconlyLight.activity,
                     size: 40,
-                    color: context.colors.onSurfaceVariant.withValues(alpha: 0.2),
+                    color: context.colors.onSurfaceVariant.opaque(0.2, iReallyMeanIt: true),
                   ),
                   const SizedBox(height: 8),
                   AnymeXText(
                     context.l10n.noLoggedStatsYetStartWatching,
                     size: 12,
-                    color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
+                    color: context.colors.onSurfaceVariant.opaque(0.4, iReallyMeanIt: true),
                   ),
                 ],
               ),
@@ -992,7 +992,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                                     context.l10n.interactedTimes(item.type.capitalizeFirst ?? '', item.interactionCount.toString()),
                                     size: 11,
                                     color: context.colors.onSurfaceVariant
-                                        .withValues(alpha: 0.6),
+                                        .opaque(0.6, iReallyMeanIt: true),
                                   ),
                                 ],
                               ),
@@ -1001,7 +1001,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                             Icon(
                               IconlyLight.arrowRight2,
                               color: context.colors.onSurfaceVariant
-                                  .withValues(alpha: 0.5),
+                                  .opaque(0.5, iReallyMeanIt: true),
                               size: 16,
                             ),
                           ],
@@ -1045,7 +1045,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
               child: AnymeXText(
                 context.l10n.noInsightsAvailableYetAddItems,
                 size: 12,
-                color: context.colors.onSurfaceVariant.withValues(alpha: 0.4),
+                color: context.colors.onSurfaceVariant.opaque(0.4, iReallyMeanIt: true),
               ),
             ),
           )
@@ -1126,7 +1126,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                       AnymeXText(
                         '${entry.value} ${entry.value == 1 ? "title" : "titles"}',
                         size: 11,
-                        color: context.colors.onSurfaceVariant.withValues(alpha: 0.6),
+                        color: context.colors.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
                       ),
                     ],
                   ),
@@ -1135,7 +1135,7 @@ class _UserStatsPageState extends State<UserStatsPage> {
                     value: percent,
                     minHeight: 5,
                     backgroundColor:
-                        context.colors.primary.withValues(alpha: 0.08),
+                        context.colors.primary.opaque(0.08, iReallyMeanIt: true),
                     color: context.colors.primary,
                   ),
                 ],

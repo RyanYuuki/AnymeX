@@ -32,12 +32,12 @@ class DelayRow extends StatelessWidget {
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: colors.surfaceContainer.withValues(alpha: 0.4),
+        color: colors.surfaceContainer.opaque(0.4, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isOffset
-              ? colors.primary.withValues(alpha: 0.4)
-              : colors.outline.withValues(alpha: 0.12),
+              ? colors.primary.opaque(0.4, iReallyMeanIt: true)
+              : colors.outline.opaque(0.12, iReallyMeanIt: true),
           width: 1,
         ),
       ),
@@ -47,8 +47,8 @@ class DelayRow extends StatelessWidget {
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
               color: isOffset
-                  ? colors.primary.withValues(alpha: 0.15)
-                  : colors.surfaceContainerHighest.withValues(alpha: 0.4),
+                  ? colors.primary.opaque(0.15, iReallyMeanIt: true)
+                  : colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Icon(
@@ -87,7 +87,7 @@ class DelayRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 margin: const EdgeInsets.only(right: 6),
                 decoration: BoxDecoration(
-                  color: colors.primary.withValues(alpha: 0.12),
+                  color: colors.primary.opaque(0.12, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: AnymeXText(
@@ -129,9 +129,9 @@ class DelayRow extends StatelessWidget {
         width: 32,
         height: 32,
         decoration: BoxDecoration(
-          color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+          color: colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: colors.outline.withValues(alpha: 0.1)),
+          border: Border.all(color: colors.outline.opaque(0.1, iReallyMeanIt: true)),
         ),
         child: Icon(icon, size: 18, color: colors.onSurface),
       ),

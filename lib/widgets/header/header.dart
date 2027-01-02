@@ -603,7 +603,7 @@ class HeaderSearchBar extends StatelessWidget {
             decoration: InputDecoration(
               hintText: hintText ?? context.l10n.searchEllipsis,
               hintStyle: TextStyle(
-                color: context.colors.onSurface.withValues(alpha: 0.4),
+                color: context.colors.onSurface.opaque(0.4, iReallyMeanIt: true),
                 fontSize: 14,
                 fontFamily: 'Linotte',
               ),
@@ -622,7 +622,7 @@ class HeaderSearchBar extends StatelessWidget {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(20),
                 borderSide: BorderSide(
-                  color: context.colors.primary.withValues(alpha: 0.3),
+                  color: context.colors.primary.opaque(0.3, iReallyMeanIt: true),
                   width: 1.0,
                 ),
               ),
@@ -666,7 +666,7 @@ class HeaderSubtitle extends StatelessWidget {
       autoResize: true,
       maxLines: 1,
       size: 11,
-      color: color ?? context.colors.onSurface.withValues(alpha: 0.55),
+      color: color ?? context.colors.onSurface.opaque(0.55, iReallyMeanIt: true),
     );
   }
 }
@@ -683,7 +683,7 @@ class HeaderGreetingSubtitle extends StatelessWidget {
         autoResize: true,
         maxLines: 1,
         size: 11,
-        color: context.colors.onSurface.withValues(alpha: 0.55),
+        color: context.colors.onSurface.opaque(0.55, iReallyMeanIt: true),
       ),
     );
   }
@@ -1067,13 +1067,13 @@ class SortTile extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
         color: isSelected
-            ? theme.colorScheme.secondary.withValues(alpha: 0.08)
-            : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.2),
+            ? theme.colorScheme.secondary.opaque(0.08, iReallyMeanIt: true)
+            : theme.colorScheme.surfaceContainerHighest.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isSelected
-              ? theme.colorScheme.secondary.withValues(alpha: 0.3)
-              : theme.colorScheme.outline.withValues(alpha: 0.08),
+              ? theme.colorScheme.secondary.opaque(0.3, iReallyMeanIt: true)
+              : theme.colorScheme.outline.opaque(0.08, iReallyMeanIt: true),
           width: isSelected ? 1.5 : 1.0,
         ),
       ),
@@ -1175,9 +1175,9 @@ class _FloatingHeaderWrapper extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 color: isTranslucent
-                    ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.20)
+                    ? theme.colorScheme.surfaceContainer.opaque(0.20, iReallyMeanIt: true)
                     : theme.colorScheme.surfaceContainer
-                        .withValues(alpha: 0.92),
+                        .opaque(0.92, iReallyMeanIt: true),
                 borderRadius: borderRadius,
               ),
               child: child,

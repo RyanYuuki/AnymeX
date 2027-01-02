@@ -286,7 +286,7 @@ class _ServerTile extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.12),
+                      color: Colors.orange.opaque(0.12, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: const AnymeXText('HLS',
@@ -300,7 +300,7 @@ class _ServerTile extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 7, vertical: 3),
                     decoration: BoxDecoration(
-                      color: Colors.green.withValues(alpha: 0.12),
+                      color: Colors.green.opaque(0.12, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: AnymeXText(context.l10n.direct,

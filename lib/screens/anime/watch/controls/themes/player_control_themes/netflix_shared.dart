@@ -244,8 +244,8 @@ class _NFUnlockButtonState extends State<NFUnlockButton> {
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         decoration: BoxDecoration(
           color: _confirm
-              ? Colors.white.withValues(alpha: 0.25)
-              : Colors.black.withValues(alpha: 0.6),
+              ? Colors.white.opaque(0.25, iReallyMeanIt: true)
+              : Colors.black.opaque(0.6, iReallyMeanIt: true),
           border: Border.all(color: NFColors.white70, width: 1.5),
           borderRadius: BorderRadius.circular(8),
         ),
@@ -298,7 +298,7 @@ class NFMoreSheet extends StatelessWidget {
               margin: const EdgeInsets.only(bottom: 24),
               decoration: BoxDecoration(
                 color: context.colors.outline
-                    .withValues(alpha: 0.3),
+                    .opaque(0.3, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(2),
               ),
             ),

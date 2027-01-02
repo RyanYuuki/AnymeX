@@ -471,7 +471,7 @@ class _ClosetPageState extends State<ClosetPage> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
                 margin: const EdgeInsets.only(bottom: 6),
                 decoration: BoxDecoration(
-                  color: colorScheme.primary.withValues(alpha: 0.15),
+                  color: colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: AnymeXText(
@@ -745,8 +745,8 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
                 colors: [
-                  colorScheme.scrim.withValues(alpha: 0.25),
-                  colorScheme.scrim.withValues(alpha: 0.72),
+                  colorScheme.scrim.opaque(0.25, iReallyMeanIt: true),
+                  colorScheme.scrim.opaque(0.72, iReallyMeanIt: true),
                 ],
               ),
             ),
@@ -807,7 +807,7 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.35),
+                color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: AnymeXText(
@@ -837,7 +837,7 @@ class _ClosetItemPopupState extends State<_ClosetItemPopup> {
         ),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          color: Colors.black.withValues(alpha: 0.35),
+          color: Colors.black.opaque(0.35, iReallyMeanIt: true),
           child: AnymeXText(
             userName,
             variant: TextVariant.bold,

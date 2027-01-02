@@ -185,7 +185,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                             Icon(Icons.leaderboard_outlined,
                                 size: 48,
                                 color: colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.4)),
+                                    .opaque(0.4, iReallyMeanIt: true)),
                             const SizedBox(height: 10),
                             AnymeXText(
                               context.l10n.noRankingsAvailableYet,
@@ -229,7 +229,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                     borderRadius: BorderRadius.circular(22),
                     decoration: BoxDecoration(
                       color: colorScheme.primaryContainer
-                          .withValues(alpha: 0.55),
+                          .opaque(0.55, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(22),
                       image: nameplateImg != null
                           ? DecorationImage(
@@ -243,14 +243,14 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 10),
                       color: nameplateImg != null
-                          ? Colors.black.withValues(alpha: 0.55)
+                          ? Colors.black.opaque(0.55, iReallyMeanIt: true)
                           : Colors.transparent,
                       child: Row(
                         children: [
                           AnymeXContainer(
                             width: 34,
                             height: 34,
-                            color: colorScheme.primary.withValues(alpha: 0.2),
+                            color: colorScheme.primary.opaque(0.2, iReallyMeanIt: true),
                             shape: BoxShape.circle,
                             alignment: Alignment.center,
                             child: Builder(
@@ -315,7 +315,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                                   ),
                                   size: 11.5,
                                   color: colorScheme.onPrimaryContainer
-                                      .withValues(alpha: 0.78),
+                                      .opaque(0.78, iReallyMeanIt: true),
                                 ),
                               ],
                             ),
@@ -325,7 +325,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 9, vertical: 5),
                               color:
-                                  colorScheme.tertiary.withValues(alpha: 0.2),
+                                  colorScheme.tertiary.opaque(0.2, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(999),
                               child: Row(
                                 children: [
@@ -385,15 +385,15 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
 
     if (index == 0) {
       rankColor = const Color(0xFFFFD700);
-      rankBgColor = const Color(0xFFFFD700).withValues(alpha: 0.15);
+      rankBgColor = const Color(0xFFFFD700).opaque(0.15, iReallyMeanIt: true);
       rankBadge = '🥇';
     } else if (index == 1) {
       rankColor = const Color(0xFFC0C0C0);
-      rankBgColor = const Color(0xFFC0C0C0).withValues(alpha: 0.15);
+      rankBgColor = const Color(0xFFC0C0C0).opaque(0.15, iReallyMeanIt: true);
       rankBadge = '🥈';
     } else if (index == 2) {
       rankColor = const Color(0xFFCD7F32);
-      rankBgColor = const Color(0xFFCD7F32).withValues(alpha: 0.15);
+      rankBgColor = const Color(0xFFCD7F32).opaque(0.15, iReallyMeanIt: true);
       rankBadge = '🥉';
     } else {
       rankColor = colorScheme.onSurfaceVariant;
@@ -421,7 +421,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               color: isMyEntry
-                  ? colorScheme.primary.withValues(alpha: 0.12)
+                  ? colorScheme.primary.opaque(0.12, iReallyMeanIt: true)
                   : colorScheme.surfaceContainer
                       .opaque(0.45, iReallyMeanIt: true),
               image: nameplateImg != null
@@ -435,7 +435,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
             child: AnymeXContainer(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               color: nameplateImg != null
-                  ? Colors.black.withValues(alpha: 0.52)
+                  ? Colors.black.opaque(0.52, iReallyMeanIt: true)
                   : Colors.transparent,
               child: Row(
                 children: [
@@ -444,7 +444,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                     width: 36,
                     height: 36,
                     color: rankBgColor ??
-                        colorScheme.surface.withValues(alpha: 0.4),
+                        colorScheme.surface.opaque(0.4, iReallyMeanIt: true),
                     shape: BoxShape.circle,
                     alignment: Alignment.center,
                     child: isTop3
@@ -497,7 +497,7 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                                 padding: const EdgeInsets.symmetric(
                                     horizontal: 5, vertical: 1),
                                 color: colorScheme.primary
-                                    .withValues(alpha: 0.15),
+                                    .opaque(0.15, iReallyMeanIt: true),
                                 radius: 4,
                                 child: AnymeXText(
                                   entry.role!,
@@ -547,13 +547,13 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 5),
                         color: isTop3
-                            ? rankColor.withValues(alpha: 0.12)
+                            ? rankColor.opaque(0.12, iReallyMeanIt: true)
                             : colorScheme.surfaceContainer
                                 .opaque(0.45, iReallyMeanIt: true),
                         radius: 10,
                         border: isTop3
                             ? Border.all(
-                                color: rankColor.withValues(alpha: 0.3),
+                                color: rankColor.opaque(0.3, iReallyMeanIt: true),
                                 width: 0.8,
                               )
                             : null,
@@ -608,9 +608,9 @@ class _LeaderboardSheetState extends State<LeaderboardSheet> {
       },
       child: AnymeXContainer(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-        color: tagColor.withValues(alpha: 0.15),
+        color: tagColor.opaque(0.15, iReallyMeanIt: true),
         radius: 8,
-        border: Border.all(color: tagColor.withValues(alpha: 0.4), width: 0.8),
+        border: Border.all(color: tagColor.opaque(0.4, iReallyMeanIt: true), width: 0.8),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -385,7 +385,7 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
             radius: 0,
           ),
           Container(
-            color: Colors.black.withValues(alpha: showLoader ? 0.55 : 0.35),
+            color: Colors.black.opaque(showLoader ? 0.55 : 0.35, iReallyMeanIt: true),
           ),
           Center(
             child: showLoader
@@ -394,11 +394,11 @@ class _TrailerEmbedPlayerState extends State<TrailerEmbedPlayer> {
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
-                      color: colors.primary.withValues(alpha: 0.92),
+                      color: colors.primary.opaque(0.92, iReallyMeanIt: true),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.35),
+                          color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),

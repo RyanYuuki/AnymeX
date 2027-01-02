@@ -269,8 +269,8 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
           borderRadius: BorderRadius.circular(24),
           border: Border.all(
             color: isLoggedIn
-                ? colors.primary.withValues(alpha: 0.3)
-                : colors.outline.withValues(alpha: 0.12),
+                ? colors.primary.opaque(0.3, iReallyMeanIt: true)
+                : colors.outline.opaque(0.12, iReallyMeanIt: true),
             width: 1.5,
           ),
         ),
@@ -391,7 +391,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: colors.primary.withValues(alpha: 0.4),
+              color: colors.primary.opaque(0.4, iReallyMeanIt: true),
               blurRadius: 12,
               offset: const Offset(0, 4),
             )
@@ -412,7 +412,7 @@ class _SettingsDiscordState extends State<SettingsDiscord> {
       width: 56,
       height: 56,
       decoration: BoxDecoration(
-        color: const Color(0xFF5865F2).withValues(alpha: 0.2),
+        color: const Color(0xFF5865F2).opaque(0.2, iReallyMeanIt: true),
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.discord, color: Color(0xFF5865F2), size: 28),

@@ -31,7 +31,7 @@ class BottomControls extends StatelessWidget {
               end: Alignment.bottomCenter,
               colors: [
                 Colors.transparent,
-                Colors.black.withValues(alpha: 0.8),
+                Colors.black.opaque(0.8, iReallyMeanIt: true),
               ],
             ),
           ),
@@ -109,7 +109,7 @@ class BottomControls extends StatelessWidget {
           end: Alignment.bottomCenter,
           colors: [
             Colors.transparent,
-            Colors.black.withValues(alpha: 0.8),
+            Colors.black.opaque(0.8, iReallyMeanIt: true),
           ],
         ),
       ),
@@ -154,7 +154,7 @@ class BottomControls extends StatelessWidget {
           child: Container(
             decoration: BoxDecoration(
               color: isDark
-                  ? theme.colorScheme.surfaceContainer.withValues(alpha: 0.6)
+                  ? theme.colorScheme.surfaceContainer.opaque(0.6, iReallyMeanIt: true)
                   : theme.colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
@@ -180,7 +180,7 @@ class BottomControls extends StatelessWidget {
                           child: Container(
                             decoration: BoxDecoration(
                               color: theme.colorScheme.primary
-                                  .withValues(alpha: 0.25),
+                                  .opaque(0.25, iReallyMeanIt: true),
                             ),
                           ),
                         );

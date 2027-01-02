@@ -367,7 +367,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.rate_review_outlined,
-                size: 48, color: colors.onSurfaceVariant.withValues(alpha: 0.4)),
+                size: 48, color: colors.onSurfaceVariant.opaque(0.4, iReallyMeanIt: true)),
             const SizedBox(height: 16),
             AnymeXText(context.l10n.noRecommendationsYet,
               size: 14,
@@ -376,7 +376,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
             const SizedBox(height: 6),
             AnymeXText(context.l10n.beTheFirstToRecommendThis,
               size: 12,
-              color: colors.onSurfaceVariant.withValues(alpha: 0.7),
+              color: colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
             ),
           ],
         ),
@@ -413,11 +413,11 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isMine
-            ? colors.primaryContainer.withValues(alpha: 0.25)
+            ? colors.primaryContainer.opaque(0.25, iReallyMeanIt: true)
             : colors.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         border:
-            isMine ? Border.all(color: colors.primary.withValues(alpha: 0.2)) : null,
+            isMine ? Border.all(color: colors.primary.opaque(0.2, iReallyMeanIt: true)) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -492,7 +492,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
-                              color: colors.primaryContainer.withValues(alpha: 0.4),
+                              color: colors.primaryContainer.opaque(0.4, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: AnymeXText(context.l10n.you,
@@ -593,7 +593,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border(
-          top: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.3)),
+          top: BorderSide(color: colors.outlineVariant.opaque(0.3, iReallyMeanIt: true)),
         ),
       ),
       child: Column(
@@ -645,7 +645,7 @@ class _ReasonsSheetState extends State<ReasonsSheet> {
       decoration: BoxDecoration(
         color: colors.surfaceContainerHighest.opaque(0.35),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: colors.outline.withValues(alpha: 0.12)),
+        border: Border.all(color: colors.outline.opaque(0.12, iReallyMeanIt: true)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       child: _voteLoading
@@ -846,7 +846,7 @@ class _ReasonsVoteButton extends StatelessWidget {
             color: active ? activeBgColor : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border:
-                active ? Border.all(color: activeColor.withValues(alpha: 0.2)) : null,
+                active ? Border.all(color: activeColor.opaque(0.2, iReallyMeanIt: true)) : null,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,

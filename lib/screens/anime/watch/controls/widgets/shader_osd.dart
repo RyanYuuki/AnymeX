@@ -24,17 +24,17 @@ class ShaderOsd extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.75),
+              color: Colors.black.opaque(0.75, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isCleared
                     ? Colors.white24
-                    : context.colors.primary.withValues(alpha: 0.5),
+                    : context.colors.primary.opaque(0.5, iReallyMeanIt: true),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.3),
+                  color: Colors.black.opaque(0.3, iReallyMeanIt: true),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),

@@ -131,7 +131,7 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                   width: double.infinity,
                   height: double.infinity,
                   color: context.colors.scrim
-                      .withValues(alpha: _overlayAnimation.value),
+                      .opaque(_overlayAnimation.value, iReallyMeanIt: true),
                 ),
               ),
               ValueListenableBuilder<bool>(
@@ -155,7 +155,7 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                       decoration: BoxDecoration(
                         color: widget.backgroundColor ??
                             context.colors.surfaceContainer
-                                .withValues(alpha: 0.82),
+                                .opaque(0.82, iReallyMeanIt: true),
                         borderRadius: const BorderRadius.only(
                           topLeft: Radius.circular(24),
                           bottomLeft: Radius.circular(24),
@@ -163,7 +163,7 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                         border: Border(
                           left: BorderSide(
                             color: context.colors.outlineVariant
-                                .withValues(alpha: 0.2),
+                                .opaque(0.2, iReallyMeanIt: true),
                             width: 1.0,
                           ),
                         ),
@@ -171,13 +171,13 @@ class _EpisodeSidePaneState extends State<EpisodeSidePane>
                           BoxShadow(
                             color: widget.shadowColor ??
                                 context.colors.shadow
-                                    .withValues(alpha: 0.3),
+                                    .opaque(0.3, iReallyMeanIt: true),
                             blurRadius: 20,
                             offset: const Offset(-4, 0),
                           ),
                           BoxShadow(
                             color: context.colors.primary
-                                .withValues(alpha: 0.1),
+                                .opaque(0.1, iReallyMeanIt: true),
                             blurRadius: 30,
                             offset: const Offset(-8, 0),
                           ),

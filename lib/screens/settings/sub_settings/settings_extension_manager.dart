@@ -300,7 +300,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                               style: TextStyle(
                                 fontSize: 12,
                                 color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.6),
+                                    .opaque(0.6, iReallyMeanIt: true),
                               ),
                             ),
                           ],
@@ -540,10 +540,10 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
         width: double.infinity,
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: colors.surfaceContainer.withValues(alpha: 0.4),
+          color: colors.surfaceContainer.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(18),
           border:
-              Border.all(color: colors.outlineVariant.withValues(alpha: 0.5)),
+              Border.all(color: colors.outlineVariant.opaque(0.5, iReallyMeanIt: true)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -637,7 +637,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: colors.errorContainer.withValues(alpha: 0.3),
+                  color: colors.errorContainer.opaque(0.3, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: AnymeXText(
@@ -672,7 +672,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                 decoration: BoxDecoration(
-                  color: colors.tertiaryContainer.withValues(alpha: 0.5),
+                  color: colors.tertiaryContainer.opaque(0.5, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Row(
@@ -714,7 +714,7 @@ class _SettingsExtensionManagerState extends State<SettingsExtensionManager> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
-            color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
+            color: colors.surfaceContainerHighest.opaque(0.6, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(8),
           ),
           child: AnymeXText(

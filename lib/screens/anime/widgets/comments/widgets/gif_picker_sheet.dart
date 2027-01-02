@@ -391,7 +391,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                     hintStyle: TextStyle(
                       fontSize: 13,
                       color:
-                          colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                          colorScheme.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
                     ),
                     prefixIcon: Icon(
                       Icons.search_rounded,
@@ -475,7 +475,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                           hintStyle: TextStyle(
                             fontSize: 12,
                             color: colorScheme.onSurfaceVariant
-                                .withValues(alpha: 0.6),
+                                .opaque(0.6, iReallyMeanIt: true),
                           ),
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(
@@ -522,7 +522,7 @@ class _GifPickerSheetState extends State<GifPickerSheet> {
                               Icons.sentiment_dissatisfied_rounded,
                               size: 40,
                               color: colorScheme.onSurfaceVariant
-                                  .withValues(alpha: 0.5),
+                                  .opaque(0.5, iReallyMeanIt: true),
                             ),
                             const SizedBox(height: 8),
                             AnymeXText(

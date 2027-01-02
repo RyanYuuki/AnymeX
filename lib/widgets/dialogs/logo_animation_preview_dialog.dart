@@ -710,7 +710,7 @@ class _LogoAnimationPreviewDialogState
       height: 40,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainerHighest.withValues(alpha: 0.5),
+        color: context.colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -843,9 +843,9 @@ class _LogoAnimationPreviewDialogState
           // Add Custom Logo Button
           AnymeXContainer(
             radius: 12,
-            color: context.colors.primary.withValues(alpha: 0.12),
+            color: context.colors.primary.opaque(0.12, iReallyMeanIt: true),
             border: Border.all(
-              color: context.colors.primary.withValues(alpha: 0.35),
+              color: context.colors.primary.opaque(0.35, iReallyMeanIt: true),
               width: 1.5,
             ),
             child: InkWell(
@@ -887,7 +887,7 @@ class _LogoAnimationPreviewDialogState
                 radius: 12,
                 margin: const EdgeInsets.only(bottom: 8),
                 color: isSelected
-                    ? context.colors.primary.withValues(alpha: 0.15)
+                    ? context.colors.primary.opaque(0.15, iReallyMeanIt: true)
                     : context.colors.surfaceContainer,
                 border: Border.all(
                   color: isSelected
@@ -934,7 +934,7 @@ class _LogoAnimationPreviewDialogState
                           decoration: BoxDecoration(
                             color: logo.sizeMode !=
                                     CustomLogoSizeMode.defaultSize
-                                ? context.colors.primary.withValues(alpha: 0.2)
+                                ? context.colors.primary.opaque(0.2, iReallyMeanIt: true)
                                 : context.colors.surfaceContainerHighest,
                             borderRadius: BorderRadius.circular(6),
                           ),

@@ -308,10 +308,10 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                       12 + MediaQuery.paddingOf(context).bottom,
                     ),
                     decoration: BoxDecoration(
-                      color: colors.surfaceContainer.withValues(alpha: 0.45),
+                      color: colors.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
                       border: Border(
                         top: BorderSide(
-                          color: colors.outlineVariant.withValues(alpha: 0.14),
+                          color: colors.outlineVariant.opaque(0.14, iReallyMeanIt: true),
                         ),
                       ),
                     ),
@@ -403,7 +403,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     final colorScheme = context.colors;
     final isListActivity =
         activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
-    final subtleText = colorScheme.onSurface.withValues(alpha: 0.65);
+    final subtleText = colorScheme.onSurface.opaque(0.65, iReallyMeanIt: true);
 
     if (!isListActivity) {
       return ActivityCard(
@@ -416,10 +416,10 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     final liked = activity.isLiked;
     final mediaAccent = parseActivityMediaColor(activity.mediaColor);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseSurface = colorScheme.surfaceContainer.withValues(alpha: 0.42);
+    final baseSurface = colorScheme.surfaceContainer.opaque(0.42, iReallyMeanIt: true);
     final cardBg = mediaAccent != null
         ? Color.alphaBlend(
-            mediaAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+            mediaAccent.opaque(isDark ? 0.22 : 0.16, iReallyMeanIt: true),
             baseSurface,
           )
         : baseSurface;
@@ -515,7 +515,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                 child: Material(
                   color: liked
                       ? const Color(0xFFFFB1C8)
-                      : Colors.white.withValues(alpha: isDark ? 0.08 : 0.14),
+                      : Colors.white.opaque(isDark ? 0.08 : 0.14, iReallyMeanIt: true),
                   borderRadius: BorderRadius.horizontal(
                     left: Radius.circular(innerRadius),
                     right: Radius.circular(midRadius),
@@ -544,7 +544,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
               const SizedBox(width: 4),
               Expanded(
                 child: Material(
-                  color: Colors.white.withValues(alpha: isDark ? 0.08 : 0.14),
+                  color: Colors.white.opaque(isDark ? 0.08 : 0.14, iReallyMeanIt: true),
                   borderRadius: BorderRadius.horizontal(
                     left: Radius.circular(midRadius),
                     right: Radius.circular(innerRadius),
@@ -581,7 +581,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     required int total,
   }) {
     final colorScheme = context.colors;
-    final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
+    final subtleText = colorScheme.onSurface.opaque(0.62, iReallyMeanIt: true);
     final currentUserId =
         Get.find<AnilistAuth>().profileData.value.id.toString();
     final isFirst = index == 0;
@@ -592,7 +592,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainer.withValues(alpha: 0.45),
+        color: colorScheme.surfaceContainer.opaque(0.45, iReallyMeanIt: true),
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(isFirst ? outer : inner),
           bottom: Radius.circular(isLast ? outer : inner),
@@ -763,7 +763,7 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                 Divider(
                   height: 1,
                   color: sheetContext.theme.colorScheme.outlineVariant
-                      .withValues(alpha: 0.3),
+                      .opaque(0.3, iReallyMeanIt: true),
                 ),
                 Expanded(
                   child: ListView.builder(
@@ -823,9 +823,9 @@ class _ActivityDetailsSheetState extends State<ActivityDetailsSheet> {
                       end: Alignment.centerRight,
                       colors: [
                         context.colors.surfaceContainer
-                            .withValues(alpha: 0.95),
+                            .opaque(0.95, iReallyMeanIt: true),
                         context.colors.surfaceContainer
-                            .withValues(alpha: 0.8),
+                            .opaque(0.8, iReallyMeanIt: true),
                         Colors.transparent,
                       ],
                       stops: const [0.0, 0.5, 1.0],

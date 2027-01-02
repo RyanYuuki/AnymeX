@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 OverlayEntry? _currentSnackBar;
 
 void _removeSnackBarEntry(OverlayEntry entry) {
@@ -328,17 +329,17 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
             color: _bgColor,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: cs.outline.withValues(alpha: 0.1),
+              color: cs.outline.opaque(0.1, iReallyMeanIt: true),
               width: 1,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
+                color: Colors.black.opaque(0.12, iReallyMeanIt: true),
                 blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
               BoxShadow(
-                color: _accentColor.withValues(alpha: 0.06),
+                color: _accentColor.opaque(0.06, iReallyMeanIt: true),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -369,7 +370,7 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
             _IconBubble(
               icon: widget.icon!,
               color: _accentColor,
-              bgColor: _accentColor.withValues(alpha: 0.12),
+              bgColor: _accentColor.opaque(0.12, iReallyMeanIt: true),
             ),
             const SizedBox(width: 12),
           ],
@@ -397,7 +398,7 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
                   overflow: TextOverflow.ellipsis,
                   style: widget.theme.textTheme.bodySmall?.copyWith(
                     color: cs.onSurface
-                        .withValues(alpha: widget.title != null ? 0.65 : 0.85),
+                        .opaque(widget.title != null ? 0.65 : 0.85, iReallyMeanIt: true),
                     height: 1.4,
                   ),
                 ),
@@ -412,13 +413,13 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
                 width: 28,
                 height: 28,
                 decoration: BoxDecoration(
-                  color: cs.onSurface.withValues(alpha: 0.07),
+                  color: cs.onSurface.opaque(0.07, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
                   Icons.close_rounded,
                   size: 15,
-                  color: cs.onSurface.withValues(alpha: 0.5),
+                  color: cs.onSurface.opaque(0.5, iReallyMeanIt: true),
                 ),
               ),
             ),
@@ -447,15 +448,15 @@ class _SnackBarWidgetState extends State<_SnackBarWidget>
           height: 3,
           child: Stack(
             children: [
-              Container(color: _accentColor.withValues(alpha: 0.08)),
+              Container(color: _accentColor.opaque(0.08, iReallyMeanIt: true)),
               FractionallySizedBox(
                 widthFactor: _progressAnimation.value,
                 child: Container(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: [
-                        _accentColor.withValues(alpha: 0.9),
-                        _accentColor.withValues(alpha: 0.4),
+                        _accentColor.opaque(0.9, iReallyMeanIt: true),
+                        _accentColor.opaque(0.4, iReallyMeanIt: true),
                       ],
                     ),
                   ),
@@ -529,7 +530,7 @@ class _ArcTimerPainter extends CustomPainter {
     final radius = (size.width / 2) - 2.5;
 
     final trackPaint = Paint()
-      ..color = color.withValues(alpha: 0.12)
+      ..color = color.opaque(0.12, iReallyMeanIt: true)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;

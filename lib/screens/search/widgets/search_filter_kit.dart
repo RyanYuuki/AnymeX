@@ -42,7 +42,7 @@ class FilterSidePane extends StatelessWidget {
               onTap: onClose,
               behavior: HitTestBehavior.opaque,
               child: Container(
-                color: Colors.black.withValues(alpha: 0.36),
+                color: Colors.black.opaque(0.36, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -60,19 +60,19 @@ class FilterSidePane extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color:
-                        colors.surface.withValues(alpha: isDark ? 0.88 : 0.94),
+                        colors.surface.opaque(isDark ? 0.88 : 0.94, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(26),
                     border: AnymeXBorder.boxBorder(
                       context,
                       width: 0.9,
                       specularColor: isDark
-                          ? Colors.white.withValues(alpha: 0.22)
-                          : Colors.white.withValues(alpha: 0.65),
+                          ? Colors.white.opaque(0.22, iReallyMeanIt: true)
+                          : Colors.white.opaque(0.65, iReallyMeanIt: true),
                     ),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black
-                            .withValues(alpha: isDark ? 0.45 : 0.14),
+                            .opaque(isDark ? 0.45 : 0.14, iReallyMeanIt: true),
                         blurRadius: 32,
                         offset: const Offset(-6, 8),
                       ),

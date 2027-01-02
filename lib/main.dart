@@ -1136,7 +1136,7 @@ class _FilterScreenState extends State<FilterScreen> {
                                   backgroundColor: Theme.of(context)
                                       .colorScheme
                                       .surfaceContainer
-                                      .withValues(alpha: 0.3),
+                                      .opaque(0.3, iReallyMeanIt: true),
                                   child: authService.isLoggedIn.value
                                       ? ClipRRect(
                                           borderRadius:

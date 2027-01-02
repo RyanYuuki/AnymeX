@@ -247,9 +247,9 @@ class MediaHeader extends StatelessWidget {
                   gradient: LinearGradient(
                     colors: isOled
                         ? [
-                            Colors.black.withValues(alpha: 0.50),
+                            Colors.black.opaque(0.50, iReallyMeanIt: true),
                             Colors.transparent,
-                            Colors.black.withValues(alpha: 0.70),
+                            Colors.black.opaque(0.70, iReallyMeanIt: true),
                             Colors.black,
                           ]
                         : [
@@ -304,7 +304,7 @@ class MediaHeader extends StatelessWidget {
                           borderRadius: BorderRadius.circular(posterRadius),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.35),
+                              color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                               blurRadius: 16,
                               offset: const Offset(0, 8),
                             ),

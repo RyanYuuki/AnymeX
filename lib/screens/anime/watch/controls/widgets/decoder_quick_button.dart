@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class DecoderQuickButton extends StatelessWidget {
   final bool isMobile;
   final bool _glass;
@@ -79,12 +80,12 @@ class DecoderQuickButton extends StatelessWidget {
                     color: const Color(0x66181818),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.18),
+                      color: Colors.white.opaque(0.18, iReallyMeanIt: true),
                       width: 1.0,
                     ),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.25),
+                        color: Colors.black.opaque(0.25, iReallyMeanIt: true),
                         blurRadius: 14,
                         spreadRadius: 1,
                       ),
@@ -131,7 +132,7 @@ class DecoderQuickButton extends StatelessWidget {
             letterSpacing: 0.2);
       } else {
         bg = isDark
-            ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.15)
+            ? theme.colorScheme.secondaryContainer.opaque(0.15, iReallyMeanIt: true)
             : theme.colorScheme.secondaryContainer;
         border = null;
         radius = isMobile ? 8.0 : 12.0;

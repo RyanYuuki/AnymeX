@@ -358,7 +358,7 @@ void _drawLeaf(Canvas canvas, int v, Color tint) {
   );
 
   final vein = Paint()
-    ..color = dark.withValues(alpha: 0.7)
+    ..color = dark.opaque(0.7, iReallyMeanIt: true)
     ..strokeWidth = 2
     ..strokeCap = StrokeCap.round;
   canvas.drawLine(const Offset(32, 10), const Offset(32, 54), vein);

@@ -313,7 +313,7 @@ class _AnymeXModerationActionSheetState
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               color:
-                                  colorScheme.primary.withValues(alpha: 0.15),
+                                  colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                               radius: 6,
                               child: AnymeXText(
                                 widget.targetClientType!.toUpperCase(),
@@ -338,10 +338,10 @@ class _AnymeXModerationActionSheetState
                 AnymeXContainer(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  color: actionColor.withValues(alpha: 0.15),
+                  color: actionColor.opaque(0.15, iReallyMeanIt: true),
                   radius: 8,
                   border:
-                      Border.all(color: actionColor.withValues(alpha: 0.4)),
+                      Border.all(color: actionColor.opaque(0.4, iReallyMeanIt: true)),
                   child: AnymeXText(
                     _getActionTitle(),
                     color: actionColor,
@@ -440,9 +440,9 @@ class _AnymeXModerationActionSheetState
             AnymeXContainer(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              color: actionColor.withValues(alpha: 0.08),
+              color: actionColor.opaque(0.08, iReallyMeanIt: true),
               radius: 8,
-              border: Border.all(color: actionColor.withValues(alpha: 0.2)),
+              border: Border.all(color: actionColor.opaque(0.2, iReallyMeanIt: true)),
               child: Row(
                 children: [
                   Icon(

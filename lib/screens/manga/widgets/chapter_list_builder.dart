@@ -1206,7 +1206,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
                   child: AnymeXProgressIndicator(
                     value: data.progressValue,
                     strokeWidth: 2.0,
-                    backgroundColor: colors.primary.withValues(alpha: 0.15),
+                    backgroundColor: colors.primary.opaque(0.15, iReallyMeanIt: true),
                   ),
                 ),
               ] else if (data.isRead || data.progressValue >= 0.95) ...[
@@ -1302,7 +1302,7 @@ class _ChapterListBuilderState extends State<ChapterListBuilder>
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             color: data.isSelected
-                ? colors.secondary.withValues(alpha: 0.4)
+                ? colors.secondary.opaque(0.4, iReallyMeanIt: true)
                 : colors.surfaceContainerHighest.opaque(0.4),
             borderRadius: BorderRadius.circular(12),
             border: Border.all(

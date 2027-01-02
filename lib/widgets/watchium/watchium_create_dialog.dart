@@ -189,7 +189,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
           foregroundColor: cs.onPrimary,
           disabledBackgroundColor:
               cs.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
-          disabledForegroundColor: cs.onSurface.withValues(alpha: 0.4),
+          disabledForegroundColor: cs.onSurface.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -312,7 +312,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
             activeTrackColor: cs.primary,
             inactiveTrackColor: cs.surfaceContainerHighest,
             thumbColor: cs.primary,
-            overlayColor: cs.primary.withValues(alpha: 0.15),
+            overlayColor: cs.primary.opaque(0.15, iReallyMeanIt: true),
             trackHeight: 4,
           ),
           child: Slider(
@@ -417,7 +417,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
           foregroundColor: cs.onPrimary,
           disabledBackgroundColor:
               cs.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
-          disabledForegroundColor: cs.onSurface.withValues(alpha: 0.4),
+          disabledForegroundColor: cs.onSurface.opaque(0.4, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -436,7 +436,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                       isLocalProxy ? Icons.block_rounded : Icons.add_rounded,
                       size: 18,
                       color: isLocalProxy
-                          ? cs.onSurface.withValues(alpha: 0.4)
+                          ? cs.onSurface.opaque(0.4, iReallyMeanIt: true)
                           : cs.onPrimary,
                     ),
               const SizedBox(width: 8),
@@ -449,7 +449,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                 variant: TextVariant.semiBold,
                 size: 14,
                 color: isLocalProxy
-                    ? cs.onSurface.withValues(alpha: 0.4)
+                    ? cs.onSurface.opaque(0.4, iReallyMeanIt: true)
                     : cs.onPrimary,
               ),
             ],
@@ -712,7 +712,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.12),
+                    color: Colors.green.opaque(0.12, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Icon(Icons.check_rounded,
@@ -730,7 +730,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 8, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.orange.withValues(alpha: 0.12),
+                      color: Colors.orange.opaque(0.12, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Row(
@@ -790,7 +790,7 @@ class _WatchiumCreateSheetState extends State<WatchiumCreateSheet> {
                     width: double.infinity,
                     height: 44,
                     foregroundColor: cs.primary,
-                    borderColor: cs.primary.withValues(alpha: 0.4),
+                    borderColor: cs.primary.opaque(0.4, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(12),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,

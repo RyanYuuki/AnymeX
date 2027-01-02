@@ -127,7 +127,7 @@ class NotificationScreen extends GetView<NotificationController> {
                 Icon(
                   Icons.lock_outline_rounded,
                   size: 56,
-                  color: colorScheme.primary.withValues(alpha: 0.6),
+                  color: colorScheme.primary.opaque(0.6, iReallyMeanIt: true),
                 ),
                 const SizedBox(height: 16),
                 const AnymeXText(
@@ -237,7 +237,7 @@ class NotificationScreen extends GetView<NotificationController> {
                                 Icons.notifications_off_outlined,
                                 size: 56,
                                 color: colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.4),
+                                    .opaque(0.4, iReallyMeanIt: true),
                               ),
                               const SizedBox(height: 16),
                               AnymeXText(
@@ -563,10 +563,10 @@ class NotificationScreen extends GetView<NotificationController> {
             if (controller.unreadCount.value > 0)
               AnymeXContainer(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                color: colorScheme.primary.withValues(alpha: 0.15),
+                color: colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                 radius: 10,
                 border: Border.all(
-                  color: colorScheme.primary.withValues(alpha: 0.3),
+                  color: colorScheme.primary.opaque(0.3, iReallyMeanIt: true),
                   width: 1,
                 ),
                 child: AnymeXText(
@@ -839,7 +839,7 @@ class _NotificationCard extends StatelessWidget {
                   color: categoryColor,
                   shadow: !notification.isRead
                       ? BoxShadow(
-                          color: categoryColor.withValues(alpha: 0.6),
+                          color: categoryColor.opaque(0.6, iReallyMeanIt: true),
                           blurRadius: 6,
                           spreadRadius: 1,
                         )
@@ -917,10 +917,10 @@ class _NotificationCard extends StatelessWidget {
                                 AnymeXContainer(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 8, vertical: 3),
-                                  color: categoryColor.withValues(alpha: 0.1),
+                                  color: categoryColor.opaque(0.1, iReallyMeanIt: true),
                                   radius: 6,
                                   border: Border.all(
-                                    color: categoryColor.withValues(alpha: 0.2),
+                                    color: categoryColor.opaque(0.2, iReallyMeanIt: true),
                                     width: 1,
                                   ),
                                   child: Row(
@@ -1161,7 +1161,7 @@ class _AvatarWithBadge extends StatelessWidget {
                   width: 2,
                 ),
                 shadow: BoxShadow(
-                  color: badgeColor.withValues(alpha: 0.4),
+                  color: badgeColor.opaque(0.4, iReallyMeanIt: true),
                   blurRadius: 4,
                   spreadRadius: 1,
                 ),
@@ -1288,7 +1288,7 @@ class _AnilistNotificationCard extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: badgeColor.withValues(alpha: 0.12),
+                        color: badgeColor.opaque(0.12, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: AnymeXText(

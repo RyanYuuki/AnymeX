@@ -916,7 +916,7 @@ class _CharacterStaffSheetContentState
                                             ? context.l10n.noMediaFoundOnYourList
                                             : context.l10n.noMediaFound,
                                         variant: TextVariant.semiBold,
-                                        color: theme.onSurface.withValues(alpha: 0.5),
+                                        color: theme.onSurface.opaque(0.5, iReallyMeanIt: true),
                                       ),
                                     ),
                                   );
@@ -1166,7 +1166,7 @@ class _CharacterStaffSheetContentState
                             end: Alignment.bottomCenter,
                             colors: [
                               Colors.transparent,
-                              Colors.black.withValues(alpha: 0.9),
+                              Colors.black.opaque(0.9, iReallyMeanIt: true),
                             ],
                           ),
                           borderRadius: const BorderRadius.vertical(
@@ -1290,7 +1290,7 @@ class _CharacterStaffSheetContentState
                                 gradient: LinearGradient(
                                   colors: [
                                     Colors.transparent,
-                                    Colors.black.withValues(alpha: 0.8),
+                                    Colors.black.opaque(0.8, iReallyMeanIt: true),
                                     Colors.black,
                                   ],
                                   begin: Alignment.topCenter,
@@ -1312,7 +1312,7 @@ class _CharacterStaffSheetContentState
                                     Shadow(
                                       offset: const Offset(0, 1),
                                       blurRadius: 3.0,
-                                      color: Colors.black.withValues(alpha: 0.8),
+                                      color: Colors.black.opaque(0.8, iReallyMeanIt: true),
                                     ),
                                   ],
                                 ),
@@ -1328,7 +1328,7 @@ class _CharacterStaffSheetContentState
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 4, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.6),
+                              color: Colors.black.opaque(0.6, iReallyMeanIt: true),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Row(
@@ -1416,7 +1416,7 @@ class _CharacterStaffSheetContentState
           styleSheet: MarkdownStyleSheet(
             p: TextStyle(
               fontSize: 14,
-              color: theme.onSurface.withValues(alpha: 0.8),
+              color: theme.onSurface.opaque(0.8, iReallyMeanIt: true),
                           ),
             strong: TextStyle(
               fontWeight: FontWeight.bold,
@@ -1445,7 +1445,7 @@ class _CharacterStaffSheetContentState
         styleSheet: MarkdownStyleSheet(
           p: TextStyle(
             fontSize: 14,
-            color: theme.onSurface.withValues(alpha: 0.8),
+            color: theme.onSurface.opaque(0.8, iReallyMeanIt: true),
                       ),
           strong: TextStyle(
             fontWeight: FontWeight.bold,
@@ -1503,7 +1503,7 @@ class _SpoilerWidgetState extends State<SpoilerWidget> {
                 styleSheet: MarkdownStyleSheet(
                   p: TextStyle(
                     fontSize: 14,
-                    color: colors.onSurface.withValues(alpha: 0.8),
+                    color: colors.onSurface.opaque(0.8, iReallyMeanIt: true),
                   ),
                   strong: TextStyle(
                     fontWeight: FontWeight.bold,

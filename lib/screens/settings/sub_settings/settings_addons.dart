@@ -410,7 +410,7 @@ class _SettingsAddonsState extends State<SettingsAddons> {
                         right: statusLabel,
                         colors: colors,
                         rightBg: isInstalled && isRunning
-                            ? Colors.green.withValues(alpha: 0.2)
+                            ? Colors.green.opaque(0.2, iReallyMeanIt: true)
                             : null,
                         rightFg: isInstalled && isRunning
                             ? Colors.greenAccent.shade200

@@ -359,8 +359,8 @@ class _ActivityCardState extends State<ActivityCard> {
                       begin: Alignment.centerLeft,
                       end: Alignment.centerRight,
                       colors: [
-                        context.colors.surface.withValues(alpha: 0.92),
-                        context.colors.surface.withValues(alpha: 0.4),
+                        context.colors.surface.opaque(0.92, iReallyMeanIt: true),
+                        context.colors.surface.opaque(0.4, iReallyMeanIt: true),
                         Colors.transparent,
                       ],
                     ),
@@ -486,7 +486,7 @@ class _ActivityCardState extends State<ActivityCard> {
     final colorScheme = context.colors;
     final isListActivity =
         activity.type == 'ANIME_LIST' || activity.type == 'MANGA_LIST';
-    final subtleText = colorScheme.onSurface.withValues(alpha: 0.62);
+    final subtleText = colorScheme.onSurface.opaque(0.62, iReallyMeanIt: true);
 
     final avatarWidget = GestureDetector(
       onTap: () {
@@ -588,10 +588,10 @@ class _ActivityCardState extends State<ActivityCard> {
 
     final mediaAccent = parseActivityMediaColor(activity.mediaColor);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final baseSurface = colorScheme.surfaceContainer.withValues(alpha: 0.42);
+    final baseSurface = colorScheme.surfaceContainer.opaque(0.42, iReallyMeanIt: true);
     final cardBg = mediaAccent != null
         ? Color.alphaBlend(
-            mediaAccent.withValues(alpha: isDark ? 0.22 : 0.16),
+            mediaAccent.opaque(isDark ? 0.22 : 0.16, iReallyMeanIt: true),
             baseSurface,
           )
         : baseSurface;
@@ -621,7 +621,7 @@ class _ActivityCardState extends State<ActivityCard> {
         color: cardBg,
         borderRadius: cardBorderRadius,
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.16),
+          color: colorScheme.outlineVariant.opaque(0.16, iReallyMeanIt: true),
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -884,7 +884,7 @@ class _ActivityActionChip extends StatelessWidget {
     final radius = BorderRadius.circular(isLikedHighlight ? 14 : 999);
     final bgColor = isLikedHighlight
         ? const Color(0xFFF6B7C8)
-        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.45);
+        : colorScheme.surfaceContainerHighest.opaque(0.45, iReallyMeanIt: true);
 
     return Material(
       color: bgColor,
@@ -941,10 +941,10 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
             width: 260,
             decoration: BoxDecoration(
               color: context.colors.surfaceContainerHighest
-                  .withValues(alpha: 0.42),
+                  .opaque(0.42, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: context.colors.outlineVariant.withValues(alpha: 0.22),
+                color: context.colors.outlineVariant.opaque(0.22, iReallyMeanIt: true),
               ),
             ),
           );
@@ -979,15 +979,15 @@ class _ActivityAnilistCardState extends State<_ActivityAnilistCard> {
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               color: context.colors.surfaceContainerHighest
-                  .withValues(alpha: 0.52),
+                  .opaque(0.52, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color:
-                    context.colors.outlineVariant.withValues(alpha: 0.28),
+                    context.colors.outlineVariant.opaque(0.28, iReallyMeanIt: true),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: context.colors.shadow.withValues(alpha: 0.05),
+                  color: context.colors.shadow.opaque(0.05, iReallyMeanIt: true),
                   blurRadius: 14,
                   offset: const Offset(0, 5),
                 ),

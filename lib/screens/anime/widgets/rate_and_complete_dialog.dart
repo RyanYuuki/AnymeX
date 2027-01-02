@@ -408,7 +408,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
                         color: selected
                             ? colorScheme.primary
                             : colorScheme.surfaceContainerHighest
-                                .withValues(alpha: 0.6),
+                                .opaque(0.6, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: AnymeXText(
@@ -445,7 +445,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.14),
+                color: colorScheme.primary.opaque(0.14, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: AnymeXText(
@@ -527,7 +527,7 @@ class _RateAndCompleteDialogState extends State<RateAndCompleteDialog> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+                color: colorScheme.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(

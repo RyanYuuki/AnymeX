@@ -354,7 +354,7 @@ class _SettingsExtensionsState extends State<SettingsExtensions> {
     showDialog(
       context: context,
       barrierDismissible: false,
-      barrierColor: Colors.black.withValues(alpha: 0.5),
+      barrierColor: Colors.black.opaque(0.5, iReallyMeanIt: true),
       builder: (_) => _AddRepoDialog(
         type: _tab,
         manager: targetManager,

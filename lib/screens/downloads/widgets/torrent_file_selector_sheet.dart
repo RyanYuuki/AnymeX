@@ -147,7 +147,7 @@ class _TorrentFileSelectorSheetState extends State<TorrentFileSelectorSheet> {
                 child: Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withValues(alpha: 0.5),
+                    color: colors.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(Icons.close_rounded,

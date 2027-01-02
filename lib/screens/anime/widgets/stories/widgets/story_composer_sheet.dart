@@ -9,6 +9,7 @@ import 'package:anymex/widgets/non_widgets/snackbar.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 void showStoryComposerSheet(BuildContext context) {
   AnymeXSheet.custom(
     const _StoryComposerSheet(),
@@ -103,10 +104,10 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              color: theme.colorScheme.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.15),
+                color: theme.colorScheme.outline.opaque(0.15, iReallyMeanIt: true),
               ),
             ),
             child: TextField(
@@ -123,7 +124,7 @@ class _StoryComposerSheetState extends State<_StoryComposerSheet> {
                 hintText: context.l10n.whatsOnYourMindAniList,
                 hintStyle: TextStyle(
                   fontSize: 13,
-                  color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.6),
+                  color: theme.colorScheme.onSurfaceVariant.opaque(0.6, iReallyMeanIt: true),
                 ),
                 border: InputBorder.none,
                 counterText: '',

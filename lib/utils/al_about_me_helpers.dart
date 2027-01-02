@@ -29,7 +29,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
         color: context.colors.surfaceContainer,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: context.colors.outlineVariant.withValues(alpha: 0.4),
+          color: context.colors.outlineVariant.opaque(0.4, iReallyMeanIt: true),
         ),
       ),
       clipBehavior: Clip.hardEdge,
@@ -50,7 +50,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
             Icon(Icons.visibility_off_rounded,
                 size: 16,
                 color: context.colors.onSurfaceVariant
-                    .withValues(alpha: 0.7)),
+                    .opaque(0.7, iReallyMeanIt: true)),
             const SizedBox(width: 8),
             AnymeXText(
               context.l10n.spoilerU2014TapToReveal,
@@ -58,7 +58,7 @@ class _AnilistSpoilerWidgetState extends State<AnilistSpoilerWidget> {
                 fontSize: 13,
                 fontWeight: FontWeight.w500,
                 color:
-                    context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+                    context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
                 fontStyle: FontStyle.italic,
               ),
             ),
@@ -247,9 +247,9 @@ class AnilistExternalTile extends StatelessWidget {
         margin: const EdgeInsets.symmetric(vertical: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
+          color: color.opaque(0.1, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.3)),
+          border: Border.all(color: color.opaque(0.3, iReallyMeanIt: true)),
         ),
         child: Row(
           children: [

@@ -222,11 +222,11 @@ class _UserRecommendationsPageState extends State<UserRecommendationsPage>
           children: [
             Icon(Icons.playlist_remove_rounded,
                 size: 48,
-                color: context.colors.onSurfaceVariant.withValues(alpha: 0.5)),
+                color: context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true)),
             const SizedBox(height: 12),
             AnymeXText(
               context.l10n.noRecommendationsFound,
-              color: context.colors.onSurfaceVariant.withValues(alpha: 0.7),
+              color: context.colors.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
               variant: TextVariant.semiBold,
             ),
           ],

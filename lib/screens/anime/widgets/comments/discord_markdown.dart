@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 // ---------------------------------------------------------------------------
 // DiscordMarkdown – main renderer
 // ---------------------------------------------------------------------------
@@ -155,7 +156,7 @@ class DiscordMarkdown extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             left: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+              color: colorScheme.outlineVariant.opaque(0.6, iReallyMeanIt: true),
               width: 3,
             ),
           ),
@@ -168,7 +169,7 @@ class DiscordMarkdown extends StatelessWidget {
           softWrap: true,
           text: TextSpan(
             style: baseStyle.copyWith(
-              color: colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+              color: colorScheme.onSurfaceVariant.opaque(0.7, iReallyMeanIt: true),
               fontSize: resolvedFontSize,
             ),
             children: spans,
@@ -248,7 +249,7 @@ class DiscordMarkdown extends StatelessWidget {
           fontFamily: 'monospace',
           fontSize: resolvedFontSize * 0.9,
           backgroundColor:
-              colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+              colorScheme.surfaceContainerHighest.opaque(0.5, iReallyMeanIt: true),
           color: colorScheme.onSurface,
         ),
       ),
@@ -293,7 +294,7 @@ class DiscordMarkdown extends StatelessWidget {
         text: match.group(1)!,
         style: TextStyle(
           decoration: TextDecoration.lineThrough,
-          decorationColor: colorScheme.onSurface.withValues(alpha: 0.5),
+          decorationColor: colorScheme.onSurface.opaque(0.5, iReallyMeanIt: true),
         ),
       ),
     );
@@ -580,8 +581,8 @@ class _InlineSpoilerState extends State<InlineSpoiler>
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
             decoration: BoxDecoration(
               color: !_revealed
-                  ? widget.colorScheme.onSurface.withValues(alpha: 0.25)
-                  : widget.colorScheme.onSurface.withValues(alpha: 0.08),
+                  ? widget.colorScheme.onSurface.opaque(0.25, iReallyMeanIt: true)
+                  : widget.colorScheme.onSurface.opaque(0.08, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(4),
             ),
             child: ClipRRect(
@@ -635,9 +636,9 @@ Widget _buildImageThumbnail(
     borderRadius: BorderRadius.circular(10),
     child: Container(
       decoration: BoxDecoration(
-        color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.15),
+        color: colorScheme.surfaceContainerHighest.opaque(0.15, iReallyMeanIt: true),
         border: Border.all(
-          color: colorScheme.outlineVariant.withValues(alpha: 0.25),
+          color: colorScheme.outlineVariant.opaque(0.25, iReallyMeanIt: true),
           width: 1,
         ),
         borderRadius: BorderRadius.circular(10),
@@ -736,7 +737,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                 style: TextStyle(
                   decoration: TextDecoration.lineThrough,
                   decorationColor:
-                      colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                      colorScheme.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                   fontSize: 14,
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -815,7 +816,7 @@ class MarkdownFormattingToolbar extends StatelessWidget {
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: colorScheme.primary.withValues(alpha: 0.15),
+                    color: colorScheme.primary.opaque(0.15, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: AnymeXText(
@@ -965,7 +966,7 @@ Widget _buildToolbarButton({
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
-            color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.25),
+            color: colorScheme.surfaceContainerHighest.opaque(0.25, iReallyMeanIt: true),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Center(child: child),

@@ -63,9 +63,9 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
   Widget build(BuildContext context) {
     final primary = context.colors.primary;
     final emptyColor =
-        context.colors.surfaceContainerHighest.withValues(alpha: 0.3);
+        context.colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true);
     final subtleText =
-        context.colors.onSurfaceVariant.withValues(alpha: 0.5);
+        context.colors.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true);
 
     
     final Map<int, int> levelMap = {};
@@ -158,10 +158,10 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: context.colors.surfaceContainerLow.withValues(alpha: 0.35),
+        color: context.colors.surfaceContainerLow.opaque(0.35, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: context.colors.outlineVariant.withValues(alpha: 0.3),
+          color: context.colors.outlineVariant.opaque(0.3, iReallyMeanIt: true),
         ),
       ),
       padding: const EdgeInsets.all(14),
@@ -241,7 +241,7 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                                   cellColor = emptyColor;
                                 } else {
                                   final opacity = 0.15 + (level / 10.0) * 0.85;
-                                  cellColor = primary.withValues(alpha: opacity);
+                                  cellColor = primary.opaque(opacity, iReallyMeanIt: true);
                                 }
 
                                 final tooltipText =
@@ -263,7 +263,7 @@ class _ActivityHeatmapState extends State<ActivityHeatmap> {
                                         border: Border.all(
                                           color: context
                                               .theme.colorScheme.outlineVariant
-                                              .withValues(alpha: 0.3),
+                                              .opaque(0.3, iReallyMeanIt: true),
                                         ),
                                       ),
                                       textStyle: TextStyle(

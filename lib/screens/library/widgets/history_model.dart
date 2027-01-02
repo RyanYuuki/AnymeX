@@ -835,10 +835,10 @@ class _LoaderLogSession {
                       width: double.infinity,
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: colors.surfaceContainer.withValues(alpha: 0.55),
+                        color: colors.surfaceContainer.opaque(0.55, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
-                          color: colors.outlineVariant.withValues(alpha: 0.18),
+                          color: colors.outlineVariant.opaque(0.18, iReallyMeanIt: true),
                           width: 0.8,
                         ),
                       ),
@@ -863,7 +863,7 @@ class _LoaderLogSession {
                                     color: isLatest
                                         ? colors.primary
                                         : colors.primary
-                                            .withValues(alpha: 0.55),
+                                            .opaque(0.55, iReallyMeanIt: true),
                                   ),
                                 ),
                                 const SizedBox(width: 10),

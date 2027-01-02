@@ -857,9 +857,9 @@ class _SettingsPlayerControlsState extends State<SettingsPlayerControls> {
     return Container(
       width: width,
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.32),
+        color: color.opaque(0.32, iReallyMeanIt: true),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.35),
+          color: Colors.white.opaque(0.35, iReallyMeanIt: true),
           width: 0.8,
         ),
       ),

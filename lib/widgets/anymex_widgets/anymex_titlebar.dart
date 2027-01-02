@@ -318,8 +318,8 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
     final dotColor = active
         ? color
         : (isDark
-            ? Colors.white.withValues(alpha: 0.22)
-            : Colors.black.withValues(alpha: 0.18));
+            ? Colors.white.opaque(0.22, iReallyMeanIt: true)
+            : Colors.black.opaque(0.18, iReallyMeanIt: true));
 
     return GestureDetector(
       onTap: onPressed,
@@ -334,13 +334,13 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
             color: dotColor,
             shape: BoxShape.circle,
             border: Border.all(
-              color: Colors.black.withValues(alpha: active ? 0.18 : 0.08),
+              color: Colors.black.opaque(active ? 0.18 : 0.08, iReallyMeanIt: true),
               width: 0.5,
             ),
             boxShadow: _trafficLightsHovered
                 ? [
                     BoxShadow(
-                      color: color.withValues(alpha: 0.35),
+                      color: color.opaque(0.35, iReallyMeanIt: true),
                       blurRadius: 4,
                     ),
                   ]
@@ -353,7 +353,7 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
               child: Icon(
                 icon,
                 size: 8.5,
-                color: Colors.black.withValues(alpha: 0.72),
+                color: Colors.black.opaque(0.72, iReallyMeanIt: true),
               ),
             ),
           ),
@@ -372,13 +372,13 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
       height: 40,
       decoration: BoxDecoration(
         color: isDark
-            ? Colors.black.withValues(alpha: isOled ? 0.42 : 0.22)
-            : Colors.white.withValues(alpha: 0.35),
+            ? Colors.black.opaque(isOled ? 0.42 : 0.22, iReallyMeanIt: true)
+            : Colors.white.opaque(0.35, iReallyMeanIt: true),
         border: Border(
           bottom: BorderSide(
             color: isOled
                 ? Colors.transparent
-                : defaultColor.withValues(alpha: isDark ? 0.06 : 0.08),
+                : defaultColor.opaque(isDark ? 0.06 : 0.08, iReallyMeanIt: true),
             width: 0.5,
           ),
         ),
@@ -401,7 +401,7 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: defaultColor.withValues(alpha: 0.88),
+                color: defaultColor.opaque(0.88, iReallyMeanIt: true),
                 letterSpacing: 0.3,
               ),
             ),
@@ -416,7 +416,7 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
                     AnymeXAnimatedLogo(
                       size: 26,
                       autoPlay: true,
-                      color: defaultColor.withValues(alpha: 0.85),
+                      color: defaultColor.opaque(0.85, iReallyMeanIt: true),
                     ),
                     if (Get.isRegistered<Settings>())
                       Obx(() {
@@ -436,12 +436,12 @@ class _TitleBarWidgetState extends State<_TitleBarWidget> {
                                       horizontal: 8, vertical: 3),
                                   decoration: BoxDecoration(
                                     color: context.colors.error
-                                        .withValues(alpha: 0.14),
+                                        .opaque(0.14, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                     border: AnymeXBorder.boxBorder(
                                       context,
                                       specularColor: context.colors.error
-                                          .withValues(alpha: 0.45),
+                                          .opaque(0.45, iReallyMeanIt: true),
                                     ),
                                   ),
                                   child: Row(

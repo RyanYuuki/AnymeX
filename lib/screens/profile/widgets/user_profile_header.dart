@@ -143,7 +143,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
             left: isDesktop ? 40.0 : 20.0,
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.4),
+                color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                 shape: BoxShape.circle,
               ),
               child: IconButton(
@@ -215,13 +215,13 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                         shadows: [
                                           Shadow(
                                             color:
-                                                Colors.black.withValues(alpha: 0.7),
+                                                Colors.black.opaque(0.7, iReallyMeanIt: true),
                                             blurRadius: 12,
                                             offset: const Offset(0, 2),
                                           ),
                                           Shadow(
                                             color:
-                                                Colors.black.withValues(alpha: 0.4),
+                                                Colors.black.opaque(0.4, iReallyMeanIt: true),
                                             blurRadius: 24,
                                             offset: const Offset(0, 4),
                                           ),
@@ -251,7 +251,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 10, vertical: 4),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 0.4),
+                                          color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                           borderRadius:
                                               BorderRadius.circular(20),
                                         ),
@@ -287,7 +287,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                 horizontal: 10, vertical: 4),
                                             decoration: BoxDecoration(
                                               color:
-                                                  Colors.black.withValues(alpha: 0.4),
+                                                  Colors.black.opaque(0.4, iReallyMeanIt: true),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                             ),
@@ -329,7 +329,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                               horizontal: 10, vertical: 4),
                                           decoration: BoxDecoration(
                                             color:
-                                                Colors.black.withValues(alpha: 0.4),
+                                                Colors.black.opaque(0.4, iReallyMeanIt: true),
                                             borderRadius:
                                                 BorderRadius.circular(20),
                                           ),
@@ -420,11 +420,11 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                               ? const Color(0xFFE85D75)
                                               : context.colors
                                                   .primaryContainer
-                                                  .withValues(alpha: 0.4))
+                                                  .opaque(0.4, iReallyMeanIt: true))
                                           : (widget.isFollowingUser == true
                                               ? context
                                                   .theme.colorScheme.primary
-                                              : Colors.black.withValues(alpha: 0.4)),
+                                              : Colors.black.opaque(0.4, iReallyMeanIt: true)),
                                       borderRadius: BorderRadius.circular(10),
                                       border: _isFollowHovered
                                           ? Border.all(
@@ -433,7 +433,7 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                       ? const Color(0xFFE85D75)
                                                       : context.theme
                                                           .colorScheme.primary
-                                                          .withValues(alpha: 0.5),
+                                                          .opaque(0.5, iReallyMeanIt: true),
                                             )
                                           : null,
                                       boxShadow: _isFollowHovered
@@ -442,10 +442,10 @@ class _UserProfileHeaderState extends State<UserProfileHeader> {
                                                 color: widget.isFollowingUser ==
                                                         true
                                                     ? const Color(0xFFE85D75)
-                                                        .withValues(alpha: 0.3)
+                                                        .opaque(0.3, iReallyMeanIt: true)
                                                     : context.colors
                                                         .primary
-                                                        .withValues(alpha: 0.3),
+                                                        .opaque(0.3, iReallyMeanIt: true),
                                                 blurRadius: 10,
                                                 spreadRadius: 1,
                                               ),

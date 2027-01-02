@@ -3,6 +3,7 @@ import 'package:anymex/widgets/anymex_widgets/anymex_tile_builder.dart';
 import 'package:flutter/material.dart';
 import 'package:anymex/widgets/anymex_widgets/anymex_text.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class DynamicStyleSelector<T> extends StatefulWidget {
   final List<T> values;
   final T selectedValue;
@@ -58,10 +59,10 @@ class _DynamicStyleSelectorState<T> extends State<DynamicStyleSelector<T>> {
             width: double.infinity,
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerLow.withValues(alpha: 0.5),
+              color: theme.colorScheme.surfaceContainerLow.opaque(0.5, iReallyMeanIt: true),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: theme.colorScheme.outline.withValues(alpha: 0.08),
+                color: theme.colorScheme.outline.opaque(0.08, iReallyMeanIt: true),
               ),
             ),
             child: Column(

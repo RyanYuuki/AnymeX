@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class SeekPreviewCard extends StatelessWidget {
   final SeekPreviewEngine engine;
   final Duration position;
@@ -30,12 +31,12 @@ class SeekPreviewCard extends StatelessWidget {
         color: cs.surfaceContainerHighest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: cs.outlineVariant.withValues(alpha: 0.5),
+          color: cs.outlineVariant.opaque(0.5, iReallyMeanIt: true),
           width: 1.5,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
+            color: Colors.black.opaque(0.4, iReallyMeanIt: true),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -65,7 +66,7 @@ class SeekPreviewCard extends StatelessWidget {
                 child: Center(
                   child: Icon(
                     Icons.play_circle_outline_rounded,
-                    color: cs.onSurfaceVariant.withValues(alpha: 0.5),
+                    color: cs.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                     size: 32,
                   ),
                 ),

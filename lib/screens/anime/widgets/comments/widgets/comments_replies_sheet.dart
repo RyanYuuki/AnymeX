@@ -494,7 +494,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(isRoot ? 14 : 18),
           color: isHighlighted
-              ? colorScheme.primary.withValues(alpha: 0.12)
+              ? colorScheme.primary.opaque(0.12, iReallyMeanIt: true)
               : Colors.transparent,
         ),
         padding: isRoot
@@ -749,7 +749,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                   size: Size(avatarCenter + 6, 15),
                   painter: _HookLinePainter(
                     startX: avatarCenter,
-                    color: colorScheme.outlineVariant.withValues(alpha: 0.35),
+                    color: colorScheme.outlineVariant.opaque(0.35, iReallyMeanIt: true),
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -757,7 +757,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                   '@$parentUsername',
                   size: 11,
                   variant: TextVariant.bold,
-                  color: colorScheme.primary.withValues(alpha: 0.85),
+                  color: colorScheme.primary.opaque(0.85, iReallyMeanIt: true),
                   maxLines: 1,
                 ),
                 const SizedBox(width: 4),
@@ -765,7 +765,7 @@ class _CommentsRepliesSheetState extends State<CommentsRepliesSheet> {
                   child: AnymeXText(
                     parentSnippet,
                     size: 10.5,
-                    color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
+                    color: colorScheme.onSurfaceVariant.opaque(0.5, iReallyMeanIt: true),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),

@@ -293,8 +293,8 @@ class _SettingsPlayerSubtitlesState extends State<SettingsPlayerSubtitles> {
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.black.withValues(alpha: 0.1),
-                          Colors.black.withValues(alpha: 0.45),
+                          Colors.black.opaque(0.1, iReallyMeanIt: true),
+                          Colors.black.opaque(0.45, iReallyMeanIt: true),
                         ],
                       ),
                     ),

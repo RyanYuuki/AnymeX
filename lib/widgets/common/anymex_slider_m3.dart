@@ -51,9 +51,9 @@ class AnymeXSliderM3Theme {
     final resolvedActive = activeColor ?? scheme.primary;
     return AnymeXSliderM3Theme(
       activeColor: resolvedActive,
-      inactiveColor: inactiveColor ?? resolvedActive.withValues(alpha: 0.2),
+      inactiveColor: inactiveColor ?? resolvedActive.opaque(0.2, iReallyMeanIt: true),
       secondaryActiveColor:
-          secondaryActiveColor ?? resolvedActive.withValues(alpha: 0.4),
+          secondaryActiveColor ?? resolvedActive.opaque(0.4, iReallyMeanIt: true),
       height: height,
       trackHeight: trackHeight,
       outerRadius: outerRadius,

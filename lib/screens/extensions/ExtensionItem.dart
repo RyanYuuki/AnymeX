@@ -249,7 +249,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.12),
+              color: Colors.black.opaque(0.12, iReallyMeanIt: true),
               blurRadius: 4,
               offset: const Offset(0, 1),
             ),
@@ -292,7 +292,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
       return Container(
         margin: EdgeInsets.fromLTRB(2, 0, 2, widget.isLast ? 4 : 2),
         decoration: BoxDecoration(
-          color: theme.surfaceContainerHighest.withValues(alpha: 0.35),
+          color: theme.surfaceContainerHighest.opaque(0.35, iReallyMeanIt: true),
           borderRadius: tileRadius,
         ),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -310,7 +310,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.10),
+                          color: Colors.black.opaque(0.10, iReallyMeanIt: true),
                           blurRadius: 10,
                           offset: const Offset(0, 3),
                         ),
@@ -319,7 +319,7 @@ class _ExtensionListTileWidgetState extends State<ExtensionListTileWidget> {
                     child: ClipRRect(
                       borderRadius: BorderRadius.circular(16),
                       child: Container(
-                        color: theme.surfaceContainerHighest.withValues(alpha: 0.55),
+                        color: theme.surfaceContainerHighest.opaque(0.55, iReallyMeanIt: true),
                         child: buildMainIcon(),
                       ),
                     ),
@@ -586,7 +586,7 @@ Widget _actionButton({
   return Tooltip(
     message: tooltip,
     child: Material(
-      color: color.withValues(alpha: 0.7),
+      color: color.opaque(0.7, iReallyMeanIt: true),
       borderRadius: borderRadius,
       clipBehavior: Clip.antiAlias,
       child: InkWell(

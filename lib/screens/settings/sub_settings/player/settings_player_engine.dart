@@ -385,7 +385,7 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                     Container(
                       padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
-                        color: colors.primary.withValues(alpha: 0.15),
+                        color: colors.primary.opaque(0.15, iReallyMeanIt: true),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Icon(Icons.description_rounded,
@@ -404,7 +404,7 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                           AnymeXText(
                             context.l10n.customPlayerFlagsParameters,
                             variant: TextVariant.semiBold,
-                            color: colors.onSurface.withValues(alpha: 0.6),
+                            color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                             size: 12,
                           ),
                         ],
@@ -434,10 +434,10 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color:
-                        colors.surfaceContainerHighest.withValues(alpha: 0.4),
+                        colors.surfaceContainerHighest.opaque(0.4, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(
-                        color: colors.outline.withValues(alpha: 0.1)),
+                        color: colors.outline.opaque(0.1, iReallyMeanIt: true)),
                   ),
                   child: Row(
                     children: [
@@ -472,7 +472,7 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                 AnymeXText(
                   context.l10n.oneOptionPerLineLikeHwdec,
                   variant: TextVariant.regular,
-                  color: colors.onSurface.withValues(alpha: 0.6),
+                  color: colors.onSurface.opaque(0.6, iReallyMeanIt: true),
                   size: 11,
                 ),
                 const SizedBox(height: 12),
@@ -480,10 +480,10 @@ class _SettingsPlayerEngineState extends State<SettingsPlayerEngine> {
                   child: Container(
                     decoration: BoxDecoration(
                       color:
-                          colors.surfaceContainerHighest.withValues(alpha: 0.3),
+                          colors.surfaceContainerHighest.opaque(0.3, iReallyMeanIt: true),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                          color: colors.outline.withValues(alpha: 0.2)),
+                          color: colors.outline.opaque(0.2, iReallyMeanIt: true)),
                     ),
                     padding: const EdgeInsets.all(12),
                     child: TextField(

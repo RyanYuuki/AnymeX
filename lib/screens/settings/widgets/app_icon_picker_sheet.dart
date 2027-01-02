@@ -257,9 +257,9 @@ class _AppIconPickerSheetState extends State<AppIconPickerSheet> {
                     end: Alignment.bottomCenter,
                     stops: const [0.0, 0.45, 1.0],
                     colors: [
-                      colors.surfaceContainer.withValues(alpha: 0.0),
-                      colors.surfaceContainer.withValues(alpha: 0.72),
-                      colors.surfaceContainer.withValues(alpha: 0.96),
+                      colors.surfaceContainer.opaque(0.0, iReallyMeanIt: true),
+                      colors.surfaceContainer.opaque(0.72, iReallyMeanIt: true),
+                      colors.surfaceContainer.opaque(0.96, iReallyMeanIt: true),
                     ],
                   ),
                 ),
@@ -540,13 +540,13 @@ class _LayeredAppIconPreview extends StatelessWidget {
         borderRadius: radius,
         gradient: background.gradient,
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.14),
+          color: Colors.white.opaque(0.14, iReallyMeanIt: true),
           width: 0.8,
         ),
         boxShadow: showShadow
             ? [
                 BoxShadow(
-                  color: background.endColor.withValues(alpha: 0.45),
+                  color: background.endColor.opaque(0.45, iReallyMeanIt: true),
                   blurRadius: 24,
                   offset: const Offset(0, 10),
                 ),

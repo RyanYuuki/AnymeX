@@ -357,10 +357,10 @@ class _ListExporterPageState extends State<ListExporterPage> {
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+                    color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: colorScheme.outlineVariant.withValues(alpha: 0.2),
+                      color: colorScheme.outlineVariant.opaque(0.2, iReallyMeanIt: true),
                     ),
                   ),
                   child: Column(

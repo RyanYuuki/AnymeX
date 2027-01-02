@@ -211,7 +211,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
 
     return Container(
       decoration: BoxDecoration(
-        color: theme.surfaceContainer.withValues(alpha: 0.2),
+        color: theme.surfaceContainer.opaque(0.2, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(12),
       ),
       padding: const EdgeInsets.all(16),
@@ -346,7 +346,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
                 style: TextStyle(
                   fontWeight: FontWeight.w600,
                   fontSize: 12,
-                  color: theme.onSurface.withValues(alpha: 0.7),
+                  color: theme.onSurface.opaque(0.7, iReallyMeanIt: true),
                 ),
               ),
               const SizedBox(height: 2),
@@ -372,7 +372,7 @@ class ExtensionTestResultItemState extends State<ExtensionTestResultItem> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: theme.primary.withValues(alpha: 0.2),
+          color: theme.primary.opaque(0.2, iReallyMeanIt: true),
           borderRadius: BorderRadius.circular(8),
         ),
         child: Icon(Icons.extension, color: theme.primary, size: 24),

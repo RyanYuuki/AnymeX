@@ -269,9 +269,9 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                   end: Alignment.bottomCenter,
                   stops: const [0.0, 0.4, 0.85, 1.0],
                   colors: [
-                    theme.surface.withValues(alpha: 0.62),
-                    theme.surface.withValues(alpha: 0.78),
-                    theme.surface.withValues(alpha: 0.94),
+                    theme.surface.opaque(0.62, iReallyMeanIt: true),
+                    theme.surface.opaque(0.78, iReallyMeanIt: true),
+                    theme.surface.opaque(0.94, iReallyMeanIt: true),
                     theme.surface,
                   ],
                 ),
@@ -606,7 +606,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                         borderRadius: BorderRadius.circular(posterRadius),
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.35),
+                            color: Colors.black.opaque(0.35, iReallyMeanIt: true),
                             blurRadius: 16,
                             offset: const Offset(0, 8),
                           ),
@@ -976,14 +976,14 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.opaque(0.08, iReallyMeanIt: true),
         borderRadius: BorderRadius.circular(4),
-        border: Border.all(color: color.withValues(alpha: 0.15), width: 0.5),
+        border: Border.all(color: color.opaque(0.15, iReallyMeanIt: true), width: 0.5),
       ),
       child: AnymeXText(
         text,
         style: TextStyle(
-          color: color.withValues(alpha: 0.85),
+          color: color.opaque(0.85, iReallyMeanIt: true),
           fontSize: 9.5,
           fontWeight: FontWeight.w600,
         ),
@@ -1059,7 +1059,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                                     height: 68,
                                     decoration: BoxDecoration(
                                       color: theme.surfaceContainer
-                                          .withValues(alpha: 0.5),
+                                          .opaque(0.5, iReallyMeanIt: true),
                                       borderRadius: BorderRadius.circular(10),
                                     ),
                                     child: Center(
@@ -1067,7 +1067,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                                         episode.number,
                                         style: TextStyle(
                                           color:
-                                              theme.onSurface.withValues(alpha: 0.3),
+                                              theme.onSurface.opaque(0.3, iReallyMeanIt: true),
                                           fontSize: 16,
                                           fontWeight: FontWeight.w800,
                                         ),
@@ -1078,14 +1078,14 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                           Positioned.fill(
                             child: Container(
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.15),
+                                color: Colors.black.opaque(0.15, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Center(
                                 child: Container(
                                   padding: const EdgeInsets.all(6),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.45),
+                                    color: Colors.black.opaque(0.45, iReallyMeanIt: true),
                                     shape: BoxShape.circle,
                                   ),
                                   child: const Icon(
@@ -1104,7 +1104,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 6, vertical: 2),
                               decoration: BoxDecoration(
-                                color: Colors.black.withValues(alpha: 0.75),
+                                color: Colors.black.opaque(0.75, iReallyMeanIt: true),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: AnymeXText(
@@ -1132,7 +1132,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                                   value: progress,
                                   minHeight: 3,
                                   backgroundColor:
-                                      Colors.white.withValues(alpha: 0.2),
+                                      Colors.white.opaque(0.2, iReallyMeanIt: true),
                                   color: theme.primary,
                                 ),
                               ),
@@ -1151,7 +1151,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                                   : 'Episode ${episode.number}',
                               style: TextStyle(
                                 color: isWatched
-                                    ? theme.onSurface.withValues(alpha: 0.4)
+                                    ? theme.onSurface.opaque(0.4, iReallyMeanIt: true)
                                     : theme.onSurface,
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -1239,14 +1239,14 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.delete_rounded, size: 16),
-                color: theme.error.withValues(alpha: 0.85),
+                color: theme.error.opaque(0.85, iReallyMeanIt: true),
                 onPressed: onDelete,
                 style: IconButton.styleFrom(
-                  backgroundColor: theme.error.withValues(alpha: 0.06),
+                  backgroundColor: theme.error.opaque(0.06, iReallyMeanIt: true),
                   padding: const EdgeInsets.all(8),
                   minimumSize: const Size(36, 36),
                   side: BorderSide(
-                    color: theme.error.withValues(alpha: 0.18),
+                    color: theme.error.opaque(0.18, iReallyMeanIt: true),
                     width: 1,
                   ),
                   shape: RoundedRectangleBorder(
@@ -1263,13 +1263,13 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: theme.onSurface.withValues(alpha: 0.04),
+                color: theme.onSurface.opaque(0.04, iReallyMeanIt: true),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: AnymeXText(
                 episode.episode.desc!,
                 style: TextStyle(
-                  color: theme.onSurface.withValues(alpha: 0.55),
+                  color: theme.onSurface.opaque(0.55, iReallyMeanIt: true),
                   fontSize: 11.5,
                   height: 1.3,
                 ),
@@ -1343,7 +1343,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                         width: 52,
                         height: 76,
                         decoration: BoxDecoration(
-                          color: theme.surfaceContainer.withValues(alpha: 0.5),
+                          color: theme.surfaceContainer.opaque(0.5, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(10),
                           image: firstImageFile != null
                               ? DecorationImage(
@@ -1357,7 +1357,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
                                 child: Icon(
                                   HugeIcons.strokeRoundedBook02,
                                   size: 24,
-                                  color: theme.primary.withValues(alpha: 0.4),
+                                  color: theme.primary.opaque(0.4, iReallyMeanIt: true),
                                 ),
                               )
                             : null,
@@ -1435,14 +1435,14 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
               const SizedBox(width: 8),
               IconButton(
                 icon: const Icon(Icons.delete_rounded, size: 16),
-                color: theme.error.withValues(alpha: 0.85),
+                color: theme.error.opaque(0.85, iReallyMeanIt: true),
                 onPressed: onDelete,
                 style: IconButton.styleFrom(
-                  backgroundColor: theme.error.withValues(alpha: 0.06),
+                  backgroundColor: theme.error.opaque(0.06, iReallyMeanIt: true),
                   padding: const EdgeInsets.all(8),
                   minimumSize: const Size(36, 36),
                   side: BorderSide(
-                    color: theme.error.withValues(alpha: 0.18),
+                    color: theme.error.opaque(0.18, iReallyMeanIt: true),
                     width: 1,
                   ),
                   shape: RoundedRectangleBorder(
@@ -1468,13 +1468,13 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
             Icon(
               HugeIcons.strokeRoundedDownload04,
               size: 36,
-              color: theme.onSurface.withValues(alpha: 0.12),
+              color: theme.onSurface.opaque(0.12, iReallyMeanIt: true),
             ),
             const SizedBox(height: 14),
             AnymeXText(
               context.l10n.nothingDownloadedYet,
               style: TextStyle(
-                color: theme.onSurface.withValues(alpha: 0.5),
+                color: theme.onSurface.opaque(0.5, iReallyMeanIt: true),
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
                 letterSpacing: -0.2,
@@ -1484,7 +1484,7 @@ class _DownloadedMediaViewState extends State<DownloadedMediaView> {
             AnymeXText(
               context.l10n.mediaYouDownloadWillAppearHere,
               style: TextStyle(
-                color: theme.onSurface.withValues(alpha: 0.28),
+                color: theme.onSurface.opaque(0.28, iReallyMeanIt: true),
                 fontSize: 13,
               ),
             ),

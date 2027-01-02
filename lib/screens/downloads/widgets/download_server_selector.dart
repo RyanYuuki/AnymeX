@@ -468,10 +468,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: theme.primary.withValues(alpha: 0.12),
+                                          color: theme.primary.opaque(0.12, iReallyMeanIt: true),
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                              color: theme.primary.withValues(alpha: 0.3)),
+                                              color: theme.primary.opaque(0.3, iReallyMeanIt: true)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -500,10 +500,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 6, vertical: 3),
                                         decoration: BoxDecoration(
-                                          color: Colors.purple.withValues(alpha: 0.12),
+                                          color: Colors.purple.opaque(0.12, iReallyMeanIt: true),
                                           borderRadius: BorderRadius.circular(6),
                                           border: Border.all(
-                                              color: Colors.purple.withValues(alpha: 0.3)),
+                                              color: Colors.purple.opaque(0.3, iReallyMeanIt: true)),
                                         ),
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
@@ -543,10 +543,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.orange.withValues(alpha: 0.12),
+                                        color: Colors.orange.opaque(0.12, iReallyMeanIt: true),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                            color: Colors.orange.withValues(alpha: 0.3)),
+                                            color: Colors.orange.opaque(0.3, iReallyMeanIt: true)),
                                       ),
                                       child: AnymeXText(context.l10n.hls,
                                           style: const TextStyle(
@@ -559,10 +559,10 @@ class _DownloadServerSelectorState extends State<DownloadServerSelector> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 7, vertical: 3),
                                       decoration: BoxDecoration(
-                                        color: Colors.green.withValues(alpha: 0.12),
+                                        color: Colors.green.opaque(0.12, iReallyMeanIt: true),
                                         borderRadius: BorderRadius.circular(6),
                                         border: Border.all(
-                                            color: Colors.green.withValues(alpha: 0.3)),
+                                            color: Colors.green.opaque(0.3, iReallyMeanIt: true)),
                                       ),
                                       child: AnymeXText(context.l10n.direct,
                                           style: const TextStyle(

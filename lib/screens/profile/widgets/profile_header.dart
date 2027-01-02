@@ -347,12 +347,12 @@ class DesktopProfileHeader extends StatelessWidget {
                                   color: context.colors.onSurface,
                                   shadows: [
                                     Shadow(
-                                      color: Colors.black.withValues(alpha: 0.7),
+                                      color: Colors.black.opaque(0.7, iReallyMeanIt: true),
                                       blurRadius: 12,
                                       offset: const Offset(0, 2),
                                     ),
                                     Shadow(
-                                      color: Colors.black.withValues(alpha: 0.4),
+                                      color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                       blurRadius: 24,
                                       offset: const Offset(0, 4),
                                     ),
@@ -370,7 +370,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                         vertical: 4,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: Colors.black.withValues(alpha: 0.4),
+                                        color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                         borderRadius: BorderRadius.circular(
                                           20,
                                         ),
@@ -423,9 +423,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                               vertical: 4,
                                             ),
                                             decoration: BoxDecoration(
-                                              color: Colors.black.withValues(alpha: 
-                                                0.4,
-                                              ),
+                                              color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                               borderRadius:
                                                   BorderRadius.circular(20),
                                             ),
@@ -459,9 +457,7 @@ class DesktopProfileHeader extends StatelessWidget {
                                           vertical: 4,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: Colors.black.withValues(alpha: 
-                                            0.4,
-                                          ),
+                                          color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                           borderRadius: BorderRadius.circular(
                                             20,
                                           ),
@@ -705,7 +701,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.black.withValues(alpha: 0.4),
+                                  color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Row(
@@ -739,7 +735,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(
@@ -769,7 +765,7 @@ class MobileProfileHeaderSliver extends StatelessWidget {
                                     vertical: 4,
                                   ),
                                   decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.4),
+                                    color: Colors.black.opaque(0.4, iReallyMeanIt: true),
                                     borderRadius: BorderRadius.circular(20),
                                   ),
                                   child: Row(

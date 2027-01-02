@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:anymex/database/kv_helper.dart';
 
+import 'package:anymex/utils/theme_extensions.dart';
 class FpsMeter extends StatefulWidget {
   const FpsMeter({super.key});
 
@@ -94,7 +95,7 @@ class _FpsMeterState extends State<FpsMeter> {
       return (
         bg: theme.colorScheme.surfaceContainer,
         text: theme.colorScheme.onSurfaceVariant,
-        border: theme.colorScheme.outlineVariant.withValues(alpha: 0.5),
+        border: theme.colorScheme.outlineVariant.opaque(0.5, iReallyMeanIt: true),
       );
     }
     if (fps >= 55) {
@@ -102,7 +103,7 @@ class _FpsMeterState extends State<FpsMeter> {
           ? (
               bg: const Color(0xFF133824),
               text: const Color(0xFF7BEAA2),
-              border: const Color(0xFF215E3C).withValues(alpha: 0.7),
+              border: const Color(0xFF215E3C).opaque(0.7, iReallyMeanIt: true),
             )
           : (
               bg: const Color(0xFFD7F8E3),
@@ -114,7 +115,7 @@ class _FpsMeterState extends State<FpsMeter> {
           ? (
               bg: const Color(0xFF3E2D11),
               text: const Color(0xFFFFC664),
-              border: const Color(0xFF6E4F18).withValues(alpha: 0.7),
+              border: const Color(0xFF6E4F18).opaque(0.7, iReallyMeanIt: true),
             )
           : (
               bg: const Color(0xFFFFF0D4),
@@ -126,7 +127,7 @@ class _FpsMeterState extends State<FpsMeter> {
           ? (
               bg: const Color(0xFF3E1919),
               text: const Color(0xFFFF8585),
-              border: const Color(0xFF6F2626).withValues(alpha: 0.7),
+              border: const Color(0xFF6F2626).opaque(0.7, iReallyMeanIt: true),
             )
           : (
               bg: const Color(0xFFFFDCDD),
@@ -171,16 +172,16 @@ class _FpsMeterState extends State<FpsMeter> {
                 ),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHighest
-                      .withValues(alpha: isDark ? 0.88 : 0.94),
+                      .opaque(isDark ? 0.88 : 0.94, iReallyMeanIt: true),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
                     color: theme.colorScheme.outlineVariant
-                        .withValues(alpha: isDark ? 0.35 : 0.5),
+                        .opaque(isDark ? 0.35 : 0.5, iReallyMeanIt: true),
                     width: 1.0,
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.12),
+                      color: Colors.black.opaque(isDark ? 0.28 : 0.12, iReallyMeanIt: true),
                       blurRadius: 10,
                       offset: const Offset(0, 3),
                     ),

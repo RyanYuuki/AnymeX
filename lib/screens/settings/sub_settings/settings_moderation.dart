@@ -99,10 +99,10 @@ class _SettingsModerationState extends State<SettingsModeration> {
                             AnymeXContainer(
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 6),
-                              color: roleColor.withValues(alpha: 0.15),
+                              color: roleColor.opaque(0.15, iReallyMeanIt: true),
                               radius: 12,
                               border: Border.all(
-                                color: roleColor.withValues(alpha: 0.35),
+                                color: roleColor.opaque(0.35, iReallyMeanIt: true),
                               ),
                               child: AnymeXText(
                                 CommentumRoleConfig.getRoleLabel(role).toUpperCase(),
@@ -336,7 +336,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
             width: 40,
             height: 4,
             margin: const EdgeInsets.only(bottom: 16),
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.3),
+            color: colorScheme.onSurfaceVariant.opaque(0.3, iReallyMeanIt: true),
             radius: 2,
           ),
           AnymeXText(
@@ -465,9 +465,9 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                             horizontal: 14, vertical: 12),
                         decoration: BoxDecoration(
                           color: isSelected
-                              ? colorScheme.primary.withValues(alpha: 0.1)
+                              ? colorScheme.primary.opaque(0.1, iReallyMeanIt: true)
                               : colorScheme.surfaceContainer
-                                  .withValues(alpha: 0.5),
+                                  .opaque(0.5, iReallyMeanIt: true),
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: isSelected
@@ -481,7 +481,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                             AnymeXContainer(
                               padding: const EdgeInsets.all(8),
                               color: isSelected
-                                  ? colorScheme.primary.withValues(alpha: 0.2)
+                                  ? colorScheme.primary.opaque(0.2, iReallyMeanIt: true)
                                   : colorScheme.surface,
                               radius: 8,
                               child: Image.asset(
@@ -689,7 +689,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                           child: AnymeXContainer(
                             padding: const EdgeInsets.all(12),
                             color: colorScheme.surfaceContainer
-                                .withValues(alpha: 0.3),
+                                .opaque(0.3, iReallyMeanIt: true),
                             radius: 12,
                             child: Row(
                               children: [
@@ -722,7 +722,7 @@ class _UserSearchSheetState extends State<_UserSearchSheet> {
                                                       horizontal: 6,
                                                       vertical: 2),
                                               color: _getRoleColor(role)
-                                                  .withValues(alpha: 0.15),
+                                                  .opaque(0.15, iReallyMeanIt: true),
                                               radius: 6,
                                               child: AnymeXText(
                                                 role
@@ -948,7 +948,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                   AnymeXContainer(
                     padding:
                         const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    color: colorScheme.error.withValues(alpha: 0.1),
+                    color: colorScheme.error.opaque(0.1, iReallyMeanIt: true),
                     radius: 8,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -975,7 +975,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
             child: AnymeXContainer(
               width: double.infinity,
               padding: const EdgeInsets.all(12),
-              color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+              color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
               radius: 10,
               child: AnymeXText(
                 content,
@@ -1001,7 +1001,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     color:
-                        colorScheme.surfaceContainer.withValues(alpha: 0.3),
+                        colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
                     radius: 8,
                     child: Row(
                       children: [
@@ -1094,7 +1094,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                             style: OutlinedButton.styleFrom(
                               foregroundColor: colorScheme.primary,
                               side: BorderSide(
-                                  color: colorScheme.primary.withValues(alpha: 0.5)),
+                                  color: colorScheme.primary.opaque(0.5, iReallyMeanIt: true)),
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 10, vertical: 6),
                               shape: RoundedRectangleBorder(
@@ -1119,7 +1119,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                           style: OutlinedButton.styleFrom(
                             foregroundColor: colorScheme.error,
                             side: BorderSide(
-                                color: colorScheme.error.withValues(alpha: 0.5)),
+                                color: colorScheme.error.opaque(0.5, iReallyMeanIt: true)),
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 6),
                             shape: RoundedRectangleBorder(
@@ -1193,7 +1193,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
             padding: const EdgeInsets.all(20),
             radius: 20,
             color: colorScheme.surface,
-            border: Border.all(color: colorScheme.error.withValues(alpha: 0.3)),
+            border: Border.all(color: colorScheme.error.opaque(0.3, iReallyMeanIt: true)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1203,7 +1203,7 @@ class _ReportsQueuePageState extends State<ReportsQueuePage> {
                     AnymeXContainer(
                       padding: const EdgeInsets.all(8),
                       radius: 10,
-                      color: colorScheme.error.withValues(alpha: 0.12),
+                      color: colorScheme.error.opaque(0.12, iReallyMeanIt: true),
                       child: Icon(Icons.delete_forever_rounded,
                           color: colorScheme.error, size: 22),
                     ),
@@ -1703,10 +1703,10 @@ class _UserListPageState extends State<UserListPage> {
                         AnymeXContainer(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 2),
-                          color: _getRoleColor(role).withValues(alpha: 0.15),
+                          color: _getRoleColor(role).opaque(0.15, iReallyMeanIt: true),
                           radius: 8,
                           border: Border.all(
-                            color: _getRoleColor(role).withValues(alpha: 0.3),
+                            color: _getRoleColor(role).opaque(0.3, iReallyMeanIt: true),
                           ),
                           child: AnymeXText(
                             role.toUpperCase().replaceAll('_', ' '),
@@ -1922,11 +1922,11 @@ class _UserManagementPageState extends State<UserManagementPage> {
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 3),
                                           color: colorScheme.primary
-                                              .withValues(alpha: 0.15),
+                                              .opaque(0.15, iReallyMeanIt: true),
                                           radius: 6,
                                           border: Border.all(
                                             color: colorScheme.primary
-                                                .withValues(alpha: 0.3),
+                                                .opaque(0.3, iReallyMeanIt: true),
                                           ),
                                           child: Row(
                                             mainAxisSize: MainAxisSize.min,
@@ -2140,10 +2140,10 @@ class _UserManagementPageState extends State<UserManagementPage> {
         ],
         AnymeXContainer(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          color: color.withValues(alpha: 0.15),
+          color: color.opaque(0.15, iReallyMeanIt: true),
           radius: 12,
           border: Border.all(
-            color: color.withValues(alpha: 0.3),
+            color: color.opaque(0.3, iReallyMeanIt: true),
           ),
           child: AnymeXText(
             CommentumRoleConfig.getRoleLabel(role).toUpperCase(),
@@ -2209,7 +2209,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
           Expanded(
             child: AnymeXContainer(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              color: colorScheme.surfaceContainer.withValues(alpha: 0.3),
+              color: colorScheme.surfaceContainer.opaque(0.3, iReallyMeanIt: true),
               radius: 8,
               child: AnymeXText(
                 value,
@@ -2251,7 +2251,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
             AnymeXContainer(
               width: 40,
               height: 40,
-              color: color.withValues(alpha: 0.1),
+              color: color.opaque(0.1, iReallyMeanIt: true),
               radius: 10,
               child: Icon(icon, color: color, size: 20),
             ),
