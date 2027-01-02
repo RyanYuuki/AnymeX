@@ -33,6 +33,14 @@ class RateAndCompleteDialog extends StatefulWidget {
     this.season,
   });
 
+  /// Rate & Complete is only for media that is finished upstream.
+  /// A releasing/ongoing title must not prompt (or be marked completed)
+  /// just because the user caught up with the latest episode/chapter.
+  static bool isFinishedStatus(String? status) {
+    final upper = (status ?? '').trim().toUpperCase();
+    return upper == 'FINISHED' || upper == 'COMPLETED';
+  }
+
   static bool isAlreadyCompletedAndRated(
     Media media, {
     required bool isAnime,
@@ -67,6 +75,7 @@ class RateAndCompleteDialog extends StatefulWidget {
     Future<dynamic>? routeCompleted,
   }) {
     if (alreadyCompletedAndRated || progress <= 0) return;
+    if (!isFinishedStatus(media.status)) return;
     if (!General.promptToRateOnCompletion.get<bool>(true)) return;
 
     if (media.serviceType == ServicesType.extensions) {
@@ -130,6 +139,7 @@ class RateAndCompleteDialog extends StatefulWidget {
     Future<dynamic>? routeCompleted,
   }) {
     Future<void> showWhenReady() async {
+      if (!isFinishedStatus(media.status)) return;
       if (routeCompleted != null) {
         try {
           await routeCompleted;
